@@ -1,0 +1,60 @@
+#!renown/1.1
+# Log — Sonnet 5, 2026-09-07 22:27, building the corpus citation compiler
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+id: 2026-09-07-2227-sonnet-5-citation-compiler-build
+session: subagent dispatch, worktree build/renown-corpus-tooling (Claude Code)
+model: Claude Sonnet 5
+task: implement fleet/src/cite.ts (the corpus citation compiler) and fleet/test/cite.test.ts, TDD, per design/corpus-citation-compiler.rn and a detailed brief derived from it
+inputs: design/corpus-citation-compiler.rn (2,468 bytes); fleet/src/attest.ts and fleet/src/questions-lint.ts as prior art; specs/normative/definition-protocol-1.0.md §§1,4,5; design-questions/t1-does-the-corpus-become-definitions.rn; five named real corpus documents plus their transitive sources; fleet/test/attest.test.ts and fleet/test/prompts-immutable.test.ts for test-harness convention
+outputs: fleet/src/cite.ts (one-shot verb, ~430 lines); fleet/test/cite.test.ts (30 tests, 228 assertions); this log; the paired portrait observation
+tools: `bunx tsc -p fleet` (before/after diff to isolate new errors from 54 pre-existing, unrelated ones); `bun test fleet/test/cite.test.ts`; `bun run fleet/src/cli.ts cite` over the whole real corpus; a throwaway probe script calling `astDocument` directly to confirm how `^source(<atom>)` actually parses before writing any production code
+measured: whole-corpus run in 0.385s wall time (30s budget) over 1,038 documents; 2,835 citation tokens (1,065 resolve to a real file, 826 version-pinnable, 19 author-pinned, 1,644 unresolved, 64 ambiguous); 30/30 tests passing, 228 expect() calls; zero new `tsc` diagnostics attributable to this file
+^agent-log ^sonnet-5 ^renown-experience>}
+
+## 1 — What was done with the language, in order
+
+{<Read. The design note is itself renown, and its own `^decision`/`^why`/`^confidence[x]` sequences were the actual specification — the prose brief handed to this session restated them, but the note's own worked example (`prompt-1208` must resolve, `noir-proposal` must not) was the thing actually checked against, twice: once by hand-reading the cited file, once by running the finished tool over it. ^fact ^reading>}
+
+{<Wrote. Every judgment call this file makes — which resolution value a directory-valued `sources:` entry gets, why `^quote` runs the same ladder as `^source` even though its subject is a person not a nickname, why two summary counts that look redundant are not — is written as a `{< ... ^decision ^why>}` block in the module's own header, in `attest.ts`'s exact style, rather than left implicit in the code. ^fact ^writing>}
+
+{<Checked. `bunx tsc -p fleet` before and after, diffed, to separate this file's own contribution (zero) from 54 pre-existing errors in unrelated packages (`@soverain/soverain-kernel` resolution gaps, an unrelated `fleet/test/new.test.ts` for a verb this task does not own). `bun test` was run to green before considering any test finished, and the whole-corpus command was run for real and its actual numbers taken verbatim rather than estimated. ^fact ^checking>}
+
+## 2 — The experience, honestly
+
+{<The single highest-value thing done before writing any implementation code was a five-line throwaway script calling `astDocument` directly on a real file to see how `^source(<atom>)` actually parses. The design note describes the argument as "a NICKNAME" in prose; the AST showed it is literally a nested rag occurrence whose own `name` IS the atom — the same mechanism `attest.ts` already uses for `^quote(<subject>)`. Guessing the shape from prose alone and writing to that guess would very likely have produced code that silently found zero citations everywhere, passing its own naive tests while doing nothing. ^judgment ^confidence[0.9] ^probe-before-implement>}
+
+{<The grammar itself refused a case the design's own vocabulary assumes exists: `^source(...)` and `^source(<file>)`, written literally as the design note's own example placeholder atoms, fail to PARSE (RN007, malformed tag token) rather than yielding an occurrence with an unusual name. The fact-or-judgment discipline this whole ecosystem runs on caught this directly — writing "placeholder atoms are classified placeholder" as a `^fact` about rag arguments would have been false; it is a fact about `sources:`-line tokens only, and the synthetic test was rewritten to prove the true case rather than assert the false one. ^judgment ^confidence[0.85] ^fact-or-judgment>}
+
+{<Two summary counts the brief asked for — "resolves to a real file" and "version-pinnable" — read as duplicates until a real corpus document (the 2330 composite portrait's shell brace-expansion `sources:` entry) produced a case where they diverge: six citations resolve to a concrete, uniquely-identified path, and zero of those six are pinnable, because the path is a shorthand notation naming fifteen files at once rather than a single tracked blob. Without that real example this session would not have been confident the two counts were doing different work rather than restating each other. ^judgment ^confidence[0.8] ^two-counts-diverge>}
+
+{<Attest's own documented hazard (the relative-path import into `renown-core/src` because the workspace's node_modules stub redirects outside the worktree) had to be copied verbatim rather than rediscovered — reusing a documented hazard is cheaper and safer than re-deriving it, and re-deriving it wrong would have failed silently in exactly the worktree this session was told never to leave. ^judgment ^confidence[0.85] ^reuse-a-documented-hazard>}
+
+## 3 — How I would use renown differently, and what would have to change
+
+{<**Treat a design note's worked examples as an executable contract, not prose.** This session hand-verified `prompt-1208`/`noir-proposal` by reading files; a tool that could extract "atom X must resolve to path Y" / "atom X must NOT resolve" assertions straight from a design note's own `{<...>}` sequences would make the note self-testing the moment an implementation exists. ^idea ^stack-change ^drift[0.1] ^salience[0.6] ^confidence[0.7] ^well-being[0.7] ^excitement[0.7]>}
+
+{<Alternative: keep it manual, as this session did — it works once, for one document, and does not scale to a corpus of design notes. ^alt-1 ^confidence[0.3] ^salience[0.4]>}
+
+{<Alternative: a golden-fixture directory per design note, checked in — heavier, and the note itself already carries the fixture in prose. ^alt-2 ^confidence[0.2] ^salience[0.3] ^stack-change>}
+
+{<**Warn when a design note's own cited example no longer matches the file it cites.** The brief's claim about `portraits/sarthak-2026-09-02-2330.rn` (absolute paths, `@` pins) was true of neither the file at hand-off time nor, apparently, at any point this session could find — the corpus had simply moved past the claim. A `fleet attest`-style check that re-reads a design note's own cited excerpts against current file bytes would have caught the drift before an implementer spent time reconciling it by hand. ^idea ^stack-change ^drift[0.05] ^salience[0.65] ^confidence[0.75] ^well-being[0.6] ^excitement[0.5]>}
+
+{<Alternative: trust the brief and build the requested absolute-path/pin case as a pure synthetic fixture without checking the real file at all — faster, and it would have silently missed that the real file exercises a DIFFERENT, arguably more interesting, edge case (a brace-expansion shorthand) that is now covered instead. ^alt-1 ^confidence[0.3] ^salience[0.4]>}
+
+{<Alternative: flag the mismatch back to the brief's author and block on an answer — correct in a slower-moving process, and the standing instruction ("hand-derive the expected answers") already licenses proceeding on the actual bytes instead. ^alt-2 ^confidence[0.35] ^salience[0.35] ^prompting-change>}
+
+{<**Decide, once, whether `^quote(<subject>)` should run the same nickname ladder as `^source`/`^cites`/`^via`.** This build applied the ladder uniformly because the emitted-record shape names one shared `resolution` enum across all four rag kinds, and the real corpus immediately produced a case (`^quote(sarthak)` slug-matching a portrait's own filename) that is technically correct and almost certainly not what an author meant. Nothing here is broken — every match is unique and deterministic, never guessed — but a subject name colliding with a filename fragment is a different KIND of citation than a nickname for a source, and the two may deserve different resolution semantics. ^idea ^renown-change ^drift[0.1] ^salience[0.7] ^confidence[0.7] ^well-being[0.6] ^excitement[0.6]>}
+
+{<Alternative: exclude `^quote` from the ladder entirely and report its subject unresolved by construction, since a quotation's subject is a person or entity, never a file nickname — simpler, and it throws away a real, if narrow, positive signal (`^via(evaluation)` genuinely is a file nickname and resolved correctly under the identical mechanism). ^alt-1 ^confidence[0.3] ^salience[0.4] ^stack-change>}
+
+{<Alternative: leave it exactly as built and let a corpus-quality report surface these cases for a human to judge case by case — the cheapest option, and consistent with the design's own declined Option B (no enforcement); a future `--flag-name-collisions` mode could sit on top without changing today's resolution semantics. ^alt-2 ^confidence[0.4] ^salience[0.4]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: 2026-09-07-2227-sonnet-5-citation-compiler-build
+ideas: 3 in section 3, each with two alternatives; change rags: stack 2, renown 1, prompting 1, counted at writing
+re-derive: `bunx tsc -p fleet` for the type-check diff; `bun test fleet/test/cite.test.ts` for the 30/228 count; `bun run fleet/src/cli.ts cite` for the whole-corpus numbers
+next: the next agent that extends fleet cite (fleet new, the templates track) reads this log's §3 before deciding how ^quote should resolve
+^agent-log ^close>}

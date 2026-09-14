@@ -1,0 +1,55 @@
+#!renown/1.1
+
+{<record: portrait-observation
+schema: soverain/portrait-observation@1
+id: obs-2026-09-08-1800-haiku-headless-claude-facts
+subject: Sarthak engineer building headless command judge
+session: documentation research task
+engagement: technical questions on headless Claude operation
+date: 2026-09-08 18:00 EDT
+model: claude-haiku-4-5-20251001
+^observation ^person ^engagement>}
+
+## Core engagement
+
+{< Sarthak is building a command judge: a bun process that obtains one JSON verdict from a headless Claude invocation, running unattended on macOS with no terminal session. The judge reads repository files and writes to one restricted directory. ^context ^engagement>}
+
+{< He asked seven precise questions about claude -p flags, authentication, permissions, nested invocation policy, the Anthropic Messages API, scheduling, exit codes, and timeouts. Every question targeted exact flag names and documented semantics. ^context ^engagement ^wants>}
+
+## Facts from official documentation
+
+{< claude -p supports structured output via output-format json with optional json-schema for validation. The JSON envelope contains result session_id is_error num_turns total_cost_usd duration_ms. When json-schema is passed, structured_output field holds validated JSON. ^fact ^doc(headless) ^confidence[0.95]>}
+
+{< Tool approval in -p mode is permission-mode-driven. In read-only mode, Read Grep Glob run without prompts on working directory files. In dontAsk mode, denied tools return error. In auto mode a classifier reviews actions. ^fact ^doc(permissions) ^confidence[0.9]>}
+
+{< Path-scoped tool permissions use rule syntax like Edit or Write. The syntax uses glob patterns. ^fact ^doc(permissions) ^confidence[0.85]>}
+
+{< On macOS, Claude Code stores subscription credentials in Keychain by default, falling back to a file if Keychain is locked. The -p bare mode does NOT use Keychain; it requires ANTHROPIC_API_KEY in the environment. ^fact ^doc(authentication) ^confidence[0.9]>}
+
+{< Nested claude -p invocations are tracked via CLAUDE_CODE_CHILD_SESSION environment variable. When a Claude Code session spawns a child session via -p, it sets this marker to avoid duplicate transcript saving. The marker indicates the harness expects nesting. ^fact ^doc(errors) ^confidence[0.7]>}
+
+{< The Agent SDK calls the Claude API directly and does not spawn the CLI claude binary as a subprocess. ^fact ^doc(agent-sdk) ^confidence[0.85]>}
+
+{< Claude Opus 5 model ID is claude-opus-5. Claude Sonnet 5 is claude-sonnet-5. Claude Haiku 4.5 is claude-haiku-4-5-20251001 or claude-haiku-4-5. ^fact ^doc(models) ^confidence[0.95]>}
+
+{< Structured outputs are supported on Claude Opus 5, Sonnet 5, Haiku 4.5, and all current models. The caller passes output_config with format type json_schema in the Messages API. ^fact ^doc(structured-outputs) ^confidence[0.95]>}
+
+{< Routines run on Anthropic-managed cloud infrastructure, not on user's local macOS machine. They can be triggered by schedule, GitHub events, or HTTP API calls. They clone from GitHub. ^fact ^doc(routines) ^confidence[0.9]>}
+
+{< claude -p exits with code 0 on success, code 1 on failure, code 130 on SIGINT, code 143 on SIGTERM. There is a 10-minute default timeout for background subagents or workflows. ^fact ^doc(headless) ^confidence[0.85]>}
+
+## Judgments on intent
+
+{< He is building the judge to measure before the code runs, outside the guarded session. Every question targeted flags that make -p deterministic and unattended: no human approval, no prompts, permission-scoped tools, exit codes that code can branch on. ^judgment ^confidence[0.8]>}
+
+{< He wants the judge's verdict as JSON in the result field of the structured output envelope. The question about output-format json and json-schema targeted the exact field names. ^judgment ^confidence[0.85]>}
+
+{< He expects the bun process to handle authentication itself, either by setting ANTHROPIC_API_KEY in its environment or by using an apiKeyHelper. Bare mode is the right mode: no hooks, no auto-discovery, environment-driven auth. ^judgment ^confidence[0.8]>}
+
+{<record: portrait-observation-close
+schema: soverain/portrait-observation@1
+id: obs-2026-09-08-1800-haiku-headless-claude-facts
+subject: Sarthak
+facts: nine technical facts
+judgments: three judgments on intent
+^observation ^close>}

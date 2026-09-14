@@ -2,11 +2,16 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import type { SpawnRequest, Spawner } from "@soverain/sprint-core";
+import { loopbackCapability, loopbackSkipReason } from "../../test-capabilities.ts";
 import { createCorpusGrant } from "../src/corpus.js";
 import type { Evidence } from "../src/contracts.js";
 import { createShoreServer } from "../src/server.js";
 import { ShoreStore } from "../src/store.js";
 import { NOW, createCorpus, temporary } from "./helpers.js";
+
+const loopbackReason = loopbackSkipReason("Shore reviewed hypothesis judge");
+const loopbackDescribe = loopbackCapability.available ? describe : describe.skip;
+if (!loopbackCapability.available) console.log(loopbackReason);
 
 const servers: ReturnType<typeof createShoreServer>["server"][] = [];
 afterEach(async () => {
@@ -29,7 +34,7 @@ async function post(base: string, path: string, value: unknown): Promise<{ reado
  * request — is provable only by inspecting the exact bytes transmitted.
  * ^browser>}
  */
-describe("reviewed hypothesis judge", () => {
+loopbackDescribe("reviewed hypothesis judge", () => {
   test("the exact selected packet is approved, command output is pinned, and altered candidates lose publication", async () => {
     const corpusRoot = createCorpus({
       "selected/visible.md": "2026-08-18 You compare alternatives before making a consequential decision.",

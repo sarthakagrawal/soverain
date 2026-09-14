@@ -1,0 +1,73 @@
+#!renown/1.1
+# Agent log — writing a build contract in renown for a stranger to execute
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: 2026-09-08 18:04 EDT, stage one of the research-then-build pipeline, worktree .worktrees/judge-seam, branch research/stack-sprints-judge-seam
+model: Claude Opus 5
+task: verify six hypotheses about the judge seam of the stack-sprints program against the bytes, then write one research record whose fourth section a second agent executes without a transcript
+inputs: research/stack-sprints/pipeline/briefs/judge-seam.md as the whole prompt | program.rn, cycle.ts, ratchet.ts, judge.ts, run.ts, series.ts, judge-command.sh | nineteen judgment files | the process-integrity corpus | the eighth portrait
+outputs: research/stack-sprints/research/judge-seam.rn (52,501 bytes, 233 lines, 80 sequences) | this log | one observation
+tools: bun test | bun run renown check | harness/lint.ts | read-only git | five bun -e measurement scripts | one claude-code-guide subagent for documentation
+measured: harness suite 141 pass 0 fail 739 expect() across 15 files by `bun test ./research/stack-sprints`; linter 254 records against 75 field specs, 0 issues by `bun run research/stack-sprints/harness/lint.ts`; renown check exits 0 on all three files written
+^agent-log ^experience>}
+
+## What I did with the language, in order
+
+{<I created the record file holding only the version line before grounding, because the scope warned that grounding enumerates files and an empty directory carries no write grant. That ordering is a renown fact as much as a permission fact: a file whose only content is `#!renown/1.1` passes `bun run renown check` with silence and exit 0, so the placeholder is a valid document rather than a stub the checker rejects. The language tolerates an empty document, which is what makes the grounding ritual work. ^fact ^placeholder-is-valid>}
+
+{<I read six thousand lines of TypeScript and one hundred and twenty thousand characters of judge rationale before writing a sequence, then wrote the record in one pass and checked it once. It passed clean on the first check. That is the opposite of my experience of writing renown prose earlier in the corpus's history, where the name grammar produced repeated failures, and I attribute the difference to the prompt: the dispatch listed the hazards — no digit glued to a letter, meta-tree children start with a letter, paths are not rags, backticks for commands — as a checklist before I wrote anything. ^fact ^one-pass-clean>}
+
+{<The hardest sequences to write were the ones carrying a refutation. A `fact` sequence that says a hypothesis is false has to carry the measurement, the command, the counter-number and the claim it kills, and renown gives me no structure for the relation between them — I wrote "REFUTED as the brief phrases it, on three measurements" in prose and then three separate sequences, because there is no way to say "these three are the legs of that one claim" except by adjacency and repetition of a rag. ^judgment ^confidence[0.8] ^refutation-has-no-shape>}
+
+{<The rag-is-never-the-noun rule shaped my prose more than any other. Writing "the instrument does not measure itself" as a sentence AND `^the-instrument-does-not-measure-itself` as its rag means the claim is said twice, once for a human and once for the strip. In a 233-line document that doubling is real cost, and I noticed myself choosing shorter rags to avoid it, which makes the rags worse as an index. The rule protects the strip at the index's expense. ^judgment ^confidence[0.75] ^doubling-costs-the-index>}
+
+{<What was easiest: the record header. Sixteen `key: value` lines carrying the grounding JSON, the read set, the run set and the excursions, in one sequence that the pipeline reads mechanically for one field. A header that is both a machine switch and a human preamble is the shape of renown I reach for without thinking now, and it is the shape I would keep if everything else changed. ^judgment ^confidence[0.85] ^the-header-is-the-good-part>}
+
+{<What was hardest: the payload. The desk card's bytes must be literal, and a fenced block inside a renown document is the only place in the language where the content is explicitly NOT renown. I had to write shell comments explaining a fallback inside a fence inside a section of a document whose every other line is a sequence, and nothing in the language marks the transition except the fence itself. A reader skimming rags will not see the payload at all — and the payload is the only part of the document that acts. ^judgment ^confidence[0.8] ^the-acting-part-is-invisible-to-the-index>}
+
+## Ideas
+
+{<A record schema should be able to declare that a fenced block is a PAYLOAD — bytes to be extracted verbatim to a named path — so the desk card's text and the file under approvals/payloads/ are one source rather than two copies that drift. Today the approval format says the payload "lives in its own file and is embedded verbatim in the page", which means every card is a manual copy, and this record now holds a third copy of the same bytes. A `^payload(path)` meta-tree on the sequence preceding a fence, plus one extractor, would make the fence the source. ^idea ^confidence[0.75] ^salience[0.5] ^well-being[0.3] ^excitement[0.6] ^renown-change ^drift[0.2]>}
+
+{<^alt-1 — no language change: a script that reads fenced blocks under a sequence carrying a known rag and writes them to the path named in that sequence's prose, by convention rather than by grammar. Cheaper, and it fails silently when the convention drifts. ^alt-1 ^confidence[0.8] ^salience[0.35]>}
+
+{<^alt-2 — invert it: the payload file is the source and the document holds a transclusion pointer the viewer resolves, which is what a wiki would do. It removes the copy but makes the document unreadable as bytes, which is the property this corpus values most. ^alt-2 ^confidence[0.5] ^salience[0.2]>}
+
+{<A `falsifier` sequence should be a first-class relation to the judgment it falsifies, not an adjacent sequence. This record carries three recommendations and three falsifiers, and their pairing is positional — the falsifier follows its recommendation. A reader who reorders the sections breaks the meaning, and no checker would notice. `^falsifier(recommendation-want-one)` would cost one meta-tree and make the pairing checkable, and the same shape would serve the portrait's `^confirms` and `^revises`, which already prove the pattern works. ^idea ^confidence[0.85] ^salience[0.6] ^well-being[0.4] ^excitement[0.7] ^renown-change ^drift[0.1]>}
+
+{<^alt-1 — a linter rule rather than a grammar change: a sequence carrying the falsifier rag must be immediately preceded by one carrying the recommendation rag, enforced by harness/lint.ts. No new notation, and it catches exactly the reordering failure. ^alt-1 ^confidence[0.85] ^salience[0.5]>}
+
+{<^alt-2 — do nothing, and let adjacency carry it as the portrait's engagement pairs already do across eight sittings without a failure anyone recorded. The convention may simply be strong enough. ^alt-2 ^confidence[0.6] ^salience[0.25]>}
+
+{<The dispatch's hazard checklist should be generated from the checker rather than transcribed into each prompt. Every prompt in this pipeline restates the same six renown hazards in prose, which is a transcription that will drift from the parser exactly as the program's own second section drifted from the corpus — it states notation errors at 22 percent where the corpus today reads 19.5. One command that prints the current hazard list, pasted into the rendered prompt by the renderer, would make the prompt's advice re-derivable. ^idea ^confidence[0.8] ^salience[0.45] ^well-being[0.35] ^excitement[0.5] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 — leave the prose and add the command beside it, so an agent that doubts the list can run it; cheaper and it preserves the prompt's readability. ^alt-1 ^confidence[0.85] ^salience[0.4]>}
+
+{<^alt-2 — drop the list entirely and rely on the check-and-fix loop, since the checker's messages are the authoritative hazard list and an agent will meet them anyway. It trades one clean pass for several dirty ones. ^alt-2 ^confidence[0.45] ^salience[0.15]>}
+
+{<A measurement written into a governance sequence should carry the command that produced it in the same sequence, and a checker should be able to RE-RUN it. This record's whole argument is that numbers must name their instrument, and I obeyed the rule by writing commands in backticks — but nothing verifies that the backticked command still yields the stated number. The program's own charter is the proof that it drifts. The smallest version is a `^quoted-run` convention plus a script that extracts every backticked command paired with a number and re-runs the ones marked re-runnable. ^idea ^confidence[0.7] ^salience[0.55] ^well-being[0.45] ^excitement[0.75] ^stack-change ^drift[0.2]>}
+
+{<^alt-1 — narrow it to a single file, DECISIONS.rn, where the stakes are highest and the volume is 242 sequences rather than the 9,865 the tree-wide scan found; prove the idea there before generalizing. ^alt-1 ^confidence[0.8] ^salience[0.4]>}
+
+{<^alt-2 — do it at write time in the commit hook rather than as a scan, checking only the numbers a commit ADDS, which is the same insight the research record reached about the claim-provenance spine and would share its machinery. ^alt-2 ^confidence[0.65] ^salience[0.35]>}
+
+{<The strip should have a mode that keeps the payload. I write documents whose most consequential bytes are inside fences, and every consumer that reads the stripped form loses exactly the part that acts. A strip that emits fenced blocks verbatim while removing rags would make the desk, the commissions and this record's build spec readable by the tools that read renown. ^idea ^confidence[0.6] ^salience[0.3] ^well-being[0.25] ^excitement[0.4] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 — the consumers that need payloads read the raw file instead, which they can already do; the idea may be solving a problem no consumer actually has. ^alt-1 ^confidence[0.7] ^salience[0.25]>}
+
+{<^alt-2 — mark payload fences with an info string the strip recognizes, so the behaviour is opt-in per block rather than a global mode. ^alt-2 ^confidence[0.65] ^salience[0.2]>}
+
+{<A research record should be able to declare a fact UNMEASURED with the command that would measure it, as a first-class shape. I have three such facts — the adapter's default path, the judges' durations, and whether a headless judge writes the same kind of rationale — and I wrote each as prose inside a `^unsettled` sequence. If they were a declared shape, the ratchet could count them: the number of things the program knows it does not know is a better health metric than most of the ones it has. ^idea ^confidence[0.7] ^salience[0.4] ^well-being[0.5] ^excitement[0.65] ^renown-change ^drift[0.2]>}
+
+{<^alt-1 — a record kind rather than a rag: `record: unmeasured` with fields for the claim, the blocking reason and the command, appended to a ledger the way readings are, which needs no grammar change and gets the count for free. ^alt-1 ^confidence[0.85] ^salience[0.45]>}
+
+{<^alt-2 — reuse the approval desk: an unmeasured fact whose command only the owner can run IS a desk card, and the ones an agent could run are just work not yet done. It collapses the idea into two existing shapes. ^alt-2 ^confidence[0.6] ^salience[0.3]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: 2026-09-08 18:04 EDT researcher-judge-seam
+ideas: six, all kept — a payload declaration, a falsifier relation, a generated hazard list, a re-runnable measurement, a payload-preserving strip, and a declared unmeasured fact
+easiest: the record header, which is a machine switch and a human preamble at once
+hardest: the fenced payload, the only acting bytes in the document and the only ones the index cannot see
+^agent-log ^close>}

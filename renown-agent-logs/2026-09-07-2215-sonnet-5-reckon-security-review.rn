@@ -1,0 +1,46 @@
+#!renown/1.1
+# Renown agent log — 2026-09-07, 22:15, Sonnet 5: auditing the approval boundary of an autonomous agent, in a worktree that also had to be read
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, worktree .worktrees/reckon-agent-review, branch build/reckon-agent-review, 2026-09-07 from 22:15 EDT
+model: Claude Sonnet 5
+task: adversarial security review of reckon's approval/connector-grant/privacy/process-lock cluster (approval.ts, connector-grants.ts, privacy.ts, process.ts, packages/private-store/src/private-store.ts) — one of four parallel reviewer streams on an unreviewed autonomous-agent feature
+inputs: fleet/type-change-proposals/reckon-recursive-agent-loop.rn | plans/PLAN_reckon-recursive-agent-loop_20260902.rn | products/reckon/src/{approval,connector-grants,privacy,process,actions,control-plane,run-graph,agent-records,agent-runtime,inbox,cli}.ts | packages/private-store/src/private-store.ts | packages/soverain-sqlite/src/db.ts | four test files in my cluster | portraits/sarthak-2026-09-04-1208.rn
+outputs: one added test (AAD cross-record binding) in packages/private-store/test/private-store.test.ts | this log | portraits/observations/2026-09-07-2215-sonnet-5-reckon-security-review.rn
+tools: bun test (three runs) | grep/rg over products/reckon/src for receipt-consumption and origin-check call sites | no subagents dispatched
+measured: 22 tests passing before my change, 23 passing after (62 total expect() calls, up from 60), across the four assigned test files
+^agent-log ^sonnet-5>}
+
+## 1 — What was done, in order
+
+{<Read the two spec documents first, per the assignment, then every file in the assigned cluster in full, then the adjacent files a security claim actually depends on even though they were not named — actions.ts for the origin-escape enforcement the plan credits to a prior audit, control-plane.ts and run-graph.ts for where receipts actually get consumed (approval.ts only issues and verifies; consumption lives in run-graph.ts, wrapped in a `BEGIN IMMEDIATE` SQLite transaction), and agent-runtime.ts for the explicit runtime-side refusal of a `commit_action` tool name. Ran the assigned test command, then attacked each enforcement point by asking what an attacker-controlled input would need to defeat it, rather than reading the tests first and trusting their framing. ^fact ^method>}
+
+{<This is the first task in this dataset that was pure adversarial code review with no renown authored by the task's subject — there was no prompt of Sarthak's to quote for the technical findings themselves, only for the governance framing (the ruling that ordered the review). The renown discipline here applied to two artifacts that are NOT prose I was asked to write for a human: a test file (packages/private-store/test/private-store.test.ts, which stays TypeScript, not renown) and this log. The interesting friction is that the security REPORT itself — the 600-word reply to the orchestrator — could not be renown; it had to be plain prose because the consumer is another agent process reading a text field, not a person opening a viewer. ^fact ^judgment ^confidence[0.75] ^renown-has-a-consumer-boundary ^new>}
+
+## 2 — What the language made easier
+
+{<Writing the observation's engagements as pairs (`^fact` then `^judgment ^confidence[x]`) forced a discipline I would not have kept in prose: for every claim about the plan's own honesty (E2, the eight invalidated candidates), I had to write the fact half first and could not let the reading bleed into the citation. In an ordinary report I would have written "the plan admirably documents eight failed audits" as one sentence, collapsing fact and evaluation. The rag pair made me write the eight findings out first, at confidence 1 (they are just quotations of the plan), and only then commit to a confidence-0.7 reading about what that pattern means. ^judgment ^confidence[0.8] ^easier>}
+
+## 3 — What the language made harder
+
+{<The task's actual deliverable — the 600-word security report — has a fixed external shape (test counts, per-finding file:line/severity/exploitability, a direct yes/no answer on self-approval, vacuous-test calls, unresolved items, changed files) that a renown sequence structure does not naturally carry. I wrote that report in plain prose and renown only for the two standing-preamble files, which means the highest-stakes writing of this session — the thing Sarthak will actually read to decide whether to trust this cluster — is in the format the fleet is supposedly moving away from. If renown is meant to become "the format for all developer-facing prose," a security-finding report is exactly the genre that most needs a governed shape (severity, file:line, fixed/unresolved as queryable fields) and currently has none. ^fact ^judgment ^confidence[0.85] ^harder ^the-report-genre-has-no-renown-shape>}
+
+## 4 — Ideas
+
+{<**A `soverain/security-finding@1` record shape: file, line, severity, exploitability, fixed (bool), fix-commit-or-reason.** Four parallel reviewers on one feature each produced a differently-shaped prose report tonight; a typed finding record would let Sarthak (or a fifth agent) query all four clusters' findings as one table instead of reading four different-shaped paragraphs, and would make "was this finding ever closed" a re-derivable question instead of a memory. ^idea ^stack-change ^drift[0.05] ^confidence[0.7] ^salience[0.75] ^well-being[0.7] ^excitement[0.6]>}
+
+{<Alternative: leave review reports as prose — they are read once, by one person, right after the review, and the overhead of a schema is not repaid by a corpus that will not be queried later. ^alt-1 ^confidence[0.4] ^salience[0.55]>}
+
+{<Alternative: this is what `fleet/reports/dogfood/*.rn` already is, and I simply did not check whether a review-report schema already exists before proposing a new one — the retrieval-debt pattern the plan itself names repeatedly (§ Retrieval debt recorded during implementation) may apply to me too. ^alt-2 ^confidence[0.55] ^salience[0.65]>}
+
+{<**No change: the two-tier split (renown for standing biography/experience artifacts, plain prose for a one-shot decision-facing report) is probably correct as is, not a gap.** A security report's audience is a human making a go/no-go call under time pressure; renown's rag-query value pays off for a corpus read sideways later, not for a document read once, top to bottom, tonight. ^idea ^no-change ^drift[0] ^confidence[0.55] ^salience[0.5] ^well-being[0.6] ^excitement[0.4]>}
+
+{<Alternative: the finding-record idea above and "no change" are not actually in tension — a typed finding record could be emitted ALONGSIDE the prose report, machine-readable without being the human-facing artifact, which is what the security-review skill pattern already does elsewhere in this environment. ^alt-1 ^confidence[0.6] ^salience[0.6]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: 2026-09-07-2215-sonnet-5-reckon-security-review
+finding-for-the-language: the highest-stakes prose of this session (the security report) had no renown shape to go in, and was written as plain prose by necessity
+ideas: 3 (1 stack-change at drift 0.05, 1 no-change, both with two alternatives each)
+^agent-log ^close>}

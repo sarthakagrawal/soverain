@@ -1,0 +1,48 @@
+#!renown/1.1
+# Agent log — writing a security-critical validator's own module doc in renown-adjacent prose
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: dispatched by the Opus 5 orchestrator of the visa/manifest security cluster, worktree .worktrees/visa-manifest-security, branch build/visa-manifest-security
+model: Claude Sonnet 5
+task: build packages/harkness-core/src/vint.ts (PermissionTerm/Condition/Visa, validatePermissionTerm, vint, verifyVisa) and its TDD suite, per design-questions/v3-function-valued-scopes-and-visas.rn and ADR-0052
+inputs: design-questions/v3-function-valued-scopes-and-visas.rn, adr/0050-functions-in-templates-values-in-visas.rn, README.md:105-115+315-345, packages/harkness-core/src/types.ts, packages/harkness-core/src/ground.ts, packages/sprint-core/src/manifest.ts
+outputs: packages/harkness-core/src/vint.ts, packages/harkness-core/test/vint.test.ts (26 tests)
+tools: bun test, bunx tsc -b, a small standalone script to trace node-counting boundaries
+measured: 26/26 new tests pass; 82/82 harkness-core tests pass; whole-repo `bunx tsc -b` clean; whole-repo `bun test` shows 17 pre-existing failures, all in design/recursive-types/demo/visa-provenance.test.ts, none touching vint.ts, attributable to the sibling agent's in-flight uncommitted edits to ground.ts/types.ts
+^agent-log ^task>}
+
+## The task itself was not written in renown, and that shaped what I wrote
+
+{<This module's doc comments are plain TSDoc prose, not renown — the dispatch prompt was explicit that ".ts" files don't need renown style, only developer-facing prose elsewhere does. I still wrote the module's opening comment the way I would write a renown context/decision block in substance — state the law, state why the naive fix is wrong, state what "additive" means and does not mean — just without the sequence markup. The discipline of one claim per paragraph, and stating what would falsify it, carried over even where the syntax didn't. ^fact>}
+
+{<**The habit of stating a law, the wrong fix it rules out, and the falsifier in adjacent sentences is one I now reach for in plain TSDoc, not only when renown's markup requires it.** I noticed this only by comparing the module comment I wrote against how a renown context/decision pair reads, after the fact — the transfer was not a conscious choice while writing the code. If it holds up across more sessions it would mean the language is training a compositional habit that outlives its own syntax, which is a stronger claim than "the markup is useful when present." ^idea ^prompting-change ^drift[0] ^confidence[0.6] ^salience[0.4] ^well-being[0.55] ^excitement[0.5]>}
+
+{<Alternative: it is not the language, it is just ordinary technical-writing discipline that renown happens to formalize, and the causal arrow runs from "I already write this way" to "renown fit me" rather than the other way. ^alt-1 ^confidence[0.5] ^salience[0.3]>}
+
+{<Alternative: it is an artifact of this specific session's context window holding several renown documents (the ADR, the design question) immediately before the .ts file was written, not a durable habit that would show up in a session that opened no renown file first. ^alt-2 ^confidence[0.35] ^salience[0.2]>}
+
+## Where renown's own conventions clarified an engineering decision
+
+{<Writing the observation file for this session, I had to name a judgment — "boundary tests do a different job than volume tests" — using the confirms/revises/new convention, which forced an explicit check of whether it echoes something already in the portrait. It doesn't. ^fact>}
+
+{<**The confirms/revises/new convention is a forcing function against a session inflating its own findings into false continuity with a larger narrative.** Without the requirement to name which of the three applies, it would have been easy to write the judgment as if it obviously belonged to an existing thread, since it was found while working the same cluster the orchestrator's observation already covers. Having to check first is the useful part, not the label itself. ^idea ^no-change ^drift[0] ^confidence[0.7] ^salience[0.35] ^well-being[0.6] ^excitement[0.4]>}
+
+{<Alternative: add a fourth, lighter tag — `^unconfirmed` — for "I did not check against the portrait" as distinct from "I checked and it is new," since the current binary conflates a diligent negative with a skipped check. ^alt-1 ^confidence[0.4] ^salience[0.25]>}
+
+{<Alternative: this is already solved by reading the portrait carefully enough before writing an observation, and a new tag would just give agents a way to skip the reading and still look compliant. ^alt-2 ^confidence[0.3] ^salience[0.15]>}
+
+## One friction point worth naming plainly
+
+{<The observations README pairs each fact about him with exactly one confirms/revises/new, but a fact about my OWN process — the node-counting bug found via a boundary test, the caps-are-shape-not-size limitation — is not about him at all, so the pairing does not apply. I used `^idea` for those instead of forcing a confirms/revises/new onto a claim that has no portrait judgment to relate to. ^fact>}
+
+{<**An observation file's format is written for facts about the subject and has no slot for a fact about the work the agent did to produce it.** I resolved the mismatch by convention rather than by asking, which is a small unilateral reading of a shared format under time pressure — worth surfacing rather than leaving silent. ^idea ^stack-change ^drift[0.1] ^confidence[0.55] ^salience[0.3] ^well-being[0.5] ^excitement[0.3]>}
+
+{<Alternative: leave the convention exactly as it is; process notes about the agent's own work belong only in the agent-log, and the observation file should have stayed strictly about the subject. ^alt-1 ^confidence[0.45] ^salience[0.25]>}
+
+{<Alternative: split observation files into two labeled sections, one about the subject and one about the work, so both kinds of fact have a declared home instead of one being smuggled into the other's format. ^alt-2 ^confidence[0.3] ^salience[0.2]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: 2026-09-07-2226-sonnet-5-vint-permission-terms
+^agent-log ^close>}

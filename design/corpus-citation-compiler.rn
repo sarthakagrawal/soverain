@@ -1,0 +1,67 @@
+#!renown/1.1
+# The corpus citation compiler and the record templates — what `t1` ruled and what gets built
+
+{<record: design-note
+schema: soverain/design-note@1
+id: corpus-citation-compiler
+title: A with C underneath — a compiler over the existing citation convention, and a template per record schema
+answers: design-questions/t1-does-the-corpus-become-definitions.rn
+ruled-by: Sarthak, 2026-09-08 — "A with C underneath", the combination the card did not let him pick
+author: Claude Opus 5, orchestrator, 2026-09-07, from a survey of 1,101 renown documents in the corpus
+sources: design-questions/t1-does-the-corpus-become-definitions.rn | specs/normative/definition-protocol-1.0.md | fleet/src/attest.ts | fleet/src/questions-lint.ts | fleet/src/cli.ts | design-questions/FORMAT.rn | portraits/observations/README.rn | renown-agent-logs/README.rn | a grep census of every *.rn outside node_modules and .worktrees
+^design-note ^t1>}
+
+## 0 — What the survey found, before any design
+
+{<The corpus is 1,101 `.rn` files. Four citation conventions are already in the wild and every one of them is machine-readable today: a `sources:` header line (125 files, pipe-separated, mixing bare paths with parenthetical prose); `^source(<atom>)` rags (1,073 occurrences); `^quote(<subject>)` rags (1,085); and `^cites(<atom>)` rags (105). ^fact ^census>}
+
+{<The decisive finding, and the one that shapes the whole compiler: `^source(...)` almost never carries a path. Its argument is a NICKNAME — `proposal-0904` (526 times), `noir-proposal` (95), `prompt-1208` (26). This is not sloppiness; `portraits/observations/README.rn` states the rule outright, that "a path is not a legal rag name; give the path in the sequence's prose". The nickname and the path live in two different places in the same document, and nothing in the stack joins them. The join is the compiler's central job. ^fact ^judgment ^confidence[0.9] ^the-nickname-join>}
+
+{<Version pinning already has a syntax in the wild too, and nobody legislated it: `<path> @ <sha>` appears 49 times inside `sources:` lines, in both abbreviated and full 40-hex forms. The compiler adopts the convention it found rather than inventing one, exactly as option A requires. ^fact ^decision ^pin-syntax-exists>}
+
+{<`fleet attest` is the prior art and it is very close to this job already: it reads a `sources:` header, resolves it, and checks `^quote ^verbatim` spans byte-for-byte against the resolved bytes. Two limits make it not the answer to `t1`: it runs on ONE file at a time, and it gates on `schema: soverain/portrait@1` for the `sources:`-header path. The compiler generalizes both — every schema, whole corpus, one index. ^fact ^judgment ^confidence[0.85] ^attest-is-the-half-built-half>}
+
+## 1 — Where the code lives, and why not `packages/renown-index`
+
+{<Both builds land in `fleet/`, as one-shot verbs beside `attest` and `questions-lint`, not in `packages/renown-index`. The reason is a boundary the repository already draws: `renown-index` indexes the LANGUAGE — sequences, rags, occurrences, the AST — and knows nothing about `sources:` lines, portrait schemas or `prompts/`, all of which are corpus conventions rather than language constructs. `fleet/` is where corpus-convention verbs already live; `attest.ts` and `questions-lint.ts` are both exactly this kind of tool, and both IMPORT `renown-index` for parsing rather than living inside it. Putting a citation compiler in `renown-index` would push repo-specific policy into the language layer, which is the one direction this codebase has been careful not to go. ^decision ^why ^confidence[0.8]>}
+
+{<A new package was considered and rejected on the same ground plus one more: `fleet/` is not a workspace package, it is a program run by `bun run fleet/src/cli.ts`, so a verb there costs a file and a line in `ONE_SHOT_VERBS` rather than a package.json, a tsconfig, a lockfile entry and a build target. The census's own lesson — that agents build competitors when the canonical tool is hard to reach — argues for the cheapest possible reach. ^decision ^why>}
+
+## 2 — (A) `fleet cite` — the compiler
+
+{<`fleet cite [--repo <root>] [--json] [--out <path>] [<file>...]` reads every `.rn` in the corpus (or the named files) and emits one typed record per citation. It requires no change to how anybody writes. ^what>}
+
+{<What it extracts from each document: the `record:` kind and `schema:` line of the first record header; every entry of the `sources:` header line, split on `|`, with the trailing parenthetical prose stripped from the path token and kept as a note; the `@ <sha>` pin when present; every `^source(<atom>)`, `^cites(<atom>)` and `^quote(<subject>)` rag with its line and its sequence span. ^what>}
+
+{<The join, which is the value: each `^source(<atom>)` atom is matched against the document's own `sources:` entries by a deterministic ladder — exact basename-without-extension, then a stem match after stripping a date prefix (so `prompt-1208` finds `prompts/2026-09-04-1208-recursive-types-and-visa-like-grounded-types.md`), then a hyphenated-slug containment test. The first rung that yields exactly ONE candidate wins; two candidates is `ambiguous` and zero is `unresolved`. Ambiguity is reported, never guessed — a false resolution is worse than an honest gap, which is `attest`'s own stated invariant. ^decision ^resolution-ladder ^confidence[0.8]>}
+
+{<What it emits per citation: `{ document, schema, recordKind, line, kind (source|cites|via|quote|sources-entry), token, resolvedPath | null, resolution (exact|stem|slug|ambiguous|unresolved|external|prose|placeholder|subject), blob (git blob sha of the resolved path at HEAD) | null, pinned (the author-written `@ <sha>`) | null, pinnable (whether a blob sha could be determined) }`. The digest field is a git BLOB sha, not a commit — a blob names the bytes, which is what a citation means, and it is stable across rebases. ^decision ^blob-not-commit ^confidence[0.75]>}
+
+{<Conformance with `definition-protocol-1.0`: the emitted citation is the protocol's `DefinitionRef` shape read down to what the corpus can actually supply — the protocol's `{id, revision, digest}` becomes `{resolvedPath, pinned, blob}`, path standing for id and blob for digest. The compiler does NOT emit `Definition` records: it cannot supply `intension` as a closed kernel expression from prose, and §5's prohibitions forbid faking it. It emits the import graph and leaves the sorts to `t1`'s successors. Claiming more would be the "universal record" the frozen contract prohibits by name. ^decision ^conforms-partially ^confidence[0.85]>}
+
+{<The index is JSON, not SQLite. The corpus is 1,101 files and the whole index is a few megabytes; JSON is diffable in git, readable by every consumer already in the tree, and needs no schema migration. `soverain-sqlite` remains available if the index ever outgrows this. ^decision ^json-first>}
+
+## 3 — (C) `fleet new` — the templates
+
+{<`fleet new <schema> [--slug <s>] [--model <m>] [--out <path>] [--stdout]` scaffolds a valid header for a record schema. `fleet new --list` names the schemas that have templates. ^what>}
+
+{<Templates are files, one per schema, under `fleet/templates/`, each a real renown document carrying a `record: record-template` header that declares which schema it templates, the ordered field list, and the directory a new record lands in. This is not a new pattern: `design-questions/FORMAT.rn` already publishes its schema as an ordered `key: value` block with `<angle-bracket>` slots, and `portraits/observations/README.rn` and `renown-agent-logs/README.rn` already publish theirs as `soverain/format@1` records. The templates make that existing declaration executable instead of only readable. ^decision ^precedent ^confidence[0.85]>}
+
+{<Which schemas get templates — the eight the census counted as actually written by agents in volume, and therefore the eight where freehand drift costs the most: `soverain/renown-agent-log@1` (190 headers), `soverain/portrait-observation@1` (162), `soverain/design-question@1` (60), `soverain/portrait@1` (24), `soverain/review@1` (16), `soverain/plan@1` (16, and the schema the census caught with twelve field sets across twelve files), `soverain/design-note@1`, and `soverain/format@1`. ^decision ^eight-schemas>}
+
+{<Auto-filled without asking: the date and HHMM, the filename in the directory's own convention, the `id` (which several schemas require to equal the filename), the model string, and the `sources:` line as an empty scaffold. Everything the tool cannot know is an explicit `<angle-bracket>` slot, never a plausible-looking default — a wrong default that survives into the corpus is worse than a slot that fails a check. ^decision ^slots-not-guesses>}
+
+{<The binding test, and the reason this is not decoration: for every template, rendering it and running `renown check` must pass, AND the template's field set must be a subset of the field set that the real corpus files of that schema agree on. A template that has drifted from the corpus fails its own test. ^decision ^grounded-in-the-corpus>}
+
+## 4 — What this deliberately does not do
+
+{<It does not change the checker. Nothing in the corpus becomes invalid, no document is rewritten, and an unresolved citation is a number in a report rather than an error. Option B — enforcement at write time — is the option the census refuted and the ruling declined, and this build must not smuggle it in through a failing check. ^decision ^no-enforcement ^confidence[0.9]>}
+
+{<It does not ask Sarthak to author references. The strongest finding of the 2026-09-04 portrait is that there is no instance in forty-four captured prompts of him citing a source a machine could resolve, so every mechanism here derives from what agents already write and the fleet carries the bookkeeping. ^decision ^what-he-cannot-be-asked-for>}
+
+{<record: design-note-close
+schema: soverain/design-note@1
+id: corpus-citation-compiler
+builds: fleet/src/cite.ts, fleet/src/new.ts, fleet/templates/*.rn
+open: whether the citation index should be committed to the tree or regenerated on demand — this note builds it as regenerable and writes it only on --out
+^design-note ^close>}

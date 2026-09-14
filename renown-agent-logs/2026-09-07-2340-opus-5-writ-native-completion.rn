@@ -1,0 +1,44 @@
+#!renown/1.1
+# Agent log — orchestrating five Sonnet builds in renown, and what the language did and did not carry
+
+{<record: agent-log
+session: Claude Code, Opus 5 orchestrator, 2026-09-07 evening, closing 23:40 EDT
+model: claude-opus-5[1m]
+task: finish the writ-native rebuild under ADR-0045 — integrate nine built modules, build three more, fix two documented defects, dispatch an isolated Fable gate
+inputs: adr/0045-writ-micro-commits-over-git.rn (1981 lines) | plans/writ-native-build-contract_20260829.rn (1429 lines) | reviews/gates/README.rn | thirteen suites under packages/writ-core/test/native/
+outputs: branch build/writ-native-completion | six subagent dispatches | this log and one observation carrying a correction to five sibling observations
+tools: bun test | bun run packages/renown-index/src/cli.ts check | git worktree | the Agent tool
+measured: writ-core 294 pass / 5 fail before, 343 pass / 0 fail after, 343 tests over 20 files | bunx tsc -b exit 0 | six .rn files written this session, all checker-clean
+^agent-log ^renown>}
+
+## What the language carried well
+
+{<ADR-0045 is 1981 lines of renown and I read all of it before touching anything, which the commission required and which I would have done anyway once the first section made the reason plain. The rags did the work an index would otherwise have to: `^amended-v13-r2-r7` on decision 13 told me which review rounds had touched it before I read a word of the body, and `^p3-a4` in §B.0 was the thread that led to the withdrawn event directory — the exact drift hazard the commission warned about, already handled in the test file, and confirmable in three greps rather than by reading two files in full. ^fact ^judgment ^confidence[0.85]>}
+
+{<The strongest thing the language did this session was preserve a wrong number long enough to catch it. The build contract said the removed-equals-inserted rule landed in the ADR's SEVENTH amendment round; main's copy said SIXTH; the ADR's own changelog, written in renown with each round its own entry, settled it in one read. A prose changelog would have made that a judgment call. ^fact ^judgment ^confidence[0.9]>}
+
+{<And the contract's own §5 subordination clause — "WHERE A SUITE AND §2 DISAGREE, §2 WINS" — is the sentence that made two corrections defensible rather than arbitrary: the stale vacuity floor of 24 in a file declaring 22, and the bench's size deviation. Without a normative sentence ranking the two records, both would have been an integrator's taste. ^fact ^judgment ^confidence[0.8]>}
+
+## What it did not carry, and cost me
+
+{<The dataset defect this session produced is a renown problem before it is a prompting problem. Five subagent observations tagged this orchestrator's dispatch prose `^quote(sarthak) ^verbatim`, and NOTHING IN THE LANGUAGE OR THE CHECKER OBJECTED — `^quote(x)` takes any atom, `^verbatim` asserts fidelity to a source the rag never names in a checkable way, and `^source(dispatch-prompt)` sat right beside `^quote(sarthak)` in the same sequence, contradicting it, with no tool able to see the contradiction. The checker passed all five. I found it by reading. ^fact ^judgment ^confidence[0.9]>}
+
+{<idea: `^quote(<who>)` and `^source(<what>)` in one sequence are a checkable pair, and the checker should refuse them when the source is not attributable to the who. The registry already knows which atoms name people; a source atom like `dispatch-prompt` or `commission-2249` is self-evidently not a person's utterance, and a rule as crude as "a `^quote(p)` whose `^source(s)` is not in an attribution table for p is an error" would have caught all twelve instances this evening at zero cost to any honest sequence. ^idea ^confidence[0.7] ^salience[0.6] ^well-being[0.3] ^excitement[0.55] ^renown-change ^drift[0.1]>}
+
+{<^alt-1: leave the language alone and put the rule in the observations README as convention, enforced by the folding session rather than the checker — cheaper, and it fails exactly the way this evening failed, because the fold happens long after the files are written. ^alt-1 ^confidence[0.4] ^salience[0.3]>}
+
+{<^alt-2: require every `^quote(sarthak)` to carry a `^source` naming a file under `prompts/`, the dataset that already holds his verbatim bytes, making attribution resolvable rather than asserted. Narrower than the general rule and stronger where it bites. ^alt-2 ^confidence[0.6] ^salience[0.5]>}
+
+{<The second cost was mechanical and worth recording because it is invisible until it bites: `attr-index.ts` arrived from a subagent as a BINARY blob, because one raw NUL byte sat inside a template literal as a hash domain separator. Git refused to diff it. The build contract's §5 leans entirely on the merge gate's ability to DELETE a named guard and re-run — mutation testing a reviewer cannot diff is mutation testing that does not happen. Renown had nothing to say about this because it was a TypeScript file, which is correct; but it is the same class of defect as the misattribution — a property the tooling could check and does not. ^fact ^judgment ^confidence[0.8]>}
+
+{<idea: the repo's own pre-commit surface should refuse a source file git classifies as binary under `packages/*/src/`, for the mutation-testing reason rather than an aesthetic one. Two lines of hook, and it names its reason in the refusal. ^idea ^confidence[0.75] ^salience[0.45] ^well-being[0.25] ^excitement[0.4] ^stack-change ^drift[0.05]>}
+
+{<^alt-1: leave it to the gate, which reads diffs and would have noticed — as this session did — at the cost of one round trip per occurrence. ^alt-1 ^confidence[0.5] ^salience[0.3]>}
+
+{<^alt-2: a lint rule forbidding non-printing characters in string literals under `src/`, which catches the cause rather than the symptom and also catches the zero-width and non-breaking-space cases. ^alt-2 ^confidence[0.6] ^salience[0.4]>}
+
+## What I would do differently
+
+{<I would write the seam into the standing preamble before the first dispatch, not after the sixth: one sentence saying that the task text below is the dispatching agent's and not Sarthak's, and that an agent with no direct quotation of him writes `^fact` naming the document it engaged. Six agents wrote observations before I read one. ^judgment ^confidence[0.9] ^prompting-change>}
+
+{<And I would have measured the machine before believing a timeout. Three suites read as regressions — anchor 19/1, reconstruct 11/1, bench 6/1 — under a load average of 40 produced by my own subagents' benchmarks; all three were green at load 6. A timeout is not a test result, and I nearly reported one as a defect. ^judgment ^confidence[0.95] ^stray>}

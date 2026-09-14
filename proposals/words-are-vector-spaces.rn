@@ -1,0 +1,805 @@
+#!renown/1.1
+# Language is not a vector space; a ragged word is one — and the space the earlier analyses looked for is already in the spec, at §8.1–8.4, with the stored scalar as the coordinate
+
+## Status
+
+{<DRAFT — a repair, not yet ratified. Written 2026-09-08 from 01:41 EDT in the worktree
+`.worktrees/vector-space-repair` (branch `docs/words-are-vector-spaces`) on his ruling of
+that hour (`prompts/2026-09-08-0141-language-is-not-a-vector-space-words-are-repair-the-analysis.md`),
+which pasted the Part 2 summary of `proposals/scale-meta-rags-and-vector-frames.rn`
+(4312193) and said: "The below analysis fundamentally misunderstands the math behind
+renown. You must repair this." ^provenance ^proposal ^repair ^user-directive>}
+
+{<Checked. The first version (6f59d05) was given to an independent Opus 5 reviewer with
+instructions to break it: `reviews/words-are-vector-spaces-math-check.rn`, fifteen checks,
+APPROVE WITH AMENDMENTS, seventeen amendments of which four were preconditions. All seventeen
+are applied in this version. The four that changed the mathematics rather than the wording:
+the well-definedness lemma was false (a path recurs inside one tree, and the first sketch
+silently kept the last value); a rag with no modifier is a presence and must never be read as
+`0`; the interval rule collided with a document that compiles; and "language is a basis" was
+the author's sentence, not his. Each is marked where it lands. ^provenance ^checked
+^amended ^confidence[0.95]>}
+
+{<What this document does to the two earlier ones. It withdraws §5–§9 of
+`scale-meta-rags-and-vector-frames.rn` (the vector-space half, except §7.2's ordinal
+impossibility and §7.3's torsor result, which stand) and §0, §3's central conclusion, and the
+eighth-scale idea of §6 of `proposals/measurement-theory-already-exists.rn` (860afcc), and
+replaces them with §§1–6 below. It keeps, unchanged and adopted: Part 1 of the frames document
+(the read-path scale lens and the meta-rag catalogue, §1–§4), its two live defects (re-verified
+tonight, §7), the measurement document's rag-name pushback (§5), its ordered-field proof against
+complex modifiers (§6, less one parenthetical withdrawn in §3.5 below), and its measurement
+catalogue (§7). Both earlier files carry a supersession banner and are otherwise left as written,
+so the error stays visible. ^scope ^supersedes ^confidence[0.95]>}
+
+{<Every claim about the toolchain below was run tonight, and the commands are in §7 so a reader
+can re-run them. Every claim about the spec cites the section. Every claim about mathematics is
+either a theorem with its proof sketched or is marked as his modelling commitment. ^method>}
+
+---
+
+## 0 — Bottom line
+
+{<**The earlier analyses asked whether the value set of a scale type is a vector space. That is
+the wrong object.** The vector space renown has is over rag *paths*, with the stored scalar as
+the coordinate and the unqualified term at the origin — his July sentence made precise, and
+already normative: §8.1 gives the free real vector space on names with the empty bag as origin;
+§8.3 gives the weighted vector `x(v) = Σ ω(r)·e_name(r)` and leaves the weight `ω` to "the
+caller"; §8.4 gives the tree fold under which a rag on a rag adds a dimension instead of being
+forgotten. The canonical `ω` is the stored decimal itself, and the unit is the occurrence tree
+rather than the sequence — the one re-indexing that makes the identity weight lawful under I12.
+^finding ^headline ^confidence[0.95] ^salience[0.95] ^lode-bearing[0.95]>}
+
+{<**Under that object, all seven scale types are axes.** A scale type is a per-axis reading rule:
+it says which functions of a coordinate a reader may compute, and its transformation group is the
+group of admissible reparametrizations of that one axis. It never decides whether the axis exists.
+The "4 of 7" verdict, the "transcendence gap", and the commensurable frame declaration were all
+consequences of the wrong object, and are withdrawn. One scale and one unit across coordinates are
+what an *inner product* needs, not what a vector space needs; a metric is an adapter's declaration
+(§8.5, open question 12), never the core's. The one thing a frame was right to demand — an origin —
+the construction supplies. ^finding ^headline ^confidence[0.9] ^salience[0.9]>}
+
+{<**His thesis is the design premise, and the spec instantiates it.** A finite set of words
+cannot be a real vector space (a two-line theorem, §1.1); the analogy arithmetic on embeddings
+happens in the ambient continuum, which he names *information*, and returns to words only by
+nearest neighbour. Renown builds on the same premise: §8.1's construction is *free* — distinct
+names are linearly independent by fiat, and §8.2 forbids reading any name as a mechanical sum or
+function of others — so a name is a basis symbol of a space it does not itself form.
+Natural-language words are not a basis of information: his own analogy, girl and queen and
+king, asserts a linear *dependence* among them. The basis is renown's, and his sentence —
+language is a subset of information, not a subspace of it — is the weaker and safer one it
+implements. ^finding ^headline ^confidence[0.9] ^salience[0.9]>}
+
+{<What changes downstream: the two defects stand (§7); one new registry encoding, `signed`, makes
+his `[-1, 0, 1]` truth axis declarable as the third chart on the probability axis, with the
+stated maximal uncertainty at its zero (§5); and a read-path verb, `renown vectors`, is the
+extraction he describes — specified in §6, sketched in thirty lines, and run tonight on six
+documents (§2.4, §7). No grammar changes; no invariant is touched. ^finding ^recommendation
+^confidence[0.85] ^salience[0.85]>}
+
+---
+
+## 1 — His thesis, with the mathematics that carries it
+
+{<"Renown is based on the idea that language is NOT a vector space. This is a common conceptual
+misunderstanding in modern ML research. a vector space is a field of vectors closed under vector
+addition and scalar multiplication. clearly, you can use the vectors for "girl" and "queen" to get
+"king", etc. but this does not prove that language is a vector space. Language is a discrete set of
+words, and a vector space by definition must contain infinite vectors, or 0 -- no non-zero finite set
+can suffice." ^quote(sarthak) ^verbatim ^source(prompt-0141) ^fact>}
+
+### 1.1 A finite set is not a real vector space
+
+{<**Theorem.** A real vector space is either `{0}` or uncountable. {<*Proof.* Take `v ≠ 0`. The map
+`λ ↦ λv` from `ℝ` into `V` is injective, since `λv = μv` gives `(λ − μ)v = 0`, and `v ≠ 0` forces
+`λ = μ`. So `V` contains a copy of `ℝ`. ∎ ^proof ^confidence[1]>} His phrasing — "infinite vectors,
+or 0 -- no non-zero finite set can suffice" — is this theorem's conclusion in its weaker form; the
+proof gives the stronger one, uncountability. A vocabulary is finite; it is therefore not a real
+vector space and cannot be made one by any choice of coordinates. (Over a finite field there are
+finite vector spaces; embeddings are real, so that door is closed.) ^theorem ^confidence[1]
+^salience[0.85]>}
+
+### 1.2 What the analogy arithmetic actually does
+
+{<An embedding is a map `E : W → ℝ^d` from a *finite* set `W` into a vector space. The arithmetic
+`E(king) − E(man) + E(woman)` is performed in `ℝ^d`; the result is not a word, and it becomes one only
+through a second map, `argmin over W` of a distance — a return to the finite set by nearest neighbour.
+`W` is not closed under `+`; `span E(W)` is. "Language is a vector space" conflates the image `E(W)`
+with its span, and that is the entire content of the confusion he names: the theorem people cite (the
+linear analogy) is a statement about the *image points* and the *ambient space*, never about closure
+of the vocabulary. ^claim ^confidence[0.95] ^salience[0.85]>}
+
+### 1.3 Information as the ambient space; the visible-light analogy
+
+{<"the reason the operation described above works is because INFORMATION is a vector space, and
+language is a subset of information -- language refers to the concepts that human beings have chosen
+to name, which fundamentally refers to what people find interesting. it's similar conceptually to how
+humans care about visible light primarily -- there are many kinds of radiation/light that we do not
+value because they are outside our day to day usefulness." ^quote(sarthak) ^verbatim
+^source(prompt-0141) ^fact>}
+
+{<Recorded as his modelling commitment, with its structure made explicit: the continuum in which the
+arithmetic happens is *information*; language is the finite set of points in it that people found
+worth naming; naming is selection by interest. The light analogy is structurally exact, not
+decorative: the spectrum is a continuum, the named colours are a finite set chosen by what eyes and
+lives need, and nobody takes "mixing red and blue light gives purple" as proof that colour *names*
+form a vector space — the mixing happens in the continuum, and the name is looked up afterwards.
+{<Two parts of this are theorems (finiteness, §1.1; closure of the span, §1.2) and three are
+commitments this document records but does not claim to prove: that information is a vector space,
+that what gets named is what is interesting, and — the one underneath the whole construction of §2 —
+that "any analog property of any real world object can be modeled as a scalar", which is what makes
+every property an axis. All three are testable against a corpus; none is needed for anything below.
+^judgment ^confidence[0.8] ^honest-boundary>} ^claim ^his-thesis ^confidence[0.85]>}
+
+### 1.4 Where renown already says this
+
+{<`specs/normative/renown-spec-1.0.md` §8.1: "Let `A` be the set of atomic tag names in a corpus …
+`bag(v) ∈ ℕ^(A) ⊆ ℝ^(A)`. The empty bag is the origin after embedding in the real coordinate space;
+each name atom supplies one formal basis coordinate. This construction is honest because it adds no
+semantic relation among names." And G16: "any atom map into a vector space extends uniquely and
+linearly." ^evidence(spec-8-1) ^evidence(spec-g16) ^fact>}
+
+{<Read against §1.1–1.3, §8.1 *instantiates* his thesis rather than stating it. Names are basis
+symbols — the finite set that spans and is not closed under addition — and the construction is free:
+it "adds no semantic relation among names", and §8.2 forbids a consumer from reading one name's vector
+as "a mechanical sum or function of the word-piece vectors" of others and still calling the result
+renown's semantics. (I9 and G13 are about the *inside* of one name — `buyers_regret` is not
+`buyer(regret)` — and are not the citation for independence among names; §8.2 is.) The space `ℝ^(A)`
+is the continuum the names span. README.md:681 says the same thing from the other side: "None of this
+requires vector spaces or machine learning; when a statistical layer is wanted, the multiset of tags
+in scope of a sequence embeds canonically into a real vector space, and that embedding — not the core
+semantics — is the interface for it." So the premise he states tonight is the premise the language was
+built on, with one difference that is a design choice and not a disagreement: in the continuum he
+describes, words are a finite *dependent* subset (his girl, queen, king); in renown's free space,
+names are independent by construction, and the dependence he describes is what an embedding `E#`
+(§8.2) reintroduces when it maps the free space into the continuum. The second half of his prompt —
+that a ragged word *is* a vector space — is in tension with neither. It is the next section of the
+same spec. ^claim ^central ^confidence[0.9] ^salience[0.9]>}
+
+---
+
+## 2 — A ragged word is a vector space: the construction, and where it already is
+
+### 2.1 His sentence in July, and his sentence tonight
+
+{<"Each tag can be conceived of as its own space, where the tag and its corresponding scalar are the
+origin for that space. Tags that tag that tag add dimensions to the vector space, and so on for tags
+on those tags." — `readme-renown-deprecated-aspirational.md:18` at 3756817 (2026-07-27), the
+sentence `renown-mathematical-review.rn:187` cites as README.md:231 and dismisses.
+^quote(sarthak) ^verbatim ^source(readme-draft-0727) ^fact>}
+
+{<"if you consider the word "apple", you can add any number of dimensions if each of these dimensions
+can be treated as a scalar. consider just "apple" at the origin to be some theoretical "base" apple.
+this could e.g. be the platonic ideal of an apple. you could consider one dimension to be
+"probability" —> a value of 1 means the particular rag is definitely an apple. a value of "-1" means
+the null hypothesis is true -- this is definitely not an apple. a dimension could also be "sweet" …
+renown could easily model this as every single rag can be followed by a single value that contains
+truth value -- a 1 for absolute truth, a -1 for null hypothesis is true, a 0 for uncertain, etc. this
+allows every value to be seen as a vector space of dimension one. but then, if a rag has rags on top
+of it that can represent scalar quantities, each such scalar quantity can add a new dimension."
+^quote(sarthak) ^verbatim ^source(prompt-0141) ^fact>}
+
+### 2.2 The object, precisely
+
+{<**Definition.** For one level-0 occurrence tree `t` (a rag written on a sequence, with its
+meta-tree), let `P(t)` be the set of *paths* of its nodes: the root name, then `root/child`, then
+`root/child/grandchild`, and so on, each segment an opaque atom. The vector space is the free real
+vector space `ℝ^(P)` on the paths of the corpus. The tree `t`, whose scalar-bearing nodes are the
+paths `S ⊆ P(t)` with stored values `s_p`, is the point `x(t) = Σ_{p ∈ S} s_p · e_p` in `ℝ^(P)`.
+A node with no modifier contributes no term: it is a *presence*, reported beside the vector and
+never read as `0`, because `0` is a written claim on every scale in the table — `^apple` and
+`^apple[0]` have the same value vector and are different records (§6.1). The tree with no scalars
+anywhere has `x(t) = 0`: the origin of the value space, his "base apple" — and what that origin
+*means* on an axis is the chart's business (§5): under `unit` a stated `0` is "certainly not", under
+`signed` it is "uncertain", and an unwritten modifier is neither. Addition is componentwise; the
+scalar action is real scaling; the three things the review said were absent are the three things
+the definition supplies. ^definition ^central ^confidence[0.95] ^salience[0.95]
+^lode-bearing[0.95]>}
+
+{<**This is §8.3's construction with two changes that §8.4 licenses.** §8.3: "A caller that wants a
+weighted vector must supply a declaration-respecting weight interpretation `ω : occurrence → ℝ` …
+Then, and only then, it may compute `x(v) = Σ_r ω(r) e_name(r)`." {<Change one: `ω` is the stored
+decimal. The spec lists what a caller must decide — "absent modifiers, intervals, sets, duplicate
+occurrences, meta-trees, and scale types" — and §6.1 decides each; the identity on scalars is the
+canonical, invention-free reading, and it is declaration-respecting because the registry's scale is
+carried beside each axis rather than folded into the number. ^choice ^confidence[0.9]>} {<Change
+two: the index is the *path* and the unit is the *occurrence tree*, not the sequence. §8.3's own
+formula is indexed by name and sums over a sequence's occurrences, so with `ω` the identity it would
+add the coefficients of two `^confidence` rags on one sequence — the very thing I12 and G15 forbid.
+Indexing by path and folding one tree at a time is what makes the identity weight lawful; a sequence
+then has a *multiset* of tree vectors (§2.5), never their sum. §8.4 is the licence: "`bag(v)`
+intentionally forgets meta-tree shape. A consumer that needs tag-space structure interprets the free
+tree algebra instead: `T ≅ A × (1 + Mod) × List(T)` … Any constructors chosen in a target algebra
+determine a unique recursive fold over that syntax." ^choice ^confidence[0.9]>} {<The fold, stated
+as one. A constructor over `T` sees an atom, a modifier and its already-folded children, never its
+own ancestors, so the path prefix is not available to it; the fold is therefore into the carrier
+`Path → ℝ^(P)`: a node `(a, m, children)` becomes `p ↦ σ(m)·e_{p/a} + Σ_c c(p/a)`, evaluated at the
+empty prefix, with `σ` the identity on scalars and undefined elsewhere. That is a fold in §8.4's
+sense, and the sketch of §6.4 is it — the `prefix` argument is the carrier. ^fold ^confidence[0.9]>}
+So §2.2 does not merely instantiate §8.3; it replaces §8.3's formula under §8.4's licence, and the
+replacement is what his sentence about rags on rags requires. ^claim ^central ^already-normative
+^confidence[0.9] ^salience[0.9]>}
+
+{<**Well-definedness, and where it fails.** The tree shape is exactly the parenthesization (§3.3
+rule 6, with §3.4's first worked example) and every occurrence has one target (I5), so every node
+has exactly one path. Paths are *not* unique within a tree. `^apple[0.1](sweet[0.2],sweet[0.3])`
+gives two nodes the path `apple/sweet`, and `^apple(half[0.1](sweet[0.2]),half[0.3](sweet[0.4]))`
+gives two *cousins* the path `apple/half/sweet`; both compile clean (§7). So `s_p` is not
+single-valued and `x(t)` as written is not defined on those trees. At a repeated path the coordinate
+is the *multiset* of the stored values, and a point of `ℝ^(P)` is recovered only under a declared
+pool, which I12 and §5.5 leave to the caller. The first sketch of this document did not do this — it
+kept the last value and dropped the rest, which the check found — and the corrected sketch of §6.4
+keeps every value. ^lemma ^corrected ^confidence[0.95]>}
+
+### 2.3 What sits at the origin: a family of spaces, and two presentations of each
+
+{<For each root atom `a` let `V_a = ℝ^(paths under a)`; the ambient space of §2.2 is the direct sum
+of the `V_a` over the roots of the corpus. His July sentence — "each tag can be conceived of as its
+own space" — is the family; tonight's "apple at the origin" is the summand `V_apple`, whose zero is
+"apple asserted, nothing more said". Within the ambient space an unqualified `^ripe` and an
+unqualified `^apple` have the same value vector, `0` — measured: the sketch prints `values={}` for
+both — and are told apart by *presence* (§6.1), not by value; the family is recovered from the
+record, not from the point. ^claim ^family ^confidence[0.9]>}
+
+{<His two sentences put different things at the origin — July: "the tag and its corresponding
+scalar"; tonight: "just 'apple' … the platonic ideal". Both are coordinate choices inside one summand.
+{<*Sequence at the origin.* The bare text is `0`; its level-0 rags are the first axes; `^apple[0.9]`
+is the coordinate on the axis named `apple` — which is his truth axis where the rag names a claim,
+since "every single rag can be followed by a single value that contains truth value" is exactly the
+root coordinate on the axis the rag itself names. ^presentation>} {<*Concept at the origin.* Restrict
+to the summand `V_apple`: a coordinate projection whose image is `V_apple` itself, with
+`apple/sweet`, `apple/salience` as its axes; "apple at the origin" is a change of origin by the vector
+`s_apple·e_apple`, an affine move that changes no difference. ^presentation>} The old §7.3's torsor
+is right here and only here: *before* a file picks an origin, positions are a torsor; the file's stored
+number is the coordinate in the author's chosen chart, and the choice is made by the time the number
+is written. ^claim ^confidence[0.9] ^salience[0.8]>}
+
+### 2.4 Worked example, run tonight — and the four documents the contract must not lose
+
+{<The probe document, one sequence, two level-0 rags, one of them a three-level tree: ^evidence>}
+
+```renown
+#!renown/1.1
+# probe
+
+{<this fruit is an apple ^apple[0.9](sweet[0.8](confidence[0.7]),salience[30]) ^ripe>}
+```
+
+{<`bun run renown check` on it is silent (clean). `bun run renown ast --json` returns five
+occurrences: `apple` with modifier `{"kind":"scalar","value":"0.9"}` targeting the sequence and
+carrying two meta-rags; `sweet` (`0.8`) targeting `apple` and carrying one; `confidence` (`0.7`)
+targeting `sweet`; `salience` (`30`) targeting `apple`; and `ripe`, modifier `null`. The parser
+already delivers the tree the fold needs, with `targetKind: "rag"` on every meta-node.
+^measured ^evidence(renown-ast-probe) ^confidence[1]>}
+
+{<The fold of §6.4 over that AST prints: ^evidence>}
+
+```text
+sequence "this fruit is an apple"
+  occurrence ^apple: values={"apple":["0.9"],"apple/sweet":["0.8"],"apple/sweet/confidence":["0.7"],"apple/salience":["30"]} presence=[]
+  occurrence ^ripe: values={} presence=["ripe"]
+```
+
+{<That is his construction verbatim: `apple` at `0.9` on its own truth axis, `sweet` a second axis,
+`confidence` a third axis *added by a rag on a rag*, `salience` a fourth — a point in `ℝ^4` inside
+`V_apple` — and the bare `^ripe`, which carries no scalar, has the zero value vector of `V_ripe` and
+a presence: the Platonic ripe, distinguishable from `^ripe[0]`. `salience[30]` is a coordinate
+exactly as `sweet[0.8]` is; that its declared scale is `ordinal` changes what a reader may *do* with
+`30` (§3), not whether it is a coordinate. ^finding ^central ^confidence[0.95] ^salience[0.9]>}
+
+{<The check supplied four further documents, each compiling clean, each one the first sketch got
+wrong or the first contract left undecided. The corrected fold prints: ^evidence ^from-the-check>}
+
+```text
+# ^apple[0.1](sweet[0.2],sweet[0.3])            — siblings repeat a path: a multiset, not a last value
+  occurrence ^apple: values={"apple":["0.1"],"apple/sweet":["0.2","0.3"]} presence=[]
+# ^apple(half[0.1](sweet[0.2]),half[0.3](sweet[0.4]))  — cousins repeat a path; the root is a presence
+  occurrence ^apple: values={"apple/half":["0.1","0.3"],"apple/half/sweet":["0.2","0.4"]} presence=["apple"]
+# ^apple[0.9](organic,sweet[0.8])                — a bare meta-rag is a presence, never dropped, never 0
+  occurrence ^apple: values={"apple":["0.9"],"apple/sweet":["0.8"]} presence=["apple/organic"]
+# ^apple[0,1](lo[0.5])                            — an interval stays on its own path; `apple/lo` is the meta-rag's
+  occurrence ^apple: values={"apple/lo":["0.5"]} presence=[] non-scalar={"apple":["interval"]}
+# ^apple ^apple[0]                                — same value vector, two records
+  occurrence ^apple: values={} presence=["apple"]
+  occurrence ^apple: values={"apple":["0"]} presence=[]
+```
+
+### 2.5 What the invariants do to the construction: nothing breaks, and four things become precise
+
+{<**I10 is satisfied, not obstructed.** Each position holds one scalar. A vector is a *tree of named
+scalars*, which is §5.4's own spelling of multiple qualities — named siblings and meta-tags, "distinct
+names, with structure making their target visible." No positional tuple is needed; §12.7's refusal
+stands, and it is the reason a transposition is impossible: axes are named, so `(90,30)` and
+`(30,90)` cannot both compile as the same two axes. The old §5 located the obstruction exactly where
+I10 puts it — "a vector of dimension `d` needs `d` components in one position" — and the summary he
+was sent says the same. What it did not see is that `d` named positions in one tree *are* the vector;
+that is an addition to §5, not a correction of it. ^invariant ^i10 ^confidence[0.95]>}
+
+{<**I12, G15, §5.5: duplicates stay a multiset, at every level.** Two `^confidence` rags on one target
+are two occurrence trees and therefore two records; inside one tree a repeated path carries the
+multiset of its values (§2.2). Neither is summed by the extraction. A sequence's "vector" is the
+multiset of its occurrences' vectors, and it collapses to one vector only under a declared pool —
+which is what §8.3's "the caller must state how … duplicate occurrences … become weights" asks for,
+answered canonically: they do not become one weight; they stay distinct. This is also why the space
+existing and the corpus being *added up* are different facts: the space is what makes differences,
+projections, and declared reductions well-posed; it licenses no reduction by itself. ^invariant ^i12
+^confidence[0.95] ^lode-bearing[0.85]>}
+
+{<**I7, I8: inheritance carries root coordinates only.** Text containment propagates the
+`(name, modifier)` pair and never the meta-tree. So a sequence in scope of an outer rag inherits that
+rag's *root* axis and coordinate, and none of its deeper axes; the full vector of an occurrence is
+available at the occurrence (inspection, §6.3 of 1.0) and the root coordinates at every sequence it
+covers. The extraction must say which of the two it is reporting, and §6 does. ^invariant ^i7
+^confidence[0.95]>}
+
+{<**I15: the vector is read, never stored.** "No vector … is part of the stored term unless
+explicitly represented as ordinary renown syntax or authored registry metadata." The coordinates
+*are* ordinary renown syntax — the scalars the author wrote; the per-axis reading rule *is* authored
+registry metadata, the second home I15 names; and the vector is the projection `x(t)` computed on the
+read path like `ast` and `export`. His phrase "ways to compile a renown file that extract vector
+spaces" is the interpretation layer's job description, and §12.10's sentence — "Calling tags vectors
+directly invents addition, scalar multiplication, and an origin the core does not possess" — is
+exactly respected: the core possesses none of them; the fold supplies all three, and writes nothing
+back. ^invariant ^i15 ^confidence[0.95]>}
+
+{<**I9, G13: a path is a sequence of opaque atoms.** `buyers_regret[0.6]` is one axis;
+`buyer(regret[0.6])` is the axis `buyer/regret`, a different one; the fold never decomposes an atom
+and never identifies two paths that differ in one segment. The atom-boundary annotation of the
+frames document's §4.4 is therefore also the axis-boundary annotation. ^invariant ^i9
+^confidence[0.95]>}
+
+---
+
+## 3 — Scale types are per-axis reading rules, not obstacles to the space
+
+### 3.1 The wrong question and the right one
+
+{<The old §7 asked, of each scale: *is the value set of this scale, under the operations this scale
+licenses, a one-dimensional real vector space?* That is a question about the internal algebra of
+one axis's coordinate set. The right question is: *given that the axis exists in `ℝ^(P)`, which
+functions of its coordinate are meaningful?* §5.2 answers the second question directly, in its
+table. Every scale type is an axis. `ℝ^(P)` does not know which scale a coordinate carries;
+componentwise addition never adds a sweetness to a probability, because each axis adds to itself.
+{<The old document named the category error correctly — "right idea, wrong slot" — and then put
+the vector space in a second wrong slot: a frame of coordinates that must share one scale. Both
+slots are per-axis slots; the space is not a per-axis property. ^judgment ^confidence[0.9]>}
+^claim ^central ^confidence[0.9] ^salience[0.9]>}
+
+{<**What the space buys, and what it does not.** It buys well-posedness: differences along an axis,
+projections onto summands, linear maps out of it (`E#`, §8.2), and a domain for any declared
+reduction. It buys no licence — not to add across occurrences (I12), not a metric (§3.4), and not a
+meaning for the numeral `0` beyond the chart (§5). "All seven are axes" is close to a tautology: every
+finitely supported assignment of numbers to labels is a point of the free space on those labels. That
+thinness is the point rather than a weakness — the space is the interface, and every licence stays
+exactly where §5.2 put it. ^claim ^what-it-buys ^confidence[0.9] ^salience[0.8]>}
+
+### 3.2 The transformation groups are the admissible reparametrizations of an axis
+
+{<The old §7.2 table is correct and is kept, re-captioned: it is the group of charts a reader may
+change *on one axis* without changing what the data says — equivalently, the freedom left in `ω`
+on that axis once the file has fixed a chart. ^method ^kept>}
+
+| Scale | Admissible reparametrizations of the axis | What the coordinate therefore carries |
+|---|---|---|
+| `nominal-numeric` | any bijection of the level set | a label — one-hot it; the number is a name |
+| `ordered-identifier`, `ordinal` | strictly increasing maps | rank only — order, thresholds, quantiles; nothing metric |
+| `interval` | `x ↦ ax + b`, `a > 0` | differences; the origin is the author's convention |
+| `ratio` | `x ↦ ax`, `a > 0` | ratios; the unit is the author's convention |
+| `log-odds` | `x ↦ ax`, `a > 0` (base change) | differences and declared sums; the base is the unit (defect B) |
+| `probability` | the identity, once an encoding is declared — meaning fixes both the zero and the unit | everything the table licenses, in the declared chart; charts are *encodings* (§5) |
+
+{<One caution, because the probability row is the load-bearing one. `unit`, `percent` and `signed`
+(§5) are related by known affine maps, so under the classical reading, admitting an *undeclared*
+re-expression is exactly what would make probability an interval scale. What keeps the group trivial
+is not that the maps do not exist but that §5.1 refuses to infer an encoding and requires it
+declared, and refuses to read `^confidence90` as `0.90`: the invariance is a property of the
+declaration, not of the numbers. ^caution ^confidence[0.85] ^salience[0.8]>}
+
+{<The old verdicts survive as facts about these groups. "Interval is a torsor" says: the affine
+group acts, so pick an origin to get coordinates — and the file picked one. "Ratio is a vector space
+via `log`" and "probability via `logit`" say: there exist diffeomorphisms of the axis under which
+the licensed operation becomes addition — charts a reader may apply, never charts the file must be
+in. None of them is needed for the axis to exist, and none of them changes `ℝ^(P)`. The extraction
+attaches the row to each axis, and that is what makes it "declaration-respecting" in §8.3's sense.
+^claim ^kept ^re-slotted ^confidence[0.9] ^salience[0.85]>}
+
+### 3.3 The transcendence gap dissolves
+
+{<`ℤ[1/10]` is a ring. `ℤ[1/10]^(P)` is a free module over it, closed under addition and under
+scaling by finite decimals, and it sits inside the rational vector space `ℚ^(P)` and the real one
+`ℝ^(P)`. Every stored point has finite-decimal coordinates; `ℤ[1/10]` is dense in `ℝ`, so this is a
+dense sub-module and not a lattice. Nothing transcendental is required for the space to exist or for
+the stored coordinates to be its elements. The old §7.4's gap was between the stored chart and a
+*log-reparametrized* chart of the same axis — non-closure of `ℤ[1/10]` under the chart, which was
+never transcendence — and it appeared only because §7.1 had forced each axis to carry its scale's
+own group law before it was allowed to count as an axis. ^claim ^central ^confidence[0.95]
+^salience[0.85] ^lode-bearing[0.85]>}
+
+{<What survives, for the right reason: every reparametrization — `log`, `logit`, unit↔percent,
+signed↔unit — is a read-path chart, never a value rewrite. That is the true content of open
+question 7, and the old corollary stands. I15 is not "re-derived from analysis"; it is respected by
+construction, because the extraction reads and the file is untouched. ^claim ^kept ^confidence[0.9]>}
+
+### 3.4 Commensurability is a metric requirement; the frame is withdrawn
+
+{<The old §6 demanded of a frame: one scale type across all coordinates, one unit, a named origin.
+One scale type across coordinates and one unit are the obligations of an *inner product* — the
+bilinear form under which norms, distances, and angles are defined, the operations that *mix* axes —
+and they are not obligations of a vector space. `ℝ^(P)` with a sweetness axis and a probability axis
+is a vector space; a distance between two points in it requires a declared form whose entries carry
+the unit conversions, and that form is what §8.5 and open question 12 call an embedding adapter.
+{<A named origin is not among the inner product's obligations. An inner product needs a bilinear
+form and presupposes an origin, because a vector space has one already — the origin is what makes it
+a space rather than a torsor, which is why the old §6 was right to demand one of a frame of interval
+coordinates. §2.2 *discharges* that obligation rather than dissolving it, by taking the unqualified
+tree as the zero; and §2.3 explains why nothing further is owed, because the author's chart is fixed
+by the time the decimal is written. ^origin ^confidence[0.9]>} {<So the frame decomposes into three
+things, two of which exist: the basis (free on paths; no declaration, by G16); the per-axis reading
+rule (the registry, §5.1–5.2; delivered by the frames document's header lens); and an optional
+metric (an adapter). The old document's rejected alternative — "a caller-side adapter with no
+registry construct at all" — was the right answer for the third part and the only part that needed
+one. ^judgment ^confidence[0.9]>} The transposition-safety benefit the old §6 valued survives
+without the frame, because it came from names, not from the frame. ^claim ^withdrawn(frame)
+^confidence[0.9] ^salience[0.85]>}
+
+### 3.5 What the old Part 2 got right, kept
+
+{<§12.7 stands — no positional tuples; the tree is the vector spelling. ^kept>}
+{<The header lens is the delivery of per-axis reading rules, and `^undeclared` is an axis with a
+coordinate and no rule — the extraction emits it as exactly that (§6). ^kept>}
+{<§7.2's ordinal impossibility stands and this document relies on it: a statement about ordinal data
+is meaningful only if invariant under every strictly increasing map (Luce–Narens–Roberts), so a
+mean of ordinal coordinates is not a proposition about the data — which is why the `rank-only` mark
+of §6.1 exists. ^kept>}
+{<§7.3's torsor result stands and is placed at §2.3: an interval axis's positions are a torsor until
+a chart is chosen, and the file chooses it. ^kept>}
+{<Hölder's theorem is why an interval axis is a *line* — every Archimedean totally ordered group
+embeds in `(ℝ,+)` — which supports the construction rather than obstructing it. ^kept>}
+{<The o-minimality boundary for the modifier grammar is untouched: this document proposes no
+grammar. ^kept>}
+{<Compactness of `[0,1]` is a per-axis analytic fact and stays true. ^kept>}
+{<Complex coordinates stay refused by the ordered-field proof — per axis. `ℝ^(P)` does carry total
+orders for `|P| > 1` — the lexicographic one, which is even translation-invariant — but none that is
+canonical, Archimedean, or usable by an interval index, and it is not a field, so no ordered-field
+structure exists. The measurement document's parenthetical, "no total order exists on ℝⁿ for n>1
+either, by the same argument generalized", is false and is withdrawn here; field-mode queries stay
+per-axis, which is the conclusion it was reaching for. ^kept ^corrected ^withdrawn(rn-order-remark)>}
+{<"Log-odds is a ratio scale on differences, and an undeclared base is an undeclared unit" is kept
+as defect B (§7). ^kept>}
+{<The structure catalogue (old §8) is kept with one correction: row 10's "§7.1's four" becomes "all
+seven, as axes"; the guarantee each row buys is per axis, which is how the rows were already
+written. ^kept ^corrected>}
+
+---
+
+## 4 — The two earlier documents, corrected claim by claim
+
+| # | Claim | Status | Why |
+|---|---|---|---|
+| 1 | "a `vector-space` scale type is a category error" (frames §5) | conclusion kept, reason replaced | the space is not a property of any axis, so no scale type could carry it — which is also why no *frame* of scale types carries it |
+| 2 | "I10 makes it unrepresentable" (frames §5) | misread by v1 of this repair, not withdrawn | frames §5 said a vector "needs `d` components in one position", and the summary he was sent says "one scalar, interval, or finite set per position" — both already located the obstruction where I10 puts it; what §5 did not see is that a tree of named scalars is the vector, which is an addition, not a correction (§2.5) |
+| 3 | "G16 is over names, not numbers; what's missing is a space over the numbers" (frames §5) | half kept | §8.1 is the space; §8.3, one page later, already puts the numbers in as coefficients; nothing is missing but the canonical `ω` and the path-and-tree index (§2.2) |
+| 4 | the frame declaration — commensurable, one scale, one unit, an origin (frames §6) | withdrawn as a vector-space construct | one scale and one unit are inner-product obligations; the origin is a vector-space obligation the construction discharges (§3.4); the frame's other job — an across-dimension sum — is left open (§8, recommendation 6) |
+| 5 | "four of seven give a genuine one-dimensional vector space" (frames §7.1) | withdrawn | seven of seven are axes; the verdicts describe admissible reparametrization groups (§3.2) |
+| 6 | "the transcendence gap; I15 re-derived from analysis" (frames §7.4) | withdrawn; corollary kept | non-closure under a chart, not a gap between values and space (§3.3); charts stay read-path |
+| 7 | the structure catalogue (frames §8) | kept, row 10 corrected | per-axis guarantees, as written |
+| 8 | "the vector-space ask is refuted by his own spec's table" (measurement §0, §3) | re-scoped | §5.2 does refuse the operations that would make a scale's *value set* a vector space, which is the ask of the 23:41 prompt it was answering; it says nothing against the space over paths, which is the ask of 01:41; §3's mathematics stands and this document reuses it — §5.3's extended infinities are the argument for `signed` in §5 |
+| 9 | "his 'transposed to make a vector space' is the log-odds transform, already built" (measurement §0) | one chart, not the construction | `logit` is one admissible chart on one axis (§3.2); his sentence tonight needs no chart at all |
+| 10 | an eighth scale `vector`, domain `ℝⁿ` (measurement §6) | withdrawn; its alternative adopted | `ℝⁿ` arises from *paths*, not from a scale; the document's own cheaper alternative — "decompose into several single-dimension rags" — is the construction |
+| 11 | "no addition of annotations, no scalar action, no origin" (mathematical review §4.3, line 187) | reconciled, not superseded | §12.10 states the review's proposition in the spec's own voice — "Calling tags vectors directly invents addition, scalar multiplication, and an origin the core does not possess" — so the spec ratified the review and confined the vector story to the interpretation layer, which is exactly where §2.2 builds; the review was right about the core, and §8.3–8.4 are about the caller |
+| 12 | defect A, `pool` not gated by `scale` (frames §2.3, measurement §4) | stands, re-verified | three declarations accepted tonight (§7) |
+| 13 | defect B, `log-odds` has no `base` (frames §2.3) | stands, re-verified | no `base` field in the registry schema (§7) |
+| 14 | Part 1 — the read-path lens, the marker, the meta-rag catalogue (frames §1–§4) | stands, adopted | it is the delivery of per-axis reading rules the extraction needs |
+| 15 | complex modifiers refused (measurement §6); rag-name pushback (§5); measurement catalogue (§7) | stand, less one parenthetical | the ordered-field proof stands; "no total order exists on ℝⁿ for n>1" is withdrawn (§3.5) |
+| 16 | "why ordinal cannot be pushed" (frames §7.2) | kept | the meaningfulness criterion is why `rank-only` exists (§3.5, §6.1) |
+| 17 | interval as a torsor (frames §7.3) | kept, re-placed | the file's chart trivializes the torsor at write time (§2.3) |
+
+{<One sentence on the pattern, because it is the third of its kind this week: both earlier documents
+searched `prompts/`, `README.md`, the mathematical review, and §5 of the spec, and neither opened
+§8. The review's dismissal was quoted as the last word on a sentence the spec had answered — not by
+overruling the review but by placing the construction in the interpretation layer, three sections
+after the one both documents cited. {<The standing method the measurement document itself proposed
+— "check whether a mathematical review of this exact question already exists" — needs one more
+clause: check whether the spec answered the review's question somewhere else. A review can be right
+about the core and silent about the caller, and both sentences can be normative at once.
+^judgment ^confidence[0.85] ^standing-method ^corrected>} ^finding ^salience[0.8]>}
+
+---
+
+## 5 — His truth axis: `encoding: signed`
+
+{<"a value of 1 means the particular rag is definitely an apple. a value of "-1" means the null
+hypothesis is true -- this is definitely not an apple … a 1 for absolute truth, a -1 for null
+hypothesis is true, a 0 for uncertain" ^quote(sarthak) ^verbatim ^source(prompt-0141) ^fact>}
+
+{<Probability's admissible group is trivial once its encoding is declared (§3.2): the spec has `unit`
+on `[0,1]` and `percent` on `[0,100]`, and refuses to read one as the other (§5.1). His `[-1, 1]`
+axis is a third encoding of the same axis, `t = 2p − 1`, an affine chart with `p = (t+1)/2`; its
+licence set is probability's licence set, applied after conversion to `p`. {<What makes it the natural
+chart rather than merely a legal one: its zero. `t = 0` is `p = ½` is log-odds `0`. A stated maximal
+uncertainty, even odds, and log-odds' only non-conventional zero coincide, so the zero of his truth
+axis is the one zero in the whole table that is not a convention — while staying bounded and
+finite-decimal, which log-odds is not (§5.3's infinities at `0` and `1` are `t = ±1` here, both
+storable). {<With one distinction the spec's own §5.3 would insist on: `p = ½` is a *claim* of even
+odds and an unwritten modifier is no claim at all; §2.2's origin is the second, and a signed axis
+gives them the same numeral. The extraction must not (§6.1): "uncertain" is stated, "no claim" is
+absent, and the chart puts the first at its zero without swallowing the second. ^distinction
+^confidence[0.9]>} That is why he put the base apple there: the zero of a truth axis is a stated
+"neither", not falsity. ^judgment ^confidence[0.85] ^salience[0.85] ^novelty[0.7]>} ^claim ^central
+^confidence[0.9]>}
+
+{<**What this declines, and says so.** He writes a universal — "every single rag can be followed by a
+single value that contains truth value" — and this document renders it as an optional per-dimension
+declaration rather than a default reading of every modifier. The narrowing is deliberate: §5.1
+refuses to guess encodings, G14 refuses silent reinterpretation, and his own paragraph uses the one
+modifier slot for a magnitude as well ("the maximum possible sweetness an apple can have"). Both
+readings can be held, per dimension; which is the default for an undeclared modifier is his call
+(§9). ^scope ^declines-the-universal ^confidence[0.85]>}
+
+{<**Registry change.** `encoding: 'unit' | 'percent' | 'signed'`; the domain of a `signed`
+probability dimension must be contained in `[-1,1]`; the three conversions (`unit`↔`percent`,
+`unit`↔`signed`, and `unit`↔`log-odds` on the open interior) are the versioned, read-path
+conversions open question 7 asks for, and none rewrites a value. Cost: two declarations in
+`packages/renown-index/src/registry.ts` — line 180's `'unit'|'percent'` in `dimensionSchemaV2`, and
+`DimensionDeclaration.encoding` at line 75 (not line 170, which is `dimensionSchemaV1` under the
+comment "@1 is closed") — one domain rule beside the existing percent rule, the conversion table,
+and one open question (§9): re-declaring a dimension's encoding from `unit` to `signed` fails no
+document, since `[0,1] ⊂ [-1,1]`, and changes what every stored occurrence means. ^idea
+^stack-change ^drift[0.1] ^cost(s) ^confidence[0.8] ^salience[0.8] ^well-being[0.8]
+^excitement[0.7]>}
+
+{<Alternative: a scale of its own, `truth`, rather than an encoding of `probability` — because his
+"-1 means the null hypothesis is true" carries a hypothesis-testing reading (a claim and its
+negation, with the zero at neither) that probability's licence row does not name, and because a
+separate scale could licence the one operation a signed chart invites and probability leaves to the
+declared proposition: negation, `t ↦ −t`, "the null hypothesis instead". ^alt-1 ^confidence[0.35]
+^salience[0.6]>}
+
+{<Alternative: no registry change; authors write `^apple[0.9]` in unit encoding and readers who want
+the signed chart apply it. Cheapest, and it leaves his convention undeclarable and therefore
+unlintable, which §5.1's own refusal to guess encodings argues against. ^alt-2 ^confidence[0.25]
+^salience[0.5]>}
+
+---
+
+## 6 — The extraction: `renown vectors`, a read-path verb
+
+{<"this could mean that there are ways to compile a renown file that extract vector spaces and the
+relevant attributes/dimensions, etc." ^quote(sarthak) ^verbatim ^source(prompt-0141) ^fact>}
+
+### 6.1 Contract
+
+{<**Input:** one document (from `ast`) or an index root (from the database `export` reads).
+**Output:** one record per level-0 occurrence tree — the target sequence's id, the root name, the
+coordinates as a map from path to the *list* of canonical decimals stored at that path (a repeated
+path is a multiset, §2.2; a single point exists only under a declared pool), the *presence* list, the
+non-scalar modifiers, and per-axis metadata copied from the registry (`scale`, `encoding`, `domain`,
+`integersOnly`, `pool`, and once they exist `unit` and `base`) or the single word `undeclared`.
+Duplicate paths on one target at level 0 are separate records (I12). A sequence-level view, on
+request, is the multiset of its occurrence records plus the inherited root pairs of its ancestors
+(I7), marked as inherited. ^design ^contract ^confidence[0.85] ^salience[0.85]>}
+
+{<**Absent modifiers.** An occurrence with no modifier is a *presence*: it is reported on its path
+with the mark `presence` and no coordinate, never as `0`, because `0` is a written claim on every
+scale in the table — `^apple` and `^apple[0]` are different documents and must not be one point. This
+is the "absent modifiers" decision §8.3 requires, and it is the distinction
+`packages/renown-embed/src/manifest.ts:57` already names: `WeightMode = "presence" | "value"`.
+^design ^presence ^from-the-check ^confidence[0.95]>}
+
+{<**Non-scalar modifiers.** An interval modifier `[a,b]` is reported as the pair `(lo, hi)` against
+the path itself, not as two derived axes — `^apple[0,1](lo[0.5])` compiles, and a derived `path/lo`
+would then carry both an endpoint and a meta-rag — and a set as its sorted members against the path.
+Neither becomes a coordinate until a caller declares how (§8.3; no midpoint). ^design ^non-scalar
+^from-the-check ^confidence[0.9]>}
+
+{<**Canonical `ω`:** the identity on scalars. For `nominal-numeric` and `ordered-identifier` axes
+the record marks the axis `label`, so a consumer one-hots it rather than reading a model year as a
+magnitude — §8.3: "Using a nominal year as an attention weight is not licensed merely because the
+year is numeric." For `ordinal` axes the coordinate is emitted with the mark `rank-only` (§3.5). No
+metric is emitted, ever; a consumer that wants distances declares a bilinear form through an adapter
+(open question 12). ^design ^omega ^confidence[0.85]>}
+
+{<**The registry join, and what the path basis costs.** Axis identity is the path; the registry join
+is by the path's last segment, which is the declared dimension's name. `apple/sweet` and `pear/sweet`
+therefore share one reading rule and remain two axes — the path basis buys a per-context dimension
+and pays for it in the cross-corpus comparability §12.6 says declared dimensions exist to give, so a
+consumer that wants one `sweet` axis projects along the last segment and says so. ^design ^join
+^from-the-check ^confidence[0.85]>}
+
+### 6.2 Where it lives, and what already exists
+
+{<Beside `ast` and `export` in `packages/renown-index` — it reads the AST or the database and
+writes nothing (I15). Two shapes in the tree already anticipate it: `packages/renown-embed` exports
+`WeightMode`, `WeightedAtom`, and `bagWeights` for `E#(bag(v))`, the name-indexed special case, and
+its `presence | value` modes are §6.1's own distinction; and `packages/renown-algebra/src/fold/ledger.ts:113`
+declares `ValueVector = Partial<Record<string, Rational>>` — a sparse rational vector keyed by name —
+as the shipped evaluator's accumulator. The extraction's output is that type keyed by *path*, with a
+list where a path repeats. ^design ^placement ^evidence(renown-embed-exports)
+^evidence(ledger-value-vector) ^confidence[0.8]>}
+
+{<**Cost:** one focused task. No grammar, no invariant, no registry field beyond §5's encoding and
+defect B's base. ^idea ^stack-change ^drift[0.1] ^cost(m) ^confidence[0.8] ^salience[0.85]
+^well-being[0.85] ^excitement[0.8]>}
+
+{<Alternative: no verb; consumers fold the `ast --json` themselves, as the sketch below does. Zero
+cost, and it leaves the canonical `ω` — the one decision that makes the vectors comparable across
+consumers — to each caller separately, which is the fragmentation §8.3's "must state how" was
+written to prevent. ^alt-1 ^confidence[0.3] ^salience[0.6]>}
+
+{<Alternative: emit the vectors from `export` as a fifth dataset table rather than a verb, so a
+frozen `renown-dataset/1` consumer gets them with the rest. Cleaner for pipelines, but it touches a
+frozen schema (r1-interfaces §2.5), which is a version bump and a contract change. ^alt-2
+^confidence[0.35] ^salience[0.55]>}
+
+### 6.3 The header lens is the axis metadata
+
+{<The frames document's `header` lens — one record per document listing the dimensions the document
+uses, with scale, encoding, domain, integrality, and pool — is exactly the per-axis metadata block
+of §6.1, delivered to a reader instead of a consumer. The two are one projection with two
+consumers, and `^undeclared` in the lens is `undeclared` in the record. Part 1 of that document is
+therefore not merely kept; it is half of this verb. ^claim ^unifies(part-1) ^confidence[0.85]
+^salience[0.8]>}
+
+### 6.4 The sketch, as run
+
+{<The first version of this sketch kept the last value at a repeated path and dropped every bare
+meta-rag; the check found both by running it on documents that compile. This version keeps every
+value and reports presence; its output on the six documents is quoted in §2.4. ^corrected
+^from-the-check>}
+
+```ts
+// A fold over `renown ast --json`: every occurrence tree is a point of ℝ^(paths) with the
+// stored scalar as the coordinate (spec §8.3 with ω = the stored modifier), folded into the
+// carrier Path → record (§8.4; the `prefix` argument is the carrier). Read-path only (I15).
+// A repeated path keeps every value (I12): the coordinate there is a multiset, and a single
+// point exists only under a declared pool. A node with no modifier is a presence, never a 0.
+// Non-scalar modifiers are reported against the path and never become coordinates (§8.3).
+// Run from the repository root: bun run renown ast <file> --json | grep '^{' | bun vectors.ts
+type Modifier = { kind: "scalar"; value: string } | { kind: "interval" | "set" } | null;
+interface Occ { id: string; targetKind: "sequence" | "rag"; name: string; modifier: Modifier; metaRags: string[] }
+interface Ast { sequences: { id: string; value: string; rags: string[] }[]; occurrences: Occ[] }
+interface Rec { values: Record<string, string[]>; presence: string[]; nonScalar: Record<string, string[]> }
+
+const ast: Ast = JSON.parse(await Bun.stdin.text());
+const byId = new Map(ast.occurrences.map((o) => [o.id, o]));
+
+function fold(o: Occ, prefix: string, r: Rec): void {
+  const path = prefix ? `${prefix}/${o.name}` : o.name;
+  if (o.modifier === null) r.presence.push(path);
+  else if (o.modifier.kind === "scalar") (r.values[path] ??= []).push(o.modifier.value);
+  else (r.nonScalar[path] ??= []).push(o.modifier.kind);
+  for (const child of o.metaRags) fold(byId.get(child)!, path, r);
+}
+
+for (const seq of ast.sequences) {
+  if (!seq.rags.length) continue;
+  console.log(`sequence ${JSON.stringify(seq.value)}`);
+  for (const ragId of seq.rags) {
+    const r: Rec = { values: {}, presence: [], nonScalar: {} };
+    fold(byId.get(ragId)!, "", r);
+    const extra = (Object.keys(r.nonScalar).length ? ` non-scalar=${JSON.stringify(r.nonScalar)}` : "");
+    console.log(`  occurrence ^${byId.get(ragId)!.name}: values=${JSON.stringify(r.values)} presence=${JSON.stringify(r.presence)}${extra}`);
+  }
+}
+```
+
+{<It implements the definition of §2.2 and nothing else: no pooling, no metric, no registry — the
+registry join is what the verb adds. ^evidence ^sketch ^confidence[1]>}
+
+---
+
+## 7 — Measurements and commands, re-derivable
+
+{<**Defect A re-verified.** `parseRegistryFile` on a `renown/registry@2` file declaring
+`p: {scale: probability, pool: sum}`, `n: {scale: nominal-numeric, pool: max}`, and
+`o: {scale: ordinal, pool: sum}` returned `ok: true` with all three pools intact. The third case is
+new as an execution — the measurement document's §4 had already named the three combinations — and it
+is the one §5.5 answers by example in the other direction: `max` is the only non-trivial reduction an
+ordinal licences, `none` being always valid. The snippet below resolves its import when placed at the
+repository root. ^defect ^verified ^measured ^confidence[1] ^salience[0.85]>}
+
+```ts
+import { parseRegistryFile } from "./packages/renown-index/src/registry.ts";
+const a = parseRegistryFile(JSON.stringify({ schemaVersion: "renown/registry@2",
+  dimensions: { p: { scale: "probability", pool: "sum" }, n: { scale: "nominal-numeric", pool: "max" },
+                o: { scale: "ordinal", pool: "sum" } }, tags: {} }));
+console.log(JSON.stringify(a.ok ? { ok: true, pools: [...a.layer.dimensions].map((d) => [d.name, d.scale, d.pool]) } : a.errors));
+// → {"ok":true,"pools":[["p","probability","sum"],["n","nominal-numeric","max"],["o","ordinal","sum"]]}
+```
+
+{<**Defect B re-verified.** `grep -n -i base packages/renown-index/src/registry.ts` matches nothing;
+the dimension schemas at lines 167–175 (`@1`) and 177–185 (`@2`) have `scale`, `encoding`,
+`integersOnly`, `domain`, `pool`, and no `base`. ^defect ^verified ^measured ^confidence[1]>}
+
+{<**The six probes.** Each of the six documents of §2.4 — the probe, the sibling repeat, the cousin
+repeat, the bare meta-rag, the interval with a `lo` child, and `^apple ^apple[0]` — passes
+`bun run renown check` with no output; `bun run renown ast <file> --json` returns `ok: true` for
+each; the sketch of §6.4 printed the lines quoted in §2.4. The independent check reproduced the first
+sketch's output on the probe byte for byte under `diff`, and produced the four counterexamples.
+^measured ^confidence[1]>}
+
+{<**His July sentence.** `git grep -n "corresponding scalar are the origin" 3756817` →
+`readme-renown-deprecated-aspirational.md:18`; the same string is cited at
+`renown-mathematical-review.rn:187` as README.md:231. ^measured ^provenance ^confidence[1]>}
+
+---
+
+## 8 — Recommendation, cheapest first
+
+{<1. **Gate `pool` against `scale`** in the registry validator — a seven-row table beside the
+firing table, one diagnostic. Owed independently of everything here; broken in three ways tonight.
+^recommendation ^confidence[0.95] ^salience[0.9] ^cheap>}
+
+{<2. **Add `base` to log-odds dimensions**, required. A ratio-scale axis with no unit is
+underdetermined. ^recommendation ^confidence[0.9] ^salience[0.75]>}
+
+{<3. **Add `encoding: signed`** to probability dimensions (§5), with the conversion table of open
+question 7 written down at the same time and the re-declaration question of §9 answered before it
+ships. ^recommendation ^confidence[0.8] ^salience[0.8]>}
+
+{<4. **Ship the `header` lens with `^undeclared`** (frames §3.2, §4.3) — it is the per-axis metadata
+of the extraction delivered to readers, and it is the highest value per token in either document.
+^recommendation ^confidence[0.85] ^salience[0.9]>}
+
+{<5. **Build `renown vectors`** (§6) — the extraction he describes, as a read-path verb; the sketch
+is its specification by example, and the six documents of §2.4 are its first tests. Replaces
+"specify the frame declaration". ^recommendation ^confidence[0.8] ^salience[0.85]>}
+
+{<6. **Do not** add a `vector-space` scale type, **do not** specify a commensurable frame *for the
+space* — it needs none — and **do not** put a metric in the core: a scale is per-axis, the space is
+free on paths, and a metric is an adapter's declaration. The frame's other job is open and stays
+open: a declared, checkable componentwise sum across two commensurable coordinates is what §5.5
+requires before a `sum` may be declared and what open question 8 is for, and the registry's
+`PoolPolicyDeclaration` covers only pooling within one dimension. This document refuses the frame as
+a vector-space construct and takes no position on it as an aggregation construct.
+^recommendation ^confidence[0.9] ^salience[0.85]>}
+
+{<7. Ship the `inline` lens for fragment delivery with `derivedMarker` (frames §3.3), unchanged.
+^recommendation ^confidence[0.85] ^salience[0.8]>}
+
+---
+
+## 9 — Unresolved
+
+{<Whether the sequence-level view should include inherited root pairs by default. I7 makes it lossy
+of every deeper axis, so the honest default may be per-occurrence only, with inheritance on request.
+^unresolved ^house(soverain) ^ask(vectors-inherit-by-default)>}
+
+{<Whether an `ordinal` coordinate should be emitted as the stored number or as its rank among the
+document's occurrences on that axis. The number is the author's chart; the rank is the only object
+invariant under the axis's admissible group. Emitting both is cheap. ^unresolved ^house(soverain)
+^ask(ordinal-as-number-or-rank)>}
+
+{<Whether `signed` is an encoding of `probability` or a scale of its own (`truth`), given the
+hypothesis-testing reading and the negation his convention invites — §5's alt-1. ^unresolved
+^house(soverain) ^ask(signed-encoding-or-truth-scale) ^his-call>}
+
+{<Whether the single modifier on a rag is a truth value or a magnitude. His own paragraph uses it for
+both — "the maximum possible sweetness an apple can have" is a magnitude, "definitely an apple" is a
+truth value — and then says every rag's value is a truth value. §5.1 makes it a per-dimension
+declaration, so both can be held; which one is the default reading of an undeclared modifier is his.
+^unresolved ^house(soverain) ^ask(truth-value-or-magnitude) ^his-call>}
+
+{<Whether re-declaring a dimension's `encoding` is inside G8. It is not an acceptance question —
+`[0,1] ⊂ [-1,1]`, so every unit-encoded value is a legal signed value and the switch changes what
+every stored occurrence means without failing a document. That is G14's "silently turns 90 into
+0.90" on a new axis, and `percent` has a weak form of it already. ^unresolved ^house(soverain)
+^ask(encoding-change-and-g8)>}
+
+{<His three modelling commitments — that information is a vector space, that what is named is what
+is interesting, and that any analog property of a real thing can be modelled as a scalar — are
+recorded as his and not proved here. The second is testable on this corpus: the 305 distinct
+numeric-modified names the frames document counted are a sample of what one author found worth a
+scalar. ^unresolved ^house(soverain) ^ask(information-as-vector-space) ^his-thesis>}
+
+{<record: proposal-close
+schema: soverain/proposal@1
+id: words-are-vector-spaces
+status: DRAFT — a repair on his ruling, checked by an independent Opus 5 reviewer (APPROVE WITH AMENDMENTS, all seventeen applied); not ratified, no ADR; branch docs/words-are-vector-spaces, worktree .worktrees/vector-space-repair
+authority: prompts/2026-09-08-0141-language-is-not-a-vector-space-words-are-repair-the-analysis.md
+authored: Claude Fable 5.1 (Claude Code, desktop app), 2026-09-08 from 01:41 EDT; v1 at 6f59d05, v2 after reviews/words-are-vector-spaces-math-check.rn
+finding: the vector space is the free real vector space on rag paths with the stored scalar as coordinate and the unqualified term at the origin — spec §8.1 (space and origin), §8.3 (coefficients, with ω canonically the stored decimal), §8.4 (the fold that makes meta-rags add dimensions), folded one occurrence tree at a time so I12 holds; a repeated path is a multiset; a bare rag is a presence, never 0; scale types are per-axis reading rules whose transformation groups are the admissible charts of one axis; language is a subset of information and not a subspace of it — his sentence — and in renown a name is a basis symbol by construction — §8.1's
+withdraws: the frame declaration as a vector-space construct; the four-of-seven verdict; the transcendence gap; "refuted by his own spec's table" as a claim about the space; the eighth scale; the measurement document's "no total order on ℝⁿ"
+keeps: defects A and B (re-verified, three cases); Part 1 of the frames document; §7.2 and §7.3 of the frames document; §5–§7 of the measurement document less one parenthetical; §12.7; the structure catalogue with row 10 corrected
+recommends: pool gate; log-odds base; encoding signed with its re-declaration question answered first; the header lens; renown vectors; no vector-space scale, no frame for the space, no core metric; the across-dimension frame left open
+companions: specs/normative/renown-spec-1.0.md §3.3, §5.1–5.5, §8.1–8.5, §12.6–12.10, §14 q7/q8/q10/q12 | reviews/words-are-vector-spaces-math-check.rn | proposals/scale-meta-rags-and-vector-frames.rn | proposals/measurement-theory-already-exists.rn | renown-mathematical-review.rn §4.3 | readme-renown-deprecated-aspirational.md:18 @3756817
+^proposal ^close ^repair ^checked>}

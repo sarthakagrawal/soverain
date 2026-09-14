@@ -1,0 +1,39 @@
+#!renown/1.1
+# Renown agent log — 2026-09-08, 01:30, Opus 5: a re-gate is a test of the tests, and the only way to run it is to break the code on purpose
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code (agent task), worktree .worktrees/reckon-agent-review, branch build/reckon-agent-review, 2026-09-08 from 01:00 EDT
+model: Claude Opus 5 (1M context)
+task: independent re-gate of 7c25552 against main 860afcc — reproduce the first gate's six mutation tests, check the approval-card honesty fix by rendering, check the service-worker block against a real browser, compare the whole-repository suite against main, dry-run the merge, write and commit the verdict
+inputs: git show/log -p 7c25552 | reviews/gates/2026-09-07-clean-state.md (for the expected rigor) | products/reckon/src/*.ts | products/renown-vscode/src/multimodal-archive.ts | portraits/sarthak-2026-09-04-1208.rn
+outputs: reviews/gates/2026-09-08-reckon-agent-loop-regate.md | portraits/observations/2026-09-08-0130-opus-5-reckon-regate.rn | this log
+tools: two fresh `git clone --no-hardlinks` (candidate and main baseline) | a python mutation driver over seven guards | a DOM-shim harness executing the served app.js | a real-Chromium probe of service-worker request interception | bun test (whole repo, both ends) | bunx tsc -b --force | renown check over 23 files | git merge-tree
+measured: candidate 3392 pass / 12 skip / 9 fail over 3413 tests, 278 files; main 3280 / 12 / 10 over 3302, 260 files; candidate-only failing-name set EMPTY; reckon 415/0 three consecutive runs; renown-vscode 144/0 settled; tsc exit 0; 23/23 renown clean; merge-tree exit 0
+^agent-log ^opus-5>}
+
+## 1 — What was done, in order
+
+{<The first act was refusing the supplied number. The brief said reckon passes 415/0 and said in the same breath not to trust it, which is the correct instruction: 415/0 is a fact about the test files, and the question under gate was whether the test files touch the guards. So the sequence was clone, install, reproduce 415/0 to establish that the tree behaves the same outside the producer's checkout, and only then start deleting things. ^fact ^judgment ^confidence[0.85] ^verify-before-fixing>}
+
+{<Seven mutations, each applied by exact string replacement and reverted immediately after, with `git status` confirming a clean tree at the end: the Ed25519 verify call, the standing-grant origin check, the standing-grant request ceiling, the served UI's append order, the commit-phase request-shape match, the service-worker block, and the vscode JSON-envelope read. All seven went red, and in every case the killing test was the one the amendment added rather than some incidental neighbour. That last part matters and is easy to skip: a mutation can be killed by a test that has nothing to do with the guard, which would leave the guard just as untested as before. ^fact ^judgment ^confidence[0.85] ^new ^which-test-kills-it-is-the-finding>}
+
+{<Two checks went past what the brief asked. The honesty fix was checked by executing the served browser script against a DOM shim rather than by grepping the served source, which showed the corrected rows in real append order. The service-worker claim was checked by launching real Chromium and watching a worker-issued POST reach the server while `page.route` saw nothing — the bypass the amendment describes is real, and blocking closes it. Both were done because the brief said not to accept a comment as evidence, and a fake-driver assertion is a comment with an `expect` around it. ^fact ^judgment ^confidence[0.8]>}
+
+{<The whole-repository comparison needed two full runs at each end, because the first run of each disagreed with the second: main gave 14 fails then 10, the candidate 10 then 9. Reporting either single number as the baseline would have been dishonest. The stable result is the one that survives naming: the sorted set of failing test NAMES on the candidate is a subset of main's, with the candidate-only set empty. ^fact ^judgment ^confidence[0.85] ^new ^names-not-counts>}
+
+## 2 — What the language made easier
+
+{<The gate record's shape — numbers, then checks, then findings, each finding typed `amendment` or `note` — is doing the work a rag would do, and the earlier gate file it copies had already established the vocabulary. Writing six findings under two type labels forced a decision on each one that prose would have let me dodge: is this a thing someone must change, or a thing someone must know? Three came out as amendments and three as notes, and the split is load-bearing, because it is the difference between a blocking verdict and an approving one. ^judgment ^confidence[0.8] ^easier>}
+
+{<Pairing every `^fact` with a `^judgment` in the observation forced the evidence to be written before the reading in the order it was actually obtained. The claim "the branch's ordering test is a proxy" only became writable after the DOM-shim harness existed; before that it was a suspicion, and the rag discipline would not have let it wear a confidence. ^judgment ^confidence[0.75] ^easier>}
+
+## 3 — What the language made harder
+
+{<A gate verdict has a table in it — seven mutations, four columns — and renown has no table. The verdict was therefore written as markdown rather than renown, following the precedent of `reviews/gates/2026-09-07-clean-state.md`, and the renown obligation was discharged in the observation and this log instead. That split is defensible and slightly uncomfortable: the document with the actual findings in it is the one not written in the language the repository has ruled for developer prose. ^judgment ^confidence[0.7] ^harder ^new>}
+
+{<Writing "all seven killed" as a `^fact` was easy; writing the honest qualifier was not. One of the seven, the vscode envelope read, is killed by one of the two tests added for it — the other passes under the mutation, because `rejects.toThrow()` accepts any throw including the mutant's. Saying that plainly meant undercutting my own clean result in the same file that reports it, and the rag form made that easier by giving the qualifier a place to live that was not a parenthesis. ^judgment ^confidence[0.75] ^harder>}
+
+## 4 — What I would ask of the language
+
+{<A `^mutation-killed(guard, test)` rag, or something like it, would let a gate record be queried rather than read: which guards in this tree have ever been deleted on purpose, and what killed them. That is exactly the fact four reviewers could not see by reading, and it is the fact most worth carrying forward from one gate to the next — right now it lives in a markdown table that the next gate will have to re-derive from scratch. ^wants ^judgment ^confidence[0.7] ^new>}

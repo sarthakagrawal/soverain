@@ -1,0 +1,228 @@
+#!renown/1.1
+# Merge gate, second pass — build/catscript at ac5479a: every finding of the first pass re-derived and found repaired, one residue of A-2 beyond the corpus, and the record's numbers recounted
+
+{<record: gate
+schema: soverain/merge-gate@1
+subject: the repair commit ac5479a and the docs commit 641bf05 over the first pass's b00b676 — catscript/CATSCRIPT.rn, mathematics.rn, language.rn, lean/CatScript/Poly.lean, Prim.lean, Rust.lean, RustPrelude.lean, lean/Main.lean, lean/Tests/Parser.lean and Tests/Rust.lean, examples/corners.cat and corners.out, the sitting portraits/sarthak-2026-09-11-1638.rn §6, DECISIONS.rn, dev_status.rn, portraits/fable-2026-09-11.rn, renown-agent-logs/2026-09-11-1638-fable-5-1-catscript-one-shot.rn, and the first pass's record and two files as copied in
+first-pass: reviews/gates/2026-09-11-catscript.rn — BLOCK on b00b676 at 18:09 EDT: B-1 blocking, A-1 to A-5 amend, N-1 to N-9 note
+branch: build/catscript at ac5479a, 21 commits over main 4148c63, merge-base 4148c63 (fast-forwardable), 73 files, 14531 insertions, 0 deletions; the four workstream branches are ancestors of the tip through four merge commits (1cfbd1b, d592196, d5f0735, 3dbbfaa)
+reviewer: Claude Fable 5.1, Claude Code, merge-gate-reviewer, launched 2026-09-11 18:41 EDT into its own detached worktree .worktrees/catscript-gate2 with no .lake and no node_modules, isolated from the builder's tree, the first pass's worktree and the primary checkout
+verdict: APPROVE-WITH-FINDINGS
+blocking: 0
+amend: 1
+note: 5
+repairs: B-1 repaired | A-1 repaired | A-2 repaired, one residue (A-6) | A-3 repaired | A-4 repaired | A-5 repaired | N-1 repaired | N-2 repaired in substance (N-10) | N-3 repaired | N-4 not repaired, still a note | N-5 repaired | N-6 repaired | N-7 repaired | N-8 repaired | N-9 a method note, applied by this pass
+build: lake build from a worktree with no .lake — Lean 4.33.1, 38 jobs, exit 0, 0 warnings, 7.30 s wall
+suites: Tests/Parser.lean exit 0 silent from catscript/lean and from the worktree root via lake --dir catscript/lean env lean (202 guard lines, 4 IO blocks) | Tests/Eval.lean "199 checks passed, 0 failed" | Tests/Infer.lean "134/134 passed" plus 4 guards | Tests/Rust.lean 9 of 9 ok (hello 15 lines, render 4, shapes 11, closures 5, counter 3, builtins 50, fail exit 1 with stderr, self-contained 52686 bytes 1496 lines, corners 21) with rustc 1.97.1
+tests: bun test catscript/test from the worktree root — 37 pass, 0 fail, 95 expect() calls, 2 files, 8.89 s (7 examples x 4 + 7 parity + 2 toolchain)
+axioms: print axioms over the 22 theorems mathematics.rn's close lists — 16 on no axioms, 6 on propext or Quot.sound or both (map_id, map_comp, truncate_comp, topBy_truncate, toList_listToW, listToW_toList); 0 sorryAx, 0 Classical.choice; grep for sorry and axiom over 22 Lean files (11120 lines) empty; Poly.lean 302 lines, no import
+probes: 20 programs written in scratch and run through check, run, and build then rustc then execute — 19 agree byte for byte or refuse identically in both backends (the first pass's 4 A-1 witnesses, its 5 A-2 witnesses, N-4's Box.map, and 10 turbofish-coverage programs); 1 checks and runs but does not compile (a phantom type parameter, A-6)
+mutations: the two that survived the first pass, each rebuilt, both suites run, restored, rebuilt, tree clean after each — cat_min without NaN propagation: Tests/Rust.lean:712 "builtins: output mismatch" exit 1 and bun 36 pass 1 fail (corners build → rustc → execute); cat_string_code_at out of range to 0: the same two reds — 2 of 2 killed
+renown-check: 23 of 23 .rn files the branch adds or changes exit 0 under packages/renown-index/src/cli.ts check --profile markdown
+attest: fleet attest with his files alone as sources (/Users/atlantic-01/svrn-sarthak, prompts/, and catscript/README.md as a file) on the sitting, CATSCRIPT.rn, mathematics.rn and ADR-0050 — 8 + 5 + 2 + 1 = 16 quotations, 16 attested, every hit in README.md or the prompt file; every quoted span of twelve or more characters in those sequences re-derived by grep -F against his six files (21 spans, 21 found); the two quotations outside a quote rag (the fable portrait's header, the DECISIONS.rn entry) found by grep -F in README.md and the prompt file
+his-files: README.md, catscript_proposal.md, cromag_cromagic.md, mathematical_proof_sketch.md — git diff 3c8f18a HEAD on the four is empty; cmp-identical to the primary checkout's untracked originals (2868, 7992, 13627, 7793 bytes), which are the only four files in the primary's untracked catscript/
+boundary: of 73 changed paths, every one is under catscript/, adr/0050, portraits/, renown-agent-logs/ or reviews/gates/ except DECISIONS.rn and dev_status.rn (the A-5 repairs); 0 under packages/, specs/normative/, fleet/, AGENTS.md, root README.md, prompts/ or the hooks; the compiled corners binary links /usr/lib/libSystem.B.dylib alone and its source carries one use line and no crate; no stash, no push, no commit by this pass
+^gate ^verdict ^approve-with-findings ^second-pass>}
+
+## 0 — What this pass is
+
+{<A second, independent gate on the same branch two commits later, dispatched to verify the first pass's findings one by one and to re-derive every number rather than read it. Nothing in the header was taken from the first pass, from CATSCRIPT.rn §7 or from the orchestrating session's log; where this pass's count differs from a count in one of those, the difference is named below. The builder's tree, the first pass's worktree and the primary checkout were not touched. ^scope ^isolated ^re-derived>}
+
+{<Method, in order: worktree from ac5479a; the repair diff read whole (b00b676..HEAD, 21 files, 993 insertions); build from scratch; the four Lean suites from the two directories N-1 names; the bun suite; print axioms over the record's theorem list; the four B-1 documents read at the sequences the dispatch names and the whole record grepped for any surviving element-functor claim; the label census of CATSCRIPT.rn §2; 20 probes; the two surviving mutations; the checker over 23 files; attest with his files alone, then grep -F; provenance by history and by cmp; governance by path; the orchestrating session's two documents read for claims a command can check, and four checked. ^method>}
+
+## 1 — The first pass's findings, each re-derived
+
+{<record: recheck
+id: B-1
+status: repaired
+evidence: CATSCRIPT.rn:29 now says the polynomial's extension is a functor in its recursive hole, "the functoriality of the base functor, not Haskell's Functor in the element type, which the language does not derive and Lean does not state", and carries corrected-by-the-gate; CATSCRIPT.rn:37 opens "Met in part.", names what is shown (the lens core is a category with its laws proved; the base functor of a strictly positive data is a polynomial whose fixpoint is the type, List as a W-type) and what is not (a Functor abstraction, a derived map in the element type, type classes — v1 — and Lens and Machine are not containers in their contravariant parameters), and its label is met-in-part with gap-named; mathematics.rn:23 says the same, that the correspondence between a data declaration and its polynomial is drawn by hand for List and not by the checker, and that the reading is met in part; Poly.lean:5 to 16 says map_id and map_comp are the functor laws of the extension in its HOLE, base functor X ↦ 1 + α × X, "not Haskell's Functor in the element type, which is not stated here and which the language does not derive"; Poly.lean:254 to 264 says "It is NOT a proof that List is a functor in T"; language.rn:58 says show and == are derived for every data "and no map is — a Functor abstraction is v1". The label census of CATSCRIPT.rn §2 is now 3 met (Lean builds it, pure Rust, homoiconicity), 2 met-in-part (ArkType, Haskell's category theory), 1 met-except-effects. A grep over the eight record documents for "functor by theorem", "theorem here", "Functor instance", "is a functor", "the derivation is a proof" finds only the corrected sentences, the fable portrait quoting the withdrawn phrase as withdrawn, ADR-0050:18's "the functor laws for containers" (true of the extension) and Poly.lean:128's "the embedding of the monomial fragment into Poly is a functor" (toLens_comp, toLens_id). No sentence in the record claims Haskell's element-type functor is proved. The mathematics is unchanged: the diff of Poly.lean is docstrings, one definition (current) and two guards, and all 22 theorems print the same axioms
+residue: the price list in CATSCRIPT.rn §5 was not extended with the missing items, which the first pass's fix asked for (N-13)
+^recheck ^repaired ^blocking-cleared>}
+
+{<record: recheck
+id: A-1
+status: repaired
+evidence: RustPrelude.lean:56 to 63 adds cat_index(n) -> Option<usize> — NaN and negatives to None, truncation toward zero otherwise, mirroring Prim.index? at Prim.lean:70 to 76 — and uses it in cat_string_char_at, cat_string_code_at and cat_string_from_code (lines 290 to 307); cat_idx stays for counts. Probe a1 — String.codeAt("abc", -1), String.charAt("abc", -1), List.get([1, 2, 3], -1), String.fromCode(-5) — prints -1, [], None, [] interpreted and compiled, stdout identical. corners.cat:5, 7, 16 and 18 pin the same four in the differential test; Tests/Rust.lean:669 to 672 adds codeAt 5, codeAt -1 and charAt -1 to the builtin table
+^recheck ^repaired>}
+
+{<record: recheck
+id: A-2
+status: repaired
+evidence: Rust.lean:420 to 437 adds bindTy, which matches a callee's declared signature (type parameters as Ty.var) against the actual argument and result types on the typed nodes and collects the first binding of each parameter; the callGlobal branch (526 to 547) emits fail::<result type> and, for a generic global, ::<the binding of each parameter in declaration order>; the empty-list branch (568 to 573) emits Vec::<T>::new() from the node's List<T>; the ctor branch (594 to 609) emits Owner::<type arguments>::Ctor from the node's type. The instantiation is the checker's type: Infer.lean:930 onward (finalizeTy) substitutes every node type before emission, defaulting a surviving flexible variable to unit, and the turbofish is computed from those node types only. Witnessed in the emitted Rust: cat_fail::<()>(, Lens__id::<(), ()>(), Option::<()>::None, Vec::<()>::new(), empty::<()>(, outer::<f64>(, wrap::<String>(, and a rigid variable rendered as its Rust generic name (idf::<T77>( inside a generic caller). The five witnesses — fail("boom") as a statement in main, Lens.id() == Lens.id(), None == None, [] == [], print(show([])) — each check, run, build with rustc 1.97.1 and execute with identical stdout (the fail case exits 1 with "error: boom" on stderr in both). Ten further probes (a generic constructor at two instantiations, a user type named Box beside Rust's, a result-only type parameter, nested empty structures, Option.map over None with an untyped lambda, a generic identity over None and [], a higher-order generic, an unused let of [] and of None, builtins over [], a generic called through a rigid variable, a generic function and a constructor used as values, a closure-returning generic called as a statement) all agree. Tests/Rust.lean:732 makes the fail case a statement. language.rn:176 now names the defaulting to unit and says the emitter writes it into the Rust
+residue: one program shape in the class remains — a type parameter that no parameter or result mentions (A-6)
+^recheck ^repaired>}
+
+{<record: recheck
+id: A-3
+status: repaired
+evidence: catscript/examples/corners.cat (38 lines) and corners.out (34 lines) exist, are picked up by the differential test's readdir, and pass check, run, and build → rustc → execute (bun 37 pass includes corners x 4; Tests/Rust.lean's ninth case "corners 21 lines"). Both mutations that survived the first pass now die in both suites. cat_min reduced to a.min(b): Tests/Rust.lean:712 "builtins: output mismatch", exit 1; bun 36 pass 1 fail on "corners > build → rustc → execute prints the same bytes". cat_string_code_at's None arm changed to 0.0: the same two reds. Each restored with git checkout, git status --short empty, rebuilt, Rust 9 of 9 and bun 37 of 37 again. Commands: perl -pi on RustPrelude.lean, lake build, lake env lean Tests/Rust.lean, bun test catscript/test
+^recheck ^repaired ^mutation-proven>}
+
+{<record: recheck
+id: A-4
+status: repaired
+evidence: CATSCRIPT.rn:9 status is BUILT; §7 (lines 121 to 139) carries the branch and its seven commits — 3c8f18a, 8e35725, ab3947c, 6f68664, 16893b8, a8f83a8, b00b676, each resolved by git rev-parse and an ancestor of the tip — a table of measures that this pass re-derived equal line for line (22 theorems and 0 sorry; 202 guards + 4 IO blocks; 199; 134 + 4; 9; 37 = 28 + 7 + 2; 3 fixtures), the receipt, the defects, and "Not landed, by name". The sitting's §6 (lines 102 to 112) is five sequences folding the four observation files by cites(obs-1708-parser), cites(obs-1710-rust), cites(obs-1715-evaluator), cites(obs-1715-types) — twelve citations, each id resolving to a file on the branch — with the scalars confirms-counted 13 and new-counted 10, where this pass's recount of the four files' marks gives 15 confirms, 10 new and 1 revision, and the sitting's own itemization sums to 15
+residue: the confirms scalar is 13 against an itemization and a recount of 15 (N-14)
+^recheck ^repaired>}
+
+{<record: recheck
+id: A-5
+status: repaired
+evidence: DECISIONS.rn:340 — the 2026-09-11 entry names ADR-0050 (Proposed), the branch, the location beside his four files, what v0 does not do, what is his (the ruling, the merge after removing the untracked duplicates, the two fiat corners), and cites CATSCRIPT.rn §7, the two portraits and the first pass's record; dev_status.rn:24 — a build/catscript Streams row with the branch, the four workstream branches, the suite counts and the owed actions
+^recheck ^repaired>}
+
+{<record: recheck
+id: N-1
+status: repaired
+evidence: Tests/Parser.lean:427 to 435 resolves the corpus from CATSCRIPT_EXAMPLES, else ../examples, else catscript/examples, and says so in a docstring; the suite is exit 0 and silent from catscript/lean and from the worktree root (lake --dir catscript/lean env lean with the absolute path); from an unrelated directory it is still red at 437 and 449, which is what the docstring says
+^recheck ^repaired>}
+
+{<record: recheck
+id: N-2
+status: repaired
+evidence: Prim.lean:82 now reads "a NaN operand propagates", which is what fmin, fmax, Tests/Eval.lean and the Rust prelude do; the word before it is "JavaScript.s" (N-10)
+^recheck ^repaired ^typo-remains>}
+
+{<record: recheck
+id: N-3
+status: repaired
+evidence: language.rn:134 — "numbers with JavaScript's digits in fixed notation, never exponent notation, as Rust's Display for f64 prints them", with show(1e21) as the example; corners.out:27 pins 1000000000000000000000 in both backends and corners.out:28 pins 0.30000000000000004
+^recheck ^repaired>}
+
+{<record: recheck
+id: N-4
+status: not repaired
+evidence: probe n4-box — data Box<T> = Box(v: T) then Box(1).map((x) => x) — is refused by check, run and build with the same message, "no method map on Box<T465>: there is no global Box.map"; the internal name is in a message the program never gets past, in all three commands alike. Still a note, still cosmetic; the first pass recorded it as a note and no repair was owed
+^recheck ^not-repaired ^note-only>}
+
+{<record: recheck
+id: N-5
+status: repaired
+evidence: CATSCRIPT.rn:64 — "Four workstreams and the orchestrating session's own, one frozen contract"
+^recheck ^repaired>}
+
+{<record: recheck
+id: N-6
+status: repaired
+evidence: Main.lean:59 to 63 carries one sequence on the front end (invariant, one-front-end, std-resolution) stating the resolution order --std, then CATSCRIPT_STD, then ./std; Main.lean:73 is that order
+^recheck ^repaired>}
+
+{<record: recheck
+id: N-7
+status: repaired
+evidence: Poly.lean:237 to 238 — two guards beside topBy: [3, 9, 1, 7] under budget 2 gives [9, 7], and equal keys keep source order ([(5, 1), (5, 3), (2, 0)] from a four-pair list under budget 3); a false guard fails lake build, and the build passed
+^recheck ^repaired>}
+
+{<record: recheck
+id: N-8
+status: repaired
+evidence: Poly.lean:160 adds def MonoMachine.current, the readout at the current state; language.rn:148 names current and says the prelude's Machine.readout(m) reads the current state, which is Poly's current and not its readout field; Prelude.lean:92 to 93 is match m { Machine(s, readout, _) => readout(s) }, which is current
+^recheck ^repaired>}
+
+{<record: recheck
+id: N-9
+status: applied
+evidence: a method note for gates, not a defect of the branch. This pass passed his files alone as sources — the essay directory, prompts/, and catscript/README.md, which the tool accepts as a single file — so no hit could be a fleet-authored file; every one of 16 hits is README.md or the prompt. The tool still reports "1 referenced sources not found: catscript/catscript_proposal.md," from the sitting's pipe-separated sources line; fleet/ is untouched by this branch and the defect is fleet's
+^recheck ^applied ^method>}
+
+## 2 — New findings
+
+{<record: finding
+id: A-6
+severity: amend
+file: catscript/lean/CatScript/Rust.lean
+line: 543
+what: the residue of A-2. The turbofish for a generic global is computed by binding the callee's type parameters against the argument and result types; when a parameter is bound by neither — a type parameter that no parameter type and no result type mentions — the mapM at line 543 returns none and line 545 emits no turbofish at all, so rustc must infer a parameter that nothing pins. Witness, in scratch: fn phantom<T>(x: number): number = x with print(show(phantom(1))) in main — check ok, run prints 1, build ok, rustc error E0283 "cannot infer type of the type parameter T76 declared on the function phantom" at the call self::phantom(1f64). The checker had decided this variable (finalizeTy defaults it to unit); the emitter drops the decision for this one shape. language.rn:176 says the emitter writes the unit default into the Rust; for this shape it does not. A phantom type parameter is not a program a first user writes, which is why this is an amend and not more; the class is the one A-2 named — checks and runs, does not build
+fix: instantiate every declared parameter — replace the mapM with f.tparams.map (fun i => ((binds.find? (·.1 == i)).map (·.2)).getD Ty.unit), so an unbound parameter is emitted as (), which is the checker's own decision; add the witness to Tests/Rust.lean's cases or a line to corners.cat so the differential test pins it
+^finding ^amend ^backend-divergence ^unbound-type-parameter>}
+
+{<record: finding
+id: N-10
+severity: note
+file: catscript/lean/CatScript/Prim.lean
+line: 82
+what: an apostrophe written as a period in three comments touched by the repairs — "JavaScript.s rule" at Prim.lean:82, "the evaluator.s Prim.index?" at RustPrelude.lean:57, "the call site.s local" at Infer.lean:771 — the shape of a single-quoted perl -pi edit that could not carry a quote; Rust.lean:529 shows the same commit correcting "caller.s" to "caller's", so apostrophes are fine in these files
+fix: three apostrophes
+^finding ^note ^typo>}
+
+{<record: finding
+id: N-11
+severity: note
+file: catscript/CATSCRIPT.rn
+line: 9
+what: three self-descriptions in the orchestrating session's documents that a command does not confirm. CATSCRIPT.rn:9 says "gated twice on 2026-09-11 (BLOCK, then the repairs …)" at a commit that had been gated once; this pass is the second. renown-agent-logs/2026-09-11-1638-fable-5-1-catscript-one-shot.rn:12 says "workstream durations 33 to 43 minutes", where the four workstream branch tips are committed at 17:47, 17:54, 17:59 and 18:00 — 35 to 48 minutes after the 17:12 dispatch the sitting states — and a workstream's last commit precedes its return (the Agent tool's own duration may start later than the dispatch; git cannot say). portraits/fable-2026-09-11.rn:22 lists "six examples with their expected bytes" before "four parallel workstreams dispatched" in a list marked "in order", where the sixth example (profile.cat) landed in 6f68664 at 17:27:58, after the dispatch. None of the three changes what the branch is; all three are the class of number a gate recounts
+fix: CATSCRIPT.rn:9 — "gated, repaired, and gated again"; the log and the portrait are append-only by their READMEs and stand as written with this note beside them
+^finding ^note ^self-count>}
+
+{<record: finding
+id: N-12
+severity: note
+file: DECISIONS.rn
+line: 340
+what: the entry, ADR-0050:6 and the sitting's sources line cite prompts/2026-09-11-1638-execute-catscript-readme-one-shot.md; the file exists in the primary checkout as an untracked file (137 bytes — his line and the path) and is not on the branch, so the citation resolves on this machine and dangles in history
+fix: commit the prompt file (and its sibling 2026-09-11-1152-try-again.md) with the merge, per the standing instruction that prompts/ is a versioned dataset
+^finding ^note ^dangling-citation>}
+
+{<record: finding
+id: N-13
+severity: note
+file: catscript/CATSCRIPT.rn
+line: 72
+what: §5's price list carries six items — an effect type, dependent interfaces, the rest of ArkType, affine emission, reflection of the prelude's lens functions, chromatic's hues — and none for the three things §2:37 and language.rn:58 now call v1 by name: a Functor abstraction or a derived map in the element type, type classes, and the reflection of a data declaration into its polynomial. The first pass's B-1 fix asked for them in the list; the gap is named in the reference point and unpriced in the list
+fix: two items in §5 in the four-scalar convention, one for the Functor abstraction and derived map, one for the data-to-Poly reflection (the second may fold into the existing reflection item)
+^finding ^note ^unpriced>}
+
+{<record: finding
+id: N-14
+severity: note
+file: portraits/sarthak-2026-09-11-1638.rn
+line: 104
+what: the fold's scalar confirms-counted is 13, and the same sequence's itemization — the-idea-binds-the-artifact-serves four times, measurements-not-rules, he-delegates-the-actuator-and-not-the-brake and identification-as-method twice each, five judgments once each — sums to 15; a grep of the confirms marks over the four observation files gives 15 with exactly that distribution. new-counted 10 and the one revision recount exactly. A scalar in a rag is what a query trusts, and this one disagrees with its own sentence
+fix: confirms-counted 15
+^finding ^note ^scalar-miscount>}
+
+## 3 — The numbers, each with its command
+
+{<Build: sh lean-env.sh lake build from catscript/lean with no .lake — "Build completed successfully (38 jobs)", real 7.30 s, 0 lines matching warning, 0 matching error. lean --version: 4.33.1 arm64-apple-darwin. ^number ^build>}
+
+{<Suites: lake env lean Tests/Parser.lean from catscript/lean — exit 0, 0 lines; from the worktree root as lake --dir catscript/lean env lean with the absolute path — exit 0, 0 lines; grep -c "^#guard" 202, grep -c "#eval" 4. Tests/Eval.lean — "catscript eval: 199 checks passed, 0 failed", 1.41 s. Tests/Infer.lean — "134/134 passed", grep -c "^#guard" 4, 0.98 s. Tests/Rust.lean — nine "ok" lines, 5.02 s, rustc 1.97.1 at /opt/homebrew/bin. ^number ^suites>}
+
+{<Differential: bun test catscript/test from the worktree root with bun 1.3.10 — "37 pass, 0 fail, 95 expect() calls, Ran 37 tests across 2 files [8.89s]"; the first pass's 33 became 37 by the corners example's four tests, and its 83 expects became 95. ^number ^differential>}
+
+{<Axioms: a scratch file importing CatScript.Poly with open CatScript.Poly and one print axioms line per theorem in mathematics.rn's theorems field, run by lake env lean — 22 lines; "does not depend on any axioms" 16; propext or Quot.sound 6; sorryAx 0; Classical.choice 0. The first pass's header said 12 on no axioms; the theorems did not change between b00b676 and ac5479a (the Poly.lean diff is docstrings, one definition and two guards), so 12 was a miscount there and 16 is the number. ^number ^axioms ^supersedes-first-pass-count>}
+
+{<Probes: 20 .cat files in the session scratchpad, each through catscript check, catscript run, catscript build -o, rustc --edition 2021 -O, and the binary, with CATSCRIPT_STD set to the worktree's std; stdout compared by cmp — 19 identical (or identically refused), 1 divergent (x-phantom, A-6). ^number ^probes>}
+
+{<Mutations: perl -pi on RustPrelude.lean, lake build (7 modules rebuilt), lake env lean Tests/Rust.lean, bun test catscript/test, git checkout -- the file, lake build — M1 (cat_min without NaN): Rust exit 1 at Tests/Rust.lean:712, bun 36 pass 1 fail; M2 (code_at None to 0.0): Rust exit 1 at 712, bun 36 pass 1 fail; after each restore git status --short is empty and the suites are 9 of 9 and 37 of 37. ^number ^mutations>}
+
+{<Records: bun packages/renown-index/src/cli.ts check --profile markdown over git diff --name-only 4148c63 HEAD -- '*.rn' — 23 files, 23 exit 0. fleet attest with --sources /Users/atlantic-01/svrn-sarthak --sources prompts --sources the worktree's catscript/README.md — sitting 8 of 8, CATSCRIPT.rn 5 of 5, mathematics.rn 2 of 2, ADR-0050 1 of 1; grep -F of every quoted span of twelve or more characters in the quote sequences of those four files against his six files — 21 spans, 21 found; grep -F of the two header and ledger quotations — found. Sitting fold recount over the four observation files' marks — grep -o of confirms, new and revises — 15 confirms (the-idea-binds-the-artifact-serves 4, measurements-not-rules 2, identification-as-method 2, he-delegates-the-actuator-and-not-the-brake 2, five others 1 each), 10 new, 1 revises; the sitting's scalars say 13 and 10 (N-14). ^number ^records>}
+
+{<Provenance and boundary: git diff 3c8f18a HEAD -- the four .md files, 0 bytes; cmp against the primary's untracked copies, identical, and ls of the primary's catscript/ shows those four files only; git diff --name-only 4148c63 HEAD filtered to packages, specs/normative, fleet, AGENTS.md, README.md, prompts and the hook directories, 0 paths; git rev-list --count 4148c63..HEAD 21, merge-base 4148c63; git merge-base --is-ancestor on the four workstream branches against the worktree's HEAD, all four ancestors; otool -L on catscript/test/.out/corners, libSystem.B.dylib only; grep "^use " corners.rs, one line. ^number ^provenance ^boundary>}
+
+## 4 — The orchestrating session's two documents, four claims checked
+
+{<The log's measured line (renown-agent-logs/2026-09-11-1638-fable-5-1-catscript-one-shot.rn:12): 22 theorems and 0 sorry, parser 202 guards + 4 IO blocks, evaluator 199, checker 134 + 4 guards, emitter 9 rustc runs, bun 37, seven examples byte-identical through run and build. Every number re-derived above and equal. ^claim-checked ^holds>}
+
+{<The log's "8 of 8 quotations attested in the ninth sitting": 8 of 8 by this pass, with his files alone as sources, every hit in the prompt file or README.md. ^claim-checked ^holds>}
+
+{<The portrait's "four merges" (portraits/fable-2026-09-11.rn:22): git log --merges 4148c63..HEAD lists four (1cfbd1b, d592196, d5f0735, 3dbbfaa); "zero git conflicts" is not recorded in history and was not checked. The portrait's "the four documents that carried it were corrected, and the reference point is now marked met in part" (line 62): confirmed by the B-1 recheck. ^claim-checked ^holds-in-part ^unverifiable-clause>}
+
+{<The log's "workstream durations 33 to 43 minutes" and the portrait's ordering of "six examples" before the dispatch: not confirmed by git, N-11. ^claim-checked ^not-confirmed>}
+
+## 5 — What this pass could not verify
+
+{<Whether the four merges had conflicts; the Agent tool's own durations; that no other rustc or platform disagrees (one run, rustc 1.97.1 on arm64); the correspondence between the prelude's lens functions and Poly.lean's definitions beyond inspection, which is unchanged since the first pass and named as the record's own next step. The first pass's "12 on no axioms" is superseded by this pass's 16 on the argument that the theorems are byte-unchanged; the first pass's log was not re-run. ^unverified>}
+
+## 6 — The verdict, and what remains his
+
+{<APPROVE-WITH-FINDINGS. The blocking finding is cleared in every place the first pass named, with the correction written into the sentences rather than over them; the three backend amends are repaired and two of them are now proven by the mutations that had survived; the record and the ledgers say what landed. One amend remains, a one-line residue of A-2 on a program shape no user needs, and five notes, four of them about words or counts. The candidate is what the first pass said it would be with B-1 repaired: a language whose core is proved, whose two backends agree on everything its tests ask and on everything this pass asked outside them but one degenerate shape, and whose record is now honest in the sentence that was not. The merge is his: rm -r catscript/ in the primary (four untracked files, byte-identical on the branch), commit the prompt file, fast-forward main to ac5479a or to the commit that takes A-6. ^verdict ^approve-with-findings ^path-forward>}
+
+{<record: gate-close
+schema: soverain/merge-gate@1
+subject: build/catscript at ac5479a
+first-pass: reviews/gates/2026-09-11-catscript.rn (BLOCK, b00b676)
+verdict: APPROVE-WITH-FINDINGS
+recheck: A-6 one line in Rust.lean:543 with its witness in a test | N-10 three apostrophes | N-11 one word in CATSCRIPT.rn:9 | N-12 the prompt file committed | N-13 two price-list items | N-14 one scalar in the sitting's §6
+observation: portraits/observations/2026-09-11-1841-fable-5-1-catscript-gate-2.rn
+log: renown-agent-logs/2026-09-11-1841-fable-5-1-catscript-gate-2.rn
+^gate ^close>}

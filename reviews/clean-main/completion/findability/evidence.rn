@@ -1,0 +1,164 @@
+#!renown/1.1
+
+# Findability baseline evidence
+
+{<record: evidence-report
+schema: soverain/findability-evidence@1
+scope: r05a
+reading: reviews/clean-main/findability-reading.rn
+metrics: reviews/clean-main/completion/findability/baseline-metrics.json
+analyzer: reviews/clean-main/completion/findability/analyze-before.ts
+private-validation: .soverain-dev/clean-main-completion/findability/validation.json
+authored: 2026-09-14, gpt-5.6-sol
+^evidence ^findability ^baseline>}
+
+## Pinned inputs
+
+{<record: source
+path: scopes/clean-main/cleanup-repairs-20260914.rn
+commit: 94a2aa7a6e4dfb95d0e2b82e552b642e25904c14
+sha256: c6d5e6a4f1482a62f935aecd4c1ccf1870bd9c07a2b6b3756f2242da8c7cade5
+role: r05a authority
+^evidence ^authority>}
+
+{<record: source
+path: fleet/findability/questions.rn
+commit: 574a5ee7a44a0e8cd1e96cee9dcb83b8186f56b9
+sha256: 05968d2b92b1fea6d621a1e075fc08388eb7dd388040c95bbffa210602e4f4d3
+role: question bank
+^evidence ^bank>}
+
+{<record: source
+path: fleet/findability/run.ts
+commit: 574a5ee7a44a0e8cd1e96cee9dcb83b8186f56b9
+sha256: b26445d746068732846afa1e588daefb71edca64b937df3aaa4b32104bdfaba3
+role: runner and scorer
+^evidence ^runner>}
+
+{<record: source
+path: fleet/findability/report.ts
+commit: 574a5ee7a44a0e8cd1e96cee9dcb83b8186f56b9
+sha256: 98479ee4484fe5e781c4403533ba69e82a2daa69892c30f987bb0280e1e95a02
+role: report utility
+^evidence ^reporter>}
+
+{<record: source
+path: fleet/findability/bank.ts
+commit: 574a5ee7a44a0e8cd1e96cee9dcb83b8186f56b9
+sha256: e7d56348a02a02779d52600c1f411aa39afdfd57b6caae39be74d08f210800ce
+role: bank parser and verifier
+^evidence ^parser>}
+
+{<record: source
+path: plans/PLAN_clean-main-agent-experience_20260912.rn
+commit: 8bc46038d3c0b6cdb7b1d63e95f63f80b53d743e
+sha256: 3b8656699bc2d00ce8303fb541cbde0de8b10bbbd3cf7d250627b9907bfee19d
+role: original acceptance
+^evidence ^acceptance>}
+
+{<record: source
+path: fleet/findability/README.rn
+commit: 8bc46038d3c0b6cdb7b1d63e95f63f80b53d743e
+sha256: 88c4a8b523aa715804ccab62f19f87824faf5764bfe617605c9da3b4a93c4a35
+role: pre-interpretation README
+^evidence ^before-edit>}
+
+{<record: source
+path: fleet/findability/results/2026-09-13-0400-before-haiku.json
+sha256: 727b23c7cbf445abc1e1b597e26252a5372d48e2c5db8d93f5805027fb85a90d
+model: haiku
+items: 40
+^evidence ^result>}
+
+{<record: source
+path: fleet/findability/results/2026-09-13-0400-before-sonnet.json
+sha256: 61e26a36b548acdf58c3a1f293ec8ef95dd632e2e3472926a620529997930e8a
+model: sonnet
+items: 40
+^evidence ^result>}
+
+{<The four baseline source files match their recorded commit bytes. ^verification ^source-integrity>}
+
+{<Both result files name that commit and the bank digest. ^verification ^source-integrity>}
+
+{<The analyzer aggregates persisted flags without replacing them. ^method ^no-rescore>}
+
+{<It verifies all forty selected anchors against the recorded commit. ^verification ^ground-truth>}
+
+## Validation
+
+{<record: check
+command: bun run reviews/clean-main/completion/findability/analyze-before.ts
+result: pass
+result-schemas: pass
+source-alignment: pass
+bank-alignment: pass
+item-alignment: pass
+stored-totals: pass
+baseline-ground-truth: pass
+shared-stderr-digest: pass
+execution-records: pass
+expected-before-pair: pass
+after-results-absent: pass
+^verification ^analyzer>}
+
+{<record: check
+command: bun test fleet/findability
+result: 3 pass; 0 fail
+expectations: 8
+^verification ^test>}
+
+{<record: check
+command: bun run fleet/findability/verify.ts --bank fleet/findability/questions.rn --worktree .
+result: PASS
+items: 40
+paths: 40
+anchors: 40
+entry: 8
+law: 8
+tool: 10
+status: 5
+history: 4
+decision: 5
+^verification ^ground-truth>}
+
+{<This current-tree verification complements the commit-pinned analyzer check. ^judgment ^confidence[0.99] ^verification>}
+
+{<record: check
+command: bun run renown check on five authored Renown paths
+result: 5 pass; 0 fail
+profile: default by extension
+^verification ^renown ^unit-budget>}
+
+{<record: check
+command: bun run fleet attest on the observation with the original plan
+result: 1 attested; 0 RNQ findings
+source-line: 19
+^verification ^attestation>}
+
+## Retrieval debt
+
+{<record: retrieval-debt
+question: locate r05a authority and acceptance
+renown-command: bun run renown query --written ^scope --root scopes/clean-main
+renown-result: RX003 corpus root unindexed
+fallback: pinned git reads, rg, and direct source reads
+needed-rags: ^findability-baseline ^denominator ^scorer-limit ^comparison-deferred
+target-spans: r05a scope and findability interpretation
+^retrieval-debt ^renown-first>}
+
+{<The fallback exposed authority that structured search could not open. ^finding ^retrieval-debt>}
+
+{<This interpretation now carries queryable baseline and deferred-status rags. ^repair ^retrieval-debt>}
+
+## Evidence boundary
+
+{<The result JSONs contain no raw stdout field. ^finding ^missing-evidence>}
+
+{<They contain stdout byte counts, parsed fields, scores, and stderr. ^fact ^retention>}
+
+{<No after result filename exists in fleet/findability/results. ^finding ^missing-after>}
+
+{<No Claude command was run during this interpretation. ^fact ^constraint>}
+
+{<No model output was repaired, reconstructed, or rescored. ^fact ^no-rescore>}

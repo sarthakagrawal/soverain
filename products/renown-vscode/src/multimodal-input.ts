@@ -1,4 +1,4 @@
-import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { execFile, spawn, spawnSync, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import {
   chmodSync,
@@ -13,6 +13,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { promisify } from "node:util";
 import type * as vscode from "vscode";
 
 import {
@@ -43,6 +44,7 @@ import {
   type SignSample,
 } from "./multimodal-model.js";
 import { calibratePersonalHead, evaluateHead, headPrototypes, maximumRecallLoss, splitExamplesBySession, trainCentroidHead, type PersonalHead, type PersonalTrainingExample } from "./personal-training.js";
+import type { WritingMetric } from "./writing-session.js";
 
 const PROFILE_STORAGE_KEY = "renown.multimodal.profiles.v2";
 const DIGIT_STORAGE_KEY = "renown.multimodal.digits.v1";
@@ -53,6 +55,7 @@ const MODEL_LICENSE_KEY = "renown.multimodal.signrep-license.v1";
 const ACTIVE_PERSONAL_HEAD_KEY = "renown.multimodal.active-personal-head.v1";
 const HELPER_BUILD_VERSION = "3";
 const SUPPORTED_PROSE_LANGUAGES = new Set(["renown", "markdown", "plaintext"]);
+const execNativeFile = promisify(execFile);
 const SAFE_RAG_TOKEN = /^[A-Za-z]+(?:[-_](?:[A-Za-z]+|[0-9]+))*$/;
 const PURPLE_COLORS: Readonly<Record<string, string>> = {
   "activityBar.background": "#3e175c",
@@ -111,6 +114,8 @@ export interface MultimodalViewState {
   readonly modelId: string;
   readonly modelInstalled: boolean;
   readonly archiveRoot?: string;
+  readonly inputMode?: "native" | "external";
+  readonly taughtRags?: readonly string[];
 }
 
 interface NativeSpeechEvent { readonly type: "speech"; readonly segment: number; readonly text: string; readonly final: boolean }
@@ -130,7 +135,7 @@ interface NativeSignSegmentEvent {
 }
 interface NativeTeachingStateEvent {
   readonly type: "teaching-state";
-  readonly state: "waiting" | "recording";
+  readonly state: "waiting" | "recording" | "processing";
   readonly rag: string;
   readonly take: number;
   readonly message: string;
@@ -138,7 +143,7 @@ interface NativeTeachingStateEvent {
 interface NativeStatusEvent { readonly type: "ready" | "status" | "error" | "session-started" | "session-stopped"; readonly message?: string; readonly sessionId?: string }
 type NativeEvent = NativeSpeechEvent | NativeSnapEvent | NativeSignStartEvent | NativePreviewEvent | NativeMediaEvent | NativeSignSegmentEvent | NativeTeachingStateEvent | NativeStatusEvent;
 
-interface SpeechDraft { readonly segment: number; startOffset: number; endOffset: number; readonly prefix: string }
+interface SpeechDraft { readonly segment: number; startOffset: number; endOffset: number; readonly prefix: string; inserted: string }
 interface InputTarget { readonly uri: string; readonly viewColumn: number | undefined; offset: number }
 interface SignAnchor { readonly documentUri: string; offset: number }
 interface StoredExample { readonly embedding: readonly number[]; readonly sessionId: string; readonly provenance: LabelProvenance; readonly occurredAt: string }
@@ -146,22 +151,32 @@ interface StoredProfile extends RagPrototype { readonly sessionIds: readonly str
 interface TeachingProgress { readonly kind: "rag" | "digits"; readonly labels: readonly string[]; labelIndex: number; take: number }
 
 export type MultimodalAction =
-  | "start" | "stop" | "teach" | "forget" | "calibrate-numbers" | "install-model" | "train-model"
+  | "start" | "start-external" | "stop" | "teach" | "take-boundary" | "cancel-teaching" | "boundary" | "forget" | "calibrate-numbers" | "install-model" | "train-model"
   | "export-archive" | "backup-archive" | "move-archive" | "purge-archive"
   | "choose-1" | "choose-2" | "choose-3" | "choose-4" | "choose-5";
 
 export interface MultimodalHostOptions {
   readonly corpusForDocument: (document: vscode.TextDocument) => string | null;
   readonly onStateChanged?: (state: MultimodalViewState) => void;
+  readonly onMetric?: (uri: string, metric: WritingMetric) => void;
+  readonly onSessionStarted?: (document: vscode.TextDocument, mode: "native" | "external") => void | Promise<void>;
 }
 
 export interface MultimodalInput extends vscode.Disposable {
-  perform(action: MultimodalAction): Promise<void>;
+  perform(action: MultimodalAction, rag?: string): Promise<void>;
   state(): MultimodalViewState;
   shutdown(): Promise<void>;
 }
 
 function vscodeApi(): typeof import("vscode") { return require("vscode") as typeof import("vscode"); }
+
+async function nativeBuildStep(command: string, args: string[], env = process.env): Promise<{ status: number | null; stdout: string; stderr: string }> {
+  try { return { status: 0, ...await execNativeFile(command, args, { encoding: "utf8", env, timeout: 180_000, maxBuffer: 4 * 1024 * 1024 }) }; }
+  catch (error) {
+    const failure = error as { code?: unknown; stdout?: string; stderr?: string; message?: string };
+    return { status: typeof failure.code === "number" ? failure.code : null, stdout: failure.stdout ?? "", stderr: failure.stderr || failure.message || "Native helper preparation failed." };
+  }
+}
 
 export function sequenceDepthAt(text: string, offset: number, _languageId = "renown"): number {
   const end = Math.max(0, Math.min(offset, text.length));
@@ -199,7 +214,8 @@ export function normalizeTranscript(text: string): string { return text.replace(
 
 export function transformOffset(offset: number, changes: readonly { readonly rangeOffset: number; readonly rangeLength: number; readonly text: string }[], affinity: "before" | "after" = "after"): number {
   let next = offset;
-  for (const change of [...changes].sort((left, right) => left.rangeOffset - right.rangeOffset)) {
+  // {<All change offsets refer to the same pre-edit document. Apply from right to left so earlier edits cannot shift later coordinates. ^invariant ^dictation ^anchor-preservation>}
+  for (const change of [...changes].sort((left, right) => right.rangeOffset - left.rangeOffset)) {
     const start = change.rangeOffset;
     const end = start + change.rangeLength;
     if (next < start || (next === start && affinity === "before")) continue;
@@ -220,7 +236,7 @@ export function parseNativeEvent(line: string): NativeEvent | null {
   try { parsed = JSON.parse(line); } catch { return null; }
   if (typeof parsed !== "object" || parsed === null || !("type" in parsed) || typeof parsed.type !== "string") return null;
   const value = parsed as Record<string, unknown>;
-  if (value.type === "speech" && typeof value.segment === "number" && typeof value.text === "string" && typeof value.final === "boolean") return { type: "speech", segment: value.segment, text: value.text, final: value.final };
+  if (value.type === "speech" && typeof value.segment === "number" && Number.isSafeInteger(value.segment) && value.segment >= 0 && typeof value.text === "string" && typeof value.final === "boolean") return { type: "speech", segment: value.segment, text: value.text, final: value.final };
   if (value.type === "snap" && typeof value.eventId === "string") return { type: "snap", eventId: value.eventId };
   if (value.type === "sign-start" && typeof value.eventId === "string") return { type: "sign-start", eventId: value.eventId };
   if (value.type === "preview" && typeof value.jpegBase64 === "string") return { type: "preview", jpegBase64: value.jpegBase64 };
@@ -228,7 +244,7 @@ export function parseNativeEvent(line: string): NativeEvent | null {
   if (value.type === "sign-segment" && typeof value.eventId === "string" && (value.kind === "sign" || value.kind === "snap" || value.kind === "teaching") && typeof value.mediaPath === "string" && validFrames(value.features) && typeof value.quality === "number") {
     return { type: "sign-segment", eventId: value.eventId, kind: value.kind, mediaPath: value.mediaPath, features: value.features, quality: value.quality, ...(typeof value.rag === "string" ? { rag: value.rag } : {}), ...(typeof value.take === "number" ? { take: value.take } : {}) };
   }
-  if (value.type === "teaching-state" && (value.state === "waiting" || value.state === "recording") && typeof value.rag === "string" && typeof value.take === "number" && typeof value.message === "string") return { type: "teaching-state", state: value.state, rag: value.rag, take: value.take, message: value.message };
+  if (value.type === "teaching-state" && (value.state === "waiting" || value.state === "recording" || value.state === "processing") && typeof value.rag === "string" && typeof value.take === "number" && typeof value.message === "string") return { type: "teaching-state", state: value.state, rag: value.rag, take: value.take, message: value.message };
   if ((value.type === "ready" || value.type === "status" || value.type === "error") && typeof value.message === "string") return { type: value.type, message: value.message };
   if (value.type === "session-started" && typeof value.sessionId === "string") return { type: "session-started", sessionId: value.sessionId };
   if (value.type === "session-stopped") return { type: "session-stopped" };
@@ -269,14 +285,23 @@ function editorAcceptsInput(editor: vscode.TextEditor | undefined): editor is vs
   return editor !== undefined && SUPPORTED_PROSE_LANGUAGES.has(editor.document.languageId);
 }
 
-class MultimodalController implements MultimodalInput {
+export class MultimodalController implements MultimodalInput {
   private child: ChildProcessWithoutNullStreams | null = null;
   private lineBuffer = "";
   private editQueue: Promise<void> = Promise.resolve();
   private ready = false;
   private pendingCommands: Record<string, unknown>[] = [];
   private target: InputTarget | null = null;
+  private lastProseEditor: vscode.TextEditor | undefined;
   private draft: SpeechDraft | null = null;
+  private inputMode: "native" | "external" = "native";
+  private minimumSpeechSegment = 0;
+  private latestSpeechSegment = -1;
+  private ownEdit: { uri: string; version: number; start: number; end: number; text: string; preserveCaret: boolean } | null = null;
+  private externalRagTail: { offset: number } | null = null;
+  private externalThought: { start: number; receivedText: boolean; closePending: boolean } | null = null;
+  private starting: Promise<void> | null = null;
+  private startEpoch = 0;
   private pendingChoice: PendingChoice | null = null;
   private readonly signAnchors = new Map<string, SignAnchor>();
   private session: RecordingSession | null = null;
@@ -295,8 +320,8 @@ class MultimodalController implements MultimodalInput {
   private readonly status: vscode.StatusBarItem;
   private readonly output: vscode.OutputChannel;
 
-  constructor(private readonly context: vscode.ExtensionContext, private readonly options: MultimodalHostOptions) {
-    const api = vscodeApi();
+  constructor(private readonly context: vscode.ExtensionContext, private readonly options: MultimodalHostOptions, private readonly api = vscodeApi()) {
+    this.lastProseEditor = editorAcceptsInput(api.window.activeTextEditor) ? api.window.activeTextEditor : undefined;
     this.profiles = sanitizeProfiles(context.globalState.get<unknown>(PROFILE_STORAGE_KEY));
     this.digitProfiles = sanitizeProfiles(context.globalState.get<unknown>(DIGIT_STORAGE_KEY));
     this.status = api.window.createStatusBarItem(api.StatusBarAlignment.Right, 90);
@@ -306,6 +331,9 @@ class MultimodalController implements MultimodalInput {
     this.setStatus("$(mic-off) Renown input", this.currentMessage);
     context.subscriptions.push(this.status, this.output, this);
     if (typeof api.workspace.onDidChangeTextDocument === "function") context.subscriptions.push(api.workspace.onDidChangeTextDocument((event) => this.trackDocumentChanges(event)));
+    if (typeof api.window.onDidChangeActiveTextEditor === "function") context.subscriptions.push(api.window.onDidChangeActiveTextEditor((editor) => {
+      if (editorAcceptsInput(editor)) this.lastProseEditor = editor;
+    }));
     this.themeRecovery = this.recoverTheme();
     this.selectInstalledProvider();
     this.loadPersonalHead();
@@ -322,6 +350,8 @@ class MultimodalController implements MultimodalInput {
       ...(this.pendingChoice === null ? {} : { candidates: this.pendingChoice.candidates }),
       modelId: this.provider.manifest.modelId,
       modelInstalled: this.provider.manifest.provider === "signrep",
+      inputMode: this.inputMode,
+      taughtRags: [...new Set(this.profiles.map((profile) => profile.rag))].sort(),
       ...(this.archiveValue === null ? {} : { archiveRoot: this.archiveValue.root }),
     };
   }
@@ -337,20 +367,27 @@ class MultimodalController implements MultimodalInput {
     this.publishState();
   }
 
-  private enqueue(operation: () => Promise<void>): void {
-    this.editQueue = this.editQueue.then(operation, operation).catch((error: unknown) => {
+  private enqueue(operation: () => Promise<void>): Promise<void> {
+    const session = this.session;
+    const run = async () => { if (this.session === session) await operation(); };
+    this.editQueue = this.editQueue.then(run, run).catch((error: unknown) => {
       const message = error instanceof Error ? error.message : String(error);
       this.output.appendLine(error instanceof Error ? error.stack ?? message : message);
       this.setStatus("$(warning) Renown input", message);
     });
+    return this.editQueue;
   }
 
-  async perform(action: MultimodalAction): Promise<void> {
-    const api = vscodeApi();
+  async perform(action: MultimodalAction, rag?: string): Promise<void> {
+    const api = this.api;
     if (api.workspace.isTrusted === false && action !== "stop") { void api.window.showErrorMessage("Trust this workspace before enabling Renown voice and sign authoring."); return; }
     if (action === "start") await this.start();
+    else if (action === "start-external") await this.start("external");
     else if (action === "stop") this.stop();
-    else if (action === "teach") await this.beginRagTeaching();
+    else if (action === "teach") await this.beginRagTeaching(rag);
+    else if (action === "take-boundary") { this.send({ command: "teaching-boundary" }); await this.focusTarget(); }
+    else if (action === "cancel-teaching") { this.teaching = null; this.send({ command: "cancel-teaching" }); this.setStatus("$(record) Renown input", "Teaching stopped. Accepted examples are kept.", "recording"); await this.focusTarget(); }
+    else if (action === "boundary") { await this.enqueue(() => this.applySnap({ type: "snap", eventId: randomUUID() })); await this.focusTarget(); }
     else if (action === "forget") await this.forget();
     else if (action === "calibrate-numbers") await this.beginDigitTeaching();
     else if (action === "install-model") await this.installSignRep();
@@ -359,7 +396,7 @@ class MultimodalController implements MultimodalInput {
     else if (action === "backup-archive") await this.exportArchive(true);
     else if (action === "move-archive") await this.moveArchive();
     else if (action === "purge-archive") await this.purgeArchive();
-    else if (action.startsWith("choose-")) await this.resolveChoice(Number(action.slice("choose-".length)));
+    else if (action.startsWith("choose-")) { await this.enqueue(() => this.resolveChoice(Number(action.slice("choose-".length)))); await this.focusTarget(); }
   }
 
   private archiveRoot(): string {
@@ -377,7 +414,7 @@ class MultimodalController implements MultimodalInput {
     return this.archiveValue;
   }
 
-  private helperExecutable(): string | null {
+  private async helperExecutable(): Promise<string | null> {
     if (process.platform !== "darwin") return null;
     const source = this.context.asAbsolutePath("media/renown-multimodal.swift");
     const plist = this.context.asAbsolutePath("media/renown-multimodal-info.plist");
@@ -389,7 +426,7 @@ class MultimodalController implements MultimodalInput {
     const executable = join(macos, "renown-multimodal");
     const digestPath = join(helperRoot, "source.sha256");
     const moduleCache = join(helperRoot, "swift-module-cache");
-    const configuredIdentity = vscodeApi().workspace.getConfiguration("renown").get<string>("multimodal.codesignIdentity", "-").trim();
+    const configuredIdentity = this.api.workspace.getConfiguration("renown").get<string>("multimodal.codesignIdentity", "-").trim();
     const signingIdentity = configuredIdentity === "" ? "-" : configuredIdentity;
     const digest = createHash("sha256").update(HELPER_BUILD_VERSION).update(signingIdentity).update(readFileSync(source)).update(readFileSync(plist)).digest("hex");
     if (existsSync(executable) && existsSync(digestPath) && readFileSync(digestPath, "utf8").trim() === digest) return executable;
@@ -397,43 +434,63 @@ class MultimodalController implements MultimodalInput {
     mkdirSync(moduleCache, { recursive: true });
     copyFileSync(plist, join(contents, "Info.plist"));
     const temporary = `${executable}.building`;
-    const compiled = spawnSync("/usr/bin/xcrun", ["swiftc", source, "-O", "-module-cache-path", moduleCache, "-o", temporary, "-framework", "Foundation", "-framework", "Speech", "-framework", "AVFoundation", "-framework", "Vision", "-framework", "CoreImage"], { encoding: "utf8", env: { ...process.env, CLANG_MODULE_CACHE_PATH: moduleCache, SWIFT_MODULE_CACHE_PATH: moduleCache } });
+    // {<Native preparation can take many seconds after an update. Await subprocesses so the editor and Stop control remain responsive. ^why ^performance ^dictation>}
+    const compiled = await nativeBuildStep("/usr/bin/xcrun", ["swiftc", source, "-O", "-module-cache-path", moduleCache, "-o", temporary, "-framework", "Foundation", "-framework", "Speech", "-framework", "AVFoundation", "-framework", "Vision", "-framework", "CoreImage"], { ...process.env, CLANG_MODULE_CACHE_PATH: moduleCache, SWIFT_MODULE_CACHE_PATH: moduleCache });
     if (compiled.status !== 0) { this.output.appendLine(compiled.stderr || compiled.stdout || "The native helper did not compile."); return null; }
     chmodSync(temporary, 0o755);
     renameSync(temporary, executable);
-    const signed = spawnSync("/usr/bin/codesign", ["--force", "--deep", "--sign", signingIdentity, app], { encoding: "utf8" });
+    const signed = await nativeBuildStep("/usr/bin/codesign", ["--force", "--deep", "--sign", signingIdentity, app]);
     if (signed.status !== 0) { this.output.appendLine(signed.stderr || signed.stdout || "The native helper app could not be signed."); return null; }
-    const checked = spawnSync(executable, ["--self-test"], { encoding: "utf8" });
+    const checked = await nativeBuildStep(executable, ["--self-test"]);
     if (checked.status !== 0 || !checked.stdout.includes("\"ok\":true")) { this.output.appendLine(checked.stderr || checked.stdout || "The native helper self-test failed."); return null; }
     writeFileSync(digestPath, `${digest}\n`, "utf8");
     return executable;
   }
 
   private async pinTarget(): Promise<InputTarget | null> {
-    const api = vscodeApi();
-    const editor = api.window.activeTextEditor;
-    if (!editorAcceptsInput(editor)) { void api.window.showErrorMessage("Open the essay document that should receive dictation, then start Renown input."); return null; }
+    const api = this.api;
+    const editor = editorAcceptsInput(api.window.activeTextEditor) ? api.window.activeTextEditor : this.lastProseEditor;
+    if (!editorAcceptsInput(editor) || editor.document.isClosed) { void api.window.showErrorMessage("Open the writing document that should receive dictation, then start Renown input."); return null; }
     await api.commands.executeCommand("workbench.action.keepEditor");
     return { uri: editor.document.uri.toString(), viewColumn: editor.viewColumn, offset: editor.document.offsetAt(editor.selection.active) };
   }
 
-  async start(): Promise<void> {
-    const api = vscodeApi();
+  start(mode: "native" | "external" = "native"): Promise<void> {
+    if (this.starting !== null) return this.starting;
+    this.starting = this.startSession(mode).finally(() => { this.starting = null; });
+    return this.starting;
+  }
+
+  private async startSession(mode: "native" | "external"): Promise<void> {
+    const api = this.api;
+    const epoch = this.startEpoch;
     await this.themeRecovery;
-    if (this.child !== null) return;
+    if (epoch !== this.startEpoch) return;
+    if (this.child !== null) {
+      if (mode !== this.inputMode) void api.window.showInformationMessage("Stop Renown input before switching the dictation source.");
+      return;
+    }
     const target = await this.pinTarget();
-    if (target === null) return;
+    if (target === null || epoch !== this.startEpoch) return;
+    if (mode === "external" && api.workspace.textDocuments.find((document) => document.uri.toString() === target.uri)?.languageId !== "renown") { void api.window.showInformationMessage("Open a native .rn writing document to combine Fluid Voice with Renown signs."); return; }
     let archive: MultimodalArchive;
     try { archive = await this.archive(); } catch (error) { void api.window.showErrorMessage(`Renown: ${error instanceof Error ? error.message : String(error)}`); return; }
-    const executable = this.helperExecutable();
+    if (epoch !== this.startEpoch) return;
+    this.setStatus("$(loading~spin) Preparing Renown", "Preparing the local sign camera. The first build can take a moment.", "starting");
+    const executable = await this.helperExecutable();
+    if (epoch !== this.startEpoch) return;
     if (executable === null) { this.setStatus("$(error) Renown unavailable", "The local macOS capture app could not be prepared."); void api.window.showErrorMessage("Renown: local voice and ASL input could not start. Open the Renown Multimodal Input output for details."); return; }
     this.target = target;
+    this.inputMode = mode;
+    this.minimumSpeechSegment = 0;
+    this.latestSpeechSegment = -1;
     this.session = archive.beginSession(target.uri);
     this.ready = false;
     this.lineBuffer = "";
-    this.setStatus("$(loading~spin) Starting Renown", "Requesting camera, microphone, and speech access.", "starting");
+    this.setStatus("$(loading~spin) Starting Renown", mode === "external" ? "Starting the sign camera. Keep dictating with Fluid Voice." : "Requesting camera, microphone, and speech access.", "starting");
     await this.applyRecordingTheme();
-    const child = spawn(executable, [], { stdio: ["pipe", "pipe", "pipe"] });
+    if (epoch !== this.startEpoch) { await this.restoreRecordingTheme(); return; }
+    const child = spawn(executable, mode === "external" ? ["--external-dictation"] : [], { stdio: ["pipe", "pipe", "pipe"] });
     this.child = child;
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
@@ -442,9 +499,12 @@ class MultimodalController implements MultimodalInput {
     child.on("error", (error) => { this.output.appendLine(error.message); if (this.child === child) this.enqueue(async () => this.stopped("The local input app stopped unexpectedly.")); });
     child.on("exit", (code) => { if (this.child === child) this.enqueue(async () => this.stopped(code === 0 ? null : "The local input app stopped unexpectedly.")); });
     this.send({ command: "start-session", sessionId: this.session.sessionId, directory: this.session.archiveDirectory });
+    const document = await this.targetDocument();
+    if (document !== null) await this.options.onSessionStarted?.(document, mode);
   }
 
   stop(): void {
+    this.startEpoch++;
     if (this.child !== null) {
       this.writeNow({ command: "stop" });
       const child = this.child;
@@ -456,13 +516,15 @@ class MultimodalController implements MultimodalInput {
   }
 
   private stopped(message: string | null): void {
-    const api = vscodeApi();
+    const api = this.api;
     const child = this.child;
     this.child = null;
     if (child !== null && child.exitCode === null) child.kill("SIGTERM");
     this.ready = false;
     this.pendingCommands = [];
     this.draft = null;
+    this.externalRagTail = null;
+    this.externalThought = null;
     this.pendingChoice = null;
     this.signAnchors.clear();
     this.teaching = null;
@@ -491,7 +553,7 @@ class MultimodalController implements MultimodalInput {
   }
 
   private handle(event: NativeEvent): void {
-    const api = vscodeApi();
+    const api = this.api;
     if (event.type === "ready") {
       this.ready = true;
       this.setStatus("$(record) Voice + ASL", event.message ?? "Recording locally.", "recording");
@@ -499,41 +561,50 @@ class MultimodalController implements MultimodalInput {
     } else if (event.type === "status") {
       this.setStatus("$(record) Voice + ASL", event.message ?? "Recording locally.");
     } else if (event.type === "error") {
+      this.metric({ kind: "helper-error" });
       this.output.appendLine(event.message ?? "Unknown helper error");
       void api.window.showWarningMessage(`Renown input: ${event.message ?? "Unknown helper error"}`);
       this.archiveEvent("error", { message: event.message });
     } else if (event.type === "preview") {
       this.previewDataUrl = `data:image/jpeg;base64,${event.jpegBase64}`;
       this.publishState();
-    } else if (event.type === "speech") this.enqueue(() => this.applySpeech(event));
+    } else if (event.type === "speech" && this.inputMode === "native") {
+      this.latestSpeechSegment = Math.max(this.latestSpeechSegment, event.segment);
+      const receivedAt = performance.now();
+      void this.enqueue(() => this.applySpeech(event, receivedAt));
+    }
     else if (event.type === "sign-start") this.enqueue(async () => {
       this.commitDraftAndResetSpeech();
       if (this.target !== null) this.signAnchors.set(event.eventId, { documentUri: this.target.uri, offset: this.target.offset });
     });
     else if (event.type === "snap") this.enqueue(() => this.applySnap(event));
-    else if (event.type === "sign-segment") this.enqueue(() => this.handleSignSegment(event));
+    else if (event.type === "sign-segment") this.enqueue(async () => { try { await this.handleSignSegment(event); } finally { this.signAnchors.delete(event.eventId); } });
     else if (event.type === "media") this.enqueue(() => this.archiveMedia(event));
     else if (event.type === "teaching-state") {
-      this.setStatus("$(record) Teaching ASL", event.message, event.state === "waiting" ? "teaching-waiting" : "teaching-recording");
+      if (this.teaching !== null) this.setStatus("$(record) Teaching ASL", event.message, event.state === "waiting" ? "teaching-waiting" : event.state === "processing" ? "recognizing" : "teaching-recording");
     } else if (event.type === "session-stopped") this.enqueue(async () => this.stopped(null));
   }
 
   private async targetDocument(): Promise<vscode.TextDocument | null> {
     if (this.target === null) return null;
-    const api = vscodeApi();
+    const api = this.api;
     const open = api.workspace.textDocuments.find((document) => document.uri.toString() === this.target!.uri);
     try { return open ?? await api.workspace.openTextDocument(api.Uri.parse(this.target.uri)); } catch { return null; }
   }
 
-  private async replaceTarget(startOffset: number, endOffset: number, text: string, moveCaret = true): Promise<boolean> {
-    const api = vscodeApi();
+  private async replaceTarget(startOffset: number, endOffset: number, text: string, moveCaret = true, preserveCaret = false): Promise<boolean> {
+    const api = this.api;
     const document = await this.targetDocument();
     if (document === null) return false;
     const edit = new api.WorkspaceEdit();
     edit.replace(document.uri, new api.Range(document.positionAt(startOffset), document.positionAt(endOffset)), text);
-    const applied = await api.workspace.applyEdit(edit);
+    this.ownEdit = { uri: document.uri.toString(), version: document.version + 1, start: startOffset, end: endOffset, text, preserveCaret };
+    let applied: boolean;
+    try { applied = await api.workspace.applyEdit(edit); }
+    catch (error) { this.output.appendLine(`Editor insertion failed: ${error instanceof Error ? error.message : String(error)}`); return false; }
+    finally { this.ownEdit = null; }
     if (applied && moveCaret) {
-      const offset = startOffset + text.length;
+      const offset = preserveCaret && this.target !== null ? this.target.offset : startOffset + text.length;
       if (this.target !== null) this.target.offset = offset;
       const visible = api.window.visibleTextEditors.find((editor) => editor.document.uri.toString() === document.uri.toString());
       if (visible !== undefined) {
@@ -544,50 +615,87 @@ class MultimodalController implements MultimodalInput {
     return applied;
   }
 
-  private async applySpeech(event: NativeSpeechEvent): Promise<void> {
+  private metric(event: WritingMetric): void { if (this.target !== null) this.options.onMetric?.(this.target.uri, event); }
+
+  private async applySpeech(event: NativeSpeechEvent, receivedAt = performance.now()): Promise<void> {
+    if (this.inputMode === "external" || event.segment < this.minimumSpeechSegment) { this.metric({ kind: "speech", outcome: "stale" }); return; }
     const document = await this.targetDocument();
     if (document === null || this.target === null) return;
     const text = normalizeTranscript(event.text);
-    if (text === "") return;
+    if (text === "") {
+      if (event.final) { this.draft = null; this.minimumSpeechSegment = event.segment + 1; }
+      return;
+    }
     if (this.draft === null || this.draft.segment !== event.segment) {
       const at = this.target.offset;
-      this.draft = { segment: event.segment, startOffset: at, endOffset: at, prefix: speechPrefixAt(document.getText(), at) };
+      this.minimumSpeechSegment = event.segment;
+      this.draft = { segment: event.segment, startOffset: at, endOffset: at, prefix: speechPrefixAt(document.getText(), at), inserted: "" };
     }
     const draft = this.draft;
     const inserted = `${draft.prefix}${text}`;
-    if (await this.replaceTarget(draft.startOffset, draft.endOffset, inserted)) draft.endOffset = draft.startOffset + inserted.length;
-    if (event.final) this.draft = null;
-    this.archiveEvent("speech", { segment: event.segment, text, final: event.final });
+    if (document.getText().slice(draft.startOffset, draft.endOffset) !== draft.inserted) { this.commitDraftAndResetSpeech(); this.metric({ kind: "speech", outcome: "protected" }); return; }
+    if (inserted === draft.inserted) this.metric({ kind: "speech", outcome: "unchanged" });
+    else if (await this.replaceTarget(draft.startOffset, draft.endOffset, inserted)) {
+      draft.endOffset = draft.startOffset + inserted.length;
+      draft.inserted = inserted;
+      this.metric({ kind: "speech", outcome: "applied", latencyMs: performance.now() - receivedAt });
+    } else {
+      this.metric({ kind: "speech", outcome: "failed" });
+      this.archiveEvent("speech", { segment: event.segment, text, final: event.final, applied: false });
+      this.setStatus("$(warning) Renown input", "Dictation could not be inserted. Check the writing document before continuing.");
+      return;
+    }
+    if (event.final) { this.draft = null; this.minimumSpeechSegment = event.segment + 1; }
+    this.archiveEvent("speech", { segment: event.segment, text, final: event.final, applied: true });
   }
 
-  private commitDraftAndResetSpeech(): void { this.draft = null; this.send({ command: "reset-speech" }); }
+  private commitDraftAndResetSpeech(): void {
+    this.minimumSpeechSegment = Math.max(this.minimumSpeechSegment, this.latestSpeechSegment + 1, (this.draft?.segment ?? -1) + 1);
+    this.draft = null;
+    if (this.inputMode === "native") this.send({ command: "reset-speech" });
+  }
 
   private async applySnap(event: NativeSnapEvent): Promise<void> {
-    const api = vscodeApi();
+    const api = this.api;
     const document = await this.targetDocument();
     if (document === null || this.target === null) return;
     this.commitDraftAndResetSpeech();
     if (document.languageId !== "renown") { void api.window.showWarningMessage("Renown: snap boundaries are available in native .rn documents; dictation remains active here."); return; }
-    const edit = sequenceEditForSnap(document.getText(), this.target.offset, document.languageId);
-    if (await this.replaceTarget(edit.start, edit.end, edit.text)) this.setStatus("$(record) Voice + ASL", edit.kind === "open-sequence" ? "Sequence opened by snap." : "Sequence closed by snap.", "recording");
+    const source = document.getText();
+    const boundary = this.inputMode === "external" && this.externalRagTail !== null && sequenceDepthAt(source, this.target.offset) > 0
+      ? Math.max(this.target.offset, this.externalRagTail.offset) : this.target.offset;
+    const edit = sequenceEditForSnap(source, boundary, document.languageId);
+    if (this.inputMode === "external" && edit.kind === "close-sequence" && this.externalThought !== null && !this.externalThought.receivedText) {
+      this.externalThought.closePending = true;
+      this.setStatus("$(record) Renown input", "Finish Fluid Voice. This thought will close after the dictated passage arrives.", "recording");
+      return;
+    }
+    if (await this.replaceTarget(edit.start, edit.end, edit.text)) {
+      this.externalRagTail = null;
+      this.externalThought = this.inputMode === "external" && edit.kind === "open-sequence"
+        ? { start: edit.cursor, receivedText: false, closePending: false } : null;
+      this.setStatus("$(record) Renown input", edit.kind === "open-sequence" ? "Thought opened. Dictate and sign its meaning." : "Thought closed.", "recording");
+    }
     this.archiveEvent("snap", { sourceEventId: event.eventId, edit: edit.kind });
   }
 
   private async applyRag(rag: string, anchor?: number): Promise<boolean> {
-    const api = vscodeApi();
+    const api = this.api;
     const document = await this.targetDocument();
     if (document === null || this.target === null) return false;
     if (document.languageId !== "renown") { void api.window.showWarningMessage(`Renown: ^${rag} was recognized, but signed rags are inserted only in native .rn documents.`); return false; }
     this.commitDraftAndResetSpeech();
-    const at = anchor ?? this.target.offset;
+    const anchored = anchor !== undefined && anchor !== this.target.offset;
+    const keepWritingCaret = this.inputMode === "external" && !anchored;
+    const at = keepWritingCaret ? this.externalRagTail?.offset ?? this.target.offset : anchor ?? this.target.offset;
     const edit = ragEditForSign(document.getText(), at, rag, document.languageId);
     if (edit === null) { void api.window.showWarningMessage(`Renown: ^${rag} was recognized, but a rag can only be inserted inside an open sequence.`); return false; }
-    const anchored = anchor !== undefined && anchor !== this.target.offset;
-    const priorTargetOffset = this.target.offset;
-    const applied = await this.replaceTarget(edit.start, edit.end, edit.text, !anchored);
-    if (applied && anchored && this.target !== null) {
-      this.target.offset = priorTargetOffset + (edit.start <= priorTargetOffset ? edit.text.length : 0);
-    }
+    const oldTail = this.externalRagTail;
+    if (keepWritingCaret && this.externalRagTail === null) this.externalRagTail = { offset: at };
+    // {<Fluid Voice continues at the prose caret, before trailing rags. The tail moves with incoming text so closing the thought keeps every taught meaning in scope. ^invariant ^fluid-voice ^renown-native>}
+    const ragText = keepWritingCaret ? `${at === this.target.offset && !/^\s/.test(edit.text) ? " " : ""}${edit.text} ` : edit.text;
+    const applied = await this.replaceTarget(edit.start, edit.end, ragText, !anchored, keepWritingCaret);
+    if (!applied) this.externalRagTail = oldTail;
     if (applied) this.setStatus("$(record) Voice + ASL", `Inserted ^${rag} from ASL.`, "recording");
     return applied;
   }
@@ -596,31 +704,37 @@ class MultimodalController implements MultimodalInput {
     const session = this.session;
     if (session === null) return;
     const signAnchor = this.signAnchors.get(event.eventId);
-    this.signAnchors.delete(event.eventId);
+    // {<Keep the anchor registered across recognition awaits: Fluid Voice can insert text while the sign model is running. ^invariant ^fluid-voice ^anchor-preservation>}
     const sample: SignSample = { eventId: event.eventId, mediaPath: event.mediaPath === "" ? null : event.mediaPath, features: event.features, quality: event.quality };
     if (event.kind === "teaching") { await this.handleTeachingTake(event, sample); return; }
     if (event.kind === "snap") { await this.recordCapturedEvent(event, { labelProvenance: "unlabeled" }); return; }
+    if (this.teaching !== null) { await this.recordCapturedEvent(event, { labelProvenance: "unlabeled", reason: "teaching-in-progress" }); return; }
     if (this.pendingChoice !== null) { await this.handleDigitResponse(event, sample); return; }
     this.setStatus("$(loading~spin) Recognizing ASL", "Ranking the captured sign locally.", "recognizing");
     let result;
+    const recognitionStarted = performance.now();
     try { result = await this.rankRags(sample); }
     catch (error) {
       this.output.appendLine(`SignRep failed; used landmark fallback: ${error instanceof Error ? error.message : String(error)}`);
       result = await new LandmarkSignModelProvider().rank(sample, this.compatibleProfiles(this.profiles, "renown-landmark-fallback-v2"));
     }
+    if (this.session !== session) return;
     const forced = result.candidates[0] === undefined || this.profiles.find((profile) => profile.rag === result.candidates[0]?.rag)?.alwaysConfirm === true;
     if (!forced && !result.requiresConfirmation) {
       const rag = result.candidates[0]!.rag;
       const inserted = await this.applyRag(rag, signAnchor?.offset);
+      this.metric({ kind: "sign", outcome: inserted ? "automatic" : "insertion-failed", latencyMs: performance.now() - recognitionStarted });
       await this.recordCapturedEvent(event, { rag, labelProvenance: "weak", candidates: result.candidates, modelId: result.modelId, quality: result.quality, accepted: inserted });
       return;
     }
     if (result.candidates.length === 0 || this.target === null) {
+      this.metric({ kind: "sign", outcome: "unmatched", latencyMs: performance.now() - recognitionStarted });
       await this.recordCapturedEvent(event, { labelProvenance: "unlabeled", candidates: result.candidates, modelId: result.modelId, quality: result.quality, reason: "no-trained-candidate" });
       this.setStatus("$(record) Voice + ASL", "The sign was saved but no trained rag matched it.", "recording");
       return;
     }
     this.pendingChoice = { eventId: event.eventId, documentUri: signAnchor?.documentUri ?? this.target.uri, anchorOffset: signAnchor?.offset ?? this.target.offset, candidates: result.candidates.slice(0, 5), embedding: result.embedding, modelId: result.modelId, quality: result.quality };
+    this.metric({ kind: "sign", outcome: "uncertain", latencyMs: performance.now() - recognitionStarted });
     await this.recordCapturedEvent(event, { labelProvenance: "unlabeled", candidates: result.candidates, modelId: result.modelId, quality: result.quality, reason: "awaiting-asl-number" });
     this.setStatus("$(list-ordered) Choose ASL 1–5", "Sign the number beside the intended rag.", "awaiting-number");
   }
@@ -660,6 +774,7 @@ class MultimodalController implements MultimodalInput {
     if (pending === null || candidate === undefined) return;
     this.pendingChoice = null;
     const inserted = await this.applyRag(candidate.rag, pending.anchorOffset);
+    this.metric({ kind: "sign", outcome: inserted ? "confirmed" : "insertion-failed" });
     await this.addConfirmedPrototype(candidate.rag, pending.embedding, pending.modelId);
     this.archiveEvent("sign", { sourceEventId: pending.eventId, action: "confirmed", rag: candidate.rag, choice: number, labelProvenance: "confirmed", modelId: pending.modelId, quality: pending.quality, inserted });
     this.setStatus("$(record) Voice + ASL", inserted ? `Inserted ^${candidate.rag} at the original sign position.` : `^${candidate.rag} was selected but could not be inserted.`, "recording");
@@ -683,13 +798,15 @@ class MultimodalController implements MultimodalInput {
 
   private async handleTeachingTake(event: NativeSignSegmentEvent, sample: SignSample): Promise<void> {
     const progress = this.teaching;
+    const session = this.session;
     if (progress === null) { await this.recordCapturedEvent(event, { labelProvenance: "unlabeled", reason: "unexpected-teaching-clip" }); return; }
     const label = progress.labels[progress.labelIndex];
-    if (label === undefined || event.rag !== label) { await this.recordCapturedEvent(event, { labelProvenance: "unlabeled", reason: "teaching-label-mismatch" }); return; }
+    if (label === undefined || event.rag !== label || event.take !== progress.take) { await this.recordCapturedEvent(event, { labelProvenance: "unlabeled", reason: "teaching-label-mismatch" }); return; }
     let embedding: readonly number[] = [];
     let modelId = this.provider.manifest.modelId;
     try { embedding = await this.provider.embed(sample); }
     catch { embedding = await new LandmarkSignModelProvider().embed(sample); modelId = "renown-landmark-fallback-v2"; }
+    if (this.teaching !== progress || this.session !== session) return;
     const collection = progress.kind === "digits" ? this.digitProfiles : this.profiles;
     const existing = collection.find((profile) => profile.rag === label && profile.modelId === modelId);
     const prior: StoredProfile = existing ?? { rag: label, embeddings: [], acceptedTakes: 0, verificationPasses: 0, verificationHistory: [], alwaysConfirm: false, sessionIds: [], modelId, examples: [] };
@@ -700,34 +817,37 @@ class MultimodalController implements MultimodalInput {
       verificationPass = candidates[0]?.rag === label && (candidates[0]?.similarity ?? -1) >= 0.75 && !requiresTopFive(candidates, event.quality);
     }
     const accepted = event.quality >= 0.65 && embedding.length > 0;
+    this.metric({ kind: "sign", outcome: accepted ? "teaching-accepted" : "teaching-rejected" });
     const verificationHistory = verification && accepted ? [...prior.verificationHistory, verificationPass].slice(-3) : prior.verificationHistory;
     const nextProfile: StoredProfile = {
       ...prior,
       embeddings: accepted ? [...prior.embeddings, embedding] : prior.embeddings,
       acceptedTakes: prior.acceptedTakes + (accepted ? 1 : 0),
-      verificationPasses: prior.verificationPasses + (accepted && verificationPass ? 1 : 0),
+      verificationPasses: prior.verificationPasses + (accepted && verification && verificationPass ? 1 : 0),
       verificationHistory,
       examples: accepted && this.session !== null ? [...prior.examples, { embedding, sessionId: this.session.sessionId, provenance: "teaching", occurredAt: new Date().toISOString() }] : prior.examples,
-      alwaysConfirm: false,
+      alwaysConfirm: true,
       sessionIds: this.session === null || prior.sessionIds.includes(this.session.sessionId) ? prior.sessionIds : [...prior.sessionIds, this.session.sessionId],
     };
     const updated = [...collection.filter((profile) => !(profile.rag === label && profile.modelId === modelId)), nextProfile];
     if (progress.kind === "digits") this.digitProfiles = updated; else this.profiles = updated;
     await this.persistProfiles();
     await this.recordCapturedEvent(event, { ...(progress.kind === "rag" ? { rag: label } : { digit: Number(label) }), labelProvenance: accepted ? "teaching" : "unlabeled", modelId, quality: event.quality, accepted, reason: accepted ? (verification ? "verification" : "enrollment") : "quality-failed" });
+    if (this.teaching !== progress || this.session !== session) return;
     if (!accepted) { this.setStatus("$(warning) Teaching ASL", "That take was saved, but it did not count because the signer was not visible clearly enough. Snap to try again.", "teaching-waiting"); this.send({ command: "begin-teaching", rag: label, take: progress.take }); return; }
     progress.take++;
-    const enough = nextProfile.acceptedTakes >= 6 && nextProfile.verificationHistory.length === 3 && nextProfile.verificationHistory.every(Boolean);
-    const maximum = nextProfile.acceptedTakes >= 10;
+    const enough = progress.take > 6 && nextProfile.verificationHistory.length === 3 && nextProfile.verificationHistory.every(Boolean);
+    const maximum = progress.take > 10;
     if (enough || maximum) {
-      if (maximum && !enough) {
-        const replacement = { ...nextProfile, alwaysConfirm: true };
+      {
+        const replacement = { ...nextProfile, alwaysConfirm: !enough };
         if (progress.kind === "digits") this.digitProfiles = [...this.digitProfiles.filter((item) => !(item.rag === label && item.modelId === modelId)), replacement];
         else this.profiles = [...this.profiles.filter((item) => !(item.rag === label && item.modelId === modelId)), replacement];
         await this.persistProfiles();
       }
       if (progress.kind === "digits" && progress.labelIndex < progress.labels.length - 1) { progress.labelIndex++; progress.take = 1; this.send({ command: "begin-teaching", rag: progress.labels[progress.labelIndex], take: 1 }); this.setStatus("$(record) Teaching ASL", `Now calibrating ASL ${progress.labels[progress.labelIndex]}. Snap, sign the number, then snap.`, "teaching-waiting"); return; }
       this.teaching = null;
+      this.send({ command: "cancel-teaching" });
       this.setStatus("$(record) Voice + ASL", maximum && !enough ? `Saved ${label}; it will always ask for confirmation.` : `${progress.kind === "digits" ? "ASL numbers 1–5 are calibrated" : `^${label} is ready`}.`, "recording");
       return;
     }
@@ -736,9 +856,9 @@ class MultimodalController implements MultimodalInput {
   }
 
   private knownRags(): string[] {
-    const api = vscodeApi();
+    const api = this.api;
     const targetDocument = this.target === null ? undefined : api.workspace.textDocuments.find((document) => document.uri.toString() === this.target!.uri);
-    const document = targetDocument ?? api.window.activeTextEditor?.document;
+    const document = targetDocument ?? api.window.activeTextEditor?.document ?? this.lastProseEditor?.document;
     if (document === undefined) return [];
     const root = this.options.corpusForDocument(document);
     if (root === null) return [];
@@ -748,17 +868,32 @@ class MultimodalController implements MultimodalInput {
     } catch { return []; }
   }
 
-  private async beginRagTeaching(): Promise<void> {
-    const api = vscodeApi();
-    if (this.child === null) await this.start();
-    if (this.child === null) return;
+  private async focusTarget(): Promise<void> {
+    const document = await this.targetDocument();
+    if (document === null) return;
+    const editor = await this.api.window.showTextDocument(document, { preview: false, preserveFocus: false, ...(this.target?.viewColumn === undefined ? {} : { viewColumn: this.target.viewColumn }) });
+    if (this.target !== null) { const at = document.positionAt(this.target.offset); editor.selection = new (this.api.Selection)(at, at); }
+  }
+
+  private async beginRagTeaching(requestedRag?: string): Promise<void> {
+    const api = this.api;
+    if (this.teaching !== null) { void api.window.showInformationMessage("Finish or cancel the current sign lesson first."); return; }
     const known = this.knownRags();
-    if (known.length === 0) { void api.window.showWarningMessage("Renown: no registered rags are available to teach."); return; }
-    const picked = await api.window.showQuickPick(known, { placeHolder: "Choose the rag this ASL sign will insert" });
+    let picked = requestedRag?.trim().replace(/^\^/, "");
+    if (picked === undefined || picked === "") {
+      const selection = await api.window.showQuickPick(["Create a new rag…", ...new Set([...known, ...this.profiles.map((profile) => profile.rag)])], { placeHolder: "Choose a rag or teach your own" });
+      picked = selection === "Create a new rag…" ? await api.window.showInputBox({ prompt: "Name the meaning this sign will add, for example memory or scene-change", placeHolder: "rag-name", validateInput: (name) => SAFE_RAG_TOKEN.test(name.trim().replace(/^\^/, "")) ? null : "Use letters, with optional hyphens or underscores between words." }) : selection;
+      picked = picked?.trim().replace(/^\^/, "");
+    }
     if (picked === undefined) return;
+    if (picked.length > 80 || !SAFE_RAG_TOKEN.test(picked)) { void api.window.showErrorMessage("Enter a valid rag name of at most 80 characters."); return; }
+    // {<A sign label can precede its registry definition. Insertion uses ordinary native Renown authoring; teaching never invents a meaning or writes a registry. ^decision ^sign-teaching ^renown-native>}
+    if (this.child === null) await this.start("external");
+    if (this.child === null) return;
     this.teaching = { kind: "rag", labels: [picked], labelIndex: 0, take: 1 };
     this.send({ command: "begin-teaching", rag: picked, take: 1 });
-    this.setStatus("$(record) Teaching ASL", `Snap once, sign ^${picked}, then snap again. Six accepted takes are required; difficult signs may need up to ten.`, "teaching-waiting");
+    this.setStatus("$(record) Teaching ASL", `Teach ^${picked}: use Record / save take or snap to mark each take. You can keep speaking. Six accepted takes are required; difficult signs may need up to ten.`, "teaching-waiting");
+    await this.focusTarget();
   }
 
   private async beginDigitTeaching(): Promise<void> {
@@ -775,7 +910,7 @@ class MultimodalController implements MultimodalInput {
   }
 
   private async forget(): Promise<void> {
-    const api = vscodeApi();
+    const api = this.api;
     if (this.profiles.length === 0) { void api.window.showInformationMessage("Renown: no rag signs have been taught yet."); return; }
     const picked = await api.window.showQuickPick([...new Set(this.profiles.map((profile) => profile.rag))].sort(), { placeHolder: "Forget which active sign association? Historical recordings will remain." });
     if (picked === undefined) return;
@@ -786,7 +921,8 @@ class MultimodalController implements MultimodalInput {
   }
 
   private async recordCapturedEvent(event: NativeSignSegmentEvent, details: Omit<CapturedSignEvent, "schemaVersion" | "eventId" | "sessionId" | "kind" | "occurredAt" | "media" | "mediaSha256" | "features" | "featuresSha256">, eventKind: CapturedSignEvent["kind"] = event.kind): Promise<void> {
-    if (this.session === null) return;
+    const session = this.session;
+    if (session === null) return;
     let media: string | undefined;
     let mediaSha256: string | undefined;
     let features: string | undefined;
@@ -796,13 +932,13 @@ class MultimodalController implements MultimodalInput {
       catch (error) { this.output.appendLine(`Media encryption failed: ${error instanceof Error ? error.message : String(error)}`); }
     }
     try {
-      const featurePath = join(this.session.archiveDirectory, "features", `${event.eventId}.features.json`);
+      const featurePath = join(session.archiveDirectory, "features", `${event.eventId}.features.json`);
       writeFileSync(featurePath, `${JSON.stringify({ schemaVersion: 1, eventId: event.eventId, frames: event.features })}\n`, { encoding: "utf8", mode: 0o600 });
       const encrypted = await (await this.archive()).encryptMedia(featurePath);
       features = encrypted.relativePath;
       featuresSha256 = encrypted.sha256;
     } catch (error) { this.output.appendLine(`Feature encryption failed: ${error instanceof Error ? error.message : String(error)}`); }
-    (await this.archive()).append({ schemaVersion: 1, eventId: event.eventId, sessionId: this.session.sessionId, kind: eventKind, occurredAt: new Date().toISOString(), ...(media === undefined ? {} : { media, mediaSha256 }), ...(features === undefined ? {} : { features, featuresSha256 }), ...details });
+    (await this.archive()).append({ schemaVersion: 1, eventId: event.eventId, sessionId: session.sessionId, kind: eventKind, occurredAt: new Date().toISOString(), ...(media === undefined ? {} : { media, mediaSha256 }), ...(features === undefined ? {} : { features, featuresSha256 }), ...details });
   }
 
   private async archiveMedia(event: NativeMediaEvent): Promise<void> {
@@ -819,14 +955,36 @@ class MultimodalController implements MultimodalInput {
   private trackDocumentChanges(event: vscode.TextDocumentChangeEvent): void {
     if (this.target === null || event.document.uri.toString() !== this.target.uri) return;
     const changes = event.contentChanges.map((change) => ({ rangeOffset: change.rangeOffset, rangeLength: change.rangeLength, text: change.text }));
-    this.target.offset = transformOffset(this.target.offset, changes, "after");
+    const own = this.ownEdit;
+    const isOwn = own !== null && own.uri === event.document.uri.toString() && own.version === event.document.version && changes.length === 1
+      && changes[0]!.rangeOffset === own.start && changes[0]!.rangeLength === own.end - own.start && changes[0]!.text === own.text;
+    const thought = this.externalThought;
+    const proseArrived = !isOwn && thought !== null && changes.some((change) => change.rangeOffset >= thought.start && change.rangeOffset <= this.target!.offset && /\S/.test(change.text));
+    if (!isOwn && this.draft !== null && changes.some((change) => change.rangeOffset <= this.draft!.endOffset && change.rangeOffset + change.rangeLength >= this.draft!.startOffset)) {
+      // {<A manual correction inside a live draft commits that draft and invalidates queued updates from the old speech segment. ^invariant ^dictation ^draft-preservation>}
+      this.commitDraftAndResetSpeech();
+      this.metric({ kind: "speech", outcome: "protected" });
+    }
+    this.target.offset = transformOffset(this.target.offset, changes, isOwn && own.preserveCaret ? "before" : "after");
+    if (this.externalRagTail !== null) this.externalRagTail.offset = transformOffset(this.externalRagTail.offset, changes, "after");
+    if (thought !== null) {
+      thought.start = transformOffset(thought.start, changes, "before");
+      if (proseArrived) {
+        thought.receivedText = true;
+        if (thought.closePending) {
+          thought.closePending = false;
+          // {<Fluid Voice commits a whole recording at once. A close requested before that paste must keep the prose destination inside the thought until text arrives. ^invariant ^fluid-voice ^batch-dictation>}
+          void this.enqueue(async () => { if (this.externalThought === thought) await this.applySnap({ type: "snap", eventId: randomUUID() }); });
+        }
+      }
+    }
     if (this.draft !== null) { this.draft.startOffset = transformOffset(this.draft.startOffset, changes, "before"); this.draft.endOffset = transformOffset(this.draft.endOffset, changes, "after"); }
     if (this.pendingChoice !== null) this.pendingChoice.anchorOffset = transformOffset(this.pendingChoice.anchorOffset, changes, "before");
     for (const anchor of this.signAnchors.values()) anchor.offset = transformOffset(anchor.offset, changes, "before");
   }
 
   private async applyRecordingTheme(): Promise<void> {
-    const api = vscodeApi();
+    const api = this.api;
     const configuration = api.workspace.getConfiguration("workbench");
     this.originalColors = configuration.inspect<unknown>("colorCustomizations")?.globalValue;
     await this.context.globalState.update(THEME_LEASE_KEY, { active: true, original: this.originalColors });
@@ -835,7 +993,7 @@ class MultimodalController implements MultimodalInput {
   }
 
   private async restoreRecordingTheme(): Promise<void> {
-    const api = vscodeApi();
+    const api = this.api;
     const configuration = api.workspace.getConfiguration("workbench");
     const lease = this.context.globalState.get<{ active?: boolean; original?: unknown }>(THEME_LEASE_KEY);
     if (lease?.active === true) await configuration.update("colorCustomizations", lease.original, api.ConfigurationTarget.Global);
@@ -870,7 +1028,7 @@ class MultimodalController implements MultimodalInput {
   }
 
   private async installSignRep(): Promise<void> {
-    const api = vscodeApi();
+    const api = this.api;
     const accepted = await api.window.showWarningMessage(
       "SignRep is for private, noncommercial research/education use under CC BY-NC-SA 4.0. Prohibited uses include biometric identification, surveillance, synthetic media generation, and commercial exploitation. The 223 MB checkpoint and its dependencies will be installed only on this Mac.",
       { modal: true, detail: SIGNREP_LICENSE_URL },
@@ -935,7 +1093,7 @@ class MultimodalController implements MultimodalInput {
   }
 
   private async trainPersonalModel(): Promise<void> {
-    const api = vscodeApi();
+    const api = this.api;
     const acceptedExamples = (profile: StoredProfile): StoredExample[] => profile.examples.filter((example) => example.provenance === "teaching" || example.provenance === "confirmed" || example.provenance === "corrected");
     const compatible = this.profiles.filter((profile) => profile.modelId === this.provider.manifest.modelId);
     const eligibleHead = compatible.filter((profile) => {
@@ -996,7 +1154,7 @@ class MultimodalController implements MultimodalInput {
   }
 
   private async exportArchive(encryptedBackup: boolean): Promise<void> {
-    const api = vscodeApi();
+    const api = this.api;
     const selected = await api.window.showOpenDialog({ canSelectFiles: false, canSelectFolders: true, canSelectMany: false, openLabel: encryptedBackup ? "Back up encrypted archive here" : "Export dataset manifest here" });
     const destination = selected?.[0]?.fsPath;
     if (destination === undefined) return;
@@ -1010,7 +1168,7 @@ class MultimodalController implements MultimodalInput {
   }
 
   private async moveArchive(): Promise<void> {
-    const api = vscodeApi();
+    const api = this.api;
     if (this.child !== null) { void api.window.showWarningMessage("Stop Renown input before moving its archive."); return; }
     const selected = await api.window.showOpenDialog({ canSelectFiles: false, canSelectFolders: true, canSelectMany: false, openLabel: "Move the Renown archive here" });
     const parent = selected?.[0]?.fsPath;
@@ -1025,7 +1183,7 @@ class MultimodalController implements MultimodalInput {
   }
 
   private async purgeArchive(): Promise<void> {
-    const api = vscodeApi();
+    const api = this.api;
     if (this.child !== null) { void api.window.showWarningMessage("Stop Renown input before purging recordings."); return; }
     const confirmed = await api.window.showWarningMessage("Permanently delete every Renown camera and microphone recording? This cannot be undone.", { modal: true }, "Purge all recordings");
     if (confirmed !== "Purge all recordings") return;

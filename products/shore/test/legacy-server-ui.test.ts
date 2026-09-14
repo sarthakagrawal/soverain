@@ -2,11 +2,16 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AddressInfo } from "node:net";
+import { loopbackCapability, loopbackSkipReason } from "../../test-capabilities.ts";
 import { createCorpusGrant } from "../src/corpus.js";
 import { importLegacyAnswers, importLegacyHtml } from "../src/legacy.js";
 import { createShoreServer } from "../src/server.js";
 import { ShoreStore } from "../src/store.js";
 import { NOW, createCorpus, temporary } from "./helpers.js";
+
+const loopbackReason = loopbackSkipReason("Shore local application boundary");
+const loopbackDescribe = loopbackCapability.available ? describe : describe.skip;
+if (!loopbackCapability.available) console.log(loopbackReason);
 
 const servers = [];
 afterEach(async () => {
@@ -50,7 +55,7 @@ describe("legacy import", () => {
  * (`0.0.0.0` throws), so the accessible UI it serves is reachable only from
  * the machine that started it. ^browser>}
  */
-describe("local application boundary", () => {
+loopbackDescribe("local application boundary", () => {
   test("serves an accessible Shore UI and rejects non-loopback binding", async () => {
     expect(() => createShoreServer({ host: "0.0.0.0", dataRoot: temporary("shore-refuse-") })).toThrow("loopback");
     const dataRoot = temporary("shore-server-");

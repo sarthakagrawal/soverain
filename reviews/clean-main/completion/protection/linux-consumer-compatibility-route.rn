@@ -1,0 +1,176 @@
+#!renown/1.1
+# Linux consumer compatibility route
+
+{<record: compatibility-route
+schema: soverain/linux-consumer-compatibility-route@1
+snapshot-observed-at: 2026-09-14T19:23:46.433Z
+snapshot-sha256: 15703fe592cee7a21e1190c38cc43fcffd42e3d9673acd5687881e05041a5abd
+source-map-sha256: ec072a4eb12143b685b1bc08d983fb6c29bfd7fb2d79b8b1d35c8a6a82cb1c88
+review-payload-sha256: 8d2cad1c60a5c52dc3f07a63339c84e0790929ddc5cba9c921b7090cdb103c32
+status: BLOCKED-UNEXECUTED
+authorization: NONE
+^review ^compatibility ^linux>}
+
+## Impact
+
+{<Protected public surfaces change despite unchanged consumer files. ^finding ^consumer-impact>}
+
+{<Renown Core, Renown Algebra, and Harkness Core exports change. ^finding ^public-surface>}
+
+{<Static reads identify three directly affected consumers. ^evidence ^consumer-impact>}
+
+{<`ai-skill-creation` names Renown Core and Harkness Core. ^evidence ^consumer>}
+
+{<`mita` imports both packages through file dependencies. ^evidence ^consumer>}
+
+{<`wholenest` resolves both packages through `SOVERAIN2_ROOT`. ^evidence ^consumer>}
+
+{<Unchanged consumer bytes establish no compatibility result. ^constraint ^evidence>}
+
+## Current Fleet snapshot
+
+{<record: artifact
+path: .soverain-dev/clean-main-completion/protection/fleet-compatibility-snapshot.json
+sha256: 15703fe592cee7a21e1190c38cc43fcffd42e3d9673acd5687881e05041a5abd
+kind: static-fleet-snapshot
+^artifact ^snapshot>}
+
+{<The snapshot selects two receipt-eligible integrated consumers. ^finding ^fleet-selection>}
+
+{<record: consumer
+id: ai-skill-creation
+path: $DEV_ROOT/ai-skill-creation
+command: bun test
+consumer-digest: eb5d0b2ca4d073db9cb5965cf61b040fd9868d998e1df1137b8a16a18e74c61d
+^consumer ^receipt-eligible>}
+
+{<record: consumer
+id: mita
+path: $DEV_ROOT/mita
+command: bun test
+consumer-digest: 42dfca3c55fd88d91a4ce33d6483c97791ffb9f3a486745cb5acbf3fc8316f07
+^consumer ^receipt-eligible>}
+
+{<Both digests expire when their scanned evidence changes. ^constraint ^freshness>}
+
+{<The snapshot classifies `wholenest` as linked. ^finding ^fleet-selection>}
+
+{<Its snapshot record lacks an acceptance command. ^blocked-by ^fleet-selection>}
+
+{<Its repository exposes `npm run verify:soverain`. ^evidence ^acceptance-command>}
+
+{<The current Fleet CLI therefore returns a blocked receipt. ^finding ^route-gap>}
+
+## Existing receipt route
+
+{<`verifyProject` executes only on Linux. ^contract ^platform>}
+
+{<It invokes the rootless Podman verifier with network disabled. ^contract ^isolation>}
+
+{<The verifier mounts consumer and authority sources read-only. ^contract ^preservation>}
+
+{<The verifier image must use an immutable SHA256 identity. ^contract ^image-pin>}
+
+{<The receipt binds consumer, stack tree, manifest, platform, command, and result. ^contract ^receipt>}
+
+{<record: implementation
+path: fleet/src/verify.ts
+sha256: 493ab845c63d441e26624644a2681587915dae8a7a724f984d6c007cb1c2378e
+^implementation ^receipt>}
+
+{<record: implementation
+path: fleet/src/receipts.ts
+sha256: af79987a2c9440fe5214122bf3223bc328a974bb4c22520e003e8252523859ee
+^implementation ^receipt>}
+
+{<record: implementation
+path: fleet/src/promotion.ts
+sha256: 65226e3e39339ffad481b4568c0f49870c1383f99949f1d9b4373fac21efac10
+^implementation ^promotion>}
+
+{<record: implementation
+path: fleet/linux/podman/verify-project.sh
+sha256: 265743aa75d18a0f236545e3cf37876c6c5c2fc5f3233faa9215f898e0132503
+^implementation ^linux-verifier>}
+
+## Route gaps
+
+{<`verifyProject` hashes `HEAD` while mounting working-tree bytes. ^hazard ^identity>}
+
+{<It does not reject a dirty authority checkout. ^hazard ^identity>}
+
+{<A valid run therefore requires an independently clean exact-tree checkout. ^constraint ^identity>}
+
+{<The dependency cache is absent from the verification container. ^finding ^dependencies>}
+
+{<Consumer dependencies are also excluded from the copied tree. ^finding ^dependencies>}
+
+{<Two acceptance commands require excluded project dependencies. ^blocked-by ^dependencies>}
+
+{<Current receipts cannot prove these consumers without bounded preparation. ^finding ^route-gap>}
+
+{<`impacted-consumers-linux` has no controller rerun command. ^finding ^external-gate>}
+
+{<Selecting it makes protected finalization fail closed. ^constraint ^external-gate>}
+
+{<Selecting four local gates alone proves no consumer result. ^constraint ^gate-selection>}
+
+{<The final protected artifacts change the committed tree identity. ^finding ^receipt-freshness>}
+
+{<Preapproval projection receipts cannot become promotion receipts. ^constraint ^receipt-freshness>}
+
+## Minimum valid evidence
+
+{<Freeze one clean Linux projection of the exact candidate bytes. ^requirement ^identity>}
+
+{<Verify its `HEAD` tree equals the independently projected tree. ^requirement ^identity>}
+
+{<Bind that tree and candidate digest in a companion record. ^requirement ^evidence>}
+
+{<Prepare dependencies without scripts inside a digest-bound cache. ^requirement ^dependencies>}
+
+{<Mount that cache read-only during networkless verification. ^requirement ^dependencies>}
+
+{<Install from that cache into disposable scratch without scripts. ^requirement ^dependencies>}
+
+{<Run all three consumer acceptance commands against that projection. ^requirement ^consumer>}
+
+{<Record exact commands, exits, logs, environment, and image digest. ^requirement ^evidence>}
+
+{<Recompute every consumer digest from the same snapshot. ^requirement ^freshness>}
+
+{<Require three passes; failures and blocks remain failures. ^requirement ^truthfulness>}
+
+{<A fresh auditor verifies projection equality and receipt bindings. ^requirement ^independent-audit>}
+
+{<After finalization, rerun receipts against the exact committed tree. ^requirement ^receipt-freshness>}
+
+{<Those postcommit receipts gate any later promotion. ^constraint ^no-activation>}
+
+## Bounded repair decision
+
+{<The existing route cannot complete this evidence unchanged. ^finding ^route-gap>}
+
+{<A bounded repair must register the Wholenest acceptance command. ^required ^fleet-selection>}
+
+{<It must connect prepared dependencies to networkless verification. ^required ^dependencies>}
+
+{<It must reject dirty tree-to-filesystem identity mismatches. ^required ^identity>}
+
+{<External evidence validation needs an explicit controller contract. ^required ^external-gate>}
+
+{<That governance repair would invalidate the frozen controller audit. ^constraint ^invalidation>}
+
+{<No repair or gate waiver is authorized here. ^constraint ^authorization>}
+
+## Current disposition
+
+{<No Linux consumer command ran during this packet. ^status ^unexecuted>}
+
+{<No passing compatibility receipt exists for this candidate. ^status ^blocked>}
+
+{<The fresh independent audit ended incomplete. ^status ^independent-audit>}
+
+{<The four-source governance candidate remains frozen and unapproved. ^status ^governance>}
+
+{<Protected reconstruction approval remains blocked. ^decision ^not-approved>}

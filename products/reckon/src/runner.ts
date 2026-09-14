@@ -114,7 +114,7 @@ export interface Runner {
   /** One sentence: what assigning work to this runner means. */
   readonly what: string;
   /** Can this runner act right now — binaries present, credentials, network? */
-  readonly available: () => Promise<Availability>;
+  readonly available: (brief?: Brief, task?: Task) => Promise<Availability>;
   /** Do the work. Returns renown documents to be filed under `notes/`. */
   readonly run: (brief: Brief, task: Task) => Promise<readonly Note[]>;
 }

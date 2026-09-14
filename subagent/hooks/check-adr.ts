@@ -1,14 +1,9 @@
 #!/usr/bin/env bun
 /**
- * ADR enforcement check.
- *
- * Three validations:
- * 1. Guarded files require [ADR-NNNN] in commit message (handled by commit-msg hook)
- * 2. Existing ADR files are append-only (only Status line may change), EXCEPT
- *    while the ADR is still Proposed — see `adrStatusIsProposed`
- * 3. New ADRs must follow naming convention and contain required sections
- *
- * Called from pre-commit hook.
+ * {<The ADR hook enforces the guarded-reference contract, post-ratification
+ * append-only bodies, new-record structure, and one file per four-digit number
+ * in the Git index. `ADR_COLLISION_ALLOW=1` suspends only the last rule so the
+ * collision-repair commit can exist. ^contract ^hook ^invariant>}
  */
 
 export interface AdrConfig {
@@ -31,6 +26,28 @@ const REQUIRED_SECTIONS = [
 //  specs/normative/renown-authority.json names them by path and that record is
 //  protected — moving them is a ceremony, not a sweep. ^constraint ^why>}
 const ADR_FILENAME_PATTERN = /^[0-9]{4}-.+\.(rn|md)$/;
+
+export interface AdrNumberCollision {
+  readonly number: string;
+  readonly files: readonly string[];
+}
+
+export function findAdrNumberCollisions(files: readonly string[]): readonly AdrNumberCollision[] {
+  const byNumber = new Map<string, Set<string>>();
+  for (const file of files) {
+    const basename = file.split("/").pop() ?? file;
+    const match = /^(\d{4})-.+\.(?:rn|md)$/.exec(basename);
+    if (match === null) continue;
+    const number = match[1]!;
+    const paths = byNumber.get(number) ?? new Set<string>();
+    paths.add(file);
+    byNumber.set(number, paths);
+  }
+  return [...byNumber.entries()]
+    .filter(([, paths]) => paths.size > 1)
+    .map(([number, paths]) => ({ number, files: [...paths].sort((left, right) => left.localeCompare(right)) }))
+    .sort((left, right) => left.number.localeCompare(right.number));
+}
 
 /**
  * Validate that a new ADR file has the required sections.
@@ -192,8 +209,19 @@ if (import.meta.main) {
 
   const errors: string[] = [];
 
+  if (process.env.ADR_COLLISION_ALLOW !== "1") {
+    const stagedTreeFiles = new TextDecoder()
+      .decode(Bun.spawnSync(["git", "ls-files", "--cached", "-z", "--", "adr"]).stdout)
+      .split("\0")
+      .filter(Boolean);
+    for (const collision of findAdrNumberCollisions(stagedTreeFiles)) {
+      errors.push(`ADR number ${collision.number} is shared by files in the staged tree: ${collision.files.join(", ")}`);
+    }
+  }
+
   for (const file of stagedFiles) {
     if (!file.startsWith("adr/") || !(file.endsWith(".rn") || file.endsWith(".md"))) continue;
+    if (file === "adr/INDEX.rn") continue;
 
     // Check if this is a new file or modified
     const isNew = Bun.spawnSync(["git", "cat-file", "-e", `HEAD:${file}`]).exitCode !== 0;

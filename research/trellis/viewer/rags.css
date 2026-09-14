@@ -1,0 +1,80 @@
+/* {<The data-rags attribute contains exact case-sensitive level-zero membership.
+   Written occurrences, modifiers, and meta trees remain in the projection data.
+   Only membership is deduplicated for CSS selectors. ^contract ^rag-style-system>} */
+@layer rag-base {
+  .rn-sequence {
+    /* {<Reset every semantic token on every sequence. CSS variable inheritance
+       must never give a child the parent's rag meaning. ^invariant>} */
+    --rag-label: "Sequence";
+    --rag-accent: #a0aa94;
+    --rag-ink: #394534;
+    --rag-surface: #f5f6ee;
+    --rag-border: solid;
+    --rag-weight: 400;
+    --rag-rule-width: 2px;
+    --rag-radius: 5px;
+    position: relative;
+    display: block;
+    margin: 16px 0;
+    padding: 16px 21px 15px;
+    border: 1px solid #e0e5d6;
+    border-left: var(--rag-rule-width) var(--rag-border) var(--rag-accent);
+    border-radius: var(--rag-radius);
+    background: var(--rag-surface);
+    color: var(--rag-ink);
+    font-weight: var(--rag-weight);
+  }
+  .claim-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-bottom: 9px; line-height: 1; }
+  .claim-kind { font-size: 9px; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; color: var(--rag-accent); }
+  .claim-kind::before { content: var(--rag-label); }
+  .inspect-claim { color: #6b775f; font-size: 9px; background: transparent; padding: 4px 0 4px 8px; font-weight: 400; }
+  .inspect-claim span { margin-left: 5px; }
+  .inspect-claim:hover { color: #2e5939; text-decoration: underline; text-underline-offset: 3px; }
+  .claim-body > :first-child { margin-top: 0; }
+  .claim-body > :last-child { margin-bottom: 0; }
+  .claim-rags { display: none; flex-wrap: wrap; gap: 6px; margin-top: 13px; line-height: 1.3; }
+  .show-rags .claim-rags { display: flex; }
+  .rag-badge { font-family: ui-monospace, monospace; font-size: 9px; color: #65745a; border: 1px solid #dbe2d1; border-radius: 3px; padding: 3px 5px; background: #ffffff38; font-weight: 400; }
+  .rn-sequence.is-selected { outline: 2px solid #6e8756; outline-offset: 3px; }
+  .rn-inline { display: inline; padding: 2px 5px; margin: 0; border-radius: 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  .rn-inline > .claim-toolbar { display: inline; margin: 0; }
+  .rn-inline > .claim-toolbar > .claim-kind { display: none; }
+  .rn-inline > .claim-toolbar > .inspect-claim { font-size: 8px; padding-inline: 3px; vertical-align: baseline; }
+  .rn-inline > .claim-rags { display: none; }
+  .rn-sequence .rn-sequence { font-weight: var(--rag-weight); }
+}
+
+/* {<Rules compose in this explicit cascade order. Classification and accent:
+   scope, source, evidence, alternative, recommendation, experiment, theorem
+   target, assumption, constraint, risk. Later matching rules win overlapping
+   tokens; orthogonal marks such as an assumption's dashed edge remain.
+   A style identifies a claim kind and never a verified truth. ^decision>} */
+@layer rag-kinds {
+  .rn-sequence[data-rags~="scope"] { --rag-label: "Scope"; --rag-surface: #f1f3e9; --rag-accent: #788666; }
+  .rn-sequence[data-rags~="source"] { --rag-label: "Source"; --rag-accent: #647d78; --rag-surface: #eef3ef; }
+  .rn-sequence[data-rags~="evidence"] { --rag-label: "Evidence"; --rag-accent: #5b7b73; --rag-surface: #eff4ef; }
+  .rn-sequence[data-rags~="alternative"] { --rag-label: "Alternative"; --rag-accent: #857399; --rag-surface: #f4f0f7; }
+  .rn-sequence[data-rags~="recommendation"] { --rag-label: "Recommendation"; --rag-accent: #507947; --rag-surface: #f1f5e9; --rag-ink: #35442f; }
+  .rn-sequence[data-rags~="experiment"] { --rag-label: "Experiment"; --rag-accent: #527b94; --rag-surface: #edf3f5; }
+  .rn-sequence[data-rags~="theorem-target"] { --rag-label: "Theorem target"; --rag-accent: #746897; --rag-surface: #f3f0f8; --rag-rule-width: 4px; --rag-border: double; }
+  .rn-sequence[data-rags~="assumption"] { --rag-label: "Assumption"; --rag-accent: #9b7529; --rag-surface: #f9f4e6; --rag-border: dashed; }
+  .rn-sequence[data-rags~="constraint"] { --rag-label: "Constraint"; --rag-accent: #69705b; --rag-rule-width: 4px; }
+  .rn-sequence[data-rags~="risk"] { --rag-label: "Risk"; --rag-accent: #a45742; --rag-surface: #fbf0e9; --rag-rule-width: 4px; --rag-ink: #624036; }
+  .rn-sequence[data-rags~="reversal"] { border-bottom: 2px dotted var(--rag-accent); }
+  .rn-sequence[data-rags~="blocked-by"] { border-right: 2px dashed var(--rag-accent); }
+}
+
+@layer rag-themes {
+  body[data-theme="signal"] .rn-sequence { border-color: var(--rag-accent); box-shadow: inset 0 3px 0 var(--rag-accent); padding-top: 19px; }
+  body[data-theme="signal"] .rn-sequence > .claim-toolbar > .claim-kind { font-size: 10px; letter-spacing: .08em; }
+  body[data-theme="quiet"] .rn-sequence { background: transparent; border-top-color: transparent; border-right-color: transparent; border-bottom-color: transparent; border-radius: 0; }
+  body[data-theme="quiet"] .claim-toolbar { margin-bottom: 6px; }
+  body[data-theme="quiet"] .rag-badge { border-color: transparent; padding-inline: 0; margin-right: 6px; }
+}
+
+@layer rag-overrides {
+  body.plain-reading .rn-sequence { --rag-label: "Sequence"; --rag-accent: #808a75; --rag-ink: #394534; --rag-surface: transparent; --rag-border: solid; --rag-rule-width: 1px; border: 1px solid #e0e5d6; background: transparent; box-shadow: none; }
+  body.plain-reading .rn-sequence > .claim-toolbar > .claim-kind { display: none; }
+  body.plain-reading .rn-sequence > .claim-toolbar { justify-content: flex-end; }
+  @media (max-width: 740px) { .rn-sequence { padding: 14px 15px; } .rn-inline { padding: 2px 4px; } }
+}

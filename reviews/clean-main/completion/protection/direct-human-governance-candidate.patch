@@ -1,0 +1,869 @@
+diff --git a/fleet/src/protected-change.ts b/fleet/src/protected-change.ts
+index 9d9ee9610f9d4b1588cdb1fed093e49b11ce9276..1d9ff439b0b8d68d03dd10a34812691f04a80586 100644
+--- a/fleet/src/protected-change.ts
++++ b/fleet/src/protected-change.ts
+@@ -1,9 +1,13 @@
+-import { createHash } from "node:crypto";
++import { createHash, randomUUID } from "node:crypto";
+ import {
+   chmodSync,
++  closeSync,
++  constants,
+   existsSync,
++  fstatSync,
+   lstatSync,
+   mkdirSync,
++  openSync,
+   readFileSync,
+   realpathSync,
+   renameSync,
+@@ -19,6 +23,8 @@ import { normalizePath, REPO_ROOT, sha256, stableJson } from "./util.ts";
+ const DIGEST = /^[0-9a-f]{64}$/;
+ const COMMIT = /^[0-9a-f]{40,64}$/;
+ const CHANGE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
++const GATE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
++const GUARANTEE_ID = /^[A-Z][A-Z0-9-]{0,31}$/;
+ const SAFE_PATH = /^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))(?!.*\\)(?!.*[?*])[A-Za-z0-9._@+/-]+$/;
+ const APPROVAL_STATEMENT = "I reviewed and approve the exact bytes identified by this receipt for commit.";
+ 
+@@ -187,8 +193,8 @@ function commit(value: unknown, label: string): string {
+   return value;
+ }
+ 
+-export function loadProtectedChangeManifest(path: string): ProtectedChangeManifest {
+-  const value = record(parseJson(path), "protected change manifest");
++function parseProtectedChangeManifest(input: unknown): ProtectedChangeManifest {
++  const value = record(input, "protected change manifest");
+   exactKeys(value, ["schema", "changeId", "repository", "proposal", "payloadPaths", "controllerArtifacts", "implementerId", "auditorId", "requiredGateIds", "guarantees", "candidateDigest", "nonce", "expiresAt", "commitSubject"], "protected change manifest");
+   if (value.schema !== "protected-change-manifest@1") throw new Error("Unsupported protected change manifest schema.");
+   if (typeof value.changeId !== "string" || !CHANGE_ID.test(value.changeId)) throw new Error("Invalid protected change id.");
+@@ -224,10 +230,12 @@ export function loadProtectedChangeManifest(path: string): ProtectedChangeManife
+   if (new Set(artifactNames).size !== artifactNames.length || artifactNames.some((pathValue) => payloadNames.includes(pathValue))) {
+     throw new Error("Controller artifact paths must be distinct from one another and the payload.");
+   }
+-  if (typeof value.implementerId !== "string" || value.implementerId.length === 0 || typeof value.auditorId !== "string" || value.auditorId.length === 0) throw new Error("Implementer and auditor identities are required.");
++  if (typeof value.implementerId !== "string" || value.implementerId.length === 0 || value.implementerId.length > 200 || typeof value.auditorId !== "string" || value.auditorId.length === 0 || value.auditorId.length > 200) throw new Error("Implementer and auditor identities are required and bounded.");
+   if (value.implementerId === value.auditorId) throw new Error("Implementer and auditor identities must differ.");
+-  stringArray(value.requiredGateIds, "requiredGateIds");
+-  stringArray(value.guarantees, "guarantees");
++  const gateIds = stringArray(value.requiredGateIds, "requiredGateIds");
++  if (gateIds.length === 0 || !gateIds.every((id) => GATE_ID.test(id))) throw new Error("requiredGateIds must contain valid gate identifiers.");
++  const guarantees = stringArray(value.guarantees, "guarantees");
++  if (guarantees.length === 0 || !guarantees.every((id) => GUARANTEE_ID.test(id))) throw new Error("guarantees must contain valid guarantee identifiers.");
+   digest(value.candidateDigest, "candidateDigest");
+   if (typeof value.nonce !== "string" || !/^[A-Za-z0-9_-]{16,128}$/.test(value.nonce)) throw new Error("Invalid replay nonce.");
+   if (typeof value.expiresAt !== "string" || !Number.isFinite(Date.parse(value.expiresAt))) throw new Error("Invalid manifest expiry.");
+@@ -235,6 +243,10 @@ export function loadProtectedChangeManifest(path: string): ProtectedChangeManife
+   return value as unknown as ProtectedChangeManifest;
+ }
+ 
++export function loadProtectedChangeManifest(path: string): ProtectedChangeManifest {
++  return parseProtectedChangeManifest(parseJson(path));
++}
++
+ function loadSignerPolicy(root: string): SignerPolicy {
+   const value = record(parseJson(join(root, "fleet/config/signer-policy.json")), "signer policy");
+   exactKeys(value, ["schemaVersion", "humanRatified", "requiredKeyType", "allowedSignersFile", "allowedPrincipal", "agentSubmissionMayTouchProtectedSurface", "agentProtectedRoute", "requireExactTreeReview", "signatureNamespace", "approvalMaxAgeSeconds", "replayLedger", "governanceChangesRequireDirectHumanApproval", "note"], "signer policy");
+@@ -341,6 +353,17 @@ function artifactPaths(manifest: ProtectedChangeManifest): readonly string[] {
+   return Object.values(manifest.controllerArtifacts).sort();
+ }
+ 
++function expectedControllerArtifacts(changeId: string): ProtectedChangeManifest["controllerArtifacts"] {
++  const root = `fleet/protected-changes/${changeId}`;
++  return {
++    manifest: `${root}/manifest.json`,
++    audit: `${root}/audit.json`,
++    evidence: `${root}/evidence.json`,
++    approval: `${root}/approval.json`,
++    approvalSignature: `${root}/approval.sig`,
++  };
++}
++
+ function loadAudit(root: string, path: string): AuditReceipt {
+   const value = record(parseJson(containedPath(root, path, false)), "audit receipt");
+   exactKeys(value, ["schema", "changeId", "manifestDigest", "candidateDigest", "auditorId", "implementerId", "baseCommit", "exactPaths", "structuralChecks", "dispositions", "findings", "clarificationProposal", "outcome", "observedAt"], "audit receipt");
+@@ -456,9 +479,12 @@ export function verifyProtectedChange(options: { readonly root?: string; readonl
+   if (manifest.changeId !== options.changeId) errors.push("Manifest change id does not match its controller path.");
+   const expectedManifestPath = normalizePath(relative(root, manifestPath));
+   if (manifest.controllerArtifacts.manifest !== expectedManifestPath) errors.push("Manifest artifact path does not name the loaded manifest.");
++  if (stableJson(manifest.controllerArtifacts) !== stableJson(expectedControllerArtifacts(manifest.changeId))) errors.push("Controller artifacts must remain inside the fixed change directory.");
+   verifyPayload(root, manifest, errors);
+   const protectedManifest = loadProtectedManifest(root);
+-  const governance = manifest.payloadPaths.map((entry) => entry.path).filter((path) => isGovernancePath(path, protectedManifest));
++  const proposalRoot = `${normalizePath(protectedManifest.proposalRoot).replace(/\/+$/u, "")}/`;
++  if (!manifest.proposal.path.startsWith(proposalRoot)) errors.push("Proposal path is outside the configured proposal root.");
++  const governance = [...manifest.payloadPaths.map((entry) => entry.path), ...artifactPaths(manifest)].filter((path) => isGovernancePath(path, protectedManifest));
+   if (governance.length > 0) errors.push(`Receipt route cannot modify governance paths: ${governance.join(", ")}`);
+   const requireArtifacts = options.requireArtifacts ?? true;
+   let auditDigest: string | undefined;
+@@ -497,6 +523,176 @@ export function verifyProtectedChange(options: { readonly root?: string; readonl
+   };
+ }
+ 
++function preparationPath(value: unknown, label: string): string {
++  const path = safePath(value, label);
++  if (path.split("/").some((part) => part === "" || part === "." || part.toLowerCase() === ".git")) throw new Error(`${label} has a reserved or ambiguous component.`);
++  return path;
++}
++
++function preparationContained(root: string, path: string, allowMissing = false): string {
++  preparationPath(path, "preparation path");
++  let cursor = realpathSync(root);
++  for (const part of path.split("/")) {
++    cursor = join(cursor, part);
++    try {
++      if (lstatSync(cursor).isSymbolicLink()) throw new Error(`${path} traverses a symlink.`);
++    } catch (error) {
++      if (allowMissing && (error as NodeJS.ErrnoException).code === "ENOENT") break;
++      throw error;
++    }
++  }
++  return resolve(root, path);
++}
++
++function preparationBytes(path: string): { readonly bytes: Buffer; readonly mode: "100644" | "100755" } {
++  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
++  try {
++    const stat = fstatSync(fd);
++    if (!stat.isFile()) throw new Error(`${path} is not a regular source file.`);
++    if (stat.nlink !== 1) throw new Error(`${path} has multiple hard links.`);
++    return { bytes: readFileSync(fd), mode: (stat.mode & 0o111) === 0 ? "100644" : "100755" };
++  } finally { closeSync(fd); }
++}
++
++/**
++ * {<Preparation validates one explicit source map. ^contract ^candidate-preparation>}
++ * {<It preserves the source checkout and index. ^preservation>}
++ * {<Freeze issues no audit or approval receipt. ^constraint>}
++ * {<Governance payloads remain forbidden. ^constraint>}
++ * {<Preflight stays read-only unless execute is true. ^constraint>}
++ */
++export function prepareProtectedChange(options: {
++  readonly root?: string;
++  readonly changeId: string;
++  readonly inputPath: string;
++  readonly execute?: boolean;
++}): { readonly status: "ready" | "frozen"; readonly candidateRoot: string; readonly branch: string; readonly candidateDigest: string; readonly payloadPaths: readonly string[]; readonly frozen?: { readonly script: string; readonly patch: string; readonly patchDigest: string } } {
++  const root = realpathSync(resolve(options.root ?? REPO_ROOT));
++  if (!CHANGE_ID.test(options.changeId)) throw new Error("Invalid protected change id.");
++  for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES"]) {
++    if (process.env[name]) throw new Error(`Preparation refuses inherited ${name}.`);
++  }
++  const topLevel = git(root, ["rev-parse", "--show-toplevel"]);
++  if (topLevel.status !== 0 || realpathSync(topLevel.stdout.trim()) !== root) throw new Error("Preparation root must be the repository worktree root.");
++  const inputPath = preparationContained(root, preparationPath(options.inputPath, "inputPath"));
++  const input = record(JSON.parse(preparationBytes(inputPath).bytes.toString("utf8")), "preparation");
++  exactKeys(input, ["schema", "manifest", "sources"], "preparation");
++  if (input.schema !== "protected-change-preparation@1") throw new Error("Unsupported preparation schema.");
++  const pinned = record(input.manifest, "preparation.manifest");
++  exactKeys(pinned, ["path", "sha256"], "preparation.manifest");
++  const manifestPath = preparationContained(root, preparationPath(pinned.path, "preparation.manifest.path"));
++  const manifestBytes = preparationBytes(manifestPath).bytes;
++  if (sha256(manifestBytes) !== digest(pinned.sha256, "preparation.manifest.sha256")) throw new Error("Preparation manifest bytes changed.");
++  const manifest = parseProtectedChangeManifest(JSON.parse(manifestBytes.toString("utf8")));
++  const candidateRoot = preparationContained(root, `.worktrees/protected-${options.changeId}`, true);
++  const branch = `codex/protected-${options.changeId}`;
++  if (manifest.changeId !== options.changeId || manifest.repository.root !== candidateRoot) throw new Error("Preparation manifest does not name the fixed isolated candidate.");
++  if (stableJson(manifest.controllerArtifacts) !== stableJson(expectedControllerArtifacts(options.changeId))) throw new Error("Preparation artifacts must remain inside the fixed change directory.");
++  if (Date.parse(manifest.expiresAt) <= Date.now()) throw new Error("Preparation manifest expired.");
++  if (canonicalCandidateDigest(manifest) !== manifest.candidateDigest) throw new Error("Preparation candidate digest differs.");
++  const head = git(root, ["rev-parse", "HEAD"]);
++  if (head.status !== 0 || head.stdout.trim() !== manifest.repository.baseCommit) throw new Error("Preparation base differs from the source HEAD.");
++  const policyBytes = new Map<string, Buffer>();
++  for (const path of ["fleet/config/protected-surface.manifest.json", "fleet/config/signer-policy.json"]) {
++    const atBase = git(root, ["show", `${manifest.repository.baseCommit}:${path}`]);
++    const current = preparationBytes(preparationContained(root, path)).bytes;
++    if (atBase.status !== 0 || sha256(atBase.stdout) !== sha256(current)) throw new Error(`Preparation policy differs from the pinned base: ${path}`);
++    policyBytes.set(path, current);
++  }
++  const policy = loadProtectedManifest(root);
++  const pinnedPolicy = JSON.parse(policyBytes.get("fleet/config/protected-surface.manifest.json")!.toString("utf8"));
++  if (stableJson(policy) !== stableJson(pinnedPolicy)) throw new Error("Preparation policy changed while reading.");
++  const proposalRoot = `${normalizePath(policy.proposalRoot).replace(/\/+$/u, "")}/`;
++  if (!manifest.proposal.path.startsWith(proposalRoot)) throw new Error("Preparation proposal is outside the configured proposal root.");
++  if (manifest.requiredGateIds.length === 0 || manifest.guarantees.length === 0) throw new Error("Preparation requires gates and guarantees.");
++  for (const id of manifest.requiredGateIds) {
++    if (!policy.allowedGateIds.includes(id) || !(id in RERUNNABLE_GATES)) throw new Error(`Preparation gate is not allowlisted: ${id}`);
++  }
++  const paths = manifest.payloadPaths.map((entry) => preparationPath(entry.path, "payload path"));
++  if ([...paths, ...artifactPaths(manifest)].some((path) => isGovernancePath(path, policy))) throw new Error("Preparation cannot modify governance paths.");
++  const allPaths = [...paths, ...artifactPaths(manifest).map((path) => preparationPath(path, "controller artifact"))].sort();
++  for (let index = 0; index < allPaths.length; index += 1) {
++    const path = allPaths[index]!;
++    if (path.startsWith(".worktrees/") || path.startsWith("fleet/.local/") || path.split("/").at(-1)?.toLowerCase() === ".gitattributes" || allPaths[index + 1]?.startsWith(`${path}/`)) throw new Error("Preparation contains reserved or overlapping targets.");
++  }
++  for (const path of artifactPaths(manifest)) if (baseEntry(root, manifest.repository.baseCommit, path) !== null) throw new Error("Preparation controller artifacts already exist at the base.");
++  if (!Array.isArray(input.sources)) throw new Error("Preparation sources must be an array.");
++  const sources = new Map<string, { readonly bytes: Buffer; readonly mode: "100644" | "100755" }>();
++  for (const value of input.sources) {
++    const source = record(value, "preparation source");
++    exactKeys(source, ["path", "source"], "preparation source");
++    const path = preparationPath(source.path, "source target");
++    if (sources.has(path)) throw new Error("Preparation has duplicate source targets.");
++    const sourcePath = preparationContained(root, preparationPath(source.source, "source path"));
++    sources.set(path, preparationBytes(sourcePath));
++  }
++  if (!samePaths([...sources.keys()], manifest.payloadPaths.filter((entry) => entry.operation !== "delete").map((entry) => entry.path))) throw new Error("Preparation source targets differ from the payload.");
++  for (const entry of manifest.payloadPaths) {
++    const source = sources.get(entry.path);
++    if (source && (sha256(source.bytes) !== entry.sha256 || source.mode !== entry.mode)) throw new Error(`Preparation source bytes or mode changed: ${entry.path}`);
++    const components = entry.path.split("/");
++    for (let length = 1; length < components.length; length += 1) {
++      const parent = baseEntry(root, manifest.repository.baseCommit, components.slice(0, length).join("/"));
++      if (parent !== null && parent.type !== "tree") throw new Error(`Preparation target parent is not a directory at base: ${entry.path}`);
++    }
++    const before = baseEntry(root, manifest.repository.baseCommit, entry.path);
++    if (before !== null && (before.type !== "blob" || !["100644", "100755"].includes(before.mode))) throw new Error(`Preparation target is not a regular file at base: ${entry.path}`);
++    if ((entry.operation === "add") !== (before === null)) throw new Error(`Preparation operation differs from the base: ${entry.path}`);
++  }
++  const proposal = sources.get(manifest.proposal.path)?.bytes;
++  const proposalAtBase = proposal ? null : git(root, ["show", `${manifest.repository.baseCommit}:${manifest.proposal.path}`]);
++  if ((!proposal && proposalAtBase?.status !== 0) || sha256(proposal ?? proposalAtBase!.stdout) !== manifest.proposal.sha256 || manifest.payloadPaths.some((entry) => entry.path === manifest.proposal.path && entry.operation === "delete")) throw new Error("Preparation proposal digest differs.");
++  const branchCheck = git(root, ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`]);
++  if (branchCheck.status !== 1) throw new Error("Preparation branch already exists or cannot be inspected.");
++  try { lstatSync(candidateRoot); throw new Error("Preparation candidate already exists."); }
++  catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
++  const attributes = git(root, ["ls-tree", "-r", "--name-only", manifest.repository.baseCommit]);
++  const filters = git(root, ["config", "--get-regexp", "^filter\\..*\\.(clean|smudge|process)$"]);
++  const autocrlf = git(root, ["config", "--get", "core.autocrlf"]);
++  const externalAttributes = git(root, ["config", "--get", "core.attributesFile"]);
++  if (attributes.status !== 0 || attributes.stdout.split(/\r?\n/).some((path) => path.toLowerCase() === ".gitattributes" || path.toLowerCase().endsWith("/.gitattributes")) || filters.status !== 1 || ![0, 1].includes(autocrlf.status ?? -1) || !["", "false"].includes(autocrlf.stdout.trim()) || externalAttributes.status !== 1) throw new Error("Preparation requires an unfiltered Git checkout without attribute transformations.");
++  const result = { candidateRoot, branch, candidateDigest: manifest.candidateDigest, payloadPaths: paths };
++  if (!options.execute) return { status: "ready", ...result };
++  mkdirSync(preparationContained(root, ".worktrees", true), { recursive: true });
++  const created = git(root, ["-c", "core.hooksPath=/dev/null", "worktree", "add", "-b", branch, candidateRoot, manifest.repository.baseCommit]);
++  if (created.status !== 0) throw new Error(`Cannot create preparation worktree: ${(created.stderr || created.stdout).trim()}`);
++  try {
++    const ignored = git(candidateRoot, ["check-ignore", "--no-index", "--", ...paths, manifest.controllerArtifacts.manifest]);
++    if (ignored.status !== 1) throw new Error("Preparation refuses ignored targets.");
++    for (const entry of manifest.payloadPaths) {
++      const target = preparationContained(candidateRoot, entry.path, entry.operation === "add");
++      if (entry.operation === "add") {
++        try { lstatSync(target); throw new Error(`Preparation addition already exists: ${entry.path}`); }
++        catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
++      } else {
++        if (!lstatSync(target).isFile()) throw new Error(`Preparation target is not regular: ${entry.path}`);
++        const actual = git(candidateRoot, ["hash-object", "--no-filters", "--", entry.path]);
++        const expected = git(root, ["rev-parse", `${manifest.repository.baseCommit}:${entry.path}`]);
++        if (actual.status !== 0 || expected.status !== 0 || actual.stdout.trim() !== expected.stdout.trim()) throw new Error(`Preparation target changed after checkout: ${entry.path}`);
++      }
++      if (entry.operation === "delete") { rmSync(target); continue; }
++      mkdirSync(dirname(target), { recursive: true });
++      preparationContained(candidateRoot, entry.path, true);
++      const temporary = `${target}.prepare-${randomUUID()}`;
++      let temporaryCreated = false;
++      try {
++        writeFileSync(temporary, sources.get(entry.path)!.bytes, { flag: "wx", mode: entry.mode === "100755" ? 0o755 : 0o644 });
++        temporaryCreated = true;
++        chmodSync(temporary, entry.mode === "100755" ? 0o755 : 0o644);
++        renameSync(temporary, target);
++        temporaryCreated = false;
++      } finally { if (temporaryCreated) rmSync(temporary, { force: true }); }
++    }
++    const targetManifest = preparationContained(candidateRoot, manifest.controllerArtifacts.manifest, true);
++    mkdirSync(dirname(targetManifest), { recursive: true });
++    writeFileSync(targetManifest, manifestBytes, { flag: "wx", mode: 0o644 });
++    const frozen = freezeProtectedChange({ root: candidateRoot, changeId: options.changeId });
++    return { status: "frozen", ...result, frozen };
++  } catch (error) {
++    throw new Error(`Preparation stopped; inspect the isolated draft at ${candidateRoot}. No approval or commit was created. ${error instanceof Error ? error.message : String(error)}`);
++  }
++}
++
+ function frozenRoot(root: string, changeId: string): string {
+   return join(root, "fleet/.local/protected-changes", changeId);
+ }
+@@ -574,7 +770,7 @@ function rerunGates(root: string, manifest: ProtectedChangeManifest): void {
+   for (const id of manifest.requiredGateIds) {
+     const argv = RERUNNABLE_GATES[id];
+     if (argv === undefined) throw new Error(`Gate ${id} has no controller policy.`);
+-    if (argv === null) continue;
++    if (argv === null) throw new Error(`Gate ${id} has no controller rerun command.`);
+     const result = run(root, argv);
+     if (result.status !== 0) throw new Error(`Gate ${id} failed:\n${`${result.stdout ?? ""}\n${result.stderr ?? ""}`.trim().slice(-8000)}`);
+   }
+diff --git a/fleet/test/protected-change.test.ts b/fleet/test/protected-change.test.ts
+index a6cbd256cccc5f3b5342996acbb9e6e30ce900e0..95a155416c6adc111263ae1aa236d7d33ad2210f 100644
+--- a/fleet/test/protected-change.test.ts
++++ b/fleet/test/protected-change.test.ts
+@@ -1,13 +1,15 @@
+ import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
++import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+ import { tmpdir } from "node:os";
+ import { join } from "node:path";
+ import { spawnSync } from "node:child_process";
+ import type { ProtectedSurfaceManifest } from "../src/model.ts";
+ import {
+   canonicalCandidateDigest,
++  finalizeProtectedChange,
+   freezeProtectedChange,
+   loadProtectedChangeManifest,
++  prepareProtectedChange,
+   verifyProtectedChange,
+   type ProtectedChangeManifest,
+ } from "../src/protected-change.ts";
+@@ -23,7 +25,7 @@ function run(root: string, command: string, args: readonly string[]): string {
+ }
+ 
+ function fixture() {
+-  const root = mkdtempSync(join(tmpdir(), "soverain-protected-change-"));
++  const root = realpathSync(mkdtempSync(join(tmpdir(), "soverain-protected-change-")));
+   roots.push(root);
+   mkdirSync(join(root, "fleet/config"), { recursive: true });
+   mkdirSync(join(root, "fleet/type-change-proposals"), { recursive: true });
+@@ -35,7 +37,7 @@ function fixture() {
+     schemaVersion: 2,
+     humanRatified: true,
+     authorityRoot: root,
+-    allowedSignersFile: join(root, "allowed_signers"),
++    allowedSignersFile: "allowed_signers",
+     requiredKeyType: "ssh-ed25519",
+     protectedGlobs: ["README.md", "fleet/config/**", "fleet/protected-changes/**"],
+     proposalRoot: "fleet/type-change-proposals",
+@@ -43,7 +45,7 @@ function fixture() {
+     defaultReceiptGatedPaths: ["README.md", "specs/normative/renown-authority.json"],
+     governancePaths: ["fleet/config/protected-surface.manifest.json", "fleet/src/protected-change.ts"],
+     governanceGlobs: ["fleet/config/**", "fleet/src/protected-change.ts"],
+-    allowedGateIds: ["full-bun"],
++    allowedGateIds: ["full-bun", "shore-linux"],
+     explanation: "test",
+   };
+   writeFileSync(join(root, "fleet/config/protected-surface.manifest.json"), stableJson(protectedManifest));
+@@ -51,7 +53,7 @@ function fixture() {
+     schemaVersion: 2,
+     humanRatified: true,
+     requiredKeyType: "ssh-ed25519",
+-    allowedSignersFile: join(root, "allowed_signers"),
++    allowedSignersFile: "allowed_signers",
+     allowedPrincipal: "soverain-human",
+     agentSubmissionMayTouchProtectedSurface: true,
+     agentProtectedRoute: "receipt-gated-exact-bytes",
+@@ -105,6 +107,177 @@ afterEach(() => {
+   }
+ });
+ 
++function preparationFixture() {
++  const { root, manifest } = fixture();
++  rmSync(join(root, "fleet/protected-changes/demo"), { recursive: true });
++  writeFileSync(join(root, "README.md"), "before\n");
++  writeFileSync(join(root, "removed.rn"), "{<Old fixture ^fixture>}\n");
++  run(root, "git", ["add", "README.md", "removed.rn"]);
++  run(root, "git", ["commit", "-m", "preparation fixture"]);
++  const baseCommit = run(root, "git", ["rev-parse", "HEAD"]);
++  const candidateRoot = join(root, ".worktrees/protected-demo");
++  mkdirSync(join(root, "staging"));
++  const readme = "{<Prepared fixture ^fixture>}\n", added = "{<New fixture ^fixture>}\n";
++  writeFileSync(join(root, "staging/readme.rn"), readme);
++  writeFileSync(join(root, "staging/added.rn"), added, { mode: 0o755 });
++  chmodSync(join(root, "staging/added.rn"), 0o755);
++  const seed = {
++    ...manifest,
++    repository: { root: candidateRoot, baseCommit },
++    payloadPaths: [
++      { path: "README.md", operation: "modify" as const, mode: "100644" as const, sha256: sha256(readme) },
++      { path: "added.rn", operation: "add" as const, mode: "100755" as const, sha256: sha256(added) },
++      { path: "removed.rn", operation: "delete" as const, mode: null, sha256: null },
++    ],
++  };
++  const prepared: ProtectedChangeManifest = { ...seed, candidateDigest: canonicalCandidateDigest(seed) };
++  const manifestPath = join(root, "staging/manifest.json");
++  const inputPath = "staging/preparation.json";
++  const input = {
++    schema: "protected-change-preparation@1",
++    manifest: { path: "staging/manifest.json", sha256: "" },
++    sources: [{ path: "README.md", source: "staging/readme.rn" }, { path: "added.rn", source: "staging/added.rn" }],
++  };
++  function save(value: ProtectedChangeManifest = prepared) {
++    writeFileSync(manifestPath, stableJson(value));
++    input.manifest.sha256 = sha256(readFileSync(manifestPath));
++    writeFileSync(join(root, inputPath), stableJson(input));
++  }
++  save();
++  writeFileSync(join(root, "README.md"), "{<User working change ^fixture>}\n");
++  run(root, "git", ["add", "README.md"]);
++  writeFileSync(join(root, "user-note.rn"), "{<Unrelated note ^fixture>}\n");
++  return { root, prepared, candidateRoot, inputPath, input, save };
++}
++
++describe("protected candidate preparation", () => {
++  test("previews without mutation and freezes only explicit files while preserving source work", () => {
++    const { root, candidateRoot, inputPath, prepared } = preparationFixture();
++    const indexBefore = run(root, "git", ["diff", "--cached", "--binary"]);
++    const preview = prepareProtectedChange({ root, changeId: "demo", inputPath });
++    expect(preview.status).toBe("ready");
++    expect(existsSync(candidateRoot)).toBe(false);
++    const result = prepareProtectedChange({ root, changeId: "demo", inputPath, execute: true });
++    expect(result.status).toBe("frozen");
++    expect(result.frozen?.patchDigest).toMatch(/^[0-9a-f]{64}$/);
++    expect(readFileSync(join(candidateRoot, "README.md"), "utf8")).toContain("Prepared fixture");
++    expect(readFileSync(join(root, "README.md"), "utf8")).toContain("User working change");
++    expect(existsSync(join(candidateRoot, "removed.rn"))).toBe(false);
++    expect(existsSync(join(candidateRoot, "user-note.rn"))).toBe(false);
++    expect(run(root, "git", ["diff", "--cached", "--binary"])).toBe(indexBefore);
++    expect(run(candidateRoot, "git", ["rev-parse", "HEAD"])).toBe(prepared.repository.baseCommit);
++    expect(run(candidateRoot, "git", ["diff", "--cached", "--name-only"])).toBe("");
++    expect(verifyProtectedChange({ root: candidateRoot, changeId: "demo", requireArtifacts: false }).ok).toBe(true);
++    expect(verifyProtectedChange({ root: candidateRoot, changeId: "demo", requireArtifacts: true }).ok).toBe(false);
++  });
++
++  test("rejects source drift before creating a worktree", () => {
++    const { root, candidateRoot, inputPath } = preparationFixture();
++    writeFileSync(join(root, "staging/readme.rn"), "{<Changed fixture ^fixture>}\n");
++    expect(() => prepareProtectedChange({ root, changeId: "demo", inputPath, execute: true })).toThrow("source bytes or mode changed");
++    expect(existsSync(candidateRoot)).toBe(false);
++  });
++
++  test("rejects source symlinks including dangling links", () => {
++    const { root, candidateRoot, inputPath } = preparationFixture();
++    rmSync(join(root, "staging/readme.rn"));
++    symlinkSync(join(root, "missing.rn"), join(root, "staging/readme.rn"));
++    expect(() => prepareProtectedChange({ root, changeId: "demo", inputPath, execute: true })).toThrow("symlink");
++    expect(existsSync(candidateRoot)).toBe(false);
++  });
++
++  test("rejects hard-linked sources before creating a worktree", () => {
++    const { root, candidateRoot, inputPath } = preparationFixture();
++    linkSync(join(root, "staging/readme.rn"), join(root, "staging/readme-link.rn"));
++    expect(() => prepareProtectedChange({ root, changeId: "demo", inputPath, execute: true })).toThrow("multiple hard links");
++    expect(existsSync(candidateRoot)).toBe(false);
++  });
++
++  test("rejects a repository subdirectory as the preparation root", () => {
++    const { root, candidateRoot, inputPath } = preparationFixture();
++    expect(() => prepareProtectedChange({ root: join(root, "fleet"), changeId: "demo", inputPath, execute: true })).toThrow("worktree root");
++    expect(existsSync(candidateRoot)).toBe(false);
++  });
++
++  test("rejects an occupied candidate without changing its files", () => {
++    const { root, candidateRoot, inputPath } = preparationFixture();
++    mkdirSync(candidateRoot, { recursive: true });
++    writeFileSync(join(candidateRoot, "user.rn"), "{<Preserve fixture ^fixture>}\n");
++    expect(() => prepareProtectedChange({ root, changeId: "demo", inputPath, execute: true })).toThrow("candidate already exists");
++    expect(readFileSync(join(candidateRoot, "user.rn"), "utf8")).toContain("Preserve fixture");
++  });
++
++  test("does not run checkout hooks while preparing the candidate", () => {
++    const { root, inputPath } = preparationFixture();
++    const hook = join(root, ".git/hooks/post-checkout");
++    writeFileSync(hook, "#!/bin/sh\nexit 87\n", { mode: 0o755 });
++    chmodSync(hook, 0o755);
++    expect(prepareProtectedChange({ root, changeId: "demo", inputPath, execute: true }).status).toBe("frozen");
++  });
++
++  test("rejects Git content filters before creating the candidate", () => {
++    const { root, inputPath, candidateRoot } = preparationFixture();
++    run(root, "git", ["config", "filter.fixture.clean", "exit 87"]);
++    expect(() => prepareProtectedChange({ root, changeId: "demo", inputPath, execute: true })).toThrow("unfiltered Git checkout");
++    expect(existsSync(candidateRoot)).toBe(false);
++  });
++
++  test("freezes an allowlisted external gate without recording a pass", () => {
++    const { root, candidateRoot, inputPath, prepared, save } = preparationFixture();
++    const next = { ...prepared, requiredGateIds: ["shore-linux"] };
++    save({ ...next, candidateDigest: canonicalCandidateDigest(next) });
++    expect(prepareProtectedChange({ root, changeId: "demo", inputPath, execute: true }).status).toBe("frozen");
++    expect(existsSync(join(candidateRoot, "fleet/protected-changes/demo/evidence.json"))).toBe(false);
++  });
++
++  test("rejects a target beneath a base-tree symlink before creating the candidate", () => {
++    const { root, inputPath, candidateRoot, prepared, input, save } = preparationFixture();
++    symlinkSync(join(root, "missing-directory"), join(root, "linked"));
++    run(root, "git", ["add", "linked"]);
++    run(root, "git", ["commit", "-m", "symlink fixture"]);
++    input.sources[0]!.path = "linked/note.rn";
++    const next = { ...prepared, repository: { ...prepared.repository, baseCommit: run(root, "git", ["rev-parse", "HEAD"]) }, payloadPaths: [{ ...prepared.payloadPaths[0]!, path: "linked/note.rn", operation: "add" as const }, ...prepared.payloadPaths.slice(1)] };
++    save({ ...next, candidateDigest: canonicalCandidateDigest(next) });
++    expect(() => prepareProtectedChange({ root, changeId: "demo", inputPath, execute: true })).toThrow("target parent is not a directory");
++    expect(existsSync(candidateRoot)).toBe(false);
++  });
++
++  test("rejects a changed governance policy in the source checkout", () => {
++    const { root, inputPath, candidateRoot } = preparationFixture();
++    const path = join(root, "fleet/config/protected-surface.manifest.json");
++    const policy = JSON.parse(readFileSync(path, "utf8"));
++    writeFileSync(path, stableJson({ ...policy, explanation: "modified-fixture" }));
++    expect(() => prepareProtectedChange({ root, changeId: "demo", inputPath, execute: true })).toThrow("policy differs from the pinned base");
++    expect(existsSync(candidateRoot)).toBe(false);
++  });
++
++  for (const mutation of ["governance", "gate", "empty-gates", "empty-guarantees", "proposal-path", "artifact-path", "expiry", "base", "manifest-digest", "duplicate-source", "reserved-path", "attributes-target", "unknown-field"] as const) {
++    test(`rejects ${mutation} before any candidate write`, () => {
++      const { root, candidateRoot, inputPath, prepared, input, save } = preparationFixture();
++      let next: ProtectedChangeManifest = prepared;
++      if (mutation === "governance") next = { ...prepared, payloadPaths: [{ ...prepared.payloadPaths[0]!, path: "fleet/src/protected-change.ts", operation: "add" }] };
++      if (mutation === "gate") next = { ...prepared, requiredGateIds: ["invented-gate"] };
++      if (mutation === "empty-gates") next = { ...prepared, requiredGateIds: [] };
++      if (mutation === "empty-guarantees") next = { ...prepared, guarantees: [] };
++      if (mutation === "proposal-path") next = { ...prepared, proposal: { path: "README.md", sha256: "0".repeat(64) } };
++      if (mutation === "artifact-path") next = { ...prepared, controllerArtifacts: { ...prepared.controllerArtifacts, audit: "fleet/schemas/escape.json" } };
++      if (mutation === "expiry") next = { ...prepared, expiresAt: "2000-01-01T00:00:00.000Z" };
++      if (mutation === "base") next = { ...prepared, repository: { ...prepared.repository, baseCommit: "0".repeat(40) } };
++      if (mutation === "reserved-path") next = { ...prepared, payloadPaths: [{ ...prepared.payloadPaths[0]!, path: ".git/config" }] };
++      if (mutation === "attributes-target") {
++        input.sources[0]!.path = ".GITATTRIBUTES";
++        next = { ...prepared, payloadPaths: [{ ...prepared.payloadPaths[0]!, path: ".GITATTRIBUTES", operation: "add" }, ...prepared.payloadPaths.slice(1)] };
++      }
++      save({ ...next, candidateDigest: canonicalCandidateDigest(next) });
++      if (mutation === "manifest-digest") input.manifest.sha256 = "0".repeat(64);
++      if (mutation === "duplicate-source") input.sources.push(input.sources[0]!);
++      writeFileSync(join(root, inputPath), stableJson(mutation === "unknown-field" ? { ...input, execute: "arbitrary-command" } : input));
++      expect(() => prepareProtectedChange({ root, changeId: "demo", inputPath, execute: true })).toThrow();
++      expect(existsSync(candidateRoot)).toBe(false);
++    });
++  }
++});
++
+ describe("protected change controller", () => {
+   test("accepts only the exact manifest-bound candidate and writes a fixed finalize script", () => {
+     const { root } = fixture();
+@@ -133,6 +306,98 @@ describe("protected change controller", () => {
+     expect(() => loadProtectedChangeManifest(manifestPath)).toThrow("must differ");
+   });
+ 
++  test("rejects controller artifacts outside the fixed change directory", () => {
++    const { root, manifest, manifestPath } = fixture();
++    writeFileSync(manifestPath, stableJson({
++      ...manifest,
++      controllerArtifacts: { ...manifest.controllerArtifacts, audit: "fleet/schemas/escape.json" },
++    }));
++    expect(verifyProtectedChange({ root, changeId: "demo", requireArtifacts: false }).errors.join(" ")).toContain("fixed change directory");
++  });
++
++  test("rejects proposals outside the configured proposal root", () => {
++    const { root, manifest, manifestPath } = fixture();
++    writeFileSync(manifestPath, stableJson({
++      ...manifest,
++      proposal: { path: "README.md", sha256: sha256(readFileSync(join(root, "README.md"))) },
++    }));
++    expect(verifyProtectedChange({ root, changeId: "demo", requireArtifacts: false }).errors.join(" ")).toContain("configured proposal root");
++  });
++
++  test("never converts attested-only external evidence into a controller gate pass", () => {
++    const { root, manifest, manifestPath } = fixture();
++    const key = join(root, "human-key");
++    run(root, "ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-f", key]);
++    const publicKey = readFileSync(`${key}.pub`, "utf8").trim();
++    writeFileSync(join(root, "allowed_signers"), `soverain-human namespaces="soverain-protected-change" ${publicKey}\n`);
++    run(root, "git", ["add", "allowed_signers"]);
++    run(root, "git", ["commit", "-m", "signer fixture"]);
++    const baseCommit = run(root, "git", ["rev-parse", "HEAD"]);
++    const seed = { ...manifest, repository: { root, baseCommit }, requiredGateIds: ["shore-linux"] };
++    const candidate = { ...seed, candidateDigest: canonicalCandidateDigest(seed) };
++    writeFileSync(manifestPath, stableJson(candidate));
++    const manifestDigest = sha256(readFileSync(manifestPath));
++    const now = new Date();
++    const observedAt = now.toISOString();
++    const auditPath = join(root, candidate.controllerArtifacts.audit);
++    const evidencePath = join(root, candidate.controllerArtifacts.evidence);
++    const approvalPath = join(root, candidate.controllerArtifacts.approval);
++    writeFileSync(auditPath, stableJson({
++      schema: "protected-change-audit@1",
++      changeId: candidate.changeId,
++      manifestDigest,
++      candidateDigest: candidate.candidateDigest,
++      auditorId: candidate.auditorId,
++      implementerId: candidate.implementerId,
++      baseCommit,
++      exactPaths: ["README.md"],
++      structuralChecks: { pathEquality: true, noUnrelatedHunks: true, noMerges: true, noSymlinks: true, noSubmodules: true, noIgnoredEscapes: true },
++      dispositions: [{ id: "G1", status: "preserved", evidence: ["fixture"], note: "fixture" }],
++      findings: [],
++      clarificationProposal: { path: candidate.proposal.path, sha256: candidate.proposal.sha256, applied: false },
++      outcome: "pass",
++      observedAt,
++    }));
++    writeFileSync(evidencePath, stableJson({
++      schema: "protected-change-evidence@1",
++      changeId: candidate.changeId,
++      manifestDigest,
++      candidateDigest: candidate.candidateDigest,
++      baseCommit,
++      environment: { platform: "test", architecture: "test", runtime: "test", isolation: "disposable" },
++      gates: [{ id: "shore-linux", status: "pass", evidenceDigest: "0".repeat(64), observedAt }],
++      observedAt,
++    }));
++    const auditDigest = sha256(readFileSync(auditPath));
++    const evidenceDigest = sha256(readFileSync(evidencePath));
++    writeFileSync(approvalPath, stableJson({
++      schema: "protected-change-approval@1",
++      receiptId: "fixture-approval",
++      changeId: candidate.changeId,
++      repositoryRoot: root,
++      baseCommit,
++      proposalDigest: candidate.proposal.sha256,
++      manifestDigest,
++      candidateDigest: candidate.candidateDigest,
++      auditDigest,
++      evidenceDigest,
++      exactPaths: ["README.md"],
++      nonce: candidate.nonce,
++      approvedAt: observedAt,
++      expiresAt: new Date(now.getTime() + 300_000).toISOString(),
++      principal: "soverain-human",
++      statement: "I reviewed and approve the exact bytes identified by this receipt for commit.",
++      signatureFile: candidate.controllerArtifacts.approvalSignature,
++    }));
++    run(root, "ssh-keygen", ["-Y", "sign", "-f", key, "-n", "soverain-protected-change", approvalPath]);
++    renameSync(`${approvalPath}.sig`, join(root, candidate.controllerArtifacts.approvalSignature));
++    rmSync(key);
++    rmSync(`${key}.pub`);
++    expect(() => finalizeProtectedChange({ root, changeId: "demo" })).toThrow("no controller rerun command");
++    expect(run(root, "git", ["diff", "--cached", "--name-only"])).toBe("");
++    expect(run(root, "git", ["rev-parse", "HEAD"])).toBe(baseCommit);
++  });
++
+   test("never permits the receipt route to change governance controls", () => {
+     const { root, manifest, manifestPath } = fixture();
+     const configPath = join(root, "fleet/config/protected-surface.manifest.json");
+diff --git a/fleet/schemas/protected-change-preparation.schema.json b/fleet/schemas/protected-change-preparation.schema.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..601d5a5729da67c765d49d04313ccb190f81dc5c
+--- /dev/null
++++ b/fleet/schemas/protected-change-preparation.schema.json
+@@ -0,0 +1,39 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "protected-change-preparation@1",
++  "type": "object",
++  "additionalProperties": false,
++  "required": ["schema", "manifest", "sources"],
++  "properties": {
++    "schema": { "const": "protected-change-preparation@1" },
++    "manifest": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": ["path", "sha256"],
++      "properties": {
++        "path": { "$ref": "#/$defs/path" },
++        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
++      }
++    },
++    "sources": {
++      "type": "array",
++      "uniqueItems": true,
++      "items": {
++        "type": "object",
++        "additionalProperties": false,
++        "required": ["path", "source"],
++        "properties": {
++          "path": { "$ref": "#/$defs/path" },
++          "source": { "$ref": "#/$defs/path" }
++        }
++      }
++    }
++  },
++  "$defs": {
++    "path": {
++      "type": "string",
++      "minLength": 1,
++      "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*(?:^|/)\\.[gG][iI][tT](?:/|$))(?!.*//)(?!.*\\\\)(?!.*[?*])(?!.*\\/$)[A-Za-z0-9._@+/-]+$"
++    }
++  }
++}
+diff --git a/fleet/schemas/maturity.schema.json b/fleet/schemas/maturity.schema.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..ba51e490dc62c78ded9e160df512c203885742a6
+--- /dev/null
++++ b/fleet/schemas/maturity.schema.json
+@@ -0,0 +1,200 @@
++{
++  "$schema": "http://json-schema.org/draft-07/schema#",
++  "$id": "https://soverain.local/schemas/maturity.schema.json",
++  "title": "Soverain maturity registry",
++  "type": "object",
++  "additionalProperties": false,
++  "required": [
++    "$schema",
++    "schema",
++    "projects"
++  ],
++  "properties": {
++    "$schema": {
++      "const": "fleet/schemas/maturity.schema.json"
++    },
++    "schema": {
++      "const": "soverain/maturity-registry@1"
++    },
++    "projects": {
++      "type": "array",
++      "minItems": 1,
++      "items": {
++        "$ref": "#/definitions/project"
++      }
++    }
++  },
++  "definitions": {
++    "stringArray": {
++      "type": "array",
++      "uniqueItems": true,
++      "items": {
++        "type": "string",
++        "minLength": 1
++      }
++    },
++    "suite": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "pass",
++        "fail",
++        "skip",
++        "seconds",
++        "command"
++      ],
++      "properties": {
++        "pass": {
++          "type": "integer",
++          "minimum": 0
++        },
++        "fail": {
++          "type": "integer",
++          "minimum": 0
++        },
++        "skip": {
++          "type": "integer",
++          "minimum": 0
++        },
++        "seconds": {
++          "type": "number",
++          "minimum": 0
++        },
++        "command": {
++          "type": "string",
++          "minLength": 1
++        }
++      }
++    },
++    "evidence": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "suite",
++        "gates",
++        "consumers",
++        "readme"
++      ],
++      "properties": {
++        "suite": {
++          "$ref": "#/definitions/suite"
++        },
++        "gates": {
++          "$ref": "#/definitions/stringArray"
++        },
++        "consumers": {
++          "$ref": "#/definitions/stringArray"
++        },
++        "readme": {
++          "type": "boolean"
++        }
++      }
++    },
++    "measuredAt": {
++      "description": "Survey measurement whose commit becomes stale only when a later commit touches the project path after excluding <path>/README.rn and <path>/README.md.",
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "commit",
++        "time"
++      ],
++      "properties": {
++        "commit": {
++          "type": "string",
++          "pattern": "^[0-9a-f]{40}$"
++        },
++        "time": {
++          "type": "string",
++          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?Z$"
++        }
++      }
++    },
++    "statusLine": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "exempt",
++        "reason"
++      ],
++      "properties": {
++        "exempt": {
++          "const": true
++        },
++        "reason": {
++          "type": "string",
++          "minLength": 1
++        }
++      }
++    },
++    "freshnessExcludes": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "pathspecs",
++        "reason"
++      ],
++      "properties": {
++        "pathspecs": {
++          "type": "array",
++          "minItems": 1,
++          "uniqueItems": true,
++          "items": {
++            "type": "string",
++            "minLength": 1
++          }
++        },
++        "reason": {
++          "type": "string",
++          "minLength": 1
++        }
++      }
++    },
++    "project": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "path",
++        "level",
++        "evidence",
++        "survey-row",
++        "measured-at",
++        "one-fact-that-moves-it-up"
++      ],
++      "properties": {
++        "path": {
++          "type": "string",
++          "minLength": 1,
++          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(?:/|$)).+$"
++        },
++        "level": {
++          "enum": [
++            "complete",
++            "beta",
++            "alpha",
++            "experiment"
++          ]
++        },
++        "evidence": {
++          "$ref": "#/definitions/evidence"
++        },
++        "survey-row": {
++          "type": "string",
++          "minLength": 1
++        },
++        "measured-at": {
++          "$ref": "#/definitions/measuredAt"
++        },
++        "one-fact-that-moves-it-up": {
++          "type": "string",
++          "minLength": 1
++        },
++        "status-line": {
++          "$ref": "#/definitions/statusLine"
++        },
++        "freshness-excludes": {
++          "$ref": "#/definitions/freshnessExcludes"
++        }
++      }
++    }
++  }
++}

@@ -1,0 +1,24 @@
+#!renown/1.1
+# Observation — 2026-09-07, 23:30, Sonnet 5: five deletions a night of review missed, and the gate that found them
+
+{<record: observation
+schema: soverain/portrait-observation@1
+agent: Claude Sonnet 5 (Claude Code, worktree .worktrees/reckon-agent-review, branch build/reckon-agent-review), 2026-09-07 from 23:00 EDT
+task: kill five surviving mutations in products/reckon that an independent Fable mutation-testing gate found after four separate reviewers each reported "no vacuous tests" — receipt-signature verification (approval.ts), the standing-grant origin and request-ceiling checks (connector-grants.ts), the approval UI's bound-terms-before-agent-prose ordering (inbox.ts), and the guarded browser's commit request-shape match (playwright-browser.ts)
+portrait-read: portraits/sarthak-2026-09-04-1208.rn
+sources: products/reckon/src/{approval,connector-grants,inbox,playwright-browser}.ts and their test files | this session's own task prompt (paraphrased where not a direct quote) | renown-agent-logs/2026-09-07-2245-sonnet-5-reckon-agent-core-review.rn (the template for this file's shape)
+^observation ^sonnet-5>}
+
+## Engagements
+
+{<The task prompt describes, in prose rather than his own words, why this task exists: four reviewers had each certified the reckon test suite as free of vacuous tests, and only a fifth pass — one that actually deleted each security guard and re-ran the suite rather than reading the tests and judging them plausible — found that five deletions produced no red test at all. No file giving Sarthak's own sentence about this was in my materials, so it is named here in prose. ^fact ^source(task-prompt)>}
+
+{<The reading: this is the same failure mode as reading, and the same cure as testing. Four humans (or agents) reading a test named "rejects expiration, changed cards, and signatures from another authority" all judged it adequate; none of them asked whether the test could actually fail if the signature check were deleted, because a test whose assertion is technically true (a signature from another authority IS rejected) can be true for a reason that has nothing to do with the property it claims to protect (here, the `keyId` mismatch rejects it before the cryptographic check ever runs). Mutation testing is the only method in this task that could have found this, because it does not ask "is this assertion true," it asks "does deleting the mechanism make this assertion false." Read against the 2026-09-04 sitting's "he types agents by cognitive act" (E52) and this evening's own 22:45 observation ("review-and-approval stays its own discipline, separate from the building it judges"), this sharpens that reading one level further: even a dedicated review discipline can converge on a false consensus, and what broke the consensus here was not a fifth reviewer with a sharper eye but a fifth reviewer with a different METHOD — active destruction, not inspection. ^judgment ^confidence[0.75] ^thinks ^confirms(types-agents-by-cognitive-act) ^new>}
+
+{<A concrete instance, found while doing the work rather than told in advance: the existing test at products/reckon/test/approval.test.ts asserted `ApprovalAuthority.generate("other").verify(receipt, decision, ...)` throws "key id" — true, and it does throw for that reason, but `generate("other")` creates a wholly different key pair AND a different key id, so the cryptographic signature check is never reached; the `keyId !== this.keyId` guard on the line before it already threw. The fix was not a better assertion on the same scenario, it was a different scenario: the same authority, the same key id, only the signature bytes flipped. ^fact ^verbatim ^source(approval-test-ts)>}
+
+{<The reading: this is a specific, checkable form of "he specified the sealed reference before the fleet needed it" (2026-09-04 fold, confirms identification-as-method) turned inside out — here the FLEET specified a check (`keyId !== this.keyId`) that was so effective at catching the obvious attack (a different authority entirely) that it accidentally shadowed the test for the check meant to catch the subtler one (a forged signature from the SAME claimed authority). A guard doing its job too well, at the wrong layer, can hide the absence of the guard one layer down. This is a small instance of a pattern worth naming for whoever reads this next: when a test's assertion can be satisfied by an EARLIER check in the same function, the test proves nothing about a LATER check, no matter how the test is named. ^judgment ^confidence[0.7] ^thinks ^stray ^new>}
+
+## 2 — What would revise this reading
+
+{<A file giving Sarthak's own words about why he commissioned mutation testing specifically (rather than, say, a fifth manual reviewer) would let the first engagement move from prose-paraphrase to verbatim, and might show whether he already expected consensus-of-readers to fail this way. ^open-question>}

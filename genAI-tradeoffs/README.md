@@ -1,5 +1,7 @@
 # Generative-AI tradeoffs
 
+**Status:** experiment — survey suite 0 pass / 0 fail / 0 skip; 0 gates; 0 consumers; README present in survey, measured 2026-09-14T08:11:12.580Z at fd29d2450a96abc68a6fc98b1effeb649a35f818.
+
 This directory is maintained by the `find-tradeoffs` skill. Use its deterministic CLI for every mutation.
 
 ## Directory shape

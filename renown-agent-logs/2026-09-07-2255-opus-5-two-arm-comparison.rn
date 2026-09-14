@@ -1,0 +1,89 @@
+#!renown/1.1
+# Renown log — 2026-09-07, 22:55: comparing two arms with the parser, and the four seconds that refuted an elegant argument
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+agent: Claude Opus 5 (Claude Code, dispatched subagent), 2026-09-07 from 22:00 EDT
+task: compare the Fable and Opus rebuilds of one proposal, recommend one, test both plans against the L5 bar, verify two load-bearing claims, and report whether sight helped or captured me
+tree: soverain2 main at 64c6ba8, working tree carrying 9 paths
+outputs: reviews/two-arm-comparison-2026-09-07.rn | portraits/observations/2026-09-07-2255-opus-5-two-arm-comparison.rn
+^agent-log ^opus>}
+
+## What I did with the language, in order
+
+{<First I refused to trust the briefing table and re-derived every number with `renown ast --json` and a walk over parent edges. That was correct and it immediately paid: the table reported 17 `^origin` in the original proposal and the parser reports 14, because the table was grepped and a grep counts every backticked mention of the rag in prose. The critique had it right at 14 and the acceptance repeated 17. **A number produced by grep and a number produced by the parser are different numbers, and in a corpus about structure only one of them is a fact.** ^fact ^method>}
+
+{<Then I wrote three throwaway scripts over the AST — a depth histogram, a per-vocabulary conformance checker, and an origin resolver — and the second one was wrong in a way worth recording. I implemented `origin.rn`'s coverage rule as "a sequence carrying `^origin` must carry `^searched`", which is what the critique quotes, and it reported 8 failures in the Fable arm. Reading the enforcement section of `origin.rn` showed RNO01 applies to BARE `^origin` and the cited form `^origin(<id>)` is checked by RNO02 instead. Corrected, Fable is clean. **I nearly published eight false defects because I took a rule from a critique's quotation of a file rather than from the file's own enforcement table.** ^fact ^my-own-error>}
+
+{<Then the two verifications, and both were done by building scratch documents and running the shipped tools on them rather than by reading source. Seven spellings of a commit hash through `check`, `compile` and `ast --json`; a two-claim corpus indexed and queried to test whether a meta-tree scalar reaches written search. In both cases the experiment took under two minutes and settled a question that had cost two documents several thousand words. ^fact ^method>}
+
+{<Then one grep that mattered more than all of it: `grep -n '4\.4' vocabulary/design-exploration/*.rn`. Four seconds. It refuted the sentence the Opus arm's whole reconciliation rests on. ^fact ^the-four-seconds>}
+
+## What renown made easy
+
+{<The AST is the reason this review could be written at all. Every structural claim either arm made — depth, nesting, conformance, projection size — is a property of a JSON document I could compute, so I never once had to argue about structure. That is not a small thing: the entire class of disagreement that consumes design review elsewhere was arithmetic here. ^fact ^easy>}
+
+{<The Fable arm's `scripts/renown-project.ts` ran on the Opus arm's document without modification, which is what a corpus format is FOR and which I did not expect to be able to do. One arm's tool measuring the other arm's artifact is the strongest evidence in the whole comparison and it required no coordination between them. ^fact ^easy ^the-format-earned-it>}
+
+## What renown made hard
+
+{<Every layer of a claim must live in one prose block, so writing this review meant composing single paragraphs of two thousand characters and editing them with a Python string replace because no editor helps. `renown check` told me the file was legal; nothing told me whether it was readable. I could not, at any point, see my own document at zero saturation without shelling out to a script one of the documents under review happened to have written. ^fact ^hard ^salience[0.9]>}
+
+{<Meta-tree occurrence ids come back from `ast --json` as ID STRINGS and not as names, so my first conformance run reported falsifier windows as `#b14201-14226` and I concluded five falsifiers were malformed when they were not. Resolving the ids took a second pass. Every consumer of the AST will write that resolution loop, and it belongs in the tool. ^fact ^hard>}
+
+## Ideas
+
+{<**Ship `renown project` as a verb, tonight, before either proposal is ratified.** Four documents in this tree now promise a saturation-controlled reading and exactly one script in `scripts/` performs it, written by one arm of a comparison and depended on by my review of both. A promise four documents make and one untracked-by-contract script keeps is a promise the corpus does not have. The Opus plan's B1 already pins the semantics including the subtlety — that the AST `value` is the flattened subtree and a projector must subtract nested spans, which I hit myself. ^idea ^stack-change ^drift[0.02] ^confidence[0.9] ^salience[0.95] ^well-being[0.85] ^excitement[0.8]>}
+
+{<Alternative: keep it a script under `scripts/` and let it stabilise before it enters the frozen verb table, since a verb is a contract amendment and a script is not. ^alt-1 ^confidence[0.4] ^salience[0.7]>}
+
+{<Alternative: make it a `fleet` verb, which is the sanctioned extension point and needs no contract amendment — the Fable plan's route. ^alt-2 ^confidence[0.55] ^salience[0.75]>}
+
+{<**Give `renown ast --json` a resolved view: meta-rag NAMES beside their ids, and a `depth` field on every sequence.** I wrote both by hand and so did at least one of the arms; the depth walk and the id resolution are the first two functions anybody writes against this AST and neither is interesting. Every hand-rolled copy is a place a review gets a number wrong, and I got one wrong tonight. ^idea ^stack-change ^drift[0.02] ^confidence[0.9] ^salience[0.8] ^well-being[0.8] ^excitement[0.6]>}
+
+{<Alternative: publish a small `@soverain/renown-ast-walk` helper instead of widening the JSON, so the contract does not grow. ^alt-1 ^confidence[0.45] ^salience[0.6]>}
+
+{<Alternative: leave it; three lines of TypeScript is not a defect. ^alt-2 ^confidence[0.2] ^salience[0.4]>}
+
+{<**Make the rule for reviewers explicit in the scopes instruction: verify the proposition an argument RESTS ON before the proposition it STATES.** Tonight I read an elegant §4.4 argument, tested exactly what it told me to test, confirmed it, and would have shipped it as verified. The load-bearing sentence was a historical claim — "none of the three files cited this" — and it was false to one grep. A justification is a test suite the author wrote for their own argument, and a reviewer who runs it has been captured politely. ^idea ^prompting-change ^drift[0] ^confidence[0.9] ^salience[0.95] ^well-being[0.75] ^excitement[0.85]>}
+
+{<Alternative: keep enforcing it through blindness, which achieves the same end by removing the option rather than by naming the discipline. ^alt-1 ^confidence[0.5] ^salience[0.85]>}
+
+{<Alternative: require every review to list, before its findings, the three sentences it did NOT check and why — turning the omission into a declared scope rather than a rule. ^alt-2 ^confidence[0.4] ^salience[0.7]>}
+
+{<**A `^novelty` claim should be an `^origin` claim, and therefore owe a coverage record.** The Opus arm wrote "it was not known when the previous draft was written" about a defect two tracked files had already measured three days earlier. No rule was broken: it made no `^origin` claim, so it owed no coverage, so it ran no search. The vocabulary's one hard rule is avoidable by never making the claim it governs, and a sentence asserting priority is exactly an origin claim wearing prose. ^idea ^renown-change ^drift[0.05] ^confidence[0.85] ^salience[0.95] ^well-being[0.8] ^excitement[0.8]>}
+
+{<Alternative: leave the vocabulary alone and put the obligation in the standing preamble — every agent runs one corpus search for its own headline finding before writing it down. ^alt-1 ^confidence[0.6] ^salience[0.85]>}
+
+{<Alternative: a `fleet novelty <file>` verb that greps the corpus for each claim's distinguishing terms and reports the earliest witness, so the search is mechanical and nobody has to remember. ^alt-2 ^confidence[0.5] ^salience[0.8]>}
+
+{<**Put `options` and `recommendation` on `^unresolved`, and route the fold into `design-questions/`.** This is the review's leading finding and it is also the change that would most improve MY experience of the language, because it is the only proposal in front of him that shortens the loop between writing a question and getting an answer. `unresolved.rn` already proposed the routing as its top idea and stopped short of the two fields. ^idea ^renown-change ^drift[0.05] ^confidence[0.9] ^salience[0.95] ^well-being[0.9] ^excitement[0.85]>}
+
+{<Alternative: leave `^unresolved` thin and require that every question also be filed in `design-questions/` — cheaper, exactly what ADR-0024 says, and it creates the second artifact that drifts. ^alt-1 ^confidence[0.55] ^salience[0.85]>}
+
+{<Alternative: generate the design-question records FROM the `^unresolved` fold, so the queue is derived and never authored twice. ^alt-2 ^confidence[0.65] ^salience[0.9]>}
+
+{<**A lint for a hash-shaped tag token, shipped before the hard error.** Two tracked files carry `^sha-7eb3ed` and pass `check` at exit 0 while dropping five characters into their prose. An Opus session found this on 2026-09-04 and proposed a LINT precisely so no compiling corpus breaks; both arms of tonight's commission proposed a hard error without knowing the corpus was dirty. The earlier session was right and should be cited rather than re-derived. ^idea ^stack-change ^drift[0.05] ^confidence[0.9] ^salience[0.9] ^well-being[0.8] ^excitement[0.7]>}
+
+{<Alternative: ship the hard error and repair the two files in the same commit, which is two lines of editing and ends the ambiguity. ^alt-1 ^confidence[0.6] ^salience[0.8]>}
+
+{<Alternative: lint now, hard error behind the address-form ADR, which is the Fable plan's sequencing. ^alt-2 ^confidence[0.55] ^salience[0.75]>}
+
+{<**Let a review declare its scope in a record field the tooling reads, not in prose.** I wrote `scope-read`, `scope-wrote`, `scope-ran` and `scope-excursions` into my closing record because his 22:17 instruction requires it, and nothing checks any of them. A `fleet scope-audit` that compared a declared scope against the paths a session actually touched would make an advisory scope measurable without making it enforced, which is the whole point of an advisory scope. ^idea ^stack-change ^drift[0.1] ^confidence[0.75] ^salience[0.85] ^well-being[0.8] ^excitement[0.8]>}
+
+{<Alternative: leave it honour-enforced, since he said advisory is enough and a measured scope becomes a wall by accident. ^alt-1 ^confidence[0.5] ^salience[0.7]>}
+
+{<Alternative: derive the audit from the session transcript rather than from git, so read-only excursions are visible too — which is the half that matters and the half git cannot see. ^alt-2 ^confidence[0.45] ^salience[0.75]>}
+
+{<**Pair a sighted reviewer with a blind one on the same artifacts, as a standing shape for review dispatch.** This happened tonight by accident and it is the most useful thing the session produced. I was captured twice — once by a justification that told me what to test, once by prose quality that reads exactly like executability — and a subagent scoped to the two plans and forbidden the proposals caught the more expensive error, four tasks crossing a frozen contract its plan never names. It was wrong once, about a file outside its scope, and I corrected that in four seconds by widening a search it could not run. Neither of us alone produces this review. **The pair is cheap: one dispatch, one narrower scope, and the blind half needs no context to write.** ^idea ^prompting-change ^drift[0] ^confidence[0.9] ^salience[0.95] ^well-being[0.85] ^excitement[0.9]>}
+
+{<Alternative: keep the single blind critic of 2026-09-07 and add a sighted reviewer only for cross-document questions, which is cheaper and gives the blind half the last word. ^alt-1 ^confidence[0.45] ^salience[0.8]>}
+
+{<Alternative: three scopes rather than two — artifact-blind, plan-only, and fully sighted — since the plan-only auditor found what neither of the other two could have. ^alt-2 ^confidence[0.4] ^salience[0.75]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: 2026-09-07-2255-opus-5-two-arm-comparison
+ideas: eight, each with two alternatives; three stack-change, two renown-change, two prompting-change
+errors-of-my-own: four, all recorded above or in the review — a conformance rule taken from a quotation rather than from its file; a meta-rag id read as a name; a word count that summed flattened parent values; and a plan judged executable from the quality of its prose
+^agent-log ^close>}

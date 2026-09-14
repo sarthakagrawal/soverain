@@ -7,12 +7,17 @@
  *
  * Part 1 — packages/sprint-core/src/manifest.ts's `RunManifest` is the complete
  *          grade: content-addressed, self-verifying, tamper-evident.
- * Part 2 — packages/harkness-core/src/ground.ts's `ProtectedManifest` is the same
- *          construction one field short: it never digests the resource universe
- *          it was grounded against, and `ground()` never even verifies the one
- *          digest (`plan.planDigest`) it does carry.
- * Part 3 — the repair, as a local wrapper (./sealed-manifest.ts) that touches
- *          nothing under packages/.
+ * Part 2 — packages/harkness-core/src/ground.ts's `ProtectedManifest` WAS the same
+ *          construction one field short: it never digested the resource universe
+ *          it was grounded against, and `ground()` never verified the one digest
+ *          (`plan.planDigest`) it did carry. ADR-0051 closed both, so the four
+ *          assertions here that once encoded the gap are INVERTED — each states
+ *          the repaired behaviour and names the old one it replaced, so the
+ *          record of the defect survives beside its fix.
+ * Part 3 — the repair as first prototyped: a local wrapper (./sealed-manifest.ts)
+ *          touching nothing under packages/. Now largely REDUNDANT, since the
+ *          fields it added by wrapping live on the record itself; kept as the
+ *          historical shape of the design.
  * Part 4 — the honest ledger of what the repair does not buy, plus its real,
  *          measured cost.
  *
@@ -298,13 +303,27 @@ function groundAgainst(universe: ResourceUniverse, template: ScopeTemplate, grou
 }
 
 describe("Part 2 — harkness-core's ProtectedManifest is the same construction, incomplete", () => {
-  test("harkness-core ships no verifier for ProtectedManifest — unlike sprint-core's verifyManifest", async () => {
+  // REPAIRED by ADR-0051. This test previously asserted that NO export of
+  // harkness-core matched /verify/i — the absence of a verifier was the point.
+  // `verifyManifest` now ships beside `ground()`, so the assertion is inverted.
+  test("harkness-core now ships verifyManifest, like sprint-core (ADR-0051; was: it shipped none)", async () => {
     const harknessCore = await import("@soverain/harkness-core");
     const exportNames = Object.keys(harknessCore);
-    expect(exportNames.some((name) => /verify/i.test(name))).toBe(false);
+    expect(exportNames).toContain("verifyManifest");
+    expect(exportNames).toContain("universeDigest");
+    expect(exportNames).toContain("manifestDigest");
   });
 
-  test("two genuinely different resource universes ground to a byte-identical ProtectedManifest", () => {
+  // REPAIRED by ADR-0051, and this is the load-bearing one. UNIVERSE_B is
+  // UNIVERSE_A plus an EMPTY DIRECTORY, which `planFromUniverse` does not
+  // witness (a directory with no files under it is neither a writeSubtree nor
+  // a listableDir, and contributes no per-file decision). So before the repair
+  // every one of ProtectedManifest's seven fields compared equal and the two
+  // manifests were byte-identical — a grounded scope authorized against a
+  // filesystem containing `vault/` could not be told from one authorized
+  // against a filesystem without it. THAT is the security defect t3 named, and
+  // this test is the inverse of the assertion that used to encode it.
+  test("two genuinely different resource universes now ground to DISTINGUISHABLE manifests (ADR-0051)", () => {
     const template = buildTemplate();
     expect(UNIVERSE_A).not.toEqual(UNIVERSE_B);
     expect(UNIVERSE_A.entries.length).not.toBe(UNIVERSE_B.entries.length);
@@ -316,9 +335,9 @@ describe("Part 2 — harkness-core's ProtectedManifest is the same construction,
     const manifestA = outcomeA.scope.manifest;
     const manifestB = outcomeB.scope.manifest;
 
-    // ProtectedManifest's entire declared surface (types.ts:137-147) is exactly seven
-    // fields: policyDigest, workspace, groundingRevision, plan, principal,
-    // enforcement, groundedAt. All seven compare equal across two different worlds.
+    // Everything the PRE-REPAIR record carried still compares equal — the plan
+    // genuinely does not witness this difference, which is why the universe
+    // digest was the only possible repair.
     expect(manifestA.policyDigest).toBe(manifestB.policyDigest);
     expect(manifestA.workspace).toEqual(manifestB.workspace);
     expect(manifestA.groundingRevision).toBe(manifestB.groundingRevision);
@@ -328,8 +347,12 @@ describe("Part 2 — harkness-core's ProtectedManifest is the same construction,
     expect(manifestA.enforcement).toBe(manifestB.enforcement);
     expect(manifestA.groundedAt).toBe(manifestB.groundedAt);
 
-    expect(manifestA).toEqual(manifestB);
-    expect(JSON.stringify(manifestA)).toBe(JSON.stringify(manifestB));
+    // And the four new fields tell them apart.
+    expect(manifestA.universeDigest).not.toBe(manifestB.universeDigest);
+    expect(manifestA.digest).not.toBe(manifestB.digest);
+    expect(manifestA.identity).not.toBe(manifestB.identity);
+    expect(manifestA).not.toEqual(manifestB);
+    expect(JSON.stringify(manifestA)).not.toBe(JSON.stringify(manifestB));
   });
 
   test("honest revision: a universe that differs by a FILE (not an empty directory) IS witnessed by the plan", () => {
@@ -353,7 +376,11 @@ describe("Part 2 — harkness-core's ProtectedManifest is the same construction,
     expect(outcomeA.scope.manifest.workspace).toEqual(outcomeC.scope.manifest.workspace);
   });
 
-  test("ground() never verifies the broker's self-reported planDigest — a fabricated one sails through (ground.ts:485-496)", () => {
+  // REPAIRED by ADR-0051. This test previously asserted that a fabricated
+  // broker digest "sails through" and is recorded verbatim in the manifest.
+  // `ground()` now recomputes the plan digest locally and DENIES when the
+  // broker's claim disagrees, so the assertion is inverted here.
+  test("a fabricated broker planDigest is now DENIED, not recorded (ADR-0051; was: it sailed through)", () => {
     const template = buildTemplate();
     const fabricated = "0".repeat(64);
     const lyingBroker: Broker = {
@@ -366,13 +393,17 @@ describe("Part 2 — harkness-core's ProtectedManifest is the same construction,
       },
       isCurrent: () => true,
     };
-    const outcome = ground(template, WORKSPACE_REF, lyingBroker, { clock: harknessClock, sink: memorySink(), principal: PRINCIPAL });
-    if (!outcome.ok) throw new Error("expected grounding to succeed even with a fabricated digest");
-    expect(outcome.scope.manifest.plan.planDigest).toBe(fabricated);
     expect(fabricated).not.toBe(buildPlan(template, UNIVERSE_A).planDigest);
+    const outcome = ground(template, WORKSPACE_REF, lyingBroker, { clock: harknessClock, sink: memorySink(), principal: PRINCIPAL });
+    expect(outcome.ok).toBe(false);
+    if (outcome.ok) throw new Error("a fabricated plan digest must not ground");
+    expect(outcome.errors.some((issue) => issue.code === "HK009")).toBe(true);
   });
 
-  test("a non-string planDigest from the broker is silently replaced with the empty string (ground.ts:488,494)", () => {
+  // REPAIRED by ADR-0051. This test previously asserted the empty-string
+  // substitution. `planOf`'s fallback is gone: a non-string claim is treated
+  // as NO claim, and the locally recomputed digest is stored instead.
+  test("a non-string broker planDigest now yields the locally recomputed digest, never \"\" (ADR-0051)", () => {
     const template = buildTemplate();
     const sloppyBroker: Broker = {
       ground(_request: GroundRequest): BrokerOutcome {
@@ -387,7 +418,8 @@ describe("Part 2 — harkness-core's ProtectedManifest is the same construction,
     };
     const outcome = ground(template, WORKSPACE_REF, sloppyBroker, { clock: harknessClock, sink: memorySink(), principal: PRINCIPAL });
     if (!outcome.ok) throw new Error("expected grounding to succeed");
-    expect(outcome.scope.manifest.plan.planDigest).toBe("");
+    expect(outcome.scope.manifest.plan.planDigest).not.toBe("");
+    expect(outcome.scope.manifest.plan.planDigest).toBe(buildPlan(template, UNIVERSE_A).planDigest);
   });
 });
 
@@ -410,10 +442,15 @@ describe("Part 3 — the repair: SealedManifest distinguishes what ProtectedMani
     });
     if (!resultA.ok || !resultB.ok) throw new Error("expected both sealed groundings to succeed");
 
-    // Part 2's finding is unchanged underneath — this wrapper does not alter ground():
-    expect(resultA.scope.manifest).toEqual(resultB.scope.manifest);
+    // SUPERSEDED BY ADR-0051. This line used to read `.toEqual(...)`: the whole
+    // point of the wrapper was that `ground()` could not tell these two worlds
+    // apart and only the seal could. `ground()` now carries the universe digest
+    // itself, so the underlying manifests already differ and the wrapper is
+    // redundant — kept here as the historical record of the repair's shape.
+    expect(resultA.scope.manifest).not.toEqual(resultB.scope.manifest);
+    expect(resultA.scope.manifest.universeDigest).not.toBe(resultB.scope.manifest.universeDigest);
 
-    // But the seal now tells the two worlds apart:
+    // The seal, computed over the same universe, agrees:
     expect(resultA.sealed.universeDigest).not.toBe(resultB.sealed.universeDigest);
     expect(resultA.sealed.digest).not.toBe(resultB.sealed.digest);
     expect(resultA.sealed.identity).not.toBe(resultB.sealed.identity);
@@ -435,7 +472,11 @@ describe("Part 3 — the repair: SealedManifest distinguishes what ProtectedMani
     expect(verifySealedManifest(result.sealed).ok).toBe(true);
   });
 
-  test("the seal recomputes the plan digest locally — a fabricated broker digest cannot survive sealing", () => {
+  // SUPERSEDED BY ADR-0051. The wrapper's job here was to catch a lie that
+  // `ground()` recorded verbatim. `ground()` now refuses the grant outright,
+  // so the lie never gets as far as a manifest to seal — a strictly stronger
+  // outcome than sealing over it, and the reason the wrapper is now redundant.
+  test("a fabricated broker digest no longer reaches the seal — ground() denies first (ADR-0051)", () => {
     const template = buildTemplate();
     const fabricated = "0".repeat(64);
     const lyingBroker: Broker = {
@@ -448,14 +489,20 @@ describe("Part 3 — the repair: SealedManifest distinguishes what ProtectedMani
       },
       isCurrent: () => true,
     };
+    expect(fabricated).not.toBe(buildPlan(template, UNIVERSE_A).planDigest);
     const result = sealedGround(template, WORKSPACE_REF, lyingBroker, { clock: harknessClock, sink: memorySink(), principal: PRINCIPAL });
-    if (!result.ok) throw new Error("expected grounding to succeed");
-    // The raw manifest still carries the lie (Part 2's finding)...
-    expect(result.scope.manifest.plan.planDigest).toBe(fabricated);
-    // ...but the seal's planDigest is recomputed from the plan's real fields, so the
-    // lie never reaches it.
-    expect(result.sealed.planDigest).not.toBe(fabricated);
-    expect(result.sealed.planDigest).toBe(sha256(isoCanonicalJson({
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.some((issue: { code: string }) => issue.code === "HK009")).toBe(true);
+
+    // And the honest path still seals, with the locally recomputed digest.
+    const honest = sealedGround(template, WORKSPACE_REF, stubBroker(template, UNIVERSE_A, "1"), {
+      clock: harknessClock,
+      sink: memorySink(),
+      principal: PRINCIPAL,
+    });
+    if (!honest.ok) throw new Error("expected the honest grounding to succeed");
+    expect(honest.sealed.planDigest).not.toBe(fabricated);
+    expect(honest.sealed.planDigest).toBe(sha256(isoCanonicalJson({
       decisions: buildPlan(template, UNIVERSE_A).decisions,
       writeSubtrees: buildPlan(template, UNIVERSE_A).writeSubtrees,
       listableDirs: buildPlan(template, UNIVERSE_A).listableDirs,
@@ -463,7 +510,7 @@ describe("Part 3 — the repair: SealedManifest distinguishes what ProtectedMani
     })));
   });
 
-  test("tampering the sealed universeDigest is caught, unlike ProtectedManifest which has no verifier at all", () => {
+  test("tampering the sealed universeDigest is caught (ProtectedManifest now has verifyManifest too — ADR-0051)", () => {
     const template = buildTemplate();
     const result = sealedGround(template, WORKSPACE_REF, stubBroker(template, UNIVERSE_A, "1"), {
       clock: harknessClock,

@@ -1,0 +1,11 @@
+received: 2026-09-08, 01:42 EDT
+session: Claude Opus 5 (switched from Sonnet 5 via /model mid-session), Claude Code (desktop app, Code tab), soverain2 main
+context: follows d382092 and 12c5af7, which built the first desk (one renown file, a bottom composer, a model picker, and verified dispatch to Gemini and Claude). This prompt redesigns the surface: three panes, a WYSIWYG-ish editing surface aimed at a spatial/ASL reasoner rather than a programmer, a rag explorer on the right, no renown syntax visible in the document view, drag-to-value a span, and an experimental system that improves the rendering without oversight using revealed preference.
+
+---
+
+I want the prompt interface to be on the left, and I want to have a more expressive editing surface like "WYSIWYG" EXCEPT that ease to write renown for a non-technical user who is familiar with spatial reasoning in ASL but not computer science.
+
+I also want the right panel to have a visual explorer where I can add rags and see rag definitions and rag structure throughout the document. I want a word count for the prompt on the left. 
+
+I want my view of the main document to not show any renown syntax. we need to render renown syntax into HTML. start with a base rendering that is exceptionally minimalist and embeds the telescoping structure I have had built separately. Also let me highlight any sequence by dragging my cursor over it, and let that be saved as a rag on that sequence (create a containing sequence if it needs to cover two sequences that are not otherwise contained, etc) that shows I valued that. let me add a comment if I want to, but make that optional and not obnoxious but it should be obvious. when the renown syntax is not shown, all the information shown must still be communicated. after the text is rendered by whatever AI agent produces this, a claude sonnet 5 agent will be dispatched to create the HTML. so the agent that writes the renown file needs to provide enough information so that the sonnet5 agent can render the information in a way that I will LOVE and find super useful. build this and also design the experimental system that will help this iteratively improve without oversight, with guaranteed convergence to greater value by me using revealed preference

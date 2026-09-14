@@ -103,6 +103,49 @@ describe("attentionPools -- the per-tide-window pool, r^3 per event", () => {
   });
 });
 
+describe("attentionPools -- likeValueEvents (ruling a2, option A, 2026-09-08): a like adds the same potential as a view", () => {
+  const WINDOW_START = Date.parse("2026-08-20T00:00:00.000Z");
+  const WINDOW_END = Date.parse("2026-08-21T00:00:00.000Z");
+  const keyA = `work:a\0${1}\0${DIGEST}`;
+
+  test("a like-unit value event inside the window contributes exactly r^3 to its work's pool", () => {
+    const likeEvent = { ...valueEvent("work:a", rational(1), "like"), observedAt: "2026-08-20T10:00:00.000Z" };
+    const pools = attentionPools([], WINDOW_START, WINDOW_END, HALF, [likeEvent]);
+    // weakestTouchWeight(1/2) = (1/2)^3 = 1/8, exactly what one anonymous
+    // attention event would contribute (decay.ts's weakestTouchWeight,
+    // shared by both channels).
+    expect(pools.get(keyA)).toEqual(rational(1, 8));
+  });
+
+  test("a view and a like on the same work in the same window contribute the SAME weight, and sum", () => {
+    const attention = [attentionEvent("work:a", "2026-08-20T09:00:00.000Z", 1)];
+    const likeEvent = { ...valueEvent("work:a", rational(1), "like"), observedAt: "2026-08-20T10:00:00.000Z" };
+    const pools = attentionPools(attention, WINDOW_START, WINDOW_END, HALF, [likeEvent]);
+    // Both channels write weakestTouchWeight(1/2) = 1/8 into the same pool:
+    // 1/8 (the view) + 1/8 (the like) = 1/4.
+    expect(pools.get(keyA)).toEqual(rational(1, 4));
+  });
+
+  test("a non-like unit in likeValueEvents is ignored -- only unit === 'like' feeds the pool", () => {
+    const substantive = { ...valueEvent("work:a", rational(1), "accepted-merge"), observedAt: "2026-08-20T10:00:00.000Z" };
+    const pools = attentionPools([], WINDOW_START, WINDOW_END, HALF, [substantive]);
+    expect(pools.has(keyA)).toBeFalse();
+  });
+
+  test("a like-unit value event outside the window is excluded, same as an attention event would be", () => {
+    const before = { ...valueEvent("work:a", rational(1), "like"), observedAt: "2026-08-19T09:00:00.000Z" };
+    const after = { ...valueEvent("work:a", rational(1), "like"), observedAt: "2026-08-22T10:00:00.000Z" };
+    const pools = attentionPools([], WINDOW_START, WINDOW_END, HALF, [before, after]);
+    expect(pools.has(keyA)).toBeFalse();
+  });
+
+  test("omitting likeValueEvents entirely reproduces the pre-ruling behaviour -- no fourth-argument regression", () => {
+    const attention = [attentionEvent("work:a", "2026-08-20T09:00:00.000Z", 1)];
+    const pools = attentionPools(attention, WINDOW_START, WINDOW_END, HALF);
+    expect(pools.get(keyA)).toEqual(rational(1, 8));
+  });
+});
+
 describe("claimAttentionPools -- trigger vs magnitude (contracts.ts's oldest rule, restated by §8)", () => {
   test("a pool with no qualifying outcome on its work this tide vanishes -- attention alone mints nothing", () => {
     const pools = new Map([[`work:a\0${1}\0${DIGEST}`, rational(1, 4)]]);

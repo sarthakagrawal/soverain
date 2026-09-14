@@ -1,0 +1,39 @@
+// macros.cat — quote, splice, hygiene in both directions, syntax as data
+
+macro unless(cond, body) = quote { if !$cond { $body } else { () } }
+
+// `t` is introduced by the macro: it cannot capture the caller's `t`.
+macro or2(a, b) = quote {
+  let t = $a
+  if t { t } else { $b }
+}
+
+// arguments are syntax: `3 * 4` is spliced twice, not evaluated once
+macro twice(e) = quote { $e + $e }
+
+// a macro may read its argument's syntax at compile time
+macro trace(e) = quote { print($(Const(LStr(Expr.render(e)))) ++ " = " ++ show($e)) }
+
+// `helper` is a global referenced from the template; the caller's local `helper` cannot capture it
+fn helper(n: number): number = n * 10
+macro tenfold(e) = quote { helper($e) }
+
+fn main() {
+  let t = true
+  print(show(@or2(false, t)))
+  @unless(1 > 2, print("one is not greater than two"))
+  print(show(@twice(3 * 4)))
+  @trace(List.range(0, 5).map((n) => n * n))
+  let helper = (n: number) => n * 1000
+  print(show(@tenfold(4)))
+  print(show(helper(4)))
+  let e = quote { 1 + 2 * 3 }
+  print(Expr.render(e))
+  print(show(e))
+  match e {
+    BinOp(op, l, r) => print(op ++ " of " ++ Expr.render(l) ++ " and " ++ Expr.render(r)),
+    _ => print("not a binop"),
+  }
+  let built = App(Var("greet"), [Const(LStr("world"))])
+  print(Expr.render(built))
+}

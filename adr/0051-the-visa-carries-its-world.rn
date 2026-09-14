@@ -1,0 +1,170 @@
+#!renown/1.1
+# ADR-0051: The visa carries its world — four provenance fields and a verifier on `ProtectedManifest`
+
+## Status
+
+**Proposed 2026-09-07** by the Opus 5 orchestrator of the visa/manifest
+security cluster, on Sarthak's ruling of option A against
+`design-questions/t3-does-the-visa-carry-its-world.rn`.
+
+NOT ACCEPTED. The author of a contract change is not the party who ratifies
+it, and this one is a security claim about what a grounded scope proves.
+Ratification is Sarthak's, as ADR-0046 records the separation.
+
+## Context
+
+{<`ProtectedManifest` (`packages/harkness-core/src/types.ts`) is the stack's
+one shipped visa: the frozen value `ground()` returns, the record every
+authority decision is taken against, and the thing an audit trail names. It
+carried seven fields — `policyDigest`, `workspace`, `groundingRevision`,
+`plan`, `principal`, `enforcement`, `groundedAt` — and among them exactly one
+honest digest. ^context ^the-record>}
+
+{<THREE GRADES OF PROVENANCE IN SEVEN FIELDS, and the review that found them
+checked each at the source. `policyDigest` is computed locally by
+`compileTemplate` and round-trip verified, so it is sound. `plan.planDigest`
+was read off the broker's own plan object by `planOf`, with the EMPTY STRING
+substituted when the field was not a string — a digest taken on the word of the
+party it is meant to constrain, degrading silently to no digest at all. And the
+resource universe — the filesystem as the broker canonicalized it — entered
+grounding on `BrokerGrant.universe`, was used to compute the plan, and left
+NOTHING behind: no digest of it appeared in the manifest or anywhere else in
+the tree. ^context ^fact ^three-grades>}
+
+{<The consequence is exact rather than theoretical. A manifest could not be
+re-verified, because the second argument of the function that produced it was
+never recorded; and two groundings of the same policy against two GENUINELY
+DIFFERENT filesystems produced byte-identical manifests. A grounded scope that
+was correct against one world could not be told from one still sound against
+the world in front of it. `design/recursive-types/demo/visa-provenance.test.ts`
+encodes that indistinguishability as a passing test. ^context ^the-defect
+^cannot-be-re-verified>}
+
+{<The repair did not need to be invented. `RunManifest`
+(`packages/sprint-core/src/manifest.ts`) is the same construction, complete, in
+a package that does not import harkness-core: a timeless draft, a `digest` over
+the canonical projection of that draft, a `runId` that IS that digest, a
+`frozenAt` stamp hung outside the digest, and a `verifyManifest` that recomputes
+and returns a diagnostic when it disagrees. Two teams reached the same six
+fields with no shared base type. This ADR makes the weaker of the two match the
+stronger. ^context ^the-reference-implementation>}
+
+## Decision
+
+{<**`ProtectedManifest` gains four provenance fields, and harkness-core gains a
+verifier.** ^decision ^four-fields>}
+
+{<ONE — `universeDigest`, a sha256 over a canonical encoding of
+`BrokerGrant.universe` (entries as `{path, kind}` sorted by path, denied
+symlinks sorted), COMPUTED AT GROUNDING inside harkness-core and never accepted
+from the broker. This is the field the record lacked entirely, and it is the one
+that makes re-verification possible at all. ^decision ^universe-digest>}
+
+{<TWO — `plan.planDigest` is COMPUTED LOCALLY over the plan's four
+broker-supplied fields, by the same canonical-JSON-and-sha256 discipline
+`harkness-run`'s planner uses, so a correct broker's number is reproduced
+exactly. The empty-string fallback is gone. Where the broker CLAIMS a digest
+that disagrees with the local recomputation, `ground()` DENIES and writes the
+`grounding-denied` audit record: a disagreement about what was planned is a
+fail-closed condition, not a field to overwrite quietly. ^decision
+^local-plan-digest ^fail-closed>}
+
+{<THREE — `digest`, a sha256 over the canonical JSON of the manifest's TIMELESS
+PROJECTION: every field except `digest`, `identity` and `groundedAt`.
+`groundedAt` is the clock's stamp and is excluded exactly as `RunManifest`
+excludes `frozenAt`; `groundingRevision` is INCLUDED, because a broker-recorded
+monotone counter is a fact about the grounding and not a reading of the clock.
+^decision ^self-digest>}
+
+{<FOUR — `identity`, which IS that digest under a prefix, mirroring
+`runId: "run:" + digest`. The manifest becomes content-addressed: two manifests
+are the same grounding if and only if they are the same bytes.
+^decision ^identity-is-the-digest>}
+
+{<A NARROWER READING OF THE PLAN-DIGEST CHECK than its name suggests, recorded
+so nobody leans on it. The check catches a broker that DISAGREES WITH ITSELF —
+one whose claimed digest does not match the plan it sent. A broker that lies
+about the plan's CONTENT and computes an honest digest over the lie still
+grounds, and a broker that claims no digest at all is not sidestepping anything,
+because the stored value is the local recomputation either way. What the check
+buys is that the manifest never records a number nobody verified.
+^decision ^what-the-check-is-not>}
+
+{<And the verifier: `verifyManifest(value: unknown)` recomputes the projection,
+the digest and the identity, checks the value is deep-frozen, and returns a
+discriminated outcome carrying an HK-coded diagnostic naming the field that
+disagrees — `verifyManifest`'s shape in the HK code family. It refuses, BEFORE reading any
+field for its meaning, a value that is not inert data — an accessor, a function,
+a foreign prototype — because a frozen object carrying a live getter can answer
+one way to the verifier and another to enforcement; and it refuses a record
+carrying a field outside the declared shape, since the digest covers seven named
+fields and anything else would ride along uncovered. A record that claims to be
+a grounding can now be checked by anyone holding it, without the broker.
+^decision ^the-verifier>}
+
+{<AND THE WHOLE GRANT IS READ OR REFUSED. The plan, the resource universe, the
+workspace identity and the grounding revision all cross the broker seam, and
+`ground()` used to NARROW each of them — dropping an unreadable entry, coercing
+an unknown access level, copying a workspace field unread — and then digest the
+remainder. Narrowing is what let materially different grants reach one digest,
+which is this ADR's own defect wearing a different hat; it was found three times
+in three fields before the rule was stated generally. The rule: a grant this
+module cannot read in full is DENIED, never shrunk. ^decision ^read-it-or-refuse-it>}
+
+## Rationale
+
+{<A digest of the policy without a digest of the world is half a witness. The
+grounding function takes two arguments and the manifest recorded one of them;
+what is being fixed is a PARAMETER DEBT, and the field list follows from the
+function's signature rather than from taste. ^rationale ^the-second-argument>}
+
+{<The broker is the privileged party across the trust seam, and the seam exists
+because harkness-core does not trust it. `compileTemplate` already re-derives
+what the broker will be told; recomputing the plan digest and digesting the
+universe extends the SAME discipline to the two values that were still taken on
+the broker's word. A broker that fabricates a plan digest is now caught rather
+than believed. ^rationale ^dont-trust-the-broker>}
+
+{<Fail-closed on a plan-digest disagreement rather than silent correction,
+because the two cases a mismatch can mean — a buggy broker and a lying one —
+are indistinguishable from inside `ground()`, and invariant 4 of
+`authority-model-1.0` says an unresolved condition refuses BEFORE authority is
+computed. ^rationale ^why-deny>}
+
+## Consequences
+
+{<The record named by `specs/normative/harkness-grounding-1.0.md` changes shape,
+which is why this document exists. The frozen normative copy is NOT edited by
+this change; the field list lives in `types.ts` and the spec constrains the
+audit binding, which is unaffected. If ratification is accompanied by a spec
+amendment, that amendment is Sarthak's to write on a path his own guard
+protects. ^consequence ^the-spec-is-not-edited-here>}
+
+{<Every site that constructs a `ProtectedManifest` literal must now compute the
+four fields; a cast is not a fix. The call sites updated with this ADR are named
+in the commit that carries it. ^consequence ^call-sites>}
+
+{<**AN HONEST LIMIT, stated here rather than discovered later.** The digest
+proves INTERNAL CONSISTENCY — the recorded fields hash to the recorded digest —
+and never EXTERNAL FIDELITY — that the recorded fields describe the world that
+was actually read. Inside `ground()` the universe is taken from the same grant
+that produced the plan, so the two cannot disagree there. A caller who
+constructs a manifest by another route can still seal a consistent lie. What
+this ADR buys is that a manifest can be RE-VERIFIED and that two different
+worlds no longer collide; it does not buy attestation, and no field added here
+should be read as a signature. ^consequence ^honest-limit ^not-attestation>}
+
+{<Unblocked, per the design question: the shared sealed type across the five
+independent implementations, and whether a visa may cross a house boundary.
+Neither is decided here. ^consequence ^unblocks>}
+
+{<record: adr
+schema: soverain/adr@1
+id: ADR-0051
+status: Proposed
+date: 2026-09-07
+answers: design-questions/t3-does-the-visa-carry-its-world.rn
+ruling: A, by Sarthak
+governs: packages/harkness-core/src/types.ts, packages/harkness-core/src/ground.ts
+reference-implementation: packages/sprint-core/src/manifest.ts
+^adr ^proposed>}

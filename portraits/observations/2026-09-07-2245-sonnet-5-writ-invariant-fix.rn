@@ -1,0 +1,26 @@
+#!renown/1.1
+# Observation — Sarthak, from fixing the writ round-trip invariant's last failure
+
+{<record: observation
+schema: soverain/portrait-observation@1
+agent: Claude Sonnet 5 (Claude Code), session of 2026-09-07 22:45 EDT
+task: in worktree .worktrees/writ-invariant, diagnose and fix the one failing case in packages/writ-core/test/native/invariant.test.ts (decision 13's standing merge gate) without weakening any assertion, then confirm zero regressions across the native suite
+portrait-read: portraits/sarthak-2026-09-04-1208.rn, the twelve-oh-eight sitting
+sources: this session's task prompt, received verbatim from the harness | adr/0045-writ-micro-commits-over-git.rn, decision 13 and §B.13, engaged by path | packages/writ-core/src/native/anchor.ts and checkpoint.ts, engaged by path
+^observation ^sarthak>}
+
+## The engagement
+
+{<He wrote, specifying the one fix that is out of bounds before any diagnosis began: "Making the predicate laxer is the one fix that is definitely wrong: the suite's own first law exists to catch a narrowed alphabet, and a laxer predicate is the same defect one level down." ^quote(sarthak) ^verbatim ^source(commission-2245) ^fact ^thinks>}
+
+{<He rules out the easy exit before the diagnosis is even attempted, and he rules it out by naming the SHAPE of the mistake rather than the mistake itself — "a laxer predicate is the same defect one level down" generalizes from the suite's own anti-vacuity law (a narrowed command alphabet) to any fix that would make a check pass more easily rather than making the system correct. This is the portrait's identification-as-method reading applied to constraining an agent rather than to a design: he does not trust the agent to avoid the shortcut, so he names the shortcut's GENERAL FORM in advance and forecloses it. The task's own hard rules ("do NOT make the checkpoint path silently absorb the divergence") repeat the same move twice more in the same prompt. ^judgment ^confidence[0.8] ^thinks ^confirms(identification-as-method)>}
+
+{<He wrote, describing the required method before any code was to be touched: "Prove the cause before you change anything: instrument replayMatchesCheckpoint temporarily so it says WHY it returned false ... shrink to the smallest seed and shortest command prefix that reproduces it, and state the defect in one sentence naming the file and line that produced the wrong bytes. Then revert the instrumentation and write the real fix." ^quote(sarthak) ^verbatim ^source(commission-2245) ^fact ^wants>}
+
+{<This is measurements-not-rules turned into a literal procedure: instrument, shrink, name the one sentence, THEN fix — four checkable steps with no room for a fix motivated by pattern-matching on the symptom. The distinctive part is "revert the instrumentation": he wants the diagnostic scaffolding gone from the final change, which means the deliverable is judged on the fix alone, not on the trail that found it. In this session the method worked exactly as specified — the instrumented replay isolated the failure to one path (`d.bin`) diverging because a captured edit's reported predecessor bytes were never recorded by any prior save, and the one-sentence defect (`anchor.ts`'s `replayMatchesCheckpoint`, the `catch { return false; }` on a failed delta application) was findable only because the trace showed the SAME kind of unreplayable predecessor that `predictedContent`, two functions above it in the same file, already tolerates by design. ^judgment ^confidence[0.8] ^wants ^confirms(measurements-not-rules)>}
+
+{<The task also pre-supplied three specific, plausible-sounding leads (an unconditional seal, a one-directional tree comparison, a wrong correction predecessor) and labelled them explicitly "leads, not conclusions." All three turned out to already be fixed in the code, visible from comments left by earlier sessions recording exactly why each was corrected. The actual defect was adjacent to all three but not any of them: a strict/lenient inconsistency between two functions in the same file that compute the same quantity under different failure semantics. This is a fourth instance of a now-familiar shape in this corpus — he (or the harness speaking in his voice) supplies strong, specific hypotheses as scaffolding for the search, not as the answer, and the honest move is to test each one and report when none of them is where the truth lives. ^judgment ^confidence[0.7] ^thinks ^new ^adjacent-leads-not-the-defect>}
+
+## What would change these readings
+
+{<The reading that he forecloses shortcuts by naming their general shape, rather than trusting the agent's own restraint, would weaken if a differently-scoped task from him left the equivalent guardrail implicit instead of stated three times. This session saw only the one, heavily-fenced prompt. ^falsifier ^stray>}

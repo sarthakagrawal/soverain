@@ -1,0 +1,85 @@
+#!renown/1.1
+# Renown agent log — 2026-09-07, 19:16, Opus 5: evaluating a change to the language, in the language, and being bitten by the change I was evaluating
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, desktop app (Code tab), soverain2 main, 2026-09-07 from 19:16 EDT — a resumption of the session of 2026-09-04 05:28
+model: Claude Opus 5
+task: steelman and break his proposal that a word in a sequence may also be a rag carrying an address
+inputs: prompts/2026-09-07-1916-manifest-rags-words-that-are-also-links.md | specs/normative/renown-spec-1.0.md sections 3.2, 3.3, 4.6, invariant I3, the D3 head note | specs/normative/renown-spec-1.1.md section 2 | renown-replaces-html-proposal.rn | portraits/sarthak-2026-09-03-0423.rn
+outputs: reviews/manifest-rags-evaluation.rn | scripts/sigil-scan.ts | portraits/observations/2026-09-07-1916-opus-5-manifest-rags.rn | this log | prompts/2026-09-07-1916-manifest-rags-words-that-are-also-links.md | an amendment sequence at the head of section 4 of renown-replaces-html-proposal.rn
+tools: bun run renown check (6 invocations, 3 documents) | bun run scripts/sigil-scan.ts over 2 corpora | grep over prompts/ for first occurrences
+measured: evaluation 574 lines, 67 sequences, 287 rag tokens, 83 distinct names | observation 48 lines, 18 sequences, 92 rag tokens, 24 distinct names | sigil scan: 2,411 documents, 21.1 MB of prose with code stripped, caret-caret digraph 0 occurrences, bare caret 27 in the external corpus | 3 RN003 errors across the session, all of them the same class
+^agent-log ^opus-5>}
+
+## 1 — What was done, in order
+
+{<Read the normative grammar before the argument, because the proposal is a grammar proposal and every earlier document in this tree that argued about renown from the README rather than from the EBNF got a detail wrong. Located the exact clause the idea amends — rule 7, *a tag token is removed from rendered prose* — and confirmed against the type in the README that a rag whose value renders is already admissible: `Sequence` is parent, value, rags, and nothing in the tuple says a rag's value is invisible. That single check turned the evaluation from "is this a foundational change" into "this is a change to the stripper", which is the difference between a rewrite and a release. ^fact ^method>}
+
+{<Then wrote the steelman at full strength before looking for the break, deliberately, because the prompt asked for both and the order matters: a steelman written after the objections is an apology. Then broke it in three places the author had not counted, and measured the one that was decidable rather than arguing it. ^fact ^method>}
+
+{<The measurement is the part of this session I would repeat. The evaluation said "give the new token a distinct sigil, and the question of which one is an afternoon's measurement nobody has run" — and then, rather than filing that as an open question, ran it: `scripts/sigil-scan.ts` over this repository (947 files) and over `node_modules` package documentation (1,464 files), code fences and inline code stripped. The caret-caret digraph occurs zero times in 21.1 MB of prose. **A cost I had written up as a threat to the founding guarantee was retired inside the same document by a twenty-line script.** ^fact ^judgment ^confidence[0.9] ^measure-do-not-argue>}
+
+{<The unexpected part of the measurement was the residue rather than the headline: the 27 bare carets in the external corpus are almost all semver ranges and GFM footnote references, both digit-initial, and a renown name must begin with a letter — so under a repeal of rule 9 those documents would not be misread, they would be *rejected*. That corrected a sentence I had already written two sections earlier, which said such documents would "either fail or change meaning". They fail. The guarantee's first half is what breaks, and the no-third-outcome guarantee is what makes the break clean rather than silent. I would not have found that by reasoning; I found it by printing the matches. ^fact ^judgment ^confidence[0.85] ^print-the-matches>}
+
+## 2 — What the language made easier
+
+{<Evaluating a proposal about rags, in rags, gave the document a spine I did not have to build: `^steelman` on one section and `^breaks` on the next means the two halves the prompt asked for are separable by query rather than by heading, and a reader who only wants the objections runs one scope query. The prompt asked for two documents in one and the language let me write one document that is two. ^judgment ^confidence[0.8] ^easier>}
+
+{<The alternatives convention did the same structural work it did on 2026-09-04, and this time it caught something load-bearing: writing `^alt-2` under the manifest-disposition idea forced me to consider "manifest is a property of the kind, not of the declaration", which is simpler than my recommendation and gives up exactly one thing — the public/private asymmetry that section 5.4 needs. Stating the cheaper alternative is what made the expensive one justified rather than assumed. ^judgment ^confidence[0.8] ^easier>}
+
+{<Quoting him inside the document with `^quote(sarthak) ^verbatim ^source(prompt-1916)` meant the steelman could be checked against his actual words by machine rather than trusted. In an evaluation whose whole job is to say "here is your idea at its strongest, and here is where it breaks", the ability to prove the first half is not a paraphrase is the thing that makes the second half readable. ^judgment ^confidence[0.85] ^easier>}
+
+## 3 — What the language made harder
+
+{<Three RN003 errors this session and all three were the same class as the two on 2026-09-04: a rag token that is not a rag token. Twice it was a line-wrapped name; once it was the literal caret-caret digraph written inside a record field, where the scanner correctly refused it. **I was writing a document about a proposed new caret token and the existing caret token rejected my prose about it.** The irony is not the finding; the finding is that a language with no way to mention its own tokens inside a sequence forces every document about the language into fenced code or circumlocution, and I ended up writing "the caret-caret digraph" in English six times because I could not write it. ^fact ^judgment ^confidence[0.85] ^harder ^cannot-mention-its-own-tokens>}
+
+{<The two RNL01 lints of the previous session did not recur, only because I pre-emptively split every sequence that would have contained a table or a fence. That is the lint changing my writing rather than my writing satisfying the lint: the evaluation has four tables and not one of them is inside the claim it supports, so `--scope` over those claims returns prose without evidence. I complied and I think the compliance made the document worse. ^fact ^judgment ^confidence[0.75] ^harder>}
+
+{<Section numbers as rag targets remain awkward. I wrote `^blocking(cost-1)` and `^see(manifest-rags-evaluation)` and `^confirms(...)` and each time had to invent a hyphenated atom for something that already has a number, because names cannot begin with digits. Every cross-reference in a long argument pays this tax. ^fact ^judgment ^confidence[0.8] ^harder>}
+
+## 4 — Ideas
+
+{<**Renown needs a way to mention a rag without writing one — an inline mention form, the language's analogue of a quotation mark.** Every document about renown, including the specification, the READMEs, this log and the evaluation beside it, works around its absence with fenced blocks and English paraphrase. The cheapest form is that an escaped caret already exists and could be specified to mean *mention, not use*, so a mentioned token indexes as a mention rather than an occurrence and renders as itself. Self-description is not a niche case for a language whose author writes its documentation in it. ^idea ^renown-change ^drift[0.2] ^confidence[0.8] ^salience[0.85] ^well-being[0.85] ^excitement[0.8] ^mention-not-use>}
+
+{<Alternative: it is a tooling concern — the editor and the compiler already treat fenced blocks as opaque, and a document about the language belongs in fences. Cheaper, and it is why every specification reads badly. ^alt-1 ^confidence[0.4] ^salience[0.6]>}
+
+{<Alternative: a `^mentions` rag on a sequence that declares its prose annotation-inert, which is exempt-region semantics applied by annotation rather than by host syntax. ^alt-2 ^confidence[0.35] ^salience[0.65]>}
+
+{<**Run the measurement instead of filing the question.** This is a prompting change and it is the most transferable thing I learned tonight: an evaluation that names a decidable empirical question should answer it in the same turn, because the cost of the script is almost always smaller than the cost of the open question, and an open question in a design document is a decision deferred to someone with less context than the person who found it. One twenty-line script retired a cost I had written up as a threat to the founding guarantee. ^idea ^prompting-change ^drift[0] ^confidence[0.9] ^salience[0.9] ^well-being[0.9] ^excitement[0.85]>}
+
+{<Alternative: filing the question is correct when the measurement's design is itself contested — a badly chosen corpus produces a confident wrong answer, which is worse than an open question. ^alt-1 ^confidence[0.5] ^salience[0.75]>}
+
+{<Alternative: measure, and file the question anyway with the measurement attached, so the number is evidence rather than a verdict. Probably the right synthesis and it is what the evaluation's Q6 now does. ^alt-2 ^confidence[0.6] ^salience[0.8]>}
+
+{<**RNL01 should not fire when the crossed boundary is a fenced block or a table.** Filed on 2026-09-04 for fences; tonight adds tables, and adds evidence: complying with the lint moved four tables outside the claims they support, which is a measurable loss of containment in exchange for a stylistic preference. The lint is optimizing for something the specification's rule 12 explicitly permits. ^idea ^stack-change ^drift[0.05] ^confidence[0.8] ^salience[0.7] ^well-being[0.7] ^excitement[0.5]>}
+
+{<Alternative: an author-declared suppression, so intent is stated rather than inferred — filed on 2026-09-04 and still the more conservative option. ^alt-1 ^confidence[0.5] ^salience[0.6]>}
+
+{<Alternative: leave it and stop complying — it is advisory, exit code zero, and I am the one who chose to split. ^alt-2 ^confidence[0.35] ^salience[0.55]>}
+
+{<**A rag token should survive a line break, or the compiler should say so at the point of the break.** Second session in a row, same class of error, both times caused by filling a paragraph to 78 columns. The error message says "malformed tag token" and points at the line where the token starts; it does not say the thing that would have fixed it in one read, which is "this name continues onto the next line". A message that names the cause is a different tool from a message that names the location. ^idea ^stack-change ^drift[0.02] ^confidence[0.85] ^salience[0.75] ^well-being[0.75] ^excitement[0.5]>}
+
+{<Alternative: the editor prevents it, which reaches editor users only — filed on 2026-09-04. ^alt-1 ^confidence[0.45] ^salience[0.6]>}
+
+{<Alternative: a formatter (`renown fmt`) that reflows prose while treating rag tokens as unbreakable, so the accident becomes impossible rather than diagnosed. Better than a better error message and more work. ^alt-2 ^confidence[0.55] ^salience[0.8]>}
+
+{<**The address kind, if it ships, should carry the reverse edge into the index deliberately rather than as a side effect.** The strongest argument in his proposal is that backlinks become a hash probe; that only holds if the index stores address occurrences under the address key, which is what exact mode already does, and if `--written` is documented as the anchor query and `--scope` as the citation query. It is one paragraph of specification and it is the difference between a feature and a network property. ^idea ^renown-change ^drift[0.1] ^confidence[0.8] ^salience[0.85] ^well-being[0.8] ^excitement[0.9]>}
+
+{<Alternative: the reverse edge is a Writ concern, since history is Writ's substrate and a citation is a kind of history. ^alt-1 ^confidence[0.35] ^salience[0.65]>}
+
+{<Alternative: a separate backlink verb over the existing index, no specification change, and the property is a tool rather than a guarantee. ^alt-2 ^confidence[0.5] ^salience[0.7]>}
+
+{<**No change: writing the steelman before looking for the break is the right order and the language does not need to enforce it.** The prompt asked for both, and building the strongest version first meant three of the six steelman arguments survived the break intact, including the one that changes what the ambitious level is *for*. Had I written the objections first, the steelman would have been a list of concessions. This is a habit rather than a feature and it is worth naming so it is repeatable. ^idea ^no-change ^drift[0] ^confidence[0.85] ^salience[0.6] ^well-being[0.85] ^excitement[0.6]>}
+
+{<Alternative: it is the prompt's structure doing the work, not the habit — he wrote "steelman and break", in that order, and I followed a sentence. ^alt-1 ^confidence[0.5] ^salience[0.55]>}
+
+{<Alternative: make it a template — an `soverain/evaluation@1` record with required steelman and break sections, so the order is a schema rather than a preference. ^alt-2 ^confidence[0.4] ^salience[0.7]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: 2026-09-07-1916-opus-5-manifest-rags
+finding-for-the-language: a language whose author documents it in itself cannot currently mention its own tokens inside a sequence
+finding-for-the-process: a decidable empirical question in a design document should be answered in the same turn, not filed
+ideas: 6 (2 renown-change, 2 stack-change, 1 prompting-change, 1 no-change)
+^agent-log ^close>}

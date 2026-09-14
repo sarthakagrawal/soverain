@@ -1,0 +1,89 @@
+#!renown/1.1
+# inline-rag-notation
+
+{<record: format
+schema: soverain/rag-file@1
+subject: rags/inline-rag-notation.rn
+defines: soverain/inline-rag@1 — a rag declared inline with `::`, closed by a bare caret, instead of requiring a sibling file
+authority: Sarthak, prompt of 2026-09-12, quoted in the plan this rag serves
+authored: Claude Sonnet 5 (Claude Code), 2026-09-12
+status: proposed, unmerged, not yet machine-checked (see the plan's §7)
+^format ^rag-file ^inline-rag>}
+
+## His words
+
+{<record: quotation
+schema: soverain/quotation@1
+author: Sarthak
+work: prompt of 2026-09-12, prompts/2026-09-12-1308-renown-plan-inline-rags-code-as-sequence.md
+text: I want to define an inline rag like so: "^rag-name-here[numeric-modifier]:: here you type the rag definition and close with the same caret^" — and I want this to be general, anywhere in renown if you use the "::" notation. I want to be able to switch this out later as the syntax may change.
+^quotation ^verbatim ^quote(sarthak) ^source(prompt-2026-09-12-1308)>}
+
+## The grammar, stated once
+
+{<{<An inline rag: `^name[modifier]:: text ^` —>} {<a caret-opened name, an optional bracket modifier, two colons, the definition, a bare closing caret>} ^rule ^grammar>}
+
+{<{<Two colons, not one: a single colon is common inside ordinary prose and would>} {<collide constantly; a double colon is rare enough to claim safely>} ^judgment(confidence[0.8]) ^why-double-colon>}
+
+{<{<The closing caret is bare: no name repeats, because the name is already fixed>} {<by the one open tag it can close>} ^rule ^why-bare-close>}
+
+## Disambiguation — the one real parsing risk
+
+{<{<A caret immediately followed by a letter opens a tag reference, exactly as today>} ^rule ^no-change>}
+
+{<{<A caret preceded by whitespace and followed by whitespace, punctuation, or end-of-line closes the>} {<nearest still-open inline rag>} ^rule ^closing-caret>}
+
+{<{<Those two rules never collide: an opening caret is never preceded by the specific>} {<`::`-then-text state a parser tracks once it has seen an unclosed `name[mod]::`>} ^judgment(confidence[0.85]) ^disambiguation>}
+
+{<record: work-item
+schema: soverain/work-item@1
+id: N1
+title: a hand-written scanner state for inline rags, not a regex retrofit
+change: chain.ts's parser needs one new mode — "inside an open `::` body" — entered on `name[mod]::` and exited on a bare closing caret; everything else about the existing grammar is unchanged
+^work-item>}
+
+## Nesting — deliberately excluded for v1
+
+{<{<An inline rag's body may not contain another inline rag before its own close>} ^rule ^no-nesting-for-now>}
+
+{<Nesting still exists — it lives entirely in the existing `{<...>}` bracket form, unchanged ^rule ^no-nesting-for-now>}
+
+{<{<This keeps the two notations complementary rather than competing:>} {<`::` for a flat, single-utterance, comment-friendly declaration;>} {<`{<>}` for the tree a longer rag actually needs>} ^judgment(confidence[0.8])>}
+
+## The bracket modifier is not new
+
+{<{<The bracket after a name is the SAME grammar already load-bearing elsewhere in this>} {<corpus — `^judgment(confidence[0.9])` is the precedent, not a new invention>} ^fact ^cites(existing-confidence-modifier)>}
+
+{<{<Reusing it here means `^my-rag[0.7]:: ...^` carries confidence 0.7 on the claim, exactly as>} {<it would on any other tag —>} {<no second meaning to learn>} ^rule ^no-new-semantics>}
+
+## Versioning — also not new
+
+{<{<His ask: "I want to be able to switch this out later as the>} {<syntax may change">} ^quote(sarthak) ^verbatim ^source(prompt-2026-09-12-1308)>}
+
+{<{<Every renown file already opens with a version pragma, `#!renown/1.1` —>} {<this plan proposes that a future concrete change to the `::` grammar bumps that>} {<number, and a parser dispatches on it, rather than inventing a second version slot>} ^judgment(confidence[0.85]) ^why-reuse-the-pragma>}
+
+{<{<A demonstration of the notation, shown rather than lived — the parser this>} {<proposal describes does not exist yet, so the example below is fenced>} {<text, not a live tag, until dialectic-core (or renown-core itself) implements this grammar>}>}
+
+```
+^mem[1]:: a content-addressed unit — a hash of some bytes, paired with those bytes ^
+^moir[1]:: a named, versioned transformation, applied to a mem or another moir's output ^
+^memoir[1]:: the record produced by applying a moir to a mem or memoir, including a pointer back to a prior memoir when nothing changed ^
+```
+
+{<{<Those three definitions are cited from ^memore rather than restated there, so this file>} {<is their canonical home and that one is their canonical use>} ^rule ^one-definition-one-home>}
+
+## Resolution — extending DD002, not replacing it
+
+{<{<Today's rule: every level-0 rag must resolve to>} {<a sibling file, DD002 unresolved-rag is the failure>} ^fact ^source(rags-readme)>}
+
+{<{<The extension: a level-0 rag>} {<also resolves if>} {<an inline `^<rag>[...]::>} {<... ^` declaration for that exact name is reachable in the same read chain>} ^rule ^resolution-extension>}
+
+{<{<A rag may have BOTH a sibling file and inline declarations elsewhere;>} {<the checker treats them as one identity, not a collision —>} {<DD004's "one file, one name" rule was always about files claiming the SAME H1,>} {<and an inline declaration never claims an H1>} ^judgment(confidence[0.75]) ^open-question>}
+
+## Why this belongs to code comments specifically
+
+{<{<A `.rn` file already has an H1 that names its one rag —>} {<it never needed `::`>} ^fact>}
+
+{<{<A `.ts` or `.rs` file has many comment blocks and no H1 at all>} {<— `::` is how ONE of those blocks claims a name without becoming a>} {<whole extra file>} ^judgment(confidence[0.85]) ^code-as-sequence>}
+
+{<{<This is the exact mechanism ^code-as-sequence needs:>} {<a comment that names itself, in place, beside the line it explains>}>}

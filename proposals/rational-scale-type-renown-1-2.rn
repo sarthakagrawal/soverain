@@ -1,0 +1,79 @@
+#!renown/1.1
+# A rational scale type for renown 1.2
+
+{<record: design-proposal
+schema: soverain/design-proposal@1
+id: rational-scale-type-renown-1-2
+subject: a rational scale type for renown 1.2 — `\^will[13/32]` as a new alternative form of the `real` production the frozen grammar already declares (specs/normative/renown-spec-1.0.md §3.2), with today's bracketed two-modifier meta-tree `\^name(n[p],d[q])` declared its canonical expansion so every document already written stays valid without a byte changing
+designer: Claude Sonnet 5, dispatched into branch build/gift-economy-evaluator for design-questions/a4-rational-scale-type.rn, part (ii) of option C
+proposal-context: design-questions/a4-rational-scale-type.rn (status: ruled, option C — the 2-and-5-smoothness conformance check now, this proposal queued); design-questions/one-substrate-fold.rn, the passage naming the spec item and R0.1's staged route through a declared scale-type registry; packages/renown-algebra/src/influence.ts (`shareFromDecimal`, `isTwoFiveSmooth`); specs/normative/renown-spec-1.0.md §3.2 and §1.9.1 as packages/renown-core/src/types.ts:140-148 cites it; packages/renown-core/src/parse.ts (the RN004 path a fraction takes today)
+decides: nothing in specs/normative/** — this document proposes a precise grammar amendment for Sarthak's own review; it enacts none of it
+open-for-him: whether to open the ADR-0022 ceremony this proposal would need, on what timeline, and whether the smoothness check from a4 §(i) stays as a defensive invariant afterward or is superseded (§4 below states the default and does not decide it)
+status: PROPOSED — awaiting Sarthak's own ADR-0022 ceremony (adr/0022-receipt-gated-protected-changes.rn). Nothing in specs/normative/** is touched by this file, and nothing here is scheduled.
+^design-proposal ^rational-scale-type ^renown-1-2 ^awaiting-adr-0022>}
+
+## 0 — What this is
+
+{<This is a proposal, not a change. It states a problem with file-and-line evidence, a precise grammar amendment in the frozen spec's own vocabulary, the compatibility guarantee that makes the change non-breaking, and its measured cost — and then stops, because changing `specs/normative/**` is a ceremony ADR-0022 reserves to Sarthak alone, and this branch's own instructions forbid touching that directory or opening that ceremony. ^purpose ^fact>}
+
+{<It was written alongside, not instead of, the thing a4's ruling asked for now: a 2-and-5-smoothness conformance check in `packages/renown-algebra/src/influence.ts`, so that today's only legal spelling of an exact share — the decimal, or the bracketed `\^name(n[p],d[q])` workaround — can never silently stand in for a value it does not equal. That check is unaffected by whether this proposal is ever taken up. ^context ^fact>}
+
+---
+
+## 1 — The problem, with evidence
+
+{<Renown 1.1's scale grammar admits only decimals. The frozen production is specs/normative/renown-spec-1.0.md:275-281:
+`modifier ::= integer | scalar | interval | set ;`
+`scalar ::= "[" real "]" ;`
+`interval ::= ( "[" | "(" ) real "," real ( "]" | ")" ) ;`
+`set ::= "{" real ( "," real )* "}" ;`
+`real ::= "-"? integer ( "." digit+ )? ;`
+Every bracketed numeric modifier — a scalar, either end of an interval, every member of a set — bottoms out in `real`, and `real` has exactly one shape: an optional minus, an integer part, and an optional `"." digit+` fraction. There is no alternative production admitting a slash anywhere in this grammar. ^claim ^evidence ^central>}
+
+{<`\^will[13/32]` is diagnostic RN004 today, and the path is traceable to one line. `packages/renown-core/src/parse.ts`'s `scanModifier` sees the opening `[` at line 434, calls `scanDelimited` to find the matching `]`, then hands the body `"13/32"` to `judgeBracketed` (line 385). Inside it, `parts = body.split(",")` has length one — no comma — so line 395 runs: `return canonicalDecimal(parts[0] as string) === null ? "RN004" : null;`. `canonicalDecimal` (`packages/renown-core/src/types.ts:159`) tests the text against `realPattern = /\^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/` (line 148) — the same `real` production, compiled — and a slash fails that pattern, so `canonicalDecimal` returns `null` and line 395 returns `"RN004"`. Verified by inspection of both files, not asserted from memory. ^claim ^evidence ^rn-citation ^confidence[0.95]>}
+
+{<`shareFromDecimal` (`packages/renown-algebra/src/influence.ts:284-304`) parses only terminating decimals: it splits the text on its dot, if any, and builds a `Rational` with denominator `10\^scale`. There is no branch for a slash, because nothing upstream could ever hand it text containing one — the grammar excludes it before this function is reached. ^claim ^evidence>}
+
+{<A share of one third therefore cannot be written as a decimal at all — 1/3 has no terminating decimal expansion — and today's workaround is the two-modifier bracketed meta-tree `\^will(n[1],d[3])`, or for the design question's own example, `\^will(n[13],d[32])` in place of the exact value 13/32. `design-questions/a4-rational-scale-type.rn` and `design-questions/one-substrate-fold.rn` (the passage beginning "The decision: one bracketed spelling for every signed rational") both name this as the standing spelling. `git grep -o -E '\(n\[-?[0-9]+\],d\[[0-9]+\]\)' cdd3962 -- .` counts 67 occurrences of exactly this form across 26 files at commit `cdd3962` — corpus records under `conformance/memoir/`, property-test fixtures in `packages/renown-algebra/test/fold-properties.test.ts` and `conformance/memoir/vocabulary.test.ts`, and three design/review documents. Not an estimate: reproduced by that command. ^claim ^evidence ^measured ^confidence[1]>}
+
+---
+
+## 2 — The proposed grammar
+
+{<Extend `real` with a second alternative, in the same EBNF the frozen spec already writes (specs/normative/renown-spec-1.0.md §3.2):
+`real ::= decimal | rational ;`
+`decimal ::= "-"? integer ( "." digit+ )? ;`
+`rational ::= "-"? integer "/" nonzero digit* ;`
+`decimal` is exactly today's `real`, renamed and otherwise untouched. `rational`'s numerator is an `integer` (§3.2's own production: `"0" | nonzero digit*`) with an optional leading minus; its denominator is `nonzero digit*` — a positive integer with no leading zero — so `0` as a denominator is outside the grammar the same way it already is for the `d[0]` meta-tree today (`conformance/memoir/vocabulary.test.ts:234` fixes RN006 as the diagnostic for exactly that case, and `rational` should raise the numeric-modifier grammar's own malformed-payload code, RN004, for the same shape violation, keeping one failure mode for one class of error). The minus, if present, binds only to the numerator: `-13/32` is legal, `13/-32` and `-13/-32` are not, matching this proposal's plain-language statement and keeping sign representation singular the way `canonicalDecimal` already keeps it singular for `real` (`packages/renown-core/src/types.ts:153`, "optional `-` (never on zero)"). ^claim ^grammar ^central>}
+
+{<The lexer's job is one branch. `scanModifier`'s digit-opening arm (`packages/renown-core/src/parse.ts:425-431`) and its bracket arm (`packages/renown-core/src/parse.ts:434-449`, through `judgeBracketed`) both resolve to `canonicalDecimal` today; a 1.2 lexer adds a sibling `canonicalRational` that runs when the body contains exactly one unescaped `/` outside the position `canonicalDecimal` already occupies, and `judgeBracketed`'s scalar arm becomes "try `canonicalDecimal`, then try `canonicalRational`, RN004 if both fail" rather than "`canonicalDecimal` or RN004". The `interval` and `set` productions inherit the same `real` alternative structurally, since they are defined over `real` too; this proposal takes no position on whether an interval bound or a set member should admit a fraction in practice — only that the grammar, read literally, would not distinguish them, and a 1.2 author should decide that scope explicitly rather than inherit it by accident. ^claim ^grammar ^cost(m) ^unresolved>}
+
+{<Reduction to lowest terms happens at parse, not at read time: `canonicalRational` returns the reduced pair (via the same `gcd` `packages/renown-algebra/src/influence.ts` already implements for `reduceShare`, or an equivalent in `renown-core`) so that `26/64` and `13/32` are the same token under exact string equality — the same guarantee `canonicalDecimal` already gives `real` (`packages/renown-core/src/types.ts:157`, "Exact identity between two canonical decimals is string equality"). Without this, two authors writing the same share differently would fail every identity check that assumes canonical form. ^claim ^grammar ^because>}
+
+{<Alternative: do not touch `real`; add a wholly separate `rational` modifier kind alongside `integer | scalar | interval | set`, so `\^will(13/32)` (no brackets) is a new fifth modifier shape rather than a new interior alternative of an existing one. This keeps `scalar`, `interval` and `set` untouched by construction — no accidental interval-of-fractions question — at the cost of a new top-level modifier kind for every consumer of the grammar to learn, where the proposal above costs those same consumers one new case inside a kind they already switch on. ^instead(rational-as-fifth-kind) ^confidence[0.4] ^salience[0.6]>}
+
+---
+
+## 3 — The canonical expansion: why this is not a breaking change
+
+{<Today's bracketed form IS the canonical expansion of the proposed one. `\^will(n[13],d[32])` and `\^will[13/32]` denote the same `Rational` — numerator 13, denominator 32, already reduced — so every document written before renown 1.2 stays valid under it without a byte changing, and every value in it means exactly what it meant before. This is the compatibility guarantee the whole proposal rests on, and it is provable rather than asserted: both forms, run through `reduceShare` (`packages/renown-algebra/src/influence.ts`), yield the identical `Rational`, and `isTwoFiveSmooth` (`packages/renown-algebra/src/influence.ts:272-277`) is silent on neither of them being smooth or not — the predicate does not care which spelling produced the value, only what the value is. ^claim ^central ^because>}
+
+{<A 1.1 reader opens a 1.2 document written with the new form and sees a grammar error at the first `\^will[13/32]` it meets — `real` under 1.1's own grammar has no slash alternative, so this is not silently misread, it fails exactly the way any grammar-version mismatch fails today (the RN004 path traced in §1, now correctly diagnosing "this document uses syntax this reader's grammar version does not admit" rather than "this scalar is malformed"). A 1.2 reader opens a 1.1 document written with the bracketed form and reads it exactly as before: 1.2 is a superset, and the old form is never deprecated by this proposal, only no longer the sole way to spell an exact rational. Nothing forces existing documents to be rewritten, and nothing in this proposal asks for that. ^claim ^because ^central>}
+
+---
+
+## 4 — What it costs
+
+{<**Which packages parse scales.** `packages/renown-core/src/parse.ts` is the one parser of record — `canonicalDecimal` and `compareDecimal` live in `packages/renown-core/src/types.ts` and are imported by `parse.ts`, `packages/renown-index` (via the parse pipeline) and `packages/renown-algebra/src/influence.ts` (`shareFromDecimal`, itself a second, independent decimal-to-`Rational` conversion outside `renown-core` — see `influence.ts`'s own note at lines 184-189 on why it cannot import `fleet/src/will/rational.ts`). A 1.2 grammar change touches `renown-core`'s lexer and `canonicalDecimal`'s sibling; `influence.ts`'s `shareFromDecimal` would gain a `/` branch beside its `.` one (as `design-questions/one-substrate-fold.rn` already anticipates); `fleet/src/will/rational.ts` and `packages/renown-algebra/src/fold/rational.ts` are the fold's own rational carriers and are out of this proposal's scope — a change there, if any is needed, is a decision for whoever owns that surface, not a consequence this document asserts. ^claim ^cost(m) ^evidence>}
+
+{<**Corpus occurrences of the `n[]/d[]` form: 67, at commit `cdd3962`, measured, not estimated.** `git grep -o -E '\(n\[-?[0-9]+\],d\[[0-9]+\]\)' cdd3962 -- .` — reproduce it from the repository root. Breakdown: 25 in `packages/renown-algebra/test/fold-properties.test.ts`, 9 in `design-questions/one-substrate-fold.rn`, 5 in `conformance/memoir/vocabulary.test.ts`, 16 across the `conformance/memoir/records/` and `conformance/memoir/adversarial/` corpora (one each, mostly `\^amount(n[1],d[1])`), 2 in `reviews/one-substrate-fold-design-verdict.rn`, and the remaining occurrences one each in `reviews/gates/2026-09-02-t1-second-submission.md`, `portraits/composite-review/agent-1/report-fleet-status.rn`, `packages/renown-algebra/test/influence.test.ts`, `design-questions/viewer.html` and `design-questions/a4-rational-scale-type.rn` itself. None of these are broken by a 1.2 grammar landing — §3's compatibility guarantee is exactly the claim that all 67 stay valid as written. ^claim ^evidence ^measured ^confidence[1]>}
+
+{<**Whether the a4 §(i) smoothness check survives or is superseded.** It survives, and is not superseded, because it checks a different thing than the grammar does. `isTwoFiveSmooth` is a property of a `Rational` VALUE — whether it has a terminating decimal expansion at all — and a rational scale type changes what can be WRITTEN, not what values a `Rational` may hold. 13/32 is 2-and-5-smooth under either spelling; 1/3 is not smooth under either spelling, and a 1.2 grammar would make 1/3 legal to WRITE as `\^will[1/3]` for the first time, which is the entire point of this proposal — but a caller that still needs to know whether a share has a terminating decimal form (for example, a downstream consumer that must round-trip through a decimal-only system) still needs the predicate, unchanged. The default, absent Sarthak's ruling otherwise, is: ship the rational scale type, keep `isTwoFiveSmooth` exactly as it is, and let 1.3+ decide separately whether any caller should start rejecting non-smooth values now that they are legal to write. ^claim ^because ^default ^confidence[0.85]>}
+
+{<Cost not yet counted: every place in the corpus and in prose (README.md, `agent-instructions-for-renown.rn`, this repository's own documentation of the grammar) that teaches "renown's scale grammar is decimal-only" would need updating, and no inventory of those places has been taken. ^cost(s) ^unresolved>}
+
+---
+
+## 5 — Explicitly
+
+{<This document is a proposal awaiting Sarthak's own ADR-0022 ceremony (`adr/0022-receipt-gated-protected-changes.rn`), which only he may open. Nothing in `specs/normative/**` has been read for the purpose of changing it and nothing in it has been touched by this branch; every citation above is to the spec as it stands, unmodified, at commit `cdd3962`. If he opens the ceremony, §2 above is the grammar to review, amend or refuse; if he does not, `\^will(n[p],d[q])` remains renown's one way to write an exact rational that is not 2-and-5-smooth, exactly as a4-rational-scale-type.rn's default-if-unanswered already says, and the check built in part (i) of that ruling is what keeps every decimal share honest in the meantime. ^claim ^central ^status>}

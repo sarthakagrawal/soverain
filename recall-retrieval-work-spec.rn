@@ -1,0 +1,228 @@
+#!renown/1.1
+# Recall retrieval: seven work items
+
+{<Structured search in this repository is not slower than grep. It is slower only when it finds nothing — by a factor of fifteen — and one missing database index explains all of it. Seven changes follow: four make retrieval fast without altering any output, and three make deep document nesting worth doing. ^thesis ^retrieval ^work-spec>}
+
+{<This is an implementation spec for an engineer with no prior context on this repository, dated 2026-09-08 against soverain2 at commit 3ce6c3c. It contains a domain orientation, seven scoped work items with file-level targets, a pre-done sweep of every sibling assertion the work breaks, and a dependency order. It is not a merged design: work items five through seven change observable output and each needs its own ADR before it lands. No repository file was changed in producing it. ^constraint ^research-status ^work-spec>}
+
+{<Read the two investigations this spec rests on before implementing: [Recall's Miss-Path Tax](https://claude.ai/code/artifact/0f94a4ad-2d48-40c5-a599-2006d227b3aa) derives the performance failure, and [The Depth-1 Ceiling](https://claude.ai/code/artifact/c74afcf5-6b38-4bf2-88c2-8caa6179a0e0) derives the granularity failure. Every number below is measured on the author's machine against the live index, never estimated. ^goal ^evidence-basis ^work-spec>}
+
+## Part 0 — What this system is
+
+Renown is a markup for prose. It adds exactly one construct to a text file: the tagged sequence. A span wrapped in `{<` and `>}` is a **sequence**; a word inside it beginning with `^` is a tag — called a **rag** — attached to that sequence.
+
+```text
+{<The bug ate its own first fix. ^evidence ^hazard>}
+   one sequence, carrying two rags
+```
+
+Sequences nest, and rags on an outer sequence are inherited by everything inside it. That containment structure is the entire retrieval model: `renown recall` answers a natural-language question by mapping its words to rag names and returning the sequences in scope of those rags — no embeddings, no model at query time, and a deterministic exact-rational ranking that replays byte-for-byte.
+
+| Noun | What it is | Scale in this repo |
+| --- | --- | --- |
+| Corpus | A directory, a workspace member, or the whole repo | 14 indexed, partitioned by `corpus_id` |
+| Document | One file; status `ok` or `failed` | 1,281 ok in the repo corpus |
+| Sequence | One `{<` … `>}` block, with `parent_id` and `top_id` | 79,056 |
+| Occurrence | One written rag, with a name, optional numeric modifier, and a span | 172,864 across 9,993 names |
+
+{<Ordinary markdown prose is not a sequence. Only a `{<` … `>}` block becomes one. This surprises every newcomer, and it is why the first 161 lines of `DECISIONS.rn` — 76 decisions written between 2026-07-27 and 2026-08-19 — carry zero rags, zero sequences, and are invisible to structured search. Verified by direct query against the index. ^evidence ^orientation>}
+
+{<`top_id` is the depth-1 ancestor: the outermost real sequence containing this one. `queryScope`, the only retrieval function `recall` calls, groups every match by it. Therefore a hit is always a top-level sequence, no matter how deeply the matching rag was written. Retrieval resolution is pinned at depth one, and most of Part 2 follows from that single fact. ^evidence ^granularity ^orientation>}
+
+### Where the code lives
+
+```text
+packages/renown-index/src/
+  schema.ts     DDL, migrations, openIndex          WI-1, WI-2
+  query.ts      queryWritten / queryScope / selectors  WI-4
+  indexer.ts    parse to rows; incremental by content hash
+  cli.ts        the `renown` verb router
+packages/renown-recall/src/
+  recall.ts     the engine: six stages, 510 lines   WI-2, WI-3, WI-5, WI-6
+  dualsearch.ts paired grep plus structured search, one telemetry line
+  sprint.ts     the quality ratchet: built, never scheduled
+specs/contracts/  design contracts in renown; amendable
+specs/normative/  GUARDED: an ADR tag is required to touch
+adr/              0001 to 0048; append-only once out of Proposed
+subagent/hooks/   the pre-commit and commit-msg gates
+```
+
+### Commands
+
+```bash
+bun test packages/renown-recall/test/recall.test.ts   # bun, not jest
+bun test packages/renown-index/test/
+bunx tsc -b --force                                   # project references
+bun run recall -- --corpus . "what governs merging"
+bun run search --task "spec work" decision hazard     # paired grep + structured
+```
+
+### The governance that will block your commit
+
+{<Guarded paths require an ADR tag. `subagent/hooks/adr-config.json` names them: `specs/normative/`, `conformance/fixtures/`, `dogfood/gates/`, any path ending `/src/index.ts`, and three files under `subagent/`. A commit touching one must carry `[ADR-NNNN]` in its message. None of the files this spec changes are guarded, but two near-misses are flagged in work item one. ^constraint ^governance>}
+
+{<A new ADR needs four sections — Status, Context, Decision, Consequences — in a file named `NNNN-kebab-title.rn`. Once its status leaves Proposed it is append-only, and only the Status line may change afterwards. ^constraint ^governance>}
+
+{<All developer prose in this repository is written in renown, ADRs and code comments included, under ADR-0030. Annotate what binds later work: `^decision`, `^invariant`, `^hazard`, `^why`, `^constraint`. Any file under `adr/` shows the register. ^constraint ^governance ^authoring>}
+
+{<Test files can be immutable. `subagent/hooks/check-test-integrity.ts` compares each test file against canonical content held in a task database and rejects modifications, so "make the tests pass" cannot be satisfied by editing the test. Changing a pinned test is the author path: a deliberate amendment whose reason is recorded in the commit and in `DECISIONS.rn`. ^risk ^governance ^testing>}
+
+{<Every sanctioning change ships its sibling-suite mirror sweep in the same commit. This repository has five recorded incidents, four of them on 2026-08-13, where a sanctioned change passed its own gate and failed later because an adjacent suite carried an exact-set assertion about the thing that changed. Exact-set assertions are the specific hazard: adding an element violates them as surely as removing one. Part 4 performs that sweep in advance. ^risk ^governance ^testing>}
+
+## Part 1 — What is wrong
+
+| Observation | Measured |
+| --- | --- |
+| A query whose terms resolve to no rag | 16,656 ms |
+| Share of that spent in one SQL access path | 99.1% |
+| Row visits per such query (1,281 documents × 79,056 rows) | 101.3 M |
+| Fixed toll on every query, before the question is read | about 150 ms |
+| Decisions in `DECISIONS.rn` carrying no renown structure | 76 of 160 |
+
+{<Root cause. The `sequences` table is keyed `(corpus_id, sequence_id)`. Two hot code paths query it by `document_path`, which is not a prefix of that key, so SQLite seeks on `corpus_id` and scans the remainder. This happens once per document inside a loop over all documents. Isolated by measurement: file reads cost 25 ms, string slicing 12 ms, the lookbehind regex 236 ms, and the row fetch 16,693 ms. ^evidence ^index-fix ^root-cause>}
+
+{<Second problem, independent of the first. Nesting `DECISIONS.rn` — sequences structuring decision types, brief statements, detail nested underneath — is right about the disease and blocked by the depth-one ceiling. Both shapes were built as working prototypes over the same six real decisions: the flat shape yields six addressable hits averaging 660 bytes, one per decision; the nested shape yields four averaging 1,024 bytes, one per section. Nesting currently makes results coarser. ^evidence ^granularity ^nesting>}
+
+## Part 2 — Seven work items
+
+Work items one through four are green on green: no existing behaviour changes, and only the schema-version pins need amending. Work items five through seven change observable output and each needs an ADR.
+
+### WI-1 — Index sequences by document path
+
+{<Add one composite index as migration three, covering `(corpus_id, document_path, start_byte)` on the `sequences` table. This is the whole performance fix, and everything downstream assumes it has landed. Change `packages/renown-index/src/schema.ts` at lines 47 and 155 to 169.
+{<Line 168 currently reads `{ version: INDEX_SCHEMA_VERSION, statements: MIGRATION_2 }`. Bumping the constant to three without first pinning that entry to a literal `2` renumbers migration two to three, and `validateMigrations` throws `SQ003`. It fails loudly rather than silently, but its message points at the wrong thing. ^risk ^wi-1>}
+{<Do not touch `conformance/fixtures/renown-profiles/real-world/schema-excerpt.ts`, which pins `INDEX_SCHEMA_VERSION = 1`, or `packages/renown-profiles-code/test/ts-js.test.ts` line 226, which asserts against it. That file is a frozen text sample for the code-comment scanner, not a copy of the schema, and it sits under the guarded `conformance/fixtures/` prefix. Updating it would need an ADR tag and would break the scanner goldens. It is stale on purpose. ^constraint ^wi-1>}
+{<All checkouts on a machine share `~/.renown/index.db`. Once this build stamps `user_version = 3`, an older checkout opening the same file receives `SQ004`, surfaced as `RX002`, and refuses to read. There are no down-migrations, so this is the designed behaviour — but say so in the commit message: anyone on an older branch must rebuild their index or upgrade. ^risk ^wi-1 ^migration>}
+{<Measured on a byte-copy of the live database. The index builds in 48 ms and adds 6.2 MB, or 3.5% of the file. Warm re-indexing goes from 62 ms to 63 ms. The miss path falls from 16,656 ms to 303 ms, `queryScope` from 1,386 ms to 15 ms, and whole queries by factors of 36 and 9. Recall envelopes are byte-identical across five queries covering hits, misses and multi-term resolution, including every score numerator and denominator. ^evidence ^wi-1>}
+{<Done when the index suites are green and `tsc -b --force` is clean; when a test asserts that `EXPLAIN QUERY PLAN` for the gap-span statement contains `USING INDEX idx_seq_doc`, which is the regression guard that actually holds — a latency assertion is flaky and a plan assertion is not; when a version-two database opened by this build reaches `user_version` three with every pre-existing row intact; and when recall envelopes are verified byte-identical. The module's stated invariant is byte-for-byte replay determinism, so that last check is required rather than courteous. ^experiment ^wi-1>}
+^recommendation ^wi-1 ^index-fix ^performance>}
+
+Amend `packages/renown-index/test/schema.test.ts` lines 38 to 43, which pin version two and a migration count of two; extend the index-name set at lines 107 to 110; and amend `specs/contracts/renown-1.1-interfaces.rn` line 28, which states the version is two.
+
+### WI-2 — Remove the per-query fixed toll
+
+{<Rewrite `candidateNames` in `packages/renown-recall/src/recall.ts` at line 254 to exclude failed documents by complement rather than by joining the whole documents table, and add a covering index on `(corpus_id, name, document_path)` in the same migration. The current form performs a per-occurrence lookup 172,864 times to exclude five failed documents out of 1,286.
+{<The rewrite is exactly equivalent, not merely usually right. Both forms compute the names on occurrences whose document is not failed; the rewrite expresses the same predicate against the complement, which is five rows rather than 1,286, and makes no assumption about orphan rows. Verified: both return an identical 9,993-name set. Measured 522 ms for the join, 112 ms for the rewrite, and 16.7 ms with the covering index, at which point SQLite reports `USING COVERING INDEX idx_occ_name` and never touches the table. ^evidence ^wi-2>}
+{<Done when a test asserts the two SQL forms return identical sorted name sets on a fixture containing at least one failed document. Add a failed document to the fixture if none exists — otherwise the test is vacuous, and the pre-commit integrity check is entitled to say so. Also pin the covering-index plan, and verify recall envelopes byte-identical as in work item one. ^experiment ^wi-2>}
+^recommendation ^wi-2 ^performance>}
+
+### WI-3 — Skip documents that cannot match
+
+{<Prefilter each document in `gapSpans` at `packages/renown-recall/src/recall.ts` lines 353 to 410: lowercase the document once, test it for the term with `indexOf`, and skip the whole document when absent. After work item one this is the dominant remaining cost in the gap path, because the lookbehind regex runs over all 77,775 sequence slices while most documents cannot contain the term at all.
+{<The prefilter must be case-insensitive. The existing regex carries the `i` flag, so a naïve case-sensitive `indexOf` would silently drop spans differing only in case — a correctness regression no current test would catch. Terms arrive already lowercased from `extractTerms`, so lowercasing the document once is sufficient. Filter at document granularity, not per sequence: that is both where the win is and where soundness is easiest to see. ^risk ^wi-3>}
+{<Soundness. The word regex can only match inside a substring equal to the term; every sequence slice is a substring of its document; therefore a document not containing the term case-insensitively has no slice that can match. The prefilter removes only documents that would have produced zero spans. ^evidence ^wi-3>}
+{<Measured headroom: 77,775 lookbehind regex tests cost 236 ms, and 77,775 `indexOf` calls cost 2 ms. That term grows linearly with nesting density, so this becomes load-bearing once work item five lands. ^evidence ^wi-3>}
+{<Done when gap spans are byte-identical before and after across a term set including a term appearing only in mixed case, one appearing nowhere, and one appearing in many documents; and when no `gaps[].spans` array changes length. ^experiment ^wi-3>}
+^recommendation ^wi-3 ^performance>}
+
+### WI-4 — Give queryScope a depth parameter
+
+{<Add an optional `maxDepth` field to `QueryOptions` in `packages/renown-index/src/query.ts` at lines 119 to 122, and honour it in `queryScope` at lines 1016 to 1060. A match groups under its ancestor at depth `min(maxDepth, depth(match))`, where depth one is the top-level sequence; an omitted value reproduces today's `top_id` grouping exactly. This is the enabling change for nesting and is purely additive.
+{<This is why the default must not change. `packages/renown-algebra/src/eval.ts` at lines 769 and 829 records a contract pin: a bare `scope(p)` expression collapses to exactly `queryScope`'s `top_id` groups, and `conformance/renown-algebra/oracle.ts` cross-checks the two implementations against each other. Seven further call sites depend on the same semantics — the MCP server, three in `renown-identity/src/expand.ts`, the index CLI, and two conformance drivers. None passes `maxDepth`, so all stay correct provided the default is untouched. Add a test asserting exactly that. ^risk ^wi-4 ^granularity>}
+{<Implementation note. There is no depth column. Walk `parent_id` upward from the match and memoise per `sequence_id`, in the style of the existing cache in `containmentDistance`. Measured maximum depth across the whole corpus is seven, and 99.7% of sequences sit at depth one or two, so the walk is cheap — memoise anyway. ^evidence ^wi-4>}
+{<Done when a test asserts that `queryScope` with no options and with `{ maxDepth: 1 }` return identical match arrays on the existing fixture; when a nested fixture with `maxDepth: 2` returns decision-level sequences where the default returns their containing section; and when the algebra, identity and conformance suites are green with no edits. ^experiment ^wi-4>}
+^recommendation ^wi-4 ^granularity>}
+
+### WI-5 — Let recall return the tightest carrier
+
+{<Wire the depth parameter into `recall` at `packages/renown-recall/src/recall.ts` lines 413 and 438, exposed first as a `--depth` flag whose default is unchanged. This is the change that makes nesting worth doing and the first one a reader sees. It needs an ADR and an amendment to `specs/contracts/recall-interfaces.rn` section 3.4.
+{<The contract is already on your side. Section 3.4 specifies ranking by rarity weight times a containment factor that prefers the tightest sequence carrying the full match. The implementation returns the loosest — the depth-one ancestor — and applies the tightness preference only to the score. Read straight, this work item moves the implementation toward its contract rather than away from it. Saying so in the ADR turns the review from a new-feature conversation into a defect-repair conversation. ^evidence ^wi-5 ^contract>}
+{<Measured on a prototype of the proposed `DECISIONS.rn`, same six decisions and same engine. For `^decision`, today's grouping returns four hits of 528 to 1,497 bytes — the sections — where the target granularity returns six of 435 to 926 bytes, the decisions themselves. For `^evidence`, today returns one hit of 1,497 bytes and the target returns four of 112 to 179 bytes. ^evidence ^wi-5 ^granularity>}
+{<Use `queryScope` with `maxDepth`, never `queryWritten`. The latter gives the right granularity but drops inherited rags, and inheritance is the core of the retrieval model rather than an optional refinement. ^constraint ^wi-5>}
+{<Scores move. Containment distance is measured to the group top, so a shallower group changes every `1/(1 + dist)` term. Re-derive the fixture's expected scores by hand from fixture facts and pin them; never copy them out of the new implementation's own output. ^risk ^wi-5 ^ranking>}
+{<Done when the ADR is merged with status Accepted citing section 3.4; when a nested fixture returns decision-level hits while the flat fixture's output is unchanged; and when determinism holds across two runs at two checkout depths with byte-identical ordering. If the default stays opt-in, all sixteen existing recall tests stay green; flipping it requires amending the header pin at line 66 and the score assertions at lines 424 to 446 by the author path. ^experiment ^wi-5>}
+^recommendation ^wi-5 ^granularity ^nesting>}
+
+### WI-6 — Measure rarity per sequence, not per document
+
+{<Change `documentFrequency` at `packages/renown-recall/src/recall.ts` line 274 to count distinct sequences rather than distinct documents, and adjust the weight at lines 428 to 429 and the explain record at line 498. Ranking weight is currently `documents / df(r)` with `df` counted over documents, so concentrating a vocabulary into one file — precisely what the nesting proposal does — hands it the maximum possible weight.
+{<Live weights today show the inversion clearly. `^ratified` appears in two documents with three writings and scores 640.5. `^digest` appears in four documents with 6,364 writings — 1,591 per document — and still scores 320.3 as though near-unique. `^model-policy` scores 183.0, against 11.6 for `^decision` and 2.9 for `^confidence`. Introduce `^axis` and `^ratified` in `DECISIONS.rn` alone and each gets a document frequency of one and a weight of 1,281, roughly a hundred times `^decision`, so every query touching them ranks that one file above the repository. ^evidence ^wi-6 ^ranking>}
+{<Resolve the naming decision before writing code. The envelope is pinned to exactly seven keys and `explain` entries to `{rag, weight, df, documents}`. Redefining `df` to mean sequences while keeping the name is a silent semantic change in a public envelope, and is the worst of the options. Either rename to `{rag, weight, sf, sequences}` or widen the envelope to carry both; either is a contract amendment. Pick one in the ADR and do not leave it implicit. ^risk ^wi-6 ^contract>}
+{<Defer this behind work item five. It is two lines of SQL and a large amount of governance: it changes every existing ranking, so it needs a before-and-after over a real query set to show the change is an improvement rather than merely a change. Landing work item five first supplies a query set worth measuring against. ^constraint ^wi-6>}
+{<Done when the ADR is merged and contract section 3.4 and the envelope are amended together; when the weight and explain assertions in `recall.test.ts` are amended by the author path with expected values re-derived by hand from fixture facts; when a before-and-after ranking comparison over at least twenty real questions is attached to the ADR; and when arithmetic remains exact-rational, with integer counts and reduced rationals and no float anywhere. ^experiment ^wi-6>}
+^recommendation ^wi-6 ^ranking>}
+
+### WI-7 — Decide what the date axis is
+
+{<Adopt `^ratified[YYYYMMDD]` as the authoring convention for dates on decisions. It costs nothing, it is already range-queryable through `renown query --overlap`, and it keeps the option of true range queries open. This is a convention change with no code change, and it should be settled before anyone writes hundreds of date rags.
+```text
+^ratified[2026-08-13]        RN004 malformed tag token; the whole document fails
+                             real ::= "-"? integer ("." digit+)?  — no interior hyphens
+^ratified-2026-08-13         parses as a NAME atom. Groups and filters.
+                             Opaque: no ranges, and every date is a distinct rag.
+^ratified[20260813]          scalar, stored as [20260813, 20260813] in
+                             modifier_intervals, covered by idx_ivl.
+                             The only form that can answer "since August".
+^ratified[20260801,20260831] interval, also indexed.
+```
+{<The obvious spelling does not parse. Writing `^ratified[2026-08-13]` produced `RN004 malformed tag token` and failed the entire prototype document, because the grammar's `real` production admits no interior hyphens. This was found by writing the nested prototype exactly as proposed and watching it fail to index. ^evidence ^wi-7>}
+{<Recall cannot see modifiers at all. `candidateNames` collects bare occurrence names, and `parseSelector` is called on that name with no modifier, so `recall` never constructs a scalar or interval selector and `^ratified[20260813]` and `^ratified[20260727]` are the same rag to it. The numeric axis works today under `renown query` and nowhere else. Teaching recall to build modifier selectors is a separate, larger work item: it needs a way to express a range inside a natural-language question, which does not exist. ^risk ^wi-7>}
+{<Do not adopt the name-atom form. It forecloses ranges permanently and inflates the rag vocabulary by one name per distinct date. ^constraint ^wi-7>}
+{<Done when the convention is recorded in `DECISIONS.rn` and in the starter vocabulary named by ADR-0030, and when a parse test pins all four forms above including the `RN004` failure — so the next author does not rediscover it inside a 300-line document. ^experiment ^wi-7>}
+^recommendation ^wi-7 ^authoring>}
+
+## Part 3 — Order
+
+```text
+WI-1  idx_seq_doc  ──►  WI-3  skip documents  ──►  WI-4  maxDepth  ──►  WI-5  tightest carrier
+  │                                                                            │
+  └──────────────────── nesting is unaffordable without the index ─────────────┤
+                                                                               ▼
+WI-2  fixed toll   (independent)                                        WI-6  rarity per sequence
+WI-7  date convention (independent; do first, it is free)
+```
+
+{<Work item one is a hard prerequisite for the nesting work, not an optimisation. At the prototype's observed 4.7-times sequence density the miss path costs 78 seconds without it and 1.4 seconds with it — the same linear law with a constant 55 times smaller. Work items two and seven can go at any time and are worth doing early: one is a 31-times win on every query, the other is free. ^evidence ^sequencing>}
+
+| Commit | Item |
+| --- | --- |
+| `perf(renown-index): index sequences by document path` | WI-1 |
+| `perf(renown-recall): drop the documents join from candidates` | WI-2 |
+| `perf(renown-recall): skip documents that cannot carry a gap` | WI-3 |
+| `feat(renown-index): optional grouping depth on queryScope` | WI-4 |
+| `docs(decisions): date rags are integer scalars` | WI-7 |
+| `feat(renown-recall): return the tightest carrier [ADR-00NN]` | WI-5 |
+| `feat(renown-recall): rarity per sequence [ADR-00NN]` | WI-6 |
+
+{<Conventional commit prefixes are the local habit but are not hook-enforced; the enforced part is the `[ADR-NNNN]` tag on guarded paths, and commits one through five touch none. Keep each commit's sibling amendments inside that commit. ^constraint ^governance>}
+
+{<If you use the repository's dispatch harness under `subagent/orchestrator-commands/`, every dispatched subtask must carry `test_content` — the actual test source, written before the implementation. Working by hand, the equivalent discipline is to write the amended and new tests first, watch them fail for the right reason, then implement. The pre-commit hook assumes that order. ^constraint ^governance ^testing>}
+
+## Part 4 — Everything you are about to break
+
+This is the sibling sweep the standing rule demands, performed in advance across the tree, excluding vendored modules, worktrees and local fleet data.
+
+| Location | Pins | Action |
+| --- | --- | --- |
+| `renown-index/test/schema.test.ts:38-43` | version 2, length 2 | amend, WI-1 |
+| `renown-index/test/schema.test.ts:107-110` | the index-name set | extend, WI-1 |
+| `specs/contracts/renown-1.1-interfaces.rn:28` | "is 2" | amend, WI-1 |
+| `renown-index/src/index.ts:31` | re-exports the constant | none; by name |
+| `conformance/fixtures/.../schema-excerpt.ts:47` | version 1 | do not touch; guarded, frozen |
+| `renown-profiles-code/test/ts-js.test.ts:226` | asserts on that fixture | do not touch |
+| `renown-algebra/src/eval.ts:769,829` | scope equals top_id groups | none if default unchanged |
+| `conformance/renown-algebra/oracle.ts:260` | algebra against queryScope | none if default unchanged |
+| `conformance/renown-index/dataset-and-verbs.ts:598` | full_pairs against queryScope | none if default unchanged |
+| `renown-recall/test/recall.test.ts:66` | "a distinct top-level sequence" | amend, WI-5 |
+| `renown-recall/test/recall.test.ts:339,424-446` | weights, scores, df | amend, WI-5 and WI-6 |
+| `renown-recall/test/provenance.test.ts:81-83` | cites `query.ts` line numbers | check after edits |
+
+{<Baselines verified at commit 3ce6c3c on bun 1.3.10: `renown-recall` 16 of 16 passing, `renown-index` schema and query 26 of 26 passing. Start from green and know it. ^evidence ^testing>}
+
+## Part 5 — Handover
+
+{<A working prototype of the proposed nested `DECISIONS.rn` already exists — six real decisions across four axes, brief statements with detail nested one level down, indexing clean at 33 sequences, four tops and 72 rags. It is the fixture work items four and five need, and it already encodes the date-encoding fix from work item seven. Ask for it rather than rewriting it. ^evidence ^handover>}
+
+{<Start reading at `packages/renown-recall/test/recall.test.ts`. In this repository the suite is the design document: its header comment pins the envelope, the score algebra, the resolution ladder and the gap report in prose before a single assertion runs. Read it before `recall.ts`. The convention holds across the tree — if you want to know what something is supposed to do, its test says so more precisely than its implementation. ^recommendation ^orientation ^important>}
+
+### Open questions for the reviewer, not the implementer
+
+{<Does recall's default granularity change, or only a flag? Work item five recommends a flag first. The counter-argument is that a flag nobody sets leaves the nesting work unrewarded — exactly as the sprint ratchet was built and never scheduled. This is a judgment about adoption rather than about engineering. ^assumption ^open-question ^granularity>}
+
+{<Fixed depth, or the tightest sequence carrying the whole resolved rag set? Contract section 3.4 asks for the latter; the former is cheaper and testable today. Shipping the former without recording that it approximates the contract would be the drift these contracts exist to prevent. ^assumption ^open-question ^contract>}
+
+{<Does work item six rename the envelope fields? Deferring is the one outcome to avoid: a redefined `df` carrying its old name will outlive everyone's memory of the change. ^assumption ^open-question ^ranking>}
+
+{<Should the corpus exclude generated census files? Three machine-generated documents under `research/insight-atlas/` hold 58.1% of all indexed sequences, and effective corpus size measured by the Herfindahl index is 8.2 documents rather than 1,281. Every cost in this spec is dominated by them. It is out of scope here and it is the largest single lever on retrieval latency, and nobody has decided it. ^assumption ^open-question ^performance>}
+
+{<This document is itself the shape it argues for: brief load-bearing statements, detail nested one level down, and several rag axes over the same passages — role, work item, and topic. Read it in the Thesis hue to see the seven recommendations alone, in Evidence to see what was measured, and in Connections to see how the work items depend on one another. Compare it against [the Chromatic design system](design-system.rn), whose roles it uses without adding a renderer. ^emphasis ^work-spec>}

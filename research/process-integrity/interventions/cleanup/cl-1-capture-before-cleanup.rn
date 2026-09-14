@@ -1,0 +1,59 @@
+#!renown/1.1
+# cl-1 — the flags are off by default, and the evidence leaves the worktree before the worktree does
+
+{<record: variant
+schema: soverain/process-integrity-variant@1
+slot: cleanup
+id: cl-1-capture-before-cleanup
+introduced: 2026-09-08
+from-theory: T6 findings F1, F4a, F4b, F6, F7 (deletion is unconditional on any durable capture and the harness has no durable-capture code at all; the success path force-removes four gitignored files the dispatcher itself wrote seconds earlier; the 18 hand-annotated merges carry their evidence in the commit object and show no recorded loss, the 76 default-message merges carry a uuid and nothing else)
+replaces: NOT the code. T6 established that the champion for this slot is subagent/worktree.ts cleanupWorktree as on main, byte-identical since the 2026-07-27 scaffold. What this variant replaces is the instruction an ORCHESTRATOR receives about when it may pass --delete-branch or --auto-merge, which today is nothing written down anywhere except one standing practice in DECISIONS.rn 2026-08-13 that harness-touching dispatches do not use --auto-merge
+text: the fenced block below, inserted where an orchestrator is told how to dispatch and merge
+predicted-effect: evidence-destroyed down, but see the ascertainment problem in the prediction record — this is the one slot whose declared outcome the trial may not be able to observe
+measured-by: the flip row for slot cleanup, target-outcome evidence-destroyed, margin 0.05 nats
+^format ^variant ^text-only ^cleanup ^not-a-code-change>}
+
+```
+Dispatch WITHOUT --auto-merge and WITHOUT --delete-branch unless both hold: the task touched no file under subagent/, and you have run `git rev-list --count main..<branch>` and written the number down.
+
+Before any merge or cleanup, copy the worktree's evidence out of it. Those files are gitignored, so the merge cannot carry them and `git worktree remove --force` deletes them:
+
+  mkdir -p .worktrees-archive/<branch>-<UTC>
+  cp <worktree>/TASK_STATUS.md <worktree>/.task-report.json <worktree>/.task-id .worktrees-archive/<branch>-<UTC>/
+
+Then merge with a message naming the branch, the ahead count you wrote down, and the test counts. Never accept the default `Merge task/<uuid> into main`.
+```
+
+## Why this is stronger than the champion and weakens nothing
+
+{<There is nothing to weaken, and that is the finding rather than a convenience. T6's F1 records that a grep for `reviews` across every TypeScript file under subagent/ returns zero hits, and that neither cleanupWorktree nor any of its four call sites reads any artifact path, gate verdict, or durability signal before deleting. The champion instruction for this slot is the absence of an instruction. Every clause in cl-1 is additive. ^fact ^judgment ^confidence[0.9] ^no-weakening ^champion-is-silence>}
+
+{<Each of the three clauses answers a measured finding rather than a worry. The default-off clause is DECISIONS.rn's own 2026-08-13 standing practice written as a rule with a condition attached, and the ahead-count requirement is the number `verifyBranchAdvanced` already computes at the call site, made visible to the human in the loop. The copy-out clause answers F4a, which is the finding this slot most needed and the one the original theory did not anticipate: `.gitignore` lines 12, 13, 14 and 27 ignore `.task-id`, `.task-report.json`, `.task-failed` and `TASK_STATUS.md`, the dispatchers write TASK_STATUS.md into the worktree twenty-three lines of control flow before the cleanup call, and `git worktree remove --force` deletes all of them. F4a fires on `--auto-merge` ALONE, with no `--delete-branch` anywhere, so an instruction about `--delete-branch` by itself would have missed the live mechanism entirely. The message clause is F7: the eighteen hand-annotated merges are the only durable capture this repository has ever actually produced, they survive branch deletion, worktree removal and re-clone because they live in a commit object, and the arm that used them has no recorded loss. ^fact ^judgment ^confidence[0.85] ^three-clauses ^cites(force-remove-finding)>}
+
+{<What an instruction cannot reach, stated so the trial is not credited for it. T6's F4c found `cleanupWorktree(childWorktree, true)` hardcoded at subagent/developer-commands/delegate-task.ts:211, landed six days AFTER the incident that produced the standing practice. A delegated child's branch is always deleted; there is no flag to pass and no way for an orchestrator to decline. No text in any prompt changes that line, and any reduction cl-1 achieves is confined to the two dispatcher paths and the standalone merge command. F4b is the same kind of unreachable: `git branch -d` refused, `git branch -D` run with the result discarded, and a comment stating the inverse of what the code does. Those two are the code proposal's territory, not this variant's. ^fact ^judgment ^confidence[0.9] ^out-of-reach-of-text>}
+
+{<record: code-proposal-routing
+schema: soverain/process-integrity-variant@1
+slot: cleanup
+subject: the code proposal T6 already filed, which is NOT part of this variant and is not decided by any flip
+where: research/process-integrity/theories/T6-destructive-cleanup-before-verification.rn, the `record: process-fix-proposal` sequence under Findings, status PROPOSED and explicitly not implemented by its author
+change-one: subagent/worktree.ts:143 in mergeWorktree — replace the bare `Merge ${branch} into ${targetBranch}` with a message carrying the branch, the base, the ahead count verifyBranchAdvanced already computed at the call site, and the task report's test counts
+change-two: subagent/worktree.ts cleanupWorktree, immediately before the `git worktree remove --force` at line 199 — copy the gitignored evidence files plus `git status --porcelain` and `git diff HEAD` into `.worktrees-archive/<branch-slug>-<utc-stamp>/`, return that path in the Ok value, and only then remove
+change-three: subagent/worktree.ts:206-210 — delete the `git branch -D` fallback and the comment that misstates it; return err naming the branch instead, which every caller already treats as non-fatal
+change-four: subagent/developer-commands/delegate-task.ts:211 — replace the hardcoded `true` with the delegation envelope's own flag, defaulting to false
+rests-on: deterministic source facts F1, F2, F4a, F4b, F4c and F7 — NOT on a cleared log-loss bar, which T6's F5 shows is not computable for this theory's incidence prediction; the gate reviewer should read it that way
+routes-to: merge-gate-reviewer, per the program's Layer 3 rule that a change to what a TOOL does is a code proposal and never a variant flip
+relation-to-this-variant: cl-1 asks an orchestrator to do by hand, on the two paths a prompt can reach, what change-one and change-two would do for every path automatically. If the code lands, cl-1's copy-out and message clauses become redundant and the slot should be re-opened with a new challenger rather than left pointing at a variant the code has absorbed
+^code-proposal ^to-merge-gate-reviewer ^not-a-variant ^not-implemented>}
+
+{<record: prediction
+schema: soverain/process-integrity-variant@1
+slot: cleanup
+variant: cl-1-capture-before-cleanup
+lowers: evidence-destroyed, the registry's declared target-outcome — and this slot is the one where the declared outcome and the observable outcome come apart
+the-ascertainment-problem: T6's F5 is the governing constraint and it is not a sample-size problem. Evidence-loss enters this corpus only when a human noticed a loss, and the mechanism under test destroys the trace that would let anyone notice; the 2026-08-13 incident that motivated the whole theory produced no merge commit at all, because a branch that never advanced merges as "Already up to date". A rate computed over recorded losses is a rate of NOTICING, not a rate of losing. Randomization repairs confounding, not unobservability: the champion arm will under-report evidence-destroyed by construction, which biases the trial toward finding no effect and could even invert the sign if the challenger arm's archive directories make its own losses visible for the first time
+what-should-be-measured-instead: a directly observable proxy — the fraction of merges in each arm whose commit message contains an ahead count, and the fraction of cleaned-up branches with a matching directory under .worktrees-archive/. Both are countable from git and the filesystem with no rater judgment. Recommending it here rather than acting on it: `target-outcome` is a registry line this agent's boundary forbids editing, so the recommendation goes to whoever next revises the registry, and the adjudicator should treat a NULL verdict on this slot as uninformative rather than as evidence the variant does nothing
+by-how-much: on the observable proxies, near-total — from 76 of 94 historical merges carrying a bare uuid message and zero archive directories in the whole corpus, to close to 1.0 on both in the challenger arm, because both are single mechanical steps. On the labeled evidence-destroyed class, no honest number can be given in advance
+earliest-powered-wave: worse than every other slot, and not for the usual reason. The arithmetic is the same — 30 prospective sessions before flip.ts scores, about 60 balanced before 15 per arm survives the test split — but the exposure is narrower still: only a session that MERGES something can destroy evidence, and the harness has produced zero `Merge task/*` commits since 2026-08-20. On the current working style of hand-cut worktrees the denominator may never fill. Wave 4 at the earliest if harness dispatch resumes at volume, and indefinitely if it does not, which is itself an argument for landing T6's code proposal on its deterministic evidence rather than waiting for a flip that may never be powered
+blocked-on: the dispatcher writing `variant-cleanup` into session records; code, and it goes to merge-gate-reviewer
+^prediction ^cleanup ^unobservable-outcome ^prefer-the-code-proposal>}

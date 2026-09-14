@@ -1,0 +1,25 @@
+# writ-core
+
+**Status:** alpha — survey suite 346 pass / 0 fail / 0 skip; 0 gates; 18 consumers; README present in survey, measured 2026-09-14T08:11:12.580Z at fd29d2450a96abc68a6fc98b1effeb649a35f818.
+
+Writ-core manages Git-tracked libraries, typed desks, snapshots, and coordinated commits.
+
+It makes file views and their histories deterministic without turning desks into grants.
+
+Start with `src/index.ts`; `bun test packages/writ-core` is the first proof command.
+
+## Contract
+
+The root exports Git, tracking, desk, codegen, cross-repository, read, and history APIs.
+
+## Verification
+
+From the installed repository root, run `bun test packages/writ-core`; zero passes, nonzero names failures.
+
+## Ownership
+
+Ownership is unresolved; package-local records name no accountable maintainer or contact path.
+
+## Index
+
+This package is a leaf with no child projects.

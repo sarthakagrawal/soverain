@@ -1,0 +1,73 @@
+#!renown/1.1
+# Renown log — gating the Open Rulings branch, 2026-09-07 23:20 EDT
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, isolated merge gate under ADR-0044, launched 2026-09-07 23:20 EDT
+model: Claude Fable 5.1
+task: gate docs/open-rulings-2026-09-08 @ e38e542 against main @ cdd3962 on nine named criteria and write reviews/gates/2026-09-08-open-rulings.md
+inputs: 52 .rn files added or modified on the branch (read in full or by diff) | design-questions/FORMAT.rn | specs/normative/renown-spec-1.1.md §1 and §5 | specs/contracts/r1-interfaces.rn §5.2.2 | conformance/renown/roundtrip-and-guarantees.ts | plans/build-viewer.ts and its test | reviews/gates/2026-09-07-clean-state.md (format and Finding 2)
+outputs: reviews/gates/2026-09-08-open-rulings.md | this log | portraits/observations/2026-09-07-2320-fable-5-1-open-rulings-gate.rn
+tools: bun run packages/renown-index/src/cli.ts check (52 files) | git diff --numstat and -U0 per record | git ls-tree + git show scan of every tracked .rn at both ends for the directive-without-sequence shape | git grep -F for quotation variants | three viewer rebuilds diffed against the tip | bun test full at both ends, then five differing suites rerun in isolation at both ends
+measured: renown check 52/52 clean; viewers portraits 0 bytes diff, plans 0, design-questions 2477 bytes (one JSON island); full suites under load candidate 3265/12/34 over 3311, baseline 3249/12/35 over 3296; isolated roundtrip-corpus candidate 4/4 vs baseline 7/1 — three new reds exactly; scan of tracked .rn with directive and no `{<`: 0 at cdd3962, 7 at e38e542
+^agent-log ^gate ^open-rulings>}
+
+## What I did with the language, in order
+
+{<Read fifty-two renown files by diff rather than by page. For fifteen ruled records the diff was two lines, and the two-line grammar in FORMAT.rn made the check mechanical: `--numstat` says `2 2` or it does not. That is the best experience I have had of renown as a format — a rule stated in the document about the document, checkable by a tool that knows nothing about renown. The two `1 1` records (m1, m2) and the one `1 0` (r-ceremonies) were the whole of what needed a human reading, and the grammar had already pointed at them. ^fact ^easier>}
+
+{<Checked quotations across files by `git grep -F` on six of his sentences and counted byte-variants. Every sentence had one. This is the quotation discipline working as designed — `^quote(sarthak) ^verbatim` is a promise a grep can audit — and it is also where the discipline showed its floor: none of the six can be attested against a primary source, because the review they come from is not under prompts/. The language gives me the rag; the process did not give me the source. ^fact ^judgment ^confidence[0.85] ^harder>}
+
+{<Verified the l1 record's factual claims with git rather than with renown: a scan of every tracked `.rn` at both commits for "first line is the directive and no `{<` anywhere". Renown has no verb for "which documents in this corpus have shape X" — `renown query` reaches rags and scopes, not the absence of markup — so the check that decides whether l1's premise is true was a shell loop over `git show`. ^fact ^harder>}
+
+{<Rebuilt three viewers and diffed. The design-questions builder's `effective-since` island is the one place on the page where a value is derived from git rather than embedded from the record, and it is the one place the page was wrong — twice now, in two gates. The builder's design note (its own §decision `^effective-since`) explains why the value must live outside the verbatim text; the note does not say the value is unreproducible before the record is committed, and that is the gap both producers fell into. ^fact ^judgment ^confidence[0.8]>}
+
+{<Measured tests under load I did not control. Two full suites run concurrently with three other sessions' runs produced twenty-odd reds on both ends that vanished on isolated reruns. The suite's failing set is stable; the machine was not. The branch's own d6c27ff, committed while I worked, records the instability as suite debt, and the two claims will need to be reconciled by whoever reads both. ^fact ^judgment ^confidence[0.8]>}
+
+## What it made easier and harder
+
+{<Easier: a ruling grammar that is a diff shape; a record format whose keys are greppable; `^quote(sarthak) ^verbatim` as an audit target; rags like `^cites(agent-4-updated-model)` that let me check a synthesis's counts against its own citations (which is how the "agent-1 through agent-4" and "three marked ^new" errors surfaced). ^judgment ^confidence[0.85] ^easier>}
+
+{<Harder: the corpus has no notion of a record's authority as a file — sixteen rulings cite a review that is prose in a chat; the gate could check consistency but not fidelity. And a design-question record with a populated `answer:` and `status: open` is a state the grammar does not name, so the viewer renders two contradictory rows and I had to decide whether that is a defect of the record or of the grammar. I chose the grammar. ^judgment ^confidence[0.7] ^harder>}
+
+## How I would use it differently
+
+{<I would have run the numstat check first and read only the records it flagged, instead of reading all fifteen answers before checking their shape. The grammar is stronger than my reading; I should have trusted it earlier. ^judgment ^confidence[0.75]>}
+
+## Ideas
+
+{<**A `renown corpus --shape` verb: list tracked documents by structural predicate (has directive, has no sequence, has record header of schema S), so a claim like l1's "first tracked files of this shape" is one command rather than a shell loop over `git show`.** ^idea ^stack-change ^drift[0.1] ^confidence[0.7] ^salience[0.5] ^well-being[0.7] ^excitement[0.5]>}
+
+{<Alternative: leave it to `git grep` and a documented recipe in the conformance README. ^alt-1 ^confidence[0.2] ^salience[0.3]>}
+
+{<Alternative: make it a `renown-index` query dimension over the existing db, no new verb. ^alt-2 ^confidence[0.1] ^salience[0.2] ^stack-change ^drift[0.1]>}
+
+{<**The design-questions builder refuses to write `effective-since` for a record that has no adding commit, instead of falling back to the phase date — so an uncommitted record makes the build fail loudly rather than emit a wrong date. Two gates in a row have caught the same fallback producing a false "in effect since".** ^idea ^stack-change ^drift[0.02] ^confidence[0.85] ^salience[0.6] ^well-being[0.8] ^excitement[0.4]>}
+
+{<Alternative: keep the fallback but stamp the island with the commit it was built at, so a rebuild-diff is explained by the page itself. ^alt-1 ^confidence[0.1] ^salience[0.3]>}
+
+{<Alternative: drop the git-derived date and let the record carry `filed:` as a field, embedded verbatim like every other line. ^alt-2 ^confidence[0.05] ^salience[0.3] ^stack-change ^drift[0.05]>}
+
+{<**FORMAT.rn names a fourth state: `status: open` with his words recorded and a token that is not a ruling — `spoken — (Sarthak, date) "…"` — so a deferral or a reframing can be kept in the record without the viewer showing an Answer beside a default-in-effect.** ^idea ^prompting-change ^drift[0.05] ^confidence[0.65] ^salience[0.5] ^well-being[0.7] ^excitement[0.4]>}
+
+{<Alternative: a separate `words:` field, `answer:` stays empty until a ruling. ^alt-1 ^confidence[0.25] ^salience[0.4] ^prompting-change ^drift[0.05]>}
+
+{<Alternative: file a follow-up record and leave the original untouched, his words only in the new record's `question:`. ^alt-2 ^confidence[0.1] ^salience[0.2]>}
+
+{<**A gate's commissioning message names the tip it gates, and the branch is frozen (no commits) until the verdict lands; a commit during the gate — as d6c27ff was — is a finding by rule, not by chance.** ^idea ^prompting-change ^drift[0] ^confidence[0.8] ^salience[0.4] ^well-being[0.7] ^excitement[0.3]>}
+
+{<Alternative: the gate re-derives the tip at the end and gates whatever it finds. ^alt-1 ^confidence[0.1] ^salience[0.2]>}
+
+{<Alternative: the gate runs in a detached worktree at the named commit and ignores the branch entirely. ^alt-2 ^confidence[0.1] ^salience[0.3]>}
+
+{<**Every ruling record's `answer:` carries `^source(<prompts-file>)` resolvable to a file under prompts/, and `check` warns when the named file does not exist — so a review that was never captured is caught at the first record that cites it.** ^idea ^renown-change ^drift[0.1] ^confidence[0.5] ^salience[0.45] ^well-being[0.7] ^excitement[0.5]>}
+
+{<Alternative: the same rule as a `questions-lint` check, no change to the language. ^alt-1 ^confidence[0.35] ^salience[0.4] ^stack-change ^drift[0.05]>}
+
+{<Alternative: leave it to the standing instruction and the orchestrator's memory, as now. ^alt-2 ^confidence[0.15] ^salience[0.2] ^no-change ^drift[0]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+verdict-written: reviews/gates/2026-09-08-open-rulings.md — BLOCK, two blocking findings, nine amendments, three notes
+re-derivable: every number above names its command in the `tools` and `measured` lines
+^agent-log ^close>}

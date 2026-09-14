@@ -8,7 +8,11 @@
  * evaluator. ADR-0036 (O8 ruling) — a like writes the sheet at the weakest
  * weight with zero allocation, decays on the same clock, and expires below
  * the sheet's representable floor unless reinforced by substantive
- * engagement; a repeated like never renews.
+ * engagement; a repeated like never renews. Ruling a3 (option A,
+ * 2026-09-08) widens the carry set to three: unconverted per-work potential
+ * now ALSO carries, decayed at the same one rate, gated on
+ * `policy.potentialCarries` (see TideRecord.potential and the attention-pool
+ * amendment in principles/will.rn).
  *
  * {<The tide identity: G₀ = M₀ and Gₙ = max(0, r·Gₙ₋₁ + Mₙ), where the mint
  * Mₙ is the pinned evaluator's full-ledger will at this tide's cutoff
@@ -61,7 +65,7 @@ import {
 import { evaluateWill } from "./evaluator.ts";
 import { add, compare, maximum, multiply, parseRational, rational, subtract, ZERO, ONE, type Rational } from "./rational.ts";
 import { weakestTouchWeight } from "./decay.ts";
-import { attentionPools, claimAttentionPools, type AttentionEvent } from "./attention.ts";
+import { attentionPools, claimAttentionPoolsDetailed, type AttentionEvent } from "./attention.ts";
 import type { WillStore } from "./store.ts";
 
 /** ADR-0036's weakest touch weight, derived from the tide's decay rate -- see decay.ts. */
@@ -99,6 +103,29 @@ export interface TideRecord {
   readonly components: Readonly<Partial<Record<ValueKind, Rational>>>;
   readonly status: "complete" | "insufficient";
   readonly contactSheet: readonly TideContactEntry[];
+  /**
+   * Ruling a3 (option A, 2026-09-08): the UNCONVERTED potential pool per
+   * work at the end of this tide -- the fleet's analogue of
+   * `packages/renown-algebra/src/fold/ledger.ts`'s `TideRecord.potential`
+   * map, the reference implementation this mirrors. Keyed by
+   * `workKeyOf(work)` (fleet/src/will/attention.ts), the same key a pool is
+   * already keyed by internally -- `fleet/test/will-attention.test.ts`
+   * already asserts pool keys in exactly this literal form, so reusing it
+   * here introduces no new observable format. A plain object, not a
+   * `Map`: `canonicalJson` (fleet/src/will/canonical.ts) sorts a plain
+   * object's own enumerable string keys deterministically, but
+   * `Object.entries` on a `Map` instance returns nothing (a `Map`'s
+   * entries are not own enumerable string-keyed properties) -- passing a
+   * `Map` here would canonicalize silently to `"{}"`, corrupting every
+   * digest and every replay without an error. Every entry is strictly
+   * positive and keys are emitted sorted (see `computeTideRecord`); a work
+   * with nothing unconverted (never attended, or its pool just claimed)
+   * is simply absent rather than recorded at zero -- a missing key and an
+   * explicit zero decay to the same place next tide, so nothing is lost by
+   * dropping them, and the record does not grow forever with dead zero
+   * entries for every work ever attended once.
+   */
+  readonly potential: Readonly<Record<string, Rational>>;
 }
 
 export interface TideRunInput {
@@ -121,6 +148,12 @@ export interface TideRunOutcome {
  * engagement), unit "like" scaled to ZERO (ADR-0036: a like allocates
  * nothing), every other unit at 1. Derived per run from the ledger's own
  * units and pinned INTO the tide record, so replay never re-derives it.
+ * `likesFeedPotential` is true -- ruling a2 (option A, 2026-09-08)'s default
+ * for a NEW house; a historical recorded policy pins this false explicitly
+ * (see fleet/examples/will/evaluation.json) to reproduce its numbers byte
+ * for byte. `potentialCarries` is likewise true -- ruling a3 (option A,
+ * 2026-09-08)'s default for a NEW house; the same historical policy pins
+ * it false too.
  */
 export function shadowTidePolicy(units: readonly string[], cutoff: string): WillPolicy {
   const unitScales = Object.fromEntries([...new Set(units)].sort().map((unit) => [unit, unit === "like" ? ZERO : ONE]));
@@ -147,8 +180,8 @@ export function shadowTidePolicy(units: readonly string[], cutoff: string): Will
     },
     componentCaps: {},
     unitScales,
-    hopAttenuation: rational(1, 2),
-    maxDepth: 4,
+    likesFeedPotential: true,
+    potentialCarries: true,
     cutoff,
     eligibleEvidenceClasses: ["observed", "causally-identified"],
     prohibitedUses: [...REQUIRED_WILL_PROHIBITED_USES],
@@ -257,9 +290,58 @@ export function computeTideRecord(input: ComputeInput): TideRecord {
   // attention only sets an ADDITIONAL magnitude on top of it -- see
   // attention.ts's module doc for why this is additive rather than a
   // replacement of the natural signal-weighted value.
-  const attentionWindowPools = attentionPools(input.attentionEvents, sliceFloor, Date.parse(input.asOf), decayRate);
-  const attentionMint = mintable ? claimAttentionPools(slice, attentionWindowPools) : ZERO;
+  //
+  // Ruling a2 (option A, 2026-09-08): a like adds the SAME potential as a
+  // view, gated on `policy.likesFeedPotential` -- it still allocates nothing
+  // on its own (ADR-0036's zero-allocation rule is untouched; a like is
+  // still never a qualifying claimant, see claimAttentionPools). `slice` is
+  // already this exact window's value events; attentionPools filters it down
+  // to `unit === "like"` itself, so the gate below is an empty array when the
+  // policy is off, not a second filter re-derived here.
+  const attentionWindowPools = attentionPools(
+    input.attentionEvents,
+    sliceFloor,
+    Date.parse(input.asOf),
+    decayRate,
+    policy.likesFeedPotential ? slice : [],
+  );
+
+  // Ruling a3 (option A, 2026-09-08): the pool available to claim THIS tide
+  // is the prior tide's unconverted potential, decayed at the one rate r
+  // (gated on `policy.potentialCarries` -- false reproduces the pre-ruling
+  // vanish exactly), plus this window's fresh contributions. Mirrors
+  // `computePotential` in packages/renown-algebra/src/fold/ledger.ts (the
+  // reference implementation) key for key.
+  const priorPotential = input.prior?.potential ?? {};
+  const decayedCarryIn = new Map<string, Rational>();
+  if (policy.potentialCarries) {
+    for (const [key, value] of Object.entries(priorPotential)) decayedCarryIn.set(key, multiply(value, decayRate));
+  }
+  const availableWorkKeys = new Set<string>([...decayedCarryIn.keys(), ...attentionWindowPools.keys()]);
+  const availablePools = new Map<string, Rational>();
+  for (const key of availableWorkKeys) {
+    availablePools.set(key, add(decayedCarryIn.get(key) ?? ZERO, attentionWindowPools.get(key) ?? ZERO));
+  }
+
+  // The trigger rule still holds, gated on `mintable` exactly as freshMint
+  // is: when nothing is mintable this tide, no work's pool converts either
+  // -- everything available simply carries forward whole, decayed next
+  // tide, rather than being silently claimed or dropped.
+  const claim = mintable
+    ? claimAttentionPoolsDetailed(slice, availablePools)
+    : { total: ZERO, claimedWorkKeys: new Set<string>() as ReadonlySet<string> };
+  const attentionMint = claim.total;
   const will = maximum(ZERO, add(carried, add(freshMint, attentionMint)));
+
+  const potential: Record<string, Rational> = {};
+  for (const [key, pool] of availablePools) {
+    if (claim.claimedWorkKeys.has(key)) continue; // converted this tide -- resets to zero, not carried
+    if (pool.numerator === "0") continue; // nothing unconverted to carry
+    potential[key] = pool;
+  }
+  const sortedPotential = Object.freeze(
+    Object.fromEntries(Object.entries(potential).sort(([left], [right]) => left.localeCompare(right))),
+  );
 
   const components: Partial<Record<ValueKind, Rational>> = {};
   if (input.prior !== null) {
@@ -300,6 +382,7 @@ export function computeTideRecord(input: ComputeInput): TideRecord {
     components: Object.freeze(components),
     status: mintable ? "complete" : "insufficient",
     contactSheet,
+    potential: sortedPotential,
   });
 }
 
@@ -362,7 +445,10 @@ export interface TideReplayOutcome {
  * bytes. Honest by construction: the ledger is re-read, so backdated
  * evidence ingested after the tide ran surfaces as non-identity.
  */
-export function replayTide(store: WillStore, tideId: string): TideReplayOutcome {
+export type WillTideReader = Pick<WillStore, "tideById" | "events" | "attentionEvents">;
+
+/** {<Replay consumes only the canonical store's three read methods. This permits a native read-only adapter without granting ledger writes or changing evaluator semantics. ^contract ^read-only-will>} */
+export function replayTide(store: WillTideReader, tideId: string): TideReplayOutcome {
   const payload = store.tideById(tideId);
   if (payload === null) throw new Error(`unknown tide ${tideId}`);
   const stored = parseTide(payload);

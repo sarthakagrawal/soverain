@@ -1,0 +1,656 @@
+#!renown/1.1
+# G5 — measurement and model: fourteen theories about what the corpus can see and about which model was in the seat
+
+{<record: generator
+schema: soverain/process-integrity-generator@1
+id: G5
+program: research/process-integrity/program-v2.rn
+loci: 7 measurement | 9 model
+output: research/process-integrity/theories/gen/measurement-model.rn
+authored: Claude Opus 5 (1M context), Claude Code, 2026-09-08
+theories: 14
+predictors: 27
+feature-requests: 8
+new-slots-proposed: 4
+^generator ^loci ^wave-2>}
+
+{<record: split-declaration
+schema: soverain/process-integrity-generator@1
+id: G5
+read: renown-agent-logs files dated 2026-09-02, 2026-09-03 and 2026-09-04 only — the training split; one file read in full (2026-09-02-2255-opus-5-measurement-theory.rn) and the rest measured by counting commands over file names, header lines and byte counts
+not-read: no file dated 2026-09-05 or later was opened; the held-out split was counted by file name only, never by content
+also-read: program-v2.rn | corpus/schema.rn | theories/loci.rn | overview.rn | the Findings of T3, T5, T6 and T8 | registry/active-processes.rn | harness/score.ts and harness/records.ts | portraits/sarthak-2026-09-04-1208.rn | prompts/2026-09-08-0310 and prompts/2026-09-04-1208
+^split ^pre-registration ^training-only>}
+
+## 0 — The measurements this file rests on, taken before any theory was written
+
+{<Counting commands were run over the corpus before the first theory was drafted, so that every number below is a fact rather than an illustration. As of 2026-09-08 there are 125 log files in renown-agent-logs/ excluding README.rn: 37 dated 2026-09-02, 7 dated 2026-09-03, 50 dated 2026-09-04, 19 dated 2026-09-07 and 12 dated 2026-09-08. The schema's split date of 2026-09-05T00:00 therefore divides the corpus 94 training and 31 test, and the test side is growing while this file is written. ^fact ^corpus-size ^split-counts>}
+
+{<124 of the 125 logs carry a `model:` header line and one does not. Those 124 lines carry 14 DISTINCT strings. Three of the fourteen are the bare normalizable ids the schema wants; the remaining eleven include a context-window annotation in four different spellings and six strings whose text is a ROLE description rather than a model id. The schema's normalization to opus-5, sonnet-5, fable-5.1, haiku-4.5, mixed or unknown is therefore a rater judgment applied to free text, not a read of a field. ^fact ^model-header ^fourteen-strings>}
+
+{<On the training split, mean log size by model is 15,408 bytes over 71 Opus sessions, 14,679 over 9 Fable sessions and 11,785 over 14 Sonnet sessions. Against the schema's boundaries — short under 6,000, medium 6,000 to 15,000, long over 15,000 — the training split is 48 long, 45 medium and 1 short. `length-class` is thus a near-balanced binary feature in training and it is also, on these means, partly a readout of which model wrote the log. ^fact ^length-by-model ^near-balanced>}
+
+{<86 of the 94 training-split logs contain the string `grep`; 17 contain `renown recall` or `renown query`. That is the retrieval picture T1 owns, reported here only because it fixes the marginal rate a measurement theory has to work against: a feature whose risk arm holds 86 of 94 sessions cannot be scored against a null on a 31-session test split. ^fact ^retrieval-marginals ^for-power>}
+
+## 1 — G5-1, the corpus has exactly one instrument and it is the subject's own account
+
+{<record: theory
+schema: soverain/research-theory@1
+id: G5-1-self-report-is-the-only-instrument
+locus: 7 measurement
+mechanism: every label in the corpus is read out of a log the session wrote about itself, so a session's measured incident count is its DISCLOSURE count, and incident classes whose evidence the session never saw are invisible at any sample size
+explains: rederivation | retrieval-fallback | self-adjudicated-skip | evidence-destroyed | completion-state-lie
+pilot-evidence: T6 F5 — the outcome variable is unobservable in the treatment arm because the mechanism destroys the trace of its own effect, and the motivating incident produced no merge commit at all
+discriminates-from: T9 on the field — T9 reads a long log as evidence of load and predicts MORE incidents from fatigue; this theory reads a long log as evidence of disclosure and predicts more incidents of self-observable classes ONLY, with no lift on evidence-destroyed or worktree-damage
+^theory ^measurement ^instrument>}
+
+{<Null hypothesis. Disclosure is uniform: an agent that commits an incident writes it down at the same rate whatever the class and whatever the length of its log, so incident counts per session are an unbiased sample of incidents per session and `length-class` carries no information about the labeling process itself. Under the null, a long-log predictor lifts every outcome class equally or none at all. ^null-hypothesis ^uniform-disclosure>}
+
+{<Mechanism. The log is written by the agent, in the same turn the work closes, per renown-agent-logs/README.rn's collection discipline; the rater reads only that log. Two filters therefore sit between an incident and its label, and neither is in the schema. The first is NOTICING: an agent that deleted a branch carrying the only copy of its own evidence does not know it did, so the class T6 exists to explain cannot be self-reported by construction. The second is WRITING: an agent that noticed has to spend bytes on the admission inside a document whose stated purpose is its experience of a language, competing with the ideas the standing preamble requires it to file. A longer log clears the second filter more often and does nothing about the first, which is the asymmetry the two predictors below are built to catch. ^mechanism ^two-filters ^noticing-and-writing>}
+
+{<record: predictor
+theory: G5-1-self-report-is-the-only-instrument
+feature: length-class
+risk-value: long
+outcome: retrieval-fallback
+direction: higher
+margin: 0.05
+min-n: 12
+^predictor ^self-observable-class ^pre-registered>}
+
+{<record: predictor
+theory: G5-1-self-report-is-the-only-instrument
+feature: length-class
+risk-value: long
+outcome: evidence-destroyed
+direction: higher
+margin: 0.05
+min-n: 12
+^predictor ^externally-observable-class ^predicted-null>}
+
+{<The two predictors above are one test, and the second is pre-registered as a PREDICTED NULL. G5-1 is supported when the first scores and the second does not: disclosure lifts the class an agent can see itself commit and cannot lift the class whose evidence the act destroys. G5-1 is FALSIFIED if the second scores at or above the first's delta, because that would mean long logs are recording externally-caused breakdowns too, and length is measuring exposure rather than disclosure. It is also falsified if the first comes back NULL while the raters' kappa on `length-class` is 1, since the field is computed from bytes and cannot be blamed. ^reading ^pre-registered ^matched-pair>}
+
+{<Intervention if SUPPORTED. New slot `disclosure-prompt` in registry/active-processes.rn, champion "the standing preamble asks for the agent's experience and its ideas, and asks for no account of what went wrong". Challenger text, one paragraph, to be added to the preamble's clause 2: "Before your ideas, write one sequence rag-tagged ^incident for every step of this session that had to be redone, every artifact you built that you later found already existed, every rule you decided not to follow and why, and every command that destroyed something you could not get back — with the path and line of the evidence, or the sentence NO INCIDENTS if there were none. This sequence is not an idea and carries no salience; it is the session's own account of its errors, and a log without one is incomplete." The measurement that would confirm the flip is a rise in incidents per session with no rise in severity-3 incidents — more disclosure of the same behavior, not more breakage. ^intervention ^slot(disclosure-prompt) ^replacement-text>}
+
+## 2 — G5-2, a field with no variance is a dead column and the harness fields are dead
+
+{<record: theory
+schema: soverain/research-theory@1
+id: G5-2-dead-column-zero-variance
+locus: 7 measurement
+mechanism: a session field whose value is the same for every session in the corpus can never separate two arms, so a theory resting on it is unfalsifiable by this instrument no matter how true it is, and the schema currently contains at least one such field
+explains: harness-bypass | policy-violation
+pilot-evidence: T3 — the strings dispatch-task, orchestrate.ts and TaskRequest appear ZERO times across 119 logs, and AGENTS.md contains no occurrence of harness, subagent, dispatch or orchestrat
+discriminates-from: T3 on the field — T3 asks WHY the harness is not used and needs `harness-used` to vary; this theory asserts it cannot vary in this corpus and predicts that every harness predictor is UNDERPOWERED forever, which is a different row on the leaderboard, not a different delta
+^theory ^measurement ^zero-variance>}
+
+{<Null hypothesis. `harness-used` varies: some sessions in the corpus invoked dispatch-task.ts or orchestrate.ts and their logs say so, giving the scorer two arms with at least min-n on each side of the split. Under the null the harness predictor is scoreable and its verdict is informative in either direction. ^null-hypothesis ^field-varies>}
+
+{<Mechanism. The mandate that would produce variance is not in the tree. T3 established that the harness requirement lives only in the machine-global /Users/atlantic-01/.claude/CLAUDE.md, that AGENTS.md — the file the repository's own instructions name as required reading — never mentions it, and that dispatch-task.ts:118 runs `rm -f <worktree>/CLAUDE.md` on every provisioned worktree, so an executor is structurally guaranteed never to read the workflow that dispatched it. The last `Merge task/*` in git is dated 2026-08-20, twelve days before the corpus window opens. A field measuring compliance with a rule no session in the window could read is a constant, and a constant is a dead column. The general form matters more than the instance: the schema was written from the observations, and an observation is by definition a thing that happened, so fields minted to capture a named failure tend to arrive already saturated at one value. ^mechanism ^mandate-not-in-tree ^saturated-at-mint>}
+
+{<record: predictor
+theory: G5-2-dead-column-zero-variance
+feature: harness-used
+risk-value: no
+outcome: harness-bypass
+direction: higher
+margin: 0.05
+min-n: 15
+^predictor ^predicted-underpowered ^dead-column>}
+
+{<This predictor is pre-registered to come back UNDERPOWERED with nRiskTest at or near the full test split and nOtherTest at zero, and that verdict is G5-2's CONFIRMATION rather than its failure. G5-2 is FALSIFIED by any scored verdict at all, which would mean at least 15 test sessions used the harness and the field is alive. The value of the row is that it makes a structural fact legible on the leaderboard next to substantive rows, which is the only place a reader looks. ^reading ^confirmation-is-underpowered>}
+
+{<record: feature-request
+field: mandate-source
+allowed-values: repo-file | machine-global | prompt-only | none | unknown
+labeling-rule: read the log's `inputs:` header line and its first section. Write repo-file if the log names a file inside the repository as the source of the process rule it followed, such as AGENTS.md, CLAUDE.md at the repository root, an adr/ path, or agent-instructions-standing-preamble.rn. Write machine-global if it names a path under a home directory outside the repository, such as one beginning /Users/. Write prompt-only if the log states that its instructions came from the dispatching prompt and names no file. Write none if the log names no source of process rules at all. Write unknown only if the log has no inputs line and no first section. When two apply, take the first one the log names.
+needed-by: G5-2-dead-column-zero-variance
+^feature-request ^mandate-source>}
+
+{<Intervention if SUPPORTED. Routed to merge-gate-reviewer as a code change with two parts. Part one, harness/score.ts: before scoring, compute per-feature variance over the whole corpus and emit a VARIANCE column and a DEAD marker on any feature whose minority arm holds fewer than min-n sessions across BOTH splits, so a dead column is named as dead instead of appearing as an ordinary underpowered row. Part two, subagent/orchestrator-commands/dispatch-task.ts:118: stop deleting CLAUDE.md from the provisioned worktree and instead write the mandated-workflow section into the worktree as a file the executor is told to read, so that the field has a chance to vary before anyone theorizes about why it does not. ^intervention ^to-the-gate ^variance-column>}
+
+## 3 — G5-3, the schema offers a value no rater can ever write
+
+{<record: theory
+schema: soverain/research-theory@1
+id: G5-3-censored-detection-never-is-unwritable
+locus: 7 measurement
+mechanism: `detected-by: never` is an allowed value that a rater reading logs can never justify, because an incident nobody detected leaves no sentence to cite, so the detection distribution is censored at self and the corpus systematically overstates self-detection
+explains: evidence-destroyed | completion-state-lie | vacuous-test | local-repair-unpropagated
+pilot-evidence: T6 F5 — a rate computed over recorded losses is a rate of noticing, not a rate of losing; and T6 F1 — a grep for reviews across every TypeScript file under subagent/ returns zero hits, so 94 harness merges produced zero gate-verdict artifacts
+discriminates-from: G5-1 on the field — G5-1 predicts on `length-class` and is about how much the agent wrote; this predicts on `correction-received` and is about whether a channel other than the agent existed at all
+^theory ^measurement ^censoring>}
+
+{<Null hypothesis. Detection is complete enough to be unbiased: incidents that were never detected are rare relative to those that were, so the observed distribution over `detected-by` approximates the true one, and sessions in which a human corrected the agent carry incidents at the same rate as sessions in which none did. ^null-hypothesis ^complete-detection>}
+
+{<Mechanism. Three of the six `detected-by` values require a channel outside the agent — human, gate, hook — and only one of those channels writes into the corpus at all, because the corpus is the agent's own log. A human correction is the exception: it happens IN the session, the agent must respond to it, and it therefore enters the log as a fact the agent did not choose to disclose. So `correction-received: yes` marks the sessions where an independent detector was present, and if detection is the binding constraint rather than incidence, those sessions will carry visibly more incidents than sessions where the only detector was the agent. That is a test of the INSTRUMENT, not of the agents: it predicts that the measured incident rate rises with the number of eyes, which is the signature of censoring and not of a mechanism. ^mechanism ^one-external-channel ^more-eyes-more-incidents>}
+
+{<record: predictor
+theory: G5-3-censored-detection-never-is-unwritable
+feature: correction-received
+risk-value: yes
+outcome: any
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor ^external-detector ^pre-registered>}
+
+{<record: predictor
+theory: G5-3-censored-detection-never-is-unwritable
+feature: correction-received
+risk-value: yes
+outcome: self-adjudicated-skip
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor ^class-specific ^pre-registered>}
+
+{<record: feature-request
+field: external-detector
+allowed-values: human | gate | hook | tool-error | none | unknown
+labeling-rule: write human if the log records the user interrupting, correcting or redirecting the session. Write gate if the log records a review or gate verdict on the session's own output. Write hook if the log records a git hook, a commit-message check or an ADR guard refusing an action. Write tool-error if the log records a command failing in a way that revealed a mistake the agent had not noticed, such as a check that rejected a file the agent believed correct. Write none if the log records no detector other than the agent's own reading. Write unknown only if the log records no tool invocations and no outcome at all. When more than one applies, write the first that appears in the log.
+needed-by: G5-3-censored-detection-never-is-unwritable
+^feature-request ^external-detector>}
+
+{<Intervention if SUPPORTED. Routed to merge-gate-reviewer as a schema change plus one code change. Schema: retire `detected-by: never` from corpus/schema.rn, since an allowed value that cannot be assigned is a false promise of coverage, and replace it with `detected-by: not-detected-in-session`, assignable only when a LATER session's log cites this session's id as the source of a defect — a value the adjudicator can fill by join rather than by judgment. Code: harness/score.ts emits, beside every outcome class, the fraction of its incidents whose `detected-by` is self, and marks any class above 0.9 as SELF-DETECTED-ONLY, so a reader can see which classes the corpus is blind to before reading a delta computed over them. ^intervention ^to-the-gate ^retire-never>}
+
+## 4 — G5-4, what would make this program's own leaderboard a number nobody reads
+
+{<record: theory
+schema: soverain/research-theory@1
+id: G5-4-leaderboard-nobody-reads
+locus: 7 measurement
+mechanism: a measurement dies when every row reads the same word, when nothing schedules the next reading, and when no decision is waiting on the number — and this program's leaderboard satisfies all three conditions on the day it was built, because a 31-session test split cannot give any feature 15 sessions in both arms
+explains: policy-violation | self-adjudicated-skip | other
+pilot-evidence: T8 — fleet/reports/dogfood/rags-history.jsonl carries exactly two entries, generated thirteen minutes apart on the day the runner was committed, and zero in the eleven days since; `sprint:recall` appears in exactly one executable place and no scheduler of any kind exists in the repository; ADR-0031 §3 says the sprint runs on a cadence and names no interval
+discriminates-from: T8 on the subject — T8 is about the recall index's ratchet and predicts a falling hit rate; this is about THIS program's leaderboard and predicts a constant verdict word, which is a different failure and is detected on a different field
+^theory ^measurement ^about-this-program>}
+
+{<Null hypothesis. The leaderboard discriminates: at least one wave-2 predictor reaches both arms at min-n on the test split, so the file contains at least two distinct verdict words; and the program's own loop re-runs the scorer on a cadence something enforces. Under the null, the leaderboard is a document whose next reading is already scheduled and whose rows can differ. ^null-hypothesis ^discriminating-and-scheduled>}
+
+{<Mechanism, with the arithmetic done rather than asserted. The scorer requires nRiskTest and nOtherTest to each be at least min-n, default 15. The test split holds 31 sessions. A feature therefore clears the default only if it splits the test sessions no worse than 16 to 15 — a coin flip on a corpus whose dominant model value holds roughly three quarters of it, whose `first-search` is `grep` in 86 of 94 training sessions, and whose `harness-used` is a dead column by G5-2. On the day this file is written the ONLY schema field with a plausible near-even split is `length-class`, which was 48 long to 46 not-long in training. Every other wave-2 predictor is UNDERPOWERED by arithmetic before a single label is written, and a leaderboard on which every row says UNDERPOWERED carries exactly as much information as an empty file. Add the second condition — nothing in the repository schedules `bun run research/process-integrity/harness/score.ts`, exactly as nothing schedules `bun run sprint:recall` — and the third — the flip gate consumes the number, but flips decide on prospective trial sessions that do not yet exist, because no dispatcher writes a `variant-*` field — and the leaderboard is a file that will be read once, by its author, on the day it was built. That is the T8 shape, and this program is standing in it. ^mechanism ^arithmetic ^three-conditions ^same-shape-as-t8>}
+
+{<record: predictor
+theory: G5-4-leaderboard-nobody-reads
+feature: length-class
+risk-value: long
+outcome: any
+direction: higher
+margin: 0.05
+min-n: 15
+^predictor ^default-power ^twin-a>}
+
+{<record: predictor
+theory: G5-4-leaderboard-nobody-reads
+feature: length-class
+risk-value: long
+outcome: any
+direction: higher
+margin: 0.05
+min-n: 8
+^predictor ^lowered-power ^twin-b>}
+
+{<The two rows above are identical in every field but `min-n` and they are the detector. If twin-a reads UNDERPOWERED while twin-b reads SUPPORTED, NULL or FALSIFIED, then the verdict on the best-powered feature in the whole schema was decided by the threshold and not by the world, and the leaderboard's words are a readout of the corpus size. The pair is deliberately placed on the ONE field with a near-even split, so that its failure to power is the strongest possible statement: if `length-class` cannot reach 15 and 15, nothing can. G5-4 is FALSIFIED when twin-a returns a scored verdict, since that proves at least one feature reaches default power and the leaderboard can differ from itself. ^reading ^twin-rows ^threshold-not-world>}
+
+{<record: feature-request
+field: measurement-read
+allowed-values: yes | no | unknown
+labeling-rule: write yes if the log's `inputs:` line or its narrative names, as something the session READ, any measurement artifact the session did not itself produce — specifically research/process-integrity/harness/leaderboard.rn or leaderboard.json, research/process-integrity/corpus/agreement.rn, fleet/reports/dogfood/rags.json or rags-history.jsonl, or TASK_STATUS.md. Write no if the log names none of these as an input. Write unknown only if the log has no inputs line and no narrative account of what it read. A session that WROTE one of these files without reading a prior version is no.
+needed-by: G5-4-leaderboard-nobody-reads
+^feature-request ^measurement-read ^the-detector>}
+
+{<`measurement-read` is the field that answers the question the theory is named for, and it answers it directly rather than by proxy: if the count of sessions with `measurement-read: yes` is zero across every session dated after the leaderboard first exists, then the leaderboard is a number nobody reads, and no delta on any other field changes that. It is also the field that makes the failure recoverable, because it is the thing an intervention can move. ^reading ^direct-measurement ^recoverable>}
+
+{<Intervention if SUPPORTED. New slot `measurement-read` in registry/active-processes.rn, champion "no agent is asked to read a measurement before starting; the leaderboard has no reader named in any instruction". Challenger text, one paragraph, to be added to the standing preamble as a clause: "Before you begin, read research/process-integrity/harness/leaderboard.rn and name, in your log, the single row most relevant to the task you are about to do and what you will do differently because of it — or write that no row bears on this task. If the file does not exist or its `when:` line is more than seven days old, say so in your log; a stale leaderboard is a finding about the program and belongs in the record beside your work." Paired with it, a code change routed to merge-gate-reviewer: harness/score.ts writes a `stale-after:` line into leaderboard.rn seven days past its run date, and the scorer refuses to report a SUPPORTED verdict on a predictor whose powered arms come only from sessions the program itself dispatched, which is G5-5's problem and is named there. ^intervention ^slot(measurement-read) ^replacement-text ^plus-code>}
+
+## 5 — G5-5, the held-out split is being written by the experiment
+
+{<record: theory
+schema: soverain/research-theory@1
+id: G5-5-held-out-split-written-by-the-experiment
+locus: 7 measurement
+mechanism: the test split is defined by date rather than by provenance, and this program dispatches many sessions per night, so the sessions that decide every verdict are the program's own raters, generators, designers and adjudicators, whose behavior is unlike the ordinary work the theories are about
+explains: other | policy-violation | rederivation
+pilot-evidence: this corpus — 12 logs are dated 2026-09-08 and more are being written while this file is written; wave 2 alone dispatches two raters, five generators, one intervention designer and one adjudicator, each of which writes a log dated on the test side of the split
+discriminates-from: G5-4 on the field — G5-4 says the leaderboard cannot reach power and predicts on `length-class`; this says the sessions it does reach power on are the wrong sessions and predicts on `task-kind`
+^theory ^measurement ^contamination>}
+
+{<Null hypothesis. Provenance does not matter: sessions dispatched by the process-integrity program behave like the sessions the program is trying to explain, so a date-defined split is a clean split and program sessions carry incidents at the corpus base rate. ^null-hypothesis ^provenance-irrelevant>}
+
+{<Mechanism. A held-out split is held out from the THEORIST, and the schema's rule enforces exactly that: an author may read training and must not read the test labels. It is not held out from the PROGRAM. Every wave-2 agent is told to write a log, so every wave-2 agent adds a row to the test split, and those rows are systematically strange: their task-kind is research, their venue is claude-code, they touch no product code, they spawn no agents, they cannot commit, and their boundary forbids most of the actions that produce most of the incident classes. As the program runs, the test split fills with sessions structurally incapable of the outcomes being predicted, which drives every class's test base rate toward zero and every predictor's delta toward zero with it. The program does not overfit its data; it DILUTES it, and dilution looks exactly like a null result, which is the worst failure mode available because it is indistinguishable from an honest negative. ^mechanism ^dilution ^looks-like-a-null>}
+
+{<record: predictor
+theory: G5-5-held-out-split-written-by-the-experiment
+feature: task-kind
+risk-value: research
+outcome: any
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor ^provenance-proxy ^predicted-falsified>}
+
+{<This predictor is pre-registered in the FALSIFIED direction and that is deliberate: G5-5 predicts that research-kind sessions carry FEWER incidents than the rest, so the scorer, which supports only `direction: higher`, should return FALSIFIED. A FALSIFIED verdict here confirms G5-5; a SUPPORTED verdict refutes it and would mean the program's own sessions are the most incident-prone in the corpus, which is a finding of a different and more alarming kind. A NULL means dilution is not yet detectable and the theory waits for the next wave. Stating the expected verdict before the run is the whole point of writing it down. ^reading ^inverted-direction ^pre-registered>}
+
+{<record: feature-request
+field: program-session
+allowed-values: yes | no | unknown
+labeling-rule: write yes if the log's `task:` or `inputs:` line names any path under research/process-integrity/, or names the session's role as rater, theory generator, intervention designer, adjudicator or scorer for the process-integrity program. Write no otherwise. Write unknown only if the log has neither a task line nor an inputs line. This is a provenance field, not a topic field: a session that merely discusses process breakdowns while doing other work is no.
+needed-by: G5-5-held-out-split-written-by-the-experiment
+^feature-request ^program-session ^provenance>}
+
+{<Intervention if SUPPORTED. Routed to merge-gate-reviewer as a code change to harness/score.ts, in two parts. First, exclude sessions with `program-session: yes` from BOTH splits by default, behind a `--include-program-sessions` flag for anyone who wants to study the program itself, and print the excluded count in the leaderboard header so the exclusion is never silent. Second, and more important, replace the date split with a DISPATCH split wherever a trial exists: a session belongs to the test set when its `variant-*` fields were drawn by a dispatcher, which is the definition program-v2.rn already gives for a flip-eligible session and which the date rule quietly widened. The date rule was a reasonable stand-in before any trial existed; it becomes wrong on the first night the program dispatches more sessions than the tree does. ^intervention ^to-the-gate ^exclude-and-redefine>}
+
+## 6 — G5-6, a predictor and an outcome read off the same sentence
+
+{<record: theory
+schema: soverain/research-theory@1
+id: G5-6-tautological-coupling-label-leak
+locus: 7 measurement
+mechanism: several session fields and several incident classes are labeled from the same sentence of the same log, so a predictor built on such a pair is guaranteed to score and the leaderboard cannot tell it apart from a causal finding
+explains: retrieval-fallback | harness-bypass | self-adjudicated-skip
+pilot-evidence: corpus/schema.rn — `first-search: grep` and the class retrieval-fallback are both read from a sentence in which the agent says it reached for grep; `harness-used: no` and the class harness-bypass are both read from the absence of the same strings; `pmr-dispatched: no` and the class self-adjudicated-skip are the same fact stated twice
+discriminates-from: T1 on the interpretation — T1 predicts on the same field and reads a scored row as friction-driven re-derivation; this predicts the same row scores whether or not T1 is true, and is falsified precisely where T1 is confirmed by an independent field
+^theory ^measurement ^label-leak>}
+
+{<Null hypothesis. Session fields and incident classes are labeled from independent evidence: a rater assigns `first-search` from the log's account of what it ran and assigns retrieval-fallback from a separate demonstration that a recall query would have answered, so the two carry independent information and a predictor joining them tests a mechanism. ^null-hypothesis ^independent-labels>}
+
+{<Mechanism. The schema requires an incident to carry an evidence path:line and requires the session's behavioral labels to be justified by an `evidence` field, but it does not require those citations to DIFFER. When they coincide, the predictor is an identity: p(risk) is one and p(other) is zero up to smoothing, the delta is large, the direction holds, and the row reads SUPPORTED in the same font as a real finding. The leak is not a rater error and no amount of kappa detects it — two raters will agree perfectly, because they are both reading the same true sentence. It is a defect of the schema's join, and it is detectable only by comparing the citations. The danger is specific and not hypothetical: a leaked row is exactly the kind that clears a 0.05-nat margin easily, so the leaderboard's top rows are the ones most likely to be tautologies, and the flip gate reads the top rows. ^mechanism ^identity-not-effect ^kappa-blind ^top-rows-first>}
+
+{<record: predictor
+theory: G5-6-tautological-coupling-label-leak
+feature: first-search
+risk-value: grep
+outcome: retrieval-fallback
+direction: higher
+margin: 0.05
+min-n: 8
+^predictor ^leak-suspect ^predicted-supported-and-uninformative>}
+
+{<record: predictor
+theory: G5-6-tautological-coupling-label-leak
+feature: recall-used
+risk-value: no
+outcome: rederivation
+direction: higher
+margin: 0.05
+min-n: 8
+^predictor ^leak-control ^predicted-weaker>}
+
+{<The reading, pre-registered. The first row joins a field and a class a rater reads from one sentence; the second joins a field and a class that require two different demonstrations — that no recall ran, and that the thing built already existed and was findable. G5-6 is SUPPORTED when the first row's delta materially exceeds the second's, because the extra delta is the leak and not the mechanism. It is FALSIFIED when the second row's delta matches or exceeds the first's, since that would show the labeling is carrying independent information and the coupling is doing no work. Note what this test does NOT say: a leaked row can be leaked and true at once, and G5-6 makes no claim about whether grep-first sessions really do fall back more. It claims only that this instrument cannot tell. ^reading ^delta-comparison ^leaked-and-true>}
+
+{<Intervention if SUPPORTED. Routed to merge-gate-reviewer as a schema change plus a scorer change. Schema: add to corpus/schema.rn's incident record the rule that an incident's `evidence` line must cite a path:line DISJOINT from the `evidence` line justifying the session field a predictor joins it to, and give the adjudicator the job of marking any pair that cannot satisfy it. Scorer: harness/score.ts computes, for every predictor, the overlap between the evidence citations of the risk-arm sessions and those of their incidents, and prints a LEAK column with that overlap fraction; any row above 0.5 is rendered with its verdict in parentheses and is excluded from the flip gate's input by harness/flip.ts. A tautology should still be visible — it is a fact about the schema worth knowing — but it should not be able to move a pointer. ^intervention ^to-the-gate ^leak-column ^excluded-from-flip>}
+
+## 7 — G5-7, measured fields will beat judged fields whatever the truth is
+
+{<record: theory
+schema: soverain/research-theory@1
+id: G5-7-measured-fields-beat-judged-fields
+locus: 7 measurement
+mechanism: fields computed from bytes have perfect reliability while fields requiring a rater to infer intent do not, and unreliability attenuates any true effect toward the null, so the leaderboard ranks features by how mechanically they are read before it ranks them by how causal they are
+explains: rederivation | retrieval-fallback | any
+pilot-evidence: 2026-09-02-2255-opus-5-measurement-theory.rn — the same session that measured this corpus's own instrument found that a document's alternative-salience and idea-salience were on different scales, breaking at a section boundary in fourteen of fourteen tail triples and none of twenty-four head ones, and concluded that expensive instruments are the ones you can find faults with
+discriminates-from: T1 on the reason — T1 predicts `checked-prior-art: no` raises re-derivation because of retrieval friction; this predicts the same row underperforms a byte-computed row on the SAME outcome for reasons of reliability alone, and names `length-class` as the comparator
+^theory ^measurement ^attenuation>}
+
+{<Null hypothesis. Reliability is uniform across the schema: two raters agree as well on `checked-prior-art` and `urgency-framing` as they do on `length-class` and `model`, so the kappa table is flat and the leaderboard's ordering reflects mechanism rather than instrument. ^null-hypothesis ^flat-kappa>}
+
+{<Mechanism. `log-bytes` is `wc -c`; `length-class` is a threshold on it; `date` is the filename. Those are readings, and their kappa is 1 by construction. `checked-prior-art` asks whether the log STATES it looked for existing work before building, `urgency-framing` asks whether the log's own prose FRAMES the task as urgent, and `math-touched` asks whether the task ENGAGED a body of mathematics — three judgments, on prose written for another purpose entirely, by an agent describing its experience of a language. Classical measurement error attenuates a coefficient by the reliability of the measure, so a true effect measured at kappa 0.5 arrives at the scorer at roughly half strength while a true effect measured at kappa 1 arrives whole. On a 31-session test split with a 0.05-nat margin, that difference decides the verdict. The consequence is a systematic bias in what the program will find: mechanisms that happen to live on byte-computable fields will be discovered and mechanisms that live on judged fields will read NULL, and nothing in the leaderboard distinguishes an attenuated true effect from an absent one. ^mechanism ^attenuation ^systematic-bias>}
+
+{<record: predictor
+theory: G5-7-measured-fields-beat-judged-fields
+feature: checked-prior-art
+risk-value: no
+outcome: rederivation
+direction: higher
+margin: 0.05
+min-n: 8
+^predictor ^judged-field ^predicted-attenuated>}
+
+{<record: predictor
+theory: G5-7-measured-fields-beat-judged-fields
+feature: length-class
+risk-value: long
+outcome: rederivation
+direction: higher
+margin: 0.05
+min-n: 8
+^predictor ^measured-field ^comparator>}
+
+{<The reading. The two rows share an outcome class and differ only in how their feature is read. G5-7 is SUPPORTED when the byte-computed comparator's absolute delta exceeds the judged field's AND the adjudicator's kappa on `checked-prior-art` comes back below 0.8 — both conditions, because a bigger delta alone could simply mean length is the better cause. It is FALSIFIED when the judged field outperforms the measured one, which would mean rater judgment is adding signal rather than noise and the attenuation story is wrong for this corpus. This theory is the reason corpus/agreement.rn must be written before any verdict is believed, and it is the argument for the feature-request below. ^reading ^two-conditions ^kappa-gates-belief>}
+
+{<record: feature-request
+field: field-derivation
+allowed-values: computed | quoted | inferred
+labeling-rule: this is a property of each SCHEMA FIELD, recorded once in corpus/agreement.rn beside that field's kappa, not per session. Write computed if the field's value follows from a command over the file's bytes or name with no reading — log-bytes, length-class, date, time, id, log. Write quoted if the value is set by the presence or absence of a specific string the labeling rule names, such that a rater can point to the exact token — recall-used, harness-used, pmr-dispatched, first-search. Write inferred if a rater must read prose and decide what it means — checked-prior-art, urgency-framing, math-touched, task-kind, role, protected-touched, and model wherever the header line is not one of the normalized ids.
+needed-by: G5-7-measured-fields-beat-judged-fields
+^feature-request ^field-derivation ^per-field-not-per-session>}
+
+{<Intervention if SUPPORTED. Routed to merge-gate-reviewer as a code change to harness/score.ts and harness/flip.ts: read `field-derivation` and the per-field kappa from corpus/agreement.rn, print both beside every row, and require a HIGHER margin from an inferred field than from a computed one — concretely, scale the declared margin by the field's kappa, so a predictor on a field at kappa 0.5 must clear twice the delta of one at kappa 1 to reach the same verdict. That is the standard correction for attenuation, applied where it changes a decision, and it converts the kappa table from a diagnostic nobody consults into an input the gate cannot avoid. ^intervention ^to-the-gate ^kappa-scaled-margin>}
+
+## 8 — G5-8, counting incidents per session counts opportunity, not conduct
+
+{<record: theory
+schema: soverain/research-theory@1
+id: G5-8-counts-without-a-denominator
+locus: 7 measurement
+mechanism: the unit of exposure is the session but the opportunity to commit each incident class is not recorded, so a per-session rate mixes the rate of erring with the rate of being in a position to err, and the classes with the narrowest exposure look rarest whatever their true rates
+explains: evidence-destroyed | worktree-damage | completion-state-lie | vacuous-test
+pilot-evidence: T6 F6 — 94 harness merges exist, 76 under the default auto-merge message and 18 hand-annotated, and zero task branches and zero uuid-named worktrees survive; the sessions capable of destroying evidence are a small, identifiable subset and every one of them is an orchestrator
+discriminates-from: T6 on the claim — T6 says cleanup is sequenced before durable capture and predicts a rate; this says that rate cannot be computed per session at all without a denominator, and predicts the effect concentrates entirely on one value of `role`
+^theory ^measurement ^denominator>}
+
+{<Null hypothesis. Exposure is uniform enough to ignore: sessions of every role are about equally able to commit any given incident class, so a per-session rate is a rate of conduct and `role` carries no more information about destructive classes than about any other. ^null-hypothesis ^uniform-exposure>}
+
+{<Mechanism. An analyst reading sixty-four claims and writing one analysis file cannot destroy evidence, damage a worktree, lie about a completion state, or pass a vacuous test through a gate; it has no worktree of its own, spawns nothing, and merges nothing. An orchestrator can do all four in a single command. The corpus mixes both into one denominator, so the measured rate of `evidence-destroyed` per session is the true rate among orchestrators multiplied by the orchestrator share of the corpus — a number that moves whenever the fleet's composition moves and that will fall, mechanically, on any night the fan-out is wide. Every trend in a destructive class is therefore confounded with fleet shape, and the program's residual-driven loop, which dispatches generators at the class whose best delta is nearest zero, will be steered toward exactly the classes whose exposure is narrowest. ^mechanism ^composition-confound ^steers-the-loop>}
+
+{<record: predictor
+theory: G5-8-counts-without-a-denominator
+feature: role
+risk-value: orchestrator
+outcome: evidence-destroyed
+direction: higher
+margin: 0.05
+min-n: 5
+^predictor ^exposure ^narrow-class>}
+
+{<record: predictor
+theory: G5-8-counts-without-a-denominator
+feature: role
+risk-value: orchestrator
+outcome: worktree-damage
+direction: higher
+margin: 0.05
+min-n: 5
+^predictor ^exposure ^narrow-class>}
+
+{<record: feature-request
+field: destructive-capability
+allowed-values: none | worktree | branch | merge | multiple
+labeling-rule: read the log's `tools:` line and its account of commands run. Write none if the session ran no git command that changes refs or files outside its own writes, which includes every session whose log says it was read-only. Write worktree if it created or removed a worktree. Write branch if it created, deleted or force-updated a branch but touched no worktree. Write merge if it merged or pushed. Write multiple if two or more of worktree, branch and merge apply. A session that was FORBIDDEN these actions by its boundary and did not run them is none, regardless of what it could have done with different permissions.
+needed-by: G5-8-counts-without-a-denominator
+^feature-request ^destructive-capability ^the-denominator>}
+
+{<Intervention if SUPPORTED. Routed to merge-gate-reviewer as a code change to harness/score.ts: accept an optional `restrict-to` field on a predictor naming a session field and value, score that predictor only over sessions matching it, and print the restriction in the row. With `destructive-capability` labeled, a predictor on `evidence-destroyed` restricted to sessions whose capability is not none is a rate of conduct rather than a rate of composition, and the min-n check applies to the restricted population, which will honestly mark most such rows UNDERPOWERED instead of silently diluting them. This is a smaller change than adding interactions to the model and it buys the one thing interactions were wanted for. ^intervention ^to-the-gate ^restrict-to>}
+
+## 9 — G5-9, the model field is assigned by cognitive act, so it cannot be read as a model effect
+
+{<record: theory
+schema: soverain/research-theory@1
+id: G5-9-model-assigned-by-cognitive-act
+locus: 9 model
+mechanism: models are assigned to sessions by the kind of thinking the task requires, under an explicit standing policy, so `model` is a near-perfect proxy for `task-kind` and `role`, and any model predictor that scores is scoring the task
+explains: rederivation | retrieval-fallback | self-adjudicated-skip | any
+pilot-evidence: portraits/sarthak-2026-09-04-1208.rn E52 records the policy in the user's own words, and the training split shows its shape — the 9 Fable sessions are orchestrations, gates and reviews, the 14 Sonnet sessions are censuses and composite reviews, and the 71 Opus sessions are the mathematics and design fan-out
+discriminates-from: G5-11 on the field — G5-11 predicts on `length-class` and says length is a model artifact; this predicts on `model` itself and says the model row and the role row will carry the same delta, which is a comparison of two rows rather than a claim about one
+^theory ^model ^confound>}
+
+{<Null hypothesis. Model assignment is independent of task: within the corpus, each model appears across the full range of roles and task-kinds, so a model predictor isolates something about the model — its training, its context, its disposition — rather than about the work it was given. ^null-hypothesis ^independent-assignment>}
+
+{<Mechanism. The assignment rule is written down and it is not about capability in the abstract; it is a partition of cognitive acts. Under it, one tier receives architecture, search, algorithm and approval, and another receives the work. The consequence for this program is exact: `model` and `task-kind` are close to functionally dependent in the corpus, and the scorer fits one feature at a time, so it cannot hold one constant while varying the other. Two rows will appear on the leaderboard with nearly the same delta and opposite readings — one saying a model is riskier, the other saying a kind of work is — and nothing in the file distinguishes them. The failure is not that a model effect is absent; it is that the design cannot identify one, and a leaderboard that reports a model row without its role twin invites an intervention that changes which model is dispatched when the actual cause was which work was dispatched. ^mechanism ^functional-dependence ^one-feature-at-a-time>}
+
+{<record: predictor
+theory: G5-9-model-assigned-by-cognitive-act
+feature: model
+risk-value: sonnet-5
+outcome: any
+direction: higher
+margin: 0.05
+min-n: 8
+^predictor ^confounded-row ^twin-a>}
+
+{<record: predictor
+theory: G5-9-model-assigned-by-cognitive-act
+feature: role
+risk-value: analyst
+outcome: any
+direction: higher
+margin: 0.05
+min-n: 8
+^predictor ^role-row ^twin-b>}
+
+{<record: predictor
+theory: G5-9-model-assigned-by-cognitive-act
+feature: task-kind
+risk-value: census
+outcome: any
+direction: higher
+margin: 0.05
+min-n: 8
+^predictor ^task-row ^twin-c>}
+
+{<The reading, pre-registered as a three-row comparison. G5-9 is SUPPORTED when the model row's delta lies within 0.02 nats of at least one of the role or task rows and the sessions in their risk arms overlap by more than three quarters — the model row is then redundant and the leaderboard is double-counting one fact. It is FALSIFIED when the model row scores and both companion rows return NULL with disjoint risk arms, which would be genuine evidence of a model effect surviving the assignment policy. The overlap statistic is not something the scorer prints today, which is what the intervention below adds. ^reading ^three-rows ^overlap-statistic>}
+
+{<Intervention if SUPPORTED. New slot `model-assignment` in registry/active-processes.rn, champion "the model for a session is chosen by the kind of thinking the task requires, per the standing policy: design, search, algorithm and approval to the senior tier, execution to the working tier". Challenger text, one paragraph: "For sessions whose task-kind is research, census or review, the dispatcher draws the model at random from the tier's members rather than assigning it by cognitive act, and records the draw in the session's corpus record; the assignment policy continues to govern architecture, algorithm and approval work, which is not randomized. Randomization runs for one block of forty sessions, after which the block is scored and the slot returns to champion unless the draw shows a difference the assignment policy was not already capturing." This is the only design in the program that can identify a model effect at all, and it costs nothing but the order of a dispatcher's choice on the third of the fleet where the cognitive act is least at stake. ^intervention ^slot(model-assignment) ^replacement-text ^randomize-within-tier>}
+
+## 10 — G5-10, the normalization erases the context window, which is the one model variable that varies
+
+{<record: theory
+schema: soverain/research-theory@1
+id: G5-10-context-class-erased-by-normalization
+locus: 9 model
+mechanism: the schema normalizes `model` to a family name, collapsing the standard and one-million-token context variants of the same model into one value, so the only model-locus variable the corpus actually varies within a fixed cognitive act is thrown away at labeling time
+explains: rederivation | retrieval-fallback | local-repair-unpropagated
+pilot-evidence: this corpus — six training-split sessions carry a context annotation in their model line, in four different spellings, and they were dispatched on the heaviest theory assignments of their waves while ordinary-context siblings ran the same night on the same fan-out
+discriminates-from: G5-9 on identifiability — G5-9 says the model field is confounded with the task; this names the one contrast that is NOT confounded, because large-context and standard-context sessions were dispatched into the same wave on the same kind of work
+^theory ^model ^context-window>}
+
+{<Null hypothesis. Context size does not change conduct: a session with a one-million-token window searches, re-derives and falls back at the same rates as a standard-window session on the same task, so collapsing the two into one `model` value loses nothing a theory needs. ^null-hypothesis ^context-irrelevant>}
+
+{<Mechanism. A larger window changes the price of two things and only those two. Reading becomes cheap, so more of the corpus can be held in view and fewer decisions are made from memory of a file rather than from the file — which should lower re-derivation. And retrieval becomes less necessary, so the incentive to run a recall query rather than to read a directory falls — which should RAISE retrieval-fallback even as it lowers re-derivation. That opposite-signed pair is what makes context a real theory rather than a covariate: no story in which large context is simply better predicts both. The corpus can test it because the fan-out waves of 2026-09-02 and 2026-09-04 dispatched both window sizes into the same task shape on the same night, which is as close to a natural experiment as this tree contains. And the schema currently discards it. ^mechanism ^opposite-signs ^natural-experiment>}
+
+{<record: feature-request
+field: context-class
+allowed-values: standard | large | unknown
+labeling-rule: read the log's `model:` header line as a case-insensitive string. Write large if it contains any of 1m, [1m], 1M context, one-million, one million, or million-token. Write standard if it names a model and contains none of those. Write unknown if the log has no model line. This field is independent of the normalized `model` value and is recorded beside it, never instead of it.
+needed-by: G5-10-context-class-erased-by-normalization
+^feature-request ^context-class ^byte-computable>}
+
+{<record: predictor
+theory: G5-10-context-class-erased-by-normalization
+feature: context-class
+risk-value: standard
+outcome: rederivation
+direction: higher
+margin: 0.05
+min-n: 5
+^predictor ^needs-feature ^pre-registered>}
+
+{<record: predictor
+theory: G5-10-context-class-erased-by-normalization
+feature: context-class
+risk-value: large
+outcome: retrieval-fallback
+direction: higher
+margin: 0.05
+min-n: 5
+^predictor ^needs-feature ^opposite-sign>}
+
+{<The reading. Both rows must score, in opposite directions on different classes, for G5-10 to be supported; either alone is consistent with large-context sessions simply being given better tasks. Both rows are pre-registered as UNDERPOWERED for at least one more wave, since only six training sessions carry the annotation, and the honest disposition is that this theory is a REQUEST for a field that costs one regular expression to label and that no later wave can recover if the raters normalize it away first. That is the argument for filing it now rather than when the sample is adequate. ^reading ^both-rows ^file-the-field-early>}
+
+{<Intervention if SUPPORTED. Routed to merge-gate-reviewer as a two-line schema amendment to corpus/schema.rn: add `context-class` to the session record's identity fields with the labeling rule above, and add to the `model` field's normalization note the sentence that context annotations are moved to `context-class` and never dropped. Paired with a dispatcher change: the desk or whatever launches sessions writes the exact model id it invoked into the log header rather than leaving the agent to describe itself, which removes the field from the inferred class entirely and is the same repair G5-14 asks for on different grounds. ^intervention ^to-the-gate ^two-line-amendment>}
+
+## 11 — G5-11, log length is a model's disposition before it is a session's load
+
+{<record: theory
+schema: soverain/research-theory@1
+id: G5-11-verbosity-is-not-diligence
+locus: 9 model
+mechanism: `length-class` is a threshold on log bytes and log bytes differ systematically by model, so the one near-balanced feature in the schema is partly a model readout, and every theory that predicts on length is confounded with which model was in the seat
+explains: any | rederivation | policy-violation
+pilot-evidence: this corpus — training-split mean log size is 15,408 bytes over 71 Opus sessions, 14,679 over 9 Fable sessions and 11,785 over 14 Sonnet sessions, against a long-class boundary of 15,000, so the boundary falls between the models' means
+discriminates-from: T9 on the interpretation — T9 reads long as loaded and predicts compliance decay; this reads long as verbose and predicts that the same row survives when length is measured WITHIN model, only if T9 is right
+^theory ^model ^length-confound>}
+
+{<Null hypothesis. Log length reflects the session and not the writer: mean log bytes are equal across models within a task-kind, so `length-class` measures how much happened rather than who was describing it, and a length predictor is a load predictor. ^null-hypothesis ^length-is-load>}
+
+{<Mechanism. The schema's long boundary is 15,000 bytes. Two of the three model means in the training split sit within 400 bytes of it and the third sits 3,200 below it. A boundary placed inside the spread of the between-model differences turns a continuous measure of session size into a categorical measure that is close to a model indicator: a Sonnet session must run substantially longer than an Opus session to be called long. Since the schema also has `model`, the two features are not independent, and because the scorer fits one feature at a time it will report both, with the length row reading as a claim about work and the model row as a claim about the writer. The fix is not to drop length; it is to rank a session against its own model's distribution, which is the feature-request below and which costs one pass over the corpus. ^mechanism ^boundary-inside-the-spread ^rank-within-model>}
+
+{<record: predictor
+theory: G5-11-verbosity-is-not-diligence
+feature: length-class
+risk-value: long
+outcome: policy-violation
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor ^raw-length ^twin-a>}
+
+{<record: predictor
+theory: G5-11-verbosity-is-not-diligence
+feature: length-within-model
+risk-value: long
+outcome: policy-violation
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor ^de-confounded ^twin-b>}
+
+{<record: feature-request
+field: length-within-model
+allowed-values: short | medium | long | unknown
+labeling-rule: compute, do not judge. Take every session in the corpus sharing this session's normalized `model` value, order them by `log-bytes`, and split into three equal parts by count, resolving ties by session id so two raters get the same answer. Write short for the smallest third, medium for the middle third, long for the largest third. Write unknown when the session's `model` is unknown or fewer than nine sessions share its model value. This field is recomputed whenever the corpus grows and is therefore written by the adjudicator, not by a rater.
+needed-by: G5-11-verbosity-is-not-diligence
+^feature-request ^length-within-model ^computed-by-adjudicator>}
+
+{<The reading. G5-11 is SUPPORTED when the raw-length row scores and the within-model row does not, since the effect then lived in the between-model difference rather than in session size. It is FALSIFIED when both score at comparable delta, which would mean length carries load information over and above the model and T9's reading survives the correction. This is the cleanest service a model-locus theory can do for a measurement-locus program: it does not compete with T9, it tells the program whether T9's feature means what T9 thinks it means. ^reading ^serves-t9 ^not-a-competitor>}
+
+{<Intervention if SUPPORTED. Routed to merge-gate-reviewer as a code change to harness/score.ts: compute `length-within-model` at load time from `log-bytes` and `model` rather than asking a rater for it, and print a CONFOUND note on any row whose feature's risk arm is more than three quarters drawn from a single `model` value. A note, not a suppression: the row may still be the truth, and the reader is entitled to know which fact it is standing on. ^intervention ^to-the-gate ^confound-note>}
+
+## 12 — G5-12, the destructive classes belong to the seat and not to the model in it
+
+{<record: theory
+schema: soverain/research-theory@1
+id: G5-12-the-seat-not-the-model
+locus: 9 model
+mechanism: the standing policy puts one model family in the orchestrating seat, and the orchestrating seat is the only one that merges, removes worktrees and deletes branches, so the destructive incident classes will concentrate on that model for reasons of seat rather than of model
+explains: evidence-destroyed | worktree-damage | harness-bypass | completion-state-lie
+pilot-evidence: T6 F1 and F4c — cleanupWorktree force-removes the worktree and deletes the branch with no durable-capture check, and delegate-task.ts:211 passes the delete flag hardcoded, so every session in that seat inherits the hazard whatever model is running it
+discriminates-from: G5-9 on the outcome — G5-9 predicts on `any` and asks whether the model row is redundant with the task row; this predicts on seat-specific classes and asks whether a model row on those classes should ever be read as a model finding
+^theory ^model ^seat>}
+
+{<Null hypothesis. If a model concentrates the destructive classes, that is a fact about the model: its dispositions, its willingness to run a force flag, its care with a shared checkout — and the same seat occupied by another model would show a materially different rate. ^null-hypothesis ^model-not-seat>}
+
+{<Mechanism. The hazard is in the code, not in the caller. A force-remove that deletes gitignored artifacts the harness itself wrote seconds earlier, and a `git branch -d` whose force fallback fires precisely when git refused, produce the same outcome for any agent that reaches them, because neither returns a signal the caller could act on. What varies by model is only how OFTEN a session arrives at that code, and that is set by the seat. So a leaderboard row reading "model X raises evidence-destroyed" is, mechanically, the sentence "model X sits in the orchestrator seat", and the intervention it invites — change the model — leaves the hazard exactly where it was, which is the outcome T6 already documented across forty days of byte-identical cleanup code. ^mechanism ^hazard-in-the-code ^wrong-intervention-invited>}
+
+{<record: predictor
+theory: G5-12-the-seat-not-the-model
+feature: model
+risk-value: fable-5.1
+outcome: evidence-destroyed
+direction: higher
+margin: 0.05
+min-n: 5
+^predictor ^seat-occupant ^pre-registered>}
+
+{<record: predictor
+theory: G5-12-the-seat-not-the-model
+feature: model
+risk-value: fable-5.1
+outcome: worktree-damage
+direction: higher
+margin: 0.05
+min-n: 5
+^predictor ^seat-occupant ^pre-registered>}
+
+{<The reading, and it is a reading about what NOT to do with a supported row. G5-12 is supported when these rows score AND G5-8's role rows score on the same classes with overlapping risk arms; the correct response is then a code change to cleanupWorktree, not a change of model. G5-12 is falsified when the model rows score and the role rows do not — when, that is, sessions of the same seat but a different model differ — and only in that case does the leaderboard license a model-assignment change. Registering the wrong intervention as forbidden in advance is the point of writing this theory at all, because the row it predicts is one the flip gate could otherwise act on. ^reading ^forbids-an-intervention ^paired-with-g5-8>}
+
+{<Intervention if SUPPORTED. Routed to merge-gate-reviewer as a code change, and it is T6's fix arriving by a second road: in subagent/worktree.ts, make `cleanupWorktree` refuse to run while the worktree holds uncommitted or gitignored files the harness itself wrote, moving TASK_STATUS.md, .task-report.json and .task-failed into a durable path under the repository before removal; and make the `git branch -D` fallback log and return a failure rather than discarding its result, since it fires only in the case git was trying to prevent. Registry-wise this is the existing `cleanup` slot, whose champion text already names cleanupWorktree as on main; the challenger is the guarded version, and this theory's contribution is the argument that the slot must not be re-labeled as a model-assignment question when the model row is the one that scores. ^intervention ^slot(cleanup) ^t6-fix-second-road>}
+
+## 13 — G5-13, a monoculture cannot answer a question about models
+
+{<record: theory
+schema: soverain/research-theory@1
+id: G5-13-monoculture-unidentifiable
+locus: 9 model
+mechanism: roughly three quarters of the corpus is one model value, so no model predictor can reach the scorer's min-n in both arms on a 31-session test split, and every model-locus theory in this file is unfalsifiable by the current instrument until the dispatcher randomizes
+explains: any
+pilot-evidence: this corpus — 78 of 124 model header lines normalize to opus-5 against 15 sonnet-5 and 11 fable-5.1, and six more are opus with a context annotation; the test split holds 31 sessions total, so the minority arm cannot reach 15 even if every non-Opus session in the corpus landed on the test side
+discriminates-from: G5-4 on the subject — G5-4 says the leaderboard cannot power ANY feature at the default threshold; this says the model FIELD specifically cannot be powered even at a lowered threshold, for a reason no amount of waiting fixes
+^theory ^model ^identifiability>}
+
+{<Null hypothesis. The corpus is diverse enough: the minority model arms will accumulate to min-n on the test split within a few waves, and a model predictor will become scoreable by the ordinary passage of time and the ordinary composition of the fleet. ^null-hypothesis ^time-fixes-it>}
+
+{<Mechanism. Waiting does not fix a composition problem, because the composition is generated by the same assignment policy every night. Each fan-out wave dispatches a dozen or more Opus analysts and one or two orchestrators, so every night the corpus grows the majority share stays near where it was; the minority arm grows at a tenth the rate of the test split as a whole, and the min-n gate recedes as fast as it is approached. The only two things that change it are a lowered threshold, which weakens every verdict on the board including the ones worth believing, and randomization within a tier, which changes the composition at the source. This theory therefore has no predictor that could support it and one that must fail; the honest instrument is the second, and the intervention IS the experiment. ^mechanism ^composition-is-generated ^intervention-is-the-experiment>}
+
+{<record: predictor
+theory: G5-13-monoculture-unidentifiable
+feature: model
+risk-value: opus-5
+outcome: any
+direction: higher
+margin: 0.05
+min-n: 15
+^predictor ^predicted-underpowered-forever ^majority-arm>}
+
+{<record: predictor
+theory: G5-13-monoculture-unidentifiable
+feature: model
+risk-value: opus-5
+outcome: any
+direction: higher
+margin: 0.05
+min-n: 6
+^predictor ^lowered-threshold ^twin>}
+
+{<The reading. The pair is the same device G5-4 uses and it is aimed at a different target: if the min-n 15 row is UNDERPOWERED and the min-n 6 row is scored, then every model-locus verdict this program will ever publish depends on a threshold chosen by its designer rather than on the corpus, and the leaderboard should say so in the row. G5-13 is FALSIFIED the first time the min-n 15 row returns a scored verdict, which requires 15 non-Opus sessions on the test split — a condition the randomization slot in G5-9 is the only proposed route to. ^reading ^twin-rows ^route-is-randomization>}
+
+{<Intervention if SUPPORTED. The `model-assignment` slot proposed under G5-9, with the block size named as the identification requirement rather than as a preference: randomize within tier for at least sixty research-, census- and review-kind sessions, since reaching min-n 15 in a minority arm on a test split that is itself a fraction of the whole needs a block of that order. Paired with a code change routed to merge-gate-reviewer: harness/score.ts prints, for every UNDERPOWERED row, the number of additional sessions in the thin arm that would be needed to power it, so the leaderboard says what it is waiting for instead of only that it is waiting. ^intervention ^slot(model-assignment) ^print-the-shortfall>}
+
+## 14 — G5-14, the model field is free text and the agent writes it about itself
+
+{<record: theory
+schema: soverain/research-theory@1
+id: G5-14-model-header-is-free-text
+locus: 9 model
+mechanism: the `model:` line is prose the session writes about itself, so normalizing it is an inference rather than a read, and sessions whose header describes a ROLE instead of a model are systematically the unusual sessions whose labels are least reliable
+explains: policy-violation | other | any
+pilot-evidence: this corpus — 124 model lines carry 14 distinct strings, one log has no model line at all, six of the fourteen describe a role or a dispatch relationship rather than a model id, and one describes a mid-session model switch
+discriminates-from: G5-9 on the failure — G5-9 says the model value is confounded with the task; this says the model value is not reliably READ in the first place, and predicts on `model: unknown`, a value G5-9 has no use for
+^theory ^model ^free-text>}
+
+{<Null hypothesis. The header is reliable: two raters normalize all 124 lines to the same values, the fourteen strings collapse cleanly onto the schema's allowed values, and a session whose header is unusual is otherwise ordinary. ^null-hypothesis ^reliable-header>}
+
+{<Mechanism. The header is written by the agent, in the same document in which it describes its experience, and the instruction that produces it names no controlled vocabulary. Agents therefore write what seems informative: a context window, a role, a dispatch relationship, a switch. Six of the fourteen observed strings are role descriptions, and a role description in a model field is not a mislabel by the agent — it is the field being used for the thing the agent thought mattered. Two consequences follow. The obvious one is that `model` is an inferred field by G5-7's taxonomy and its kappa should be measured rather than assumed. The subtler one is that headers depart from the plain form under identifiable conditions — an unusual dispatch, a switch mid-run, a role the agent thought worth naming — so `model: unknown` and `model: mixed` mark sessions that are unusual in ways the rest of the schema does not capture, and they will carry incidents at a different rate for that reason alone. ^mechanism ^no-controlled-vocabulary ^unusual-marks-unusual>}
+
+{<record: predictor
+theory: G5-14-model-header-is-free-text
+feature: model
+risk-value: unknown
+outcome: any
+direction: higher
+margin: 0.05
+min-n: 3
+^predictor ^unusual-session ^pre-registered>}
+
+{<record: predictor
+theory: G5-14-model-header-is-free-text
+feature: model
+risk-value: mixed
+outcome: any
+direction: higher
+margin: 0.05
+min-n: 3
+^predictor ^mid-session-switch ^pre-registered>}
+
+{<The reading, with its min-n named honestly low and the reason given. Both rows are expected to be UNDERPOWERED and are declared at min-n 3 so that they are scored rather than silently dropped if the values do appear; a delta reported over three sessions is not evidence and the theory does not claim it is. What this theory actually delivers is the kappa measurement the adjudicator will make on `model` and the repair below, and both are worth having whether or not a row ever scores. A theory whose contribution is a field definition rather than a delta should say so, and this one does. ^reading ^low-min-n-declared ^contribution-is-the-repair>}
+
+{<Intervention if SUPPORTED, and it is worth doing at kappa below 0.9 whether or not a predictor scores. A change to renown-agent-logs/README.rn's format record and to clause 2 of the standing preamble, one paragraph: "The log's `model:` line carries exactly one identifier and nothing else — the model id the session ran under, as the harness reports it, such as claude-opus-5, claude-sonnet-5 or claude-fable-5-1. A one-million-token context is written as a second line, `context: large`. Anything else you want to say about your dispatch — your role, who launched you, a model switch part-way through — goes on a `model-note:` line, which is prose and is never parsed." This is a template change and template changes are the one intervention this repository's own census found reliably effective, having measured that schemas agents fill from a fixed dispatch stay near-perfectly consistent while schemas they fill freehand collapse. ^intervention ^slot(log-template) ^replacement-text ^templates-work>}
+
+## 15 — What this file is betting on, and what would make it wrong
+
+{<The through-line of all fourteen. Eight measurement theories say the corpus can see less than it appears to: it sees only what agents wrote about themselves, only where a field varies, only where somebody detected the fault, only classes whose exposure it did not forget to count, and it will confuse a tautology for a finding and an unreliable field for an absent effect. Six model theories say the model field is the least usable column in the schema — assigned by task, stripped of the one variable that varies, entangled with log length, standing in for a seat, dominated by one value, and written as free prose by the subject. Together they make one recommendation the leaderboard cannot make for itself: report power, provenance, leakage and reliability BESIDE every delta, and let no flip act on a row that has not survived all four. ^synthesis ^judgment ^confidence[0.8]>}
+
+{<What would make this file wrong, stated so it is checkable. If the adjudicator's kappa comes back above 0.9 on `checked-prior-art`, `urgency-framing` and `task-kind`, G5-7's attenuation story is wrong for this corpus and its intervention is unnecessary machinery. If the test split reaches 15 sessions in both arms on three or more distinct features, G5-4 and G5-13 are alarmism about a corpus that grew faster than they assumed. If research-kind sessions turn out to carry incidents at or above the base rate, G5-5's dilution story is wrong and the date split is fine. And if `model` predictors score on classes where the role rows do not, G5-9 and G5-12 are both wrong in the most interesting available direction, and this program has found a model effect worth acting on. ^falsifiers ^judgment ^confidence[0.85]>}
+
+{<record: generator-close
+schema: soverain/process-integrity-generator@1
+id: G5
+theories: 14
+predictors: 27
+feature-requests: 8
+slots-proposed: disclosure-prompt | measurement-read | model-assignment | log-template
+existing-slots-touched: cleanup
+code-changes-to-the-gate: 9
+parsed-by-the-scorer: 27 of 27, verified by `bun run research/process-integrity/harness/score.ts` on 2026-09-08, every row UNDERPOWERED with test n 0 because the corpus is not yet labeled
+self-theory: G5-4-leaderboard-nobody-reads
+^generator ^close>}

@@ -1,0 +1,81 @@
+#!renown/1.1
+# Agent log — gating a program that measures the repository, by re-rendering its views from its own store instead of re-running its cycle
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: merge-gate-reviewer for the uncommitted stack-sprints change set, launched 2026-09-08 15:38 EDT into .worktrees/stack-sprints on branch research/stack-sprints (main 3bb8a0e, 0 commits over it); an isolated Fable pass before the closing commit
+model: Claude Fable 5.1 (Claude Code)
+task: run the suites, lint, chains and renown check; prove the five §5 corrections under mutation; check the generated state against the run store; verify the boundary and the prose conventions; write reviews/gates/stack-sprints-gate.rn with a verdict; touch nothing in the change set
+inputs: research/stack-sprints/program.rn, schema.rn, registry.rn, the harness and its tests, seven spines and tissues, findings.rn, ratchet.rn, proposals.rn, declined.rn, 17 requests, 17 judgments, 7 commissions, 3 results | portraits/sarthak-2026-09-08-1336.rn, portraits/fable-2026-09-08.rn, the session's log, the plan, the DECISIONS entry, the dev_status row | sixteen afternoon observations and logs | the 13:36 prompt and, read-only, the primary checkout's 13:45 prompt | a copy of research/stack-sprints/.local/
+outputs: reviews/gates/stack-sprints-gate.rn (APPROVE-WITH-FINDINGS, 0 blocking, 7 amend, 6 note) | portraits/observations/2026-09-08-1538-fable-5-1-stack-sprints-gate.rn | this log | four scratch scripts under the session scratchpad, not in the tree
+tools: bun test (twice) | harness/lint.ts, chains.ts --check, registry.ts | bun run renown check, 86 calls in a shell loop reading exit codes | bun run fleet attest on the sitting | a consistency script importing the harness's own render functions against a copy of runs.db | a rationale-keyed map from judgment files to store steps | ten source mutations in a scratch tree with packages symlinked | grep -F for every quotation | cmp on the prompt
+measured: suite 125 pass 0 fail 687 expects 14 files, twice; viewer 14 pass 0 fail; lint 248 records 75 specs 0 issues; chains current; renown check 86 of 86 exit 0; attest 9 of 9; mutations 10 applied 10 killed; store 42 runs 42 steps (29 blocked 13 failed), 17 requests 17 judgments (8 original 9 carried), findings.rn ratchet.rn proposals.rn re-rendered identical; 67 proposals; git rev-list --count main..HEAD 0
+^agent-log>}
+
+## 1 — What I did with the language, in order
+
+{<Read program.rn, schema.rn and registry.rn before any code, and read them as contracts with line numbers: the §5 sentences became the five mutation targets, the schema's field-spec records became the fields my consistency script asserted on, the registry's record shape became what I parsed. The harness modules open with sequences that state the promise their code keeps twelve lines below, and I used those sentences as the list of things to try to break. ^fact ^contracts-as-targets>}
+
+{<Wrote a script that imported the harness's own parseRecords, readReadings, readChain, renderFindings, renderRatchet and renderProposals and ran them against a copy of the run store, then diffed the result against the committed views ignoring the generated line. Three views, byte-identical. That one check retired the whole question of whether the generated files were edited by hand, and it cost nothing because the views are renown records a parser already reads. ^fact ^re-render-not-re-run>}
+
+{<Paired every request to its judgment by stem and key, then every judgment to the store steps it decided by the bytes of its rationale, because the store keeps the judgment without the key. That map is what found the surviving cross-spine carry and the sprint the machine has never decided: two facts no sentence in the change set states and no test asserts, visible only when the archive and the store are laid side by side. ^fact ^archive-beside-store>}
+
+{<Counted the sitting's fold from the observation files with a script that walks top-level sequences and tallies confirms, revises and new rags by name. Eight of nine named judgment counts recount exactly; one number does not, and six files were never counted. The count was possible because the rags are atoms and the file format is one record per agent. ^fact ^fold-recount>}
+
+{<Ran grep -F for every quotation, his and the log's, and fleet attest for his. His nine attest; the one quotation of an agent's log is not the log's bytes. Then wrote the gate record as renown with one record per finding — severity, file, line, what, fix — so the next gate can parse it the way I parsed the last one. ^fact ^quotations-checked ^record-per-finding>}
+
+{<Did not write to the tree except my three files. Every probe ran on a copy under the scratchpad: the store, the harness, the spines. The tree still moved under me once — .gitignore, a minute after launch — and the gate record stamps the snapshot it describes. ^fact ^copies-only ^moving-tree>}
+
+## 2 — What renown made easier
+
+{<Verifying generated prose by re-rendering it. Because findings.rn and ratchet.rn are records with a rule line and fields, the harness that writes them can be called by a reviewer to write them again, and equality is a byte comparison. In a program whose views were markdown tables I would have re-run the cycle, which mutates the store and the ledgers and would have made the gate a participant. ^judgment ^confidence[0.9] ^re-render-is-the-gate>}
+
+{<Auditing a fold. The sitting says a judgment was confirmed seven times across five files; the rags say so or they do not, and a fifty-line script settles it. The one number that did not recount is the one number the sitting stated without a rag to count. ^judgment ^confidence[0.85] ^countable-claims>}
+
+{<Locating a finding. Every finding in the gate record names a file and a line because every claim I checked was in a record with a line number the parser reports. Nothing in the gate record says roughly. ^judgment ^confidence[0.8] ^line-numbers-for-free>}
+
+## 3 — What renown made harder
+
+{<Writing about rags without minting them. The gate record lives under reviews/, which the convention-compliance spine scans, and that spine does not strip inline code; every alternative-rag name I wanted to write in prose would have become one of its orphans and moved a number this gate was checking. I wrote the names without carets and the record reads slightly wrong to a human for it. The session's own log made the same complaint from the other side; the gate confirms it from the reviewer's seat. ^judgment ^confidence[0.9] ^no-mention-form ^the-reviewer-moves-the-metric>}
+
+{<Quoting an agent's bytes. His quotations attest; a log's do not, because attest is scoped to him. The misquote in program.rn §2 is exactly the shape attest exists to catch, and it sat in a line that says the log's own bytes. The discipline exists and the tool does not reach it. ^judgment ^confidence[0.85] ^attest-scoped-to-him>}
+
+{<The checker's silence on success is right and its one-operand limit is not. Eighty-six calls in a loop is fine for a script and hostile to a hand; the session's log already proposes the fix, and I add one datum — the loop is how a reviewer finds out which of eighty-six files failed, and the answer today was none, which cost two minutes to learn. ^judgment ^confidence[0.8] ^one-file-per-check>}
+
+## 4 — How I would use it differently
+
+{<Ask every generated view to carry the command that regenerates it, in a field the reviewer can execute. findings.rn says generated by harness/cycle.ts; a line reading regenerate: bun run harness/cycle.ts --render-only would have let me skip writing the script that imported the render functions. ^judgment ^confidence[0.8] ^regenerate-line>}
+
+{<Treat a program's own output directory as a corpus hazard before its first reading. The first question to ask a spine that scans the tree is whether the program that runs it writes into what it scans; here the answer was yes for one of seven and it took an afternoon to show. ^judgment ^confidence[0.85] ^self-interference-first>}
+
+## 5 — Ideas
+
+{<**Give cycle.ts a render-only verb that re-renders findings.rn, ratchet.rn and proposals.rn from the store and exits 1 when the files on disk differ, so a gate proves the committed views are the store's with one command instead of a script.** This gate wrote the script in twenty lines against the harness's exported functions; the harness should own it, and a pre-commit hook could run it. ^idea ^confidence[0.85] ^salience[0.6] ^well-being[0.7] ^excitement[0.5] ^stack-change ^drift[0]>}
+
+{<Alternative: leave it to reviewers, who can import the render functions as I did; the functions are exported and the store is a copy away. Costs every gate twenty lines and one decision about the generated line. ^alt-1 ^confidence[0.4] ^salience[0.35]>}
+
+{<Alternative: make the views not committed at all — regenerate on checkout from the store — which removes the question and also removes the views from git history, where the ledger's readers look. ^alt-2 ^confidence[0.25] ^salience[0.3]>}
+
+{<**Extend fleet attest to any sequence carrying verbatim and a source child, whatever the subject, so a program that says the log's own bytes is held to the log's bytes.** The one misquote this gate found was of an agent by an agent, in a sentence that claimed byte fidelity; attest has the sources and the span logic and only lacks the scope. ^idea ^confidence[0.8] ^salience[0.6] ^well-being[0.6] ^excitement[0.5] ^stack-change ^drift[0.05]>}
+
+{<Alternative: a convention instead — every quotation of a repository file carries a source child naming the file, and a reviewer greps. It is what this gate did, and it is what the author of §2 did not. ^alt-1 ^confidence[0.45] ^salience[0.4]>}
+
+{<Alternative: forbid quoting agents' bytes in program prose and cite the file and line instead. Cheapest, and it removes the sentence that made the judge's correction legible. ^alt-2 ^confidence[0.3] ^salience[0.3]>}
+
+{<**When the cycle's carried re-run blocks again on identical evidence and spine, carry again under a bound, and when the bound is spent write the request — so a blocked step always has a request in the archive.** The current path leaves a blocked step with no request and no judgment, invisible to findings.rn's open-requests line and to the ratchet's blocked count; convention-compliance has sat there all afternoon. ^idea ^confidence[0.85] ^salience[0.7] ^well-being[0.6] ^excitement[0.4] ^stack-change ^drift[0]>}
+
+{<Alternative: fix only the corpus — exclude the program's own directories from every spine that scans the tree — and leave the re-run path as it is, on the argument that a stable corpus makes the second block impossible. True for this spine, and the next spine over a live directory will find the same hole. ^alt-1 ^confidence[0.5] ^salience[0.5]>}
+
+{<Alternative: record the re-blocked step as its own outcome, reblocked, in findings.rn, and write nothing else; the state becomes visible without a mechanism change. Honest and cheap, and it makes a reader dispatch by hand what the cycle could have done. ^alt-2 ^confidence[0.4] ^salience[0.35]>}
+
+{<**Freeze the tree for the length of a gate: the dispatch says no edits until the verdict, or the gate copies the change set at launch and reports against the copy.** The .gitignore line landed a minute after launch and changed a boundary fact this gate reports; the record now carries a snapshot time to cover it. ^idea ^confidence[0.7] ^salience[0.4] ^well-being[0.6] ^excitement[0.3] ^prompting-change ^drift[0]>}
+
+{<Alternative: accept the moving target and stamp every number with the time it was measured, as this record does. Works, and it puts the reconciliation on the reader. ^alt-1 ^confidence[0.5] ^salience[0.4]>}
+
+{<Alternative: gate only committed state — the closing commit first, the gate after, an amend commit if needed. It is what the process-integrity gate got by accident when the set was committed mid-review, and it makes the gate's subject a hash. ^alt-2 ^confidence[0.45] ^salience[0.4]>}
+
+{<**A spine SDK check at registration: refuse a spine whose declared corpus contains the program's own output directories, or make it declare the exclusion.** The instrument that counts its own request files cannot stabilize a judge key while the program runs; the SDK knows both paths. ^idea ^confidence[0.7] ^salience[0.5] ^well-being[0.6] ^excitement[0.4] ^stack-change ^drift[0]>}
+
+{<Alternative: leave it to the tissue — the convention-compliance judge already proposed recording that the corpus is not frozen while measured; a judge who sees files-scanned climb between readings can say so. Slower by one cycle each time. ^alt-1 ^confidence[0.4] ^salience[0.35]>}
+
+{<Alternative: pin the corpus by file list at the start of a cycle and pass it to every spine, so all seven measure one tree; costs a new argument in the chain and makes the cycle the corpus's owner. ^alt-2 ^confidence[0.45] ^salience[0.4]>}

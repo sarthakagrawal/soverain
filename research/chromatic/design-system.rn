@@ -1,0 +1,134 @@
+#!renown/1.1
+# Chromatic: meaning made visible
+
+{<Chromatic makes one semantic document readable in several ways. A hue maps the document’s structure to HTML, visual emphasis, and navigation. The reader chooses a purpose: read in order, find the thesis, follow connections, or examine evidence. The words and their source remain the same. ^thesis ^chromatic ^decision>}
+
+{<This is an implemented local design-system prototype and a proposed design direction, dated 2026-09-08. It includes a bounded experimental hue language, a canonical Renown projection, CSS tokens, reusable interaction patterns, the supplied Trellis corpus, and a transfer example. It does not establish a new normative Renown grammar or a production Chromatic standard. Human usability and accessibility outcomes have not been measured. ^constraint ^status ^research-status>}
+
+## Start with a person’s question
+
+Someone unfamiliar with Renown should be able to say what a document proposes, distinguish an assumption from reported evidence, follow an author’s link, and return to the passage they were reading. None of these tasks should require knowing what a rag or sequence is.
+
+| Reader’s question | Hue | First useful result |
+| --- | --- | --- |
+| What does this say? | Read | The full document in source order |
+| What is the main idea? | Thesis | Ideas and decisions become prominent; qualifications remain nearby |
+| How are these ideas connected? | Connections | Named authored links, containment, and a separate topic-overlap list |
+| What is the basis for this? | Evidence | Reported evidence, assumptions, proposed tests, and boundaries |
+
+{<DS01. Default to Read. Show the four hues together with ordinary task labels. Let readers choose a hue explicitly; do not infer an intent and silently rearrange their document. Reader control is a design inference from customization research, not a demonstrated Chromatic benefit. [Customization is Key, CHI 2024](https://vis.csail.mit.edu/pubs/customization/) found useful customization alongside added complexity. ^decision ^reader-control ^rationale>}
+
+## A hue changes presentation
+
+```text
+Renown document
+    ↓ canonical parser, exact source spans
+Semantic projection + selected hue
+    ↓ semantic HTML and accessible controls
+CSS tokens + reader preferences
+    ↓
+Read · Thesis · Connections · Evidence
+```
+
+{<DS02. Meaning precedes layout. Keep source text, sequence identity within an edition, explicit nesting, direct annotations, modifiers, source spans, and authored link destinations available in every hue. The visible role is a presentation choice. It cannot turn a recommendation into a fact, an author’s evidence tag into verification, or topic overlap into logical support. [Belidor, CHI 2026](https://vis.csail.mit.edu/pubs/belidor/) motivates separating conceptual structure, presentation, and interaction; this preservation rule is Chromatic’s proposed contract. ^decision ^semantic-fidelity ^contract>}
+
+{<DS03. Use written annotations to label the selected passage. Expose the canonical scope query separately as annotations inside its scope, with each contributing source. Renown scope aggregation includes descendant annotations; a child’s evidence annotation must not become an evidence badge on its parent. The implementation uses writtenTags and fullTags from the public canonical package. ^decision ^scope ^invariant>}
+
+{<DS04. No automatic summarization in the projection. A thesis is a view over authored ideas, not an invented abstract. If a future publisher supplies a summary or translation, show it as an attributed interpretation with its source edition and an immediate path to original wording. Untagged text remains visible in focused hues because its importance is unknown. ^decision ^interpretation ^constraint>}
+
+## The visual vocabulary
+
+Color identifies a role. Type size and weight express reading hierarchy. Neither indicates truth or certainty. A shape and plain label accompany each semantic color so the interface works in monochrome and for people who cannot distinguish those colors.
+
+| Meaning written by the author | Human label | Visual treatment |
+| --- | --- | --- |
+| recommendation, thesis, claim, proposal | Proposed idea | Blue diamond and label; larger inset passage in Thesis |
+| decision | Decision | Diamond and an explicit decision label |
+| assumption, hypothesis | Assumption | Amber question mark and label |
+| evidence, source, finding | Reported evidence | Green three-line mark and label |
+| constraint, research-status, limits | Boundary | Violet boundary mark and label |
+| risk, hazard, reversal | Risk or limit | Red exclamation mark and label |
+| goal, request, scope | Purpose | Arrow and label |
+| experiment, test | Proposed test | Hollow diamond and label |
+| Unknown annotation | Annotated passage | Neutral mark; complete name and structure in Source |
+
+{<DS05. Role precedence is deterministic: risk, assumption, boundary, decision, proposed idea, reported evidence, purpose, then proposed test. The first matching role supplies a primary label; Source lists every direct annotation, including repeated occurrences and modifiers. This order prioritizes caution in ambiguous combinations. It is an editorial design choice to test, not Renown semantics. ^decision ^precedence ^assumption>}
+
+{<DS06. Explicit emphasis and importance may add italic or stronger text respectively. Never derive importance from tag count, graph degree, repeated mentions, evidence count, or an unlabeled numeric modifier. Numeric annotations remain attributed author values in the inspector; the prototype does not convert them into confidence meters. ^decision ^emphasis ^importance ^calibrated-reliance>}
+
+## Foundation tokens
+
+| Token | Value | Purpose |
+| --- | --- | --- |
+| --ink | #202637 | Main text |
+| --muted | #5c6578 | Secondary readable text |
+| --paper | #ffffff | Reading surface |
+| --canvas | #f5f7fb | Navigation and supporting surfaces |
+| --accent | #264bcb | Interaction and selection |
+| --accent-soft | #edf1ff | Focused idea background |
+| --proposal | #264bcb | Proposed idea |
+| --assumption | #85500c | Assumption |
+| --evidence | #14644e | Reported evidence |
+| --constraint | #68527b | Boundary |
+| --caution | #a23239 | Risk or limit |
+| --line | #dbe0ea | Decorative separation; never the only control cue |
+| --body | 1.0625rem | Default reading text |
+| --measure | 68ch | Maximum reading measure |
+| --space | 8px | Spacing rhythm |
+| --radius | 8px | Surface corners |
+
+{<DS07. These are prototype defaults, not empirically optimal values. Use system sans-serif for controls and a book-like serif for reading. Maintain a comfortable measure and a clear heading hierarchy; offer larger text and neutral semantic colors. Respect browser zoom, system forced colors, and reduced-motion preferences. Main text stays readable rather than fading to encode relevance. ^decision ^typography ^accessibility>}
+
+## Components and behavior
+
+| Component | Responsibility | Interaction rule |
+| --- | --- | --- |
+| Collection navigation | Show where a document belongs | Real links, current-page state, collapsible on small screens |
+| Hue chooser | Make the reader’s purpose explicit | Native buttons with pressed state; Tab and Enter/Space work |
+| Reading column | Preserve source order and host formatting | Semantic headings, lists, tables, emphasis, and links |
+| Passage | Bind prose to annotations and provenance | Left rule, named role, explicit Source button |
+| Source inspector | Explain a selected passage | Exact wording, line range, edition, direct tags, nested tags, original source |
+| Focus notice | Explain what has been omitted | Exact count of visible annotated passages and Show every passage |
+| Connection tree | Explain a selected neighborhood | Named edges, real links/buttons, no drag-only interactions |
+| Outline | Restore position in a long document | Headings linked to stable anchors within the current edition |
+| Reading options | Adapt density and chroma | Device-local preference, reversible reset, no account required |
+| Provenance disclosure | Make authorship available without dominating reading | Ordinary details/summary; source preserved in original position |
+
+{<DS08. Preserve selection when switching hues. A selected passage remains available even when it falls outside the current focus. Store document, hue, source revision, and selected span in the address. Browser history restores the state. If a link names a different revision, show a visible mismatch and do not silently reuse its old location. Span identities are stable within an edition, not promised across edits. ^decision ^navigation ^revision ^contract>}
+
+{<DS09. Opening Source is an explicit focus move. The inspector heading receives focus; Back to passage and Close restore a meaningful location. Hue changes retain focus on the chosen hue control and announce only a short meaningful update. Source does not open on hover or text selection. The nonmodal inspector follows the reading column on smaller screens. ^decision ^keyboard ^focus>}
+
+{<DS10. Focus is reversible disclosure. Keep any root containing a matching or protected child, plus all its descendants, so a nested idea is never detached from its parent. Preserve assumptions, hazards, limits, research status, and boundaries in focused hues. Preserve all unannotated prose. A count names annotated passages, never all document sentences. ^decision ^context ^invariant>}
+
+## Relationships are sentences
+
+A line without a name leaves the reader to guess. “Links to,” “contains,” and “is part of” describe relationships the prototype can derive deterministically. “Shares annotations” is a separate, optional discovery list with an explicit topic-overlap explanation. The system does not label any of these edges “proves.”
+
+{<DS11. Use a structured HTML neighborhood as the connection visualization. The same link labels and containment relations are accessible to visual and screen-reader navigation. There is no force-directed graph, animation, or canvas requiring a parallel text summary. [Benthic, ASSETS 2025](https://vis.csail.mit.edu/pubs/benthic/) motivates exposing both hierarchy and adjacency; [Umwelt, CHI 2024](https://vis.csail.mit.edu/pubs/umwelt/) motivates shared selection across representations. Their measured populations and tasks differ from Chromatic’s. ^decision ^relationships ^accessibility ^rationale>}
+
+{<DS12. Topic overlap is a deterministic discovery aid ordered by shared direct annotation count and document name, capped at twelve visible related passages with the total stated. Count is used only to order this explicitly named overlap list. It does not affect reading order, importance, trust, or the existence of authored relationships. ^decision ^ranking ^constraint>}
+
+## States that must remain distinguishable
+
+| Situation | Reader-facing state |
+| --- | --- |
+| Author tagged a passage as evidence | Reported evidence; source and annotations available |
+| No evidence tag or citation | No inference about truth; ordinary prose or neutral annotation |
+| No authored connections | Explicit no-links state |
+| Link target is absent from the selected collection | Link unavailable; preserve its label |
+| Multiple annotations map to roles | Conservative primary role; all annotations inspectable |
+| Unsupported hue syntax | Build rejects it with a specific diagnostic |
+| Source does not parse | Build fails; keep the previous preview artifact |
+| Old revision in the address | Show edition mismatch; clear the old passage selection |
+| Browser storage unavailable | Reading options still work for the current visit |
+| JavaScript unavailable | Full static document and ordinary navigation remain usable |
+
+{<DS13. Accessibility target is WCAG 2.2 AA plus tested cognitive usability. Keyboard access, meaningful reading order, visible focus, reflow, sufficient contrast, and non-color cues are acceptance criteria. The standard’s target-size minimum is generally 24 by 24 CSS pixels subject to its exceptions; primary Chromatic controls aim for 44 pixels. A design target or automated check is not a conformance claim. [WCAG 2.2](https://www.w3.org/TR/WCAG22/) supplies normative criteria; [COGA Content Usable](https://www.w3.org/TR/coga-usable/) is supplemental guidance. ^decision ^accessibility ^acceptance-criteria>}
+
+## Generalize by substitution
+
+Open [The neighborhood reading garden](transfer-demo.rn) to see the same hues applied to a different subject. It includes a proposed idea, reported observations, a hypothesis, nested reasons and risks, emphasis, a priority annotation, a source link, and an unfamiliar annotation. No garden-specific renderer is added.
+
+{<DS14. A new domain supplies Renown documents, a vocabulary mapping, and visual tokens. The reusable unit is the mapping from semantic roles and relationships to reading behavior, not a page screenshot. A new corpus can be selected at build time. The prototype accepts top-level .rn documents; nested corpus loading, explicit cross-document semantic edge schemas, localization, and alternate writing systems need separate implementation and evaluation. ^decision ^generalization ^implementation-limit>}
+
+Read [the research basis](research.rn), [the executable language boundary](language.rn), and [the evaluation protocol](evaluation.rn) for evidence, limits, and the next tests. [Implementation checks](checks.rn) records what has actually passed.

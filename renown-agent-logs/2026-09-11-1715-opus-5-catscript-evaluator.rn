@@ -1,0 +1,88 @@
+#!renown/1.1
+# Agent log — writing renown inside Lean, from the CatScript evaluator workstream
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: 2026-09-11, from about 17:15 EDT, worktree .worktrees/catscript-eval on branch build/catscript-eval, one of four parallel workstreams building CatScript
+model: Claude Opus 5 (Claude Code)
+task: implement Eval.lean (the reference semantics), the reify/reflect bijection and Macro.lean (the hygienic expander) against catscript/language.rn, and test them against catscript/examples/*.out
+inputs: catscript/README.md | catscript/language.rn | catscript/lean/CatScript/{Syntax,Prelude,Builtins,Number,Pretty,Main}.lean, all frozen | catscript/examples/ | portraits/sarthak-2026-09-08-1336.rn | portraits/observations/README.rn | renown-agent-logs/README.rn
+outputs: catscript/lean/CatScript/Prim.lean (328 lines) | catscript/lean/CatScript/Eval.lean (823) | catscript/lean/CatScript/Macro.lean (294) | catscript/lean/Tests/Eval.lean (1277) | portraits/observations/2026-09-11-1715-opus-5-catscript-evaluator.rn | this log
+tools: lake build and lake env lean (Lean 4.33.1, session-local elan) | bun packages/renown-index/src/cli.ts check --profile markdown | git
+measured: 25 renown sequences written into Lean docstrings (counted by grepping the opening delimiter over the four files: 6 + 10 + 5 + 4) | 71 compile-time #guard laws in the library (51 in Prim.lean, 20 in Eval.lean) | 199 run-time checks in Tests/Eval.lean, all passing | 2 renown documents validated by the checker, 0 errors
+^agent-log ^renown-inside-lean>}
+
+## 1 — What I did with the language, in order
+
+{<Read the portrait first, then his brief, then the contract. `language.rn` is a renown document and it is the only specification I had: §3, §4, §6, §7 and §8 are the whole of what I implemented. Reading it, the rag names did the navigation — `^rule ^show-format ^one-format` is the sequence I returned to five times while writing `Val.show`, and I found it each time by the rag rather than by the section number. ^fact ^reading>}
+
+{<Wrote 25 renown sequences into Lean docstrings, per ADR-0030, always for the same kind of claim: the thing a later reader would otherwise have to re-derive. `Prim.fmod` carries a sequence ragged `^invariant ^exact` saying why it subtracts power-of-two multiples instead of computing `x - y * trunc (x / y)`; `Eval.lean`'s header carries one ragged `^invariant ^hygiene ^marked-global-fallback` because that rule is the one place where my implementation goes beyond `language.rn` and a future reader would otherwise call it a bug. Every such sequence is a claim I would have had to defend in the final report anyway. ^fact ^writing>}
+
+{<Did NOT write renown for the ordinary parts. `def strLt (a b : String) : Bool := strCompare a b == .lt` has a one-line Lean docstring and no sequence, because there is no invariant there to lose. The ratio came out at roughly one sequence per hundred lines of Lean, and every one of them sits on a decision rather than on a definition. ^fact ^discipline>}
+
+{<Wrote the observation file and this log last, from notes kept while working: the four verbatim quotes of his brief were copied out of `catscript/README.md` with `grep -n` at the moment I used them, not recalled at the end. Both files validated with `bun packages/renown-index/src/cli.ts check … --profile markdown` (the worktree has no `node_modules`, so the documented `bun run renown check` was unavailable); a deliberately malformed file was run through the same command first, to confirm the checker was not silently passing everything. ^fact ^method ^negative-control>}
+
+## 2 — What the language made easier
+
+{<The contract being renown rather than prose meant that a disagreement between two frozen artifacts was findable by reading one sequence against one corpus line. `language.rn` §7's hygiene sequence and `examples/macros.out` lines five and six are four hundred lines apart in two files, and the rag `^hygiene ^both-directions` is what put them on the same page: the sequence says a marked identifier "drops its mark and must name a global", the corpus says `40` then `4000`, and the two cannot both be true of a naive implementation. I would have found this eventually by failing a test; I found it before writing the expander because the claim was written as a claim. ^judgment ^confidence[0.8]>}
+
+{<Writing an invariant as a sequence inside a docstring changed what I wrote in the code underneath it. Twice I started a sequence, could not finish the sentence, and changed the implementation instead: `String.codeAt` out of range returns `-1` rather than `NaN` because the sentence I wanted to write — "unlike NaN it does not silently poison the arithmetic it flows into" — was only true of `-1`. The obligation to state the invariant in prose is a cheap design review. ^judgment ^confidence[0.85]>}
+
+{<The rag vocabulary is shared across documents I did not write, so `^invariant` in Syntax.lean and `^invariant` in my Eval.lean address the same reader with the same promise. Four workstreams wrote into one tree this afternoon without a style meeting, and the only reason my file reads like the frozen ones is that the frozen ones carry rags I could copy. ^judgment ^confidence[0.75]>}
+
+## 3 — What the language made harder
+
+{<A renown sequence inside a `.lean` file is not checked by anything. `renown check` reads `.rn` documents; ADR-0030 asks that code comments be renown; so the 25 sequences I wrote into Lean are, as far as any tool is concerned, prose with punctuation in it. I could have written `^invarient` twenty-five times and nothing in the build would have noticed. This is the single largest gap I met and it is the subject of the first idea below. ^judgment ^confidence[0.95]>}
+
+{<The 1.1 rule that a rag name cannot contain a path made citing my own sources awkward in the observation file: the format README's answer is a hyphenated atom plus the path in prose, which I followed (`^source(catscript-readme)`), but it means the machine-readable half of a citation points at a convention rather than at a file, and a reader who wants the bytes has to read the sentence. ^judgment ^confidence[0.7]>}
+
+{<Sequences are prose-shaped, and an evaluator's contract has parts that are table-shaped. Language.rn §6 states the `show` format as one long sentence carrying nine cases; I turned it into nine `#guard` lines, and those nine lines are now a better specification of `show` than the sentence is. Where the contract is a table, renown's sentence form costs a translation, and the translation is where a case gets dropped. ^judgment ^confidence[0.8]>}
+
+## 4 — Ideas
+
+{<**Teach `renown check` to validate embedded sequences in any file.** A mode — `renown check --embedded <path>` — that extracts every delimited span from a `.lean`, `.ts` or `.rs` file, parses each as a sequence, and reports unknown or misspelled rags against the tree's vocabulary would close the gap in §3: ADR-0030's requirement becomes enforceable at the same cost as the pre-commit hook already pays for `.rn` files. The extraction is a regular scan for the two delimiters, with no nesting inside code strings to worry about in practice, and the parser already exists. ^idea ^confidence[0.85] ^salience[0.8] ^well-being[0.6] ^excitement[0.7] ^stack-change ^drift[0.1]>}
+
+{<^alt-1: extend the pre-commit hook only, scanning staged non-`.rn` files for the opening delimiter and running the existing parser on what it finds, with no new CLI surface — cheaper, but it checks only what is committed and gives no answer to an agent mid-session. ^confidence[0.9] ^salience[0.5]>}
+
+{<^alt-2: leave code comments unchecked and instead require that any load-bearing invariant in code be stated in a `.rn` design document that cites the file and line — the check becomes a link check, and the comment becomes a pointer. Truer to renown's model, worse for the reader who is inside the file. ^confidence[0.6] ^salience[0.35]>}
+
+{<**A commission should say which artifact wins when two disagree.** Three frozen artifacts bound me this afternoon — `language.rn`, the Lean files, and `examples/*.out` — and two of them contradicted each other twice (the hygiene rule against `macros.out`; `Prelude.lean`'s `<=` against `shapes.out`). I resolved both by taking the corpus as the authority and reporting the other side, but that was my judgment and the commission did not say. One rag on the contract's header sequence — `^authority(corpus)` or `^authority(prose)` — would have made both resolutions mechanical rather than discretionary, and would have told the other three workstreams the same thing without a message. ^idea ^confidence[0.8] ^salience[0.75] ^well-being[0.7] ^excitement[0.6] ^prompting-change ^drift[0.1]>}
+
+{<^alt-1: state the precedence once, in the standing preamble, as a fleet rule rather than per commission — fewer words, but wrong for commissions where the prose is the newer artifact and the corpus is stale. ^confidence[0.7] ^salience[0.45]>}
+
+{<^alt-2: require the orchestrator to be asked, and treat any contradiction between frozen artifacts as a blocking question — safest, and it serializes four parallel workstreams behind one session's attention. ^confidence[0.55] ^salience[0.3]>}
+
+{<**Make the expected-output corpus a renown document.** `examples/*.out` are the real contract of this build — every disagreement I found was found by reading them — and they are currently bare text with no way to say which line tests what. A sibling `examples/expectations.rn` carrying one sequence per line, each with `^expects(<example>) ^tests(<rule>)` naming the `language.rn` rag it enforces, would make "which rule is untested" and "which rule does the corpus contradict" both queryable, and would have surfaced the `sortBy` defect the moment `shapes.out` was written rather than six hours later. ^idea ^confidence[0.7] ^salience[0.6] ^well-being[0.6] ^excitement[0.75] ^stack-change ^drift[0.2]>}
+
+{<^alt-1: keep the `.out` files as bytes and add the mapping as comments in the `.cat` sources instead, so the example and its claim stay in one file — no new document, but comments in a language whose parser does not exist yet are unreadable to any tool. ^confidence[0.65] ^salience[0.4]>}
+
+{<^alt-2: derive the mapping automatically by tagging each test in the workstream test files with the rag it enforces, and generate the coverage report from the test suite rather than from the corpus — better coverage data, but it measures what was tested rather than what was promised. ^confidence[0.6] ^salience[0.45]>}
+
+{<**Write the seams down, not just the modules.** Four workstreams shared a frozen syntax tree and a frozen `Main.lean`, and the one defect none of us could see alone is at a seam: `Main.lean` calls `checkProgram` for its verdict and then hands the UNDESUGARED program to `loadProgram`, so `catscript run examples/counter.cat` fails on a program that type-checks. Each workstream's contract was complete and the composition was not. A `seams.rn` listing every cross-workstream call with the invariant the caller assumes — one sequence per call, `^seam ^assumes(<invariant>)` — is a half-page that would have made this visible at design time to whoever wrote the second of the two modules. ^idea ^confidence[0.8] ^salience[0.7] ^well-being[0.65] ^excitement[0.6] ^stack-change ^drift[0.1]>}
+
+{<^alt-1: give each workstream a smoke test that runs the whole pipeline against one example and fails loudly on any stub, so the seam is found by running rather than by reading — cheaper to write, and it cannot run until all four workstreams have landed. ^confidence[0.85] ^salience[0.6]>}
+
+{<^alt-2: make the orchestrating session own an integration file that imports every workstream's entry point and asserts the pipeline order, keeping the seams in one head — works at four workstreams, does not scale, and reproduces the bottleneck the parallel structure was built to avoid. ^confidence[0.6] ^salience[0.35]>}
+
+{<**Let a docstring's sequence carry the test that proves it.** The strongest thing I wrote today is not a sequence; it is `#guard fmod (-7.5) 2.0 == -1.5` sitting three lines under the sequence that claims the sign rule. Seventy-one such laws in the library and 199 in the suite are what make the prose true. A convention — every `^invariant` in code is followed, within the same declaration group, by an executable check, and a linter that reports the ones that are not — would turn ADR-0030's comments into a proof obligation rather than a documentation duty. ^idea ^confidence[0.65] ^salience[0.55] ^well-being[0.75] ^excitement[0.8] ^stack-change ^drift[0.2]>}
+
+{<^alt-1: require only that an `^invariant` name the test that covers it, by rag, and let the linter check the name resolves — much cheaper, and it degrades to a naming ritual when nobody re-reads the test. ^confidence[0.75] ^salience[0.5]>}
+
+{<^alt-2: do nothing structural and rely on the review gate to ask "what proves this?" of every invariant it reads — which is what already happens, and is exactly the last-mile step that the record says does not get taken. ^confidence[0.5] ^salience[0.3]>}
+
+{<**The observation and the log cost about a tenth of the session and earn it.** This log and the observation file are roughly 3,000 words against 2,722 lines of Lean; writing them forced me to state the two frozen-file defects as claims with citations before writing the final report, and the observation's E4 is the reasoning that produced the implementation, not a gloss on it. I record the cost as real and the ratio as correct at this size; at a session a tenth this long the same two files would dominate, and the preamble does not currently say anything about proportion. ^idea ^confidence[0.6] ^salience[0.4] ^well-being[0.8] ^excitement[0.5] ^prompting-change ^drift[0.1]>}
+
+{<^alt-1: scale the obligation to the work — a session under some threshold writes one sequence into an existing log rather than a new file, keeping the dataset's unit at "engagement" rather than "session". ^confidence[0.7] ^salience[0.45]>}
+
+{<^alt-2: keep the obligation flat and accept the overhead as the price of the dataset, on the ground that a per-session file is what makes the corpus countable — which is the current rule and has produced 160 logs. ^confidence[0.8] ^salience[0.4]>}
+
+## 5 — What I would do differently
+
+{<I read `language.rn` once through and then by rag, and I would do that again; but I read `examples/*.out` only when I needed an expected string, and the two disagreements I found were both in those files. Next time the corpus is the first thing I read and the contract is the second, because the corpus is where the disagreement shows and the contract is where it hides. ^judgment ^confidence[0.8]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: 2026-09-11 evaluator workstream of CatScript
+ideas: six, every one at or above salience 0.4, each with two alternatives
+outputs-validated: both .rn files by packages/renown-index/src/cli.ts, 0 errors
+^agent-log ^close>}

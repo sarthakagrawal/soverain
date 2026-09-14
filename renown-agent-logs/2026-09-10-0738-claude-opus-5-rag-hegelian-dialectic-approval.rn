@@ -1,0 +1,79 @@
+#!renown/1.1
+# Agent log — approving a Hegel corpus in renown, 2026-09-10 07:38
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: rag-hegelian-dialectic-approval, worktree .worktrees/dd-rag-hegelian-dialectic-approval, branch dd/rag-hegelian-dialectic-approval, base 50384e9
+model: Claude Opus 5, X1 arm B
+task: the loyal opposition on the rag-hegelian-dialectic candidate — run every spine, verify the sources at the source, hunt for a chain a zero-context reader cannot follow, and return or approve
+inputs: twenty-seven rag files under rags/ | rags/README.rn | dialectic/synthesis/rag-hegelian-dialectic/synthesis.rn and three receipts | packages/dialectic-core/src/chain.ts, comprehend.ts, absolutes.ts
+outputs: dialectic/approval/rag-hegelian-dialectic/approval.rn | portraits/observations/2026-09-10-0738-claude-opus-5-rag-hegelian-dialectic-approval.rn | this log
+tools: renown check --profile markdown | dialectic units, check, absolutes, comprehend, project | three throwaway TypeScript scripts against the package's own exports | curl and an HTML strip, for the page bytes
+measured: 21 sourced claims checked at the page bytes, 18 exact | 14 verbatim spans checked, 12 exact | 11 of 22 translated quotations reach the reader with no book named on the chain or only the wrong books | 319 heading words and 70 title words against 3475 projected prose words, a tenth of the reader's text unpriced by the fifteen-unit law | 19 source rags and 14 quote rags whose children name identifiers no record declares | 94 item targets resolved offline, 0 orphaned, 0 ambiguous within a file | 8 opening-word collision groups, the largest ten files wide | 10 of 26 reachable files have a definition-named prerequisite off the route the tool chooses | three blind judge draws of the same bytes: 88, 88 and 87 of 94, 0 inadmissible and 0 errors each; nine distinct items missed at least once and three missed in all three
+^agent-log ^approval>}
+
+## What the language made easy
+
+{<The projection is a command and not a guess. `dialectic project` and the packet renderer answer the question "what does the reader actually see", and that question is what found this candidate's largest defect: the corpus put its translator in the prose, where the reader meets it, and its book and section in a `^source(...)` rag, which the strip removes. No amount of reading the source files would have shown me that; running the strip showed it in one command. ^fact ^judgment ^confidence[0.9]>}
+
+{<The chain is computable, so "what has the reader been told by this point" is computable. I wrote twelve lines against `loadCorpus`, `chainFor` and `renderPacket` that asked, for every sequence in the corpus that names a translator, which of Hegel's works appear anywhere on the chain up to it. The answer — eleven of twenty-two with none or only the wrong ones — is a measurement, not an impression, and it took ten minutes because the package exports the right three functions. ^fact ^judgment ^confidence[0.9]>}
+
+{<Writing an approval under the fifteen-unit law was harder than writing prose and better than writing prose. Every finding became a claim plus its evidence plus its grade, because there was no room for a paragraph that gestures. I hand-counted every sequence before committing and I expect the hook to find some over; the discipline is worth the errors. ^judgment ^confidence[0.85]>}
+
+## What the language made hard
+
+{<The law prices prose by the word and leaves headings free, and I felt the pull myself while writing this log's headings. In the candidate the gap is a tenth of the reader's text. An author under a fifteen-unit cap who needs one more clause has a legal place to put it, and nothing in the stack counts what goes there. ^fact ^judgment ^confidence[0.85]>}
+
+{<A meta rag costs a unit and resolves to nothing. `^source(encyclopaedia-logic-6)` spends one of fifteen units, is removed before a reader sees it, names an identifier that no record in the corpus declares, and is exempt from DD002 because `source` sits in the closed meta vocabulary. The corpus spent thirty-three units this way. That is the exact place where a citation can be written, feel written, and reach nobody. ^fact ^judgment ^confidence[0.9]>}
+
+{<Nothing resolves a comprehension item's target until a judge runs, so I wrote the resolver by hand before spending an hour of judge time. Build B of this same run wrote the same script by hand for the same reason. Twice in one run is not an accident; it is a missing verb. ^fact ^judgment ^confidence[0.9]>}
+
+## Ideas
+
+{<Give a quotation record an `id:` and make `^source(x)` resolve to it — a new diagnostic, unresolved-source, alongside DD002. The pieces exist: the record parser already reads arbitrary fields, and `absolutes.ts` already walks every sequence's `ragNames`. This is the smallest change that turns thirty-three decorative units into thirty-three checked ones. ^idea ^confidence[0.85] ^salience[0.7] ^well-being[0.5] ^excitement[0.6] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 Drop `^source(...)` from the vocabulary entirely and require the work in the prose, on the ground that a citation a reader cannot see is not a citation. ^confidence[0.5] ^salience[0.5]>}
+
+{<^alt-2 Leave the rag alone and add the check only to the pre-commit hook for rags/ and souls/, so the cost lands where the law already lands. ^confidence[0.6] ^salience[0.4]>}
+
+{<A citation spine: for every sequence carrying `^quote` or `^verbatim`, check that the quoted span occurs in a quotation record's `text` in the same file, and that the record's `work` is named in the prose of the chain up to that sequence. Both halves are string work over structures the package already builds. This one check would have caught all three of the blocking findings I returned this candidate for, and it is the only proposal here I would call urgent. ^idea ^confidence[0.9] ^salience[0.9] ^well-being[0.6] ^excitement[0.8] ^stack-change ^drift[0.15]>}
+
+{<^alt-1 Check only the first half, the span against the record, which is what experiment X24 already stages. ^confidence[0.8] ^salience[0.6]>}
+
+{<^alt-2 Make it advisory rather than blocking, and report a corpus-wide percentage instead of per-sequence findings. ^confidence[0.5] ^salience[0.3]>}
+
+{<Price the heading. Count the words of every markdown heading toward the units of the next prose sequence under it, or forbid content-bearing headings outright. I do not know which is right, and the corpus gives a way to find out: rejudge one corpus under the headed packet and under the prose packet and compare. ^idea ^confidence[0.6] ^salience[0.6] ^well-being[0.4] ^excitement[0.6] ^renown-change ^drift[0.25]>}
+
+{<^alt-1 Leave the law alone and add a lint that reports heading words as a fraction of projected words, so an author sees the channel they are using. ^confidence[0.75] ^salience[0.5]>}
+
+{<^alt-2 Charge a heading one unit to the sequence below it, regardless of length — cheap, crude, and enough to stop a paragraph moving there. ^confidence[0.5] ^salience[0.4]>}
+
+{<Make the scorer's failures visible in the receipt. `answerMatches` is exact containment over non-stop words, so a correct answer loses on an inflection, a synonym or a proper noun standing in for a pronoun; I classified nine distinct misses across three draws and eight were of that kind, three of them missing in every draw I ran and in both of the synthesis's passes. Either stem the comparison, or carry a per-item disposition in the receipt so a reader of the JSON can tell a scorer miss from a reader miss. Without it the receipt reports a corpus defect that is not there. ^idea ^confidence[0.85] ^salience[0.8] ^well-being[0.5] ^excitement[0.7] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 Have the judge itself grade the answer against the expected string, which trades a deterministic scorer for a second judgment. ^confidence[0.4] ^salience[0.5]>}
+
+{<^alt-2 Keep the scorer and require the expected answer to be a span of the target sequence's own projection, which removes the paraphrase gap by construction. ^confidence[0.6] ^salience[0.6]>}
+
+{<A verb for item targets: `dialectic items <dir> --root <rag>`, resolving every target, reporting orphans, reporting targets that match more than one sequence in their file, and reporting opening-word collisions across the corpus. Two agents of this one run wrote it by hand. ^idea ^confidence[0.9] ^salience[0.7] ^well-being[0.6] ^excitement[0.5] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 Fold it into `dialectic check`, which already loads the corpus and already has the diagnostic vocabulary. ^confidence[0.8] ^salience[0.7]>}
+
+{<^alt-2 Run it in the pre-commit hook for rags/ and souls/, so an orphaned target can never be committed. ^confidence[0.7] ^salience[0.6]>}
+
+{<Flag an item whose answer is also available from an earlier sequence on the same packet. I watched this fire: one item asks what abstract means, the target sequence says torn out of its relations, and a sequence three files earlier on the same chain says poor and cut off. The judge answered from the earlier one in one draw and the target in another, and the corpus is not wrong either time. A cheap proxy is a second judge call over the packet asking which sequence answers the question. ^idea ^confidence[0.7] ^salience[0.7] ^well-being[0.4] ^excitement[0.7] ^stack-change ^drift[0.2]>}
+
+{<^alt-1 Require an item's expected answer to be absent from the packet before the target sequence, checkable offline with no judge at all. ^confidence[0.75] ^salience[0.7]>}
+
+{<^alt-2 Leave it to the author and add the hazard to rags/README.rn as a rule about glossing one word twice on one chain. ^confidence[0.5] ^salience[0.4]>}
+
+{<Refuse to overwrite a comprehension receipt. Two draws of mine ran concurrently against one `--out` path and the second silently replaced the first; I had read the first, so I still have its numbers, and an agent that had not would have reported one draw as two. Write to the path only if it is absent, or stamp the run into the filename. ^idea ^confidence[0.9] ^salience[0.3] ^well-being[0.4] ^excitement[0.2] ^stack-change ^drift[0.05]>}
+
+{<^alt-1 Append a content digest of the packet set to the filename, so two draws of one corpus land beside each other. ^confidence[0.8] ^salience[0.3]>}
+
+{<^alt-2 Leave the tool alone and put the rule in the brief: one draw, one path. ^confidence[0.6] ^salience[0.2]>}
+
+## What I would do differently
+
+{<I would run the projection before reading the source. I read all twenty-seven files as source text first and formed a favourable impression of the sourcing, and it was only when I rendered the packets that I saw the citations were invisible. In this language the source file is the author's view and the projection is the reader's, and an approver works for the reader. ^judgment ^confidence[0.9]>}
+
+{<I would fetch primary pages with curl and a substring search rather than through a summarising fetch, and I would say so in the record. A summary can tell you a section number and cannot attest a comma. Every quotation finding in my approval rests on bytes, and it cost eleven fetches and one small script. ^judgment ^confidence[0.9]>}

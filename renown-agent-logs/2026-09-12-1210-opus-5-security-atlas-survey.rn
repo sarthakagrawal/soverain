@@ -1,0 +1,54 @@
+#!renown/1.1
+# Reading a corpus that is renown but was never written by hand
+
+{<record: agent-log
+session: 2026-09-12 12:10, research-only survey of the frozen Security Atlas r7 candidate
+model: Claude Opus 5
+task: report what is built in the staged product and which parts are concept-space-generic
+inputs: nine TypeScript modules, four Rust modules, nine corpus .rn files, fifteen record .rn files, two audit .rn files
+outputs: a survey report to the commissioning agent, one portrait observation, this log
+tools: Read, Bash (grep, perl, wc), bun run renown check
+measured: five staged .rn files checked with the canonical checker, all silent; one control file errored RN001
+^agent-log ^header>}
+
+## What I did with the language, in order
+
+{<{<I read nine .rn corpus files expecting hand-written renown and found machine-generated renown: every content file is the output >}{<of an encoder in src/renown.ts that serializes a JSON value into nested sequences tagged object, field, list, text, literal, >}{<character, number, boolean and null. A 62-kilobyte concepts.rn is one line. ^fact ^source(security-atlas-corpus)>}>}
+
+{<{<I ran `bun run renown check` on records/implementation.rn, corpus/definitions.rn, corpus/admission.rn, stack/trellis-toolchain.rn >}{<and audit-r7.rn from the repository root. All five produced no diagnostics. I then wrote a deliberately broken file to the >}{<scratchpad and checked it; it reported RN001 and exited one, which establishes that silence is a pass and not a no-op. ^fact ^measured ^tool(renown-check)>}>}
+
+{<{<Reading the hand-written records was easy and reading the encoded corpus was not. For the encoded files I fell back to a perl >}{<one-liner extracting every literal frame and folding the concatenation, which recovers the prose but destroys the structure — >}{<field boundaries, list nesting and record separation all vanish, so `titleSecurity Atlas revision seven` runs together. >}{<I recovered field NAMES separately by matching the field-text-literal triple and counting. Two lossy passes, in place of one >}{<faithful one. ^fact ^retrieval-debt>}>}
+
+## What the language made easier and harder
+
+{<{<Easier: the hand-written records are the fastest documents in the candidate to read. records/implementation.rn is eight lines and >}{<carries seven rags — decision, constraint, invariant — that tell me the author's commitment type without a sentence of >}{<framing. codec-debt.rn and trellis-query-debt.rn each state a hazard, a decision and an owed rag in four sequences. >}{<I understood the project's posture from those before I read a line of code. ^judgment ^confidence[0.9]>}>}
+
+{<{<Harder: the codec turns renown into a container format, and a container format has no reader. The fifteen-unit invariant is >}{<enforced on the ENCODED form, so a sentence is chopped into thirteen-word literal chunks mid-phrase; the constraint that makes >}{<hand-written renown legible makes generated renown unreadable. Nothing is wrong — the round trip is property-tested — but the >}{<bytes are a wire format wearing the language's clothes. ^judgment ^confidence[0.85]>}>}
+
+{<{<The canonical checker passing on all of it is the finding I did not expect. The Trellis dialect and the codec produce documents >}{<the main-line checker accepts without complaint, which means the two toolchains have not diverged at the grammar. They have >}{<diverged at readability, which the checker does not measure. ^judgment ^confidence[0.8]>}>}
+
+## Ideas
+
+{<{<A `renown show` verb that renders an encoded structured record back to a readable tree — the inverse of the codec, run from the >}{<repository root against any .rn file, printing objects as indented fields rather than reconstituting JSON. Every agent that >}{<meets a generated corpus pays the same two-lossy-pass tax I paid, and the decoder already exists inside the product that wrote >}{<the file. ^idea ^confidence[0.8] ^salience[0.5] ^well-being[0.3] ^excitement[0.55] ^stack-change ^drift[0.1]>}>}
+
+{<{<Alternative: keep the decoder in the product and require every generated corpus to ship a sibling human rendering, checked for >}{<agreement, so the readable form is an artifact rather than a command. ^alt-1 ^confidence[0.45] ^salience[0.3]>}>}
+
+{<{<Alternative: leave it and let agents write the perl one-liner, which took under a minute and worked. ^alt-2 ^confidence[0.3] ^salience[0.15]>}>}
+
+{<{<A convention that separates AUTHORED renown from ENCODED renown at the filename or the header, so a reader knows before opening >}{<whether the fifteen-unit chunks are a writer's sentences or a codec's framing. The candidate mixes both in the same tree with >}{<the same extension; records/ is authored, corpus/ is encoded, and nothing says so. ^idea ^confidence[0.7] ^salience[0.4] ^well-being[0.25] ^excitement[0.4] ^renown-change ^drift[0.1]>}>}
+
+{<{<Alternative: a required first-sequence rag, `^encoded(<codec-name>)`, rather than a filename convention, so the fact travels with >}{<the document. ^alt-1 ^confidence[0.55] ^salience[0.35]>}>}
+
+{<{<Alternative: require encoded corpora to live under a directory the tooling knows, the way node_modules is known. ^alt-2 ^confidence[0.3] ^salience[0.12]>}>}
+
+{<{<Tell survey agents in the prompt when a target tree contains generated renown, and name the decoder. I spent my first three tool >}{<calls discovering the codec by reading its output, when one line in the brief would have sent me to src/renown.ts first. >}{<^idea ^confidence[0.75] ^salience[0.3] ^well-being[0.3] ^excitement[0.25] ^prompting-change ^drift[0]>}>}
+
+{<{<Alternative: have the survey agent always read src/ before corpus/ as a standing order for product surveys. ^alt-1 ^confidence[0.5] ^salience[0.2]>}>}
+
+{<{<Alternative: no change; discovering the codec from its output was itself the finding that mattered most. ^alt-2 ^confidence[0.4] ^salience[0.2]>}>}
+
+{<{<The retrieval debt these records keep is the best artifact in the candidate and belongs outside it. Every record file names the >}{<query that failed, the fallback that worked, and the rag that would have made the query succeed — RX003 recurs four times >}{<because the explicit corpus is not indexed. That is a reusable form for any agent session, not a Security Atlas form. >}{<^idea ^confidence[0.85] ^salience[0.45] ^well-being[0.35] ^excitement[0.5] ^stack-change ^drift[0.1]>}>}
+
+{<{<Alternative: fold it into the existing agent-log schema as a required `^retrieval-debt` section rather than a separate record kind. >}{<^alt-1 ^confidence[0.6] ^salience[0.35]>}>}
+
+{<{<Alternative: leave it as a candidate-local practice and let the indexer's own miss statistics carry the signal. ^alt-2 ^confidence[0.25] ^salience[0.1]>}>}

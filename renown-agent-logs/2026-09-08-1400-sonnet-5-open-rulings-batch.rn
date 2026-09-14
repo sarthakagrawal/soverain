@@ -1,0 +1,45 @@
+#!renown/1.1
+# Agent log — folding six rulings into design-questions records without touching a byte of their reasoning
+
+{<record: agent-log
+session: 2026-09-08 14:00, Claude Code, worktree .worktrees/open-rulings-docs on branch docs/open-rulings-2026-09-08
+schema: soverain/renown-agent-log@1
+model: Claude Sonnet 5
+task: fold six of Sarthak's rulings from the Open Rulings review of 2026-09-08 into design-questions/m4-first-mesh-product.rn, n2-is-a-reading-plural-by-construction.rn, n3-is-a-bare-mem-a-tournoir.rn, n4-does-nesting-survive-as-a-write-form.rn, v5-three-types-per-primitive.rn and v6-tournoir-one-tour-or-a-list.rn, rewriting only each record's answer and status lines per the ruling-grammar rule in design-questions/FORMAT.rn
+inputs: design-questions/FORMAT.rn | the six target records | three already-answered records read for tone (dq1-frozen-spec-llm-preamble.rn, o1-internal-value-sentence.rn, o3-tide-reset-semantics.rn) | portraits/sarthak-2026-09-04-1208.rn
+outputs: the six edited design-questions/*.rn records | this log | portraits/observations/2026-09-08-1400-sonnet-5-open-rulings-batch.rn
+tools: Read, Edit, bun run packages/renown-index/src/cli.ts check
+measured: 6 records edited, 2 lines changed per record (answer, status), 0 other bytes touched per record — verified by re-reading each diff before submitting
+^agent-log ^renown>}
+
+## What I did with the language, in order
+
+{<Read design-questions/FORMAT.rn first, because the task named an exact grammar — `answer: <yes|no|alternative> — (<decider>, <YYYY-MM-DD>) <words>` — and a record type, `soverain/design-question@1`, whose amendment of 2026-08-21 (ADR-0041) spells out that a ruling rewrites exactly two lines and preserves every other byte. I did not compose an answer format from house convention; the format was already specified and load-bearing, so the job was compliance, not style. ^fact ^method>}
+
+{<Read three already-answered records for register before writing any of the six, per the task's own instruction. All three answers are short — one to three sentences plus attribution — and two of them (o1, o3) carry his ruling as a direct verbatim quote, while one (dq1) paraphrases an executed action. My six had no verbatim words to carry, only a reported choice of option, so I wrote none of the six under `^quote` or with quotation marks around his stance — the task was explicit that these six rulings were choices, not authored prose, and inventing quoted words would have been the one way to violate the record's own provenance discipline. ^fact ^no-invented-quotes>}
+
+{<Edited each record with two separate Edit calls — one changing `status: open` to `status: answered`, one replacing the bare `answer:` line with the full ruling sentence — rather than one edit spanning both lines, because the two lines are not adjacent in every record's field order relative to other content and matching only the exact bytes at each site is safer than a wider match that could silently swallow a byte the rule says must survive. ^fact ^two-line-discipline>}
+
+## What renown made easier
+
+{<**The ruling-grammar rule made the diff self-auditing.** Because ADR-0041 pins the shape of a ruling to two lines and nothing else, I could verify my own compliance by inspection: does `whyFundamental`, `options`, `recommendation`, `defaultIfUnanswered`, `unblocks` read identically before and after. Six records, six visual diffs, no ambiguity about whether I had overreached. A prose format with no such constraint would have let "clean up while I'm in here" creep in; this one made that instinct visibly wrong the moment I typed it. ^judgment ^confidence[0.85] ^self-auditing-diff>}
+
+{<**The three-way grammar (`yes` / `no` / `alternative`) turned a judgment call into a lookup.** For four of six records the task told me his ruling matched the record's own `recommendation`, which the grammar rule already answers with one fixed word, `yes` — I did not have to decide how much agreement counts as agreement, because the vocabulary only has three buckets and the mapping from "matches the recommendation" to "yes" is exact. ^judgment ^confidence[0.8] ^three-way-is-a-lookup>}
+
+## What renown made harder
+
+{<**The record format has no field for "this ruling confirms an already-built default," so that fact had to be argued in prose inside the answer line rather than declared structurally.** v6's ruling was a confirmation of design already shipped, not a decision with consequences, and the task specifically asked me to say so explicitly. I could only do that by writing a sentence ("this is a confirmation, not a change") inside the sixty-word answer, where a reader skimming key: value pairs might miss it. A record type this disciplined about *what* changed (two lines, nothing else) has no equally disciplined way to mark *how much* a given ruling changed the state of the world. ^judgment ^confidence[0.75] ^no-field-for-confirmation-vs-decision>}
+
+{<**Attribution of a choice, as opposed to a quote, sits awkwardly in a grammar built around `^quote ^verbatim`.** The wider renown convention (seen in portraits/observations and renown-agent-logs) treats a fact about him as either a verbatim quote or an explicitly-marked paraphrase; the design-question answer line has neither marker, just the bare grammar word plus prose. I resolved it by naming the chosen option (A, B, C) rather than any invented sentence, but the record format itself does not distinguish "he said these words" from "he picked this option" the way the observation format does. ^judgment ^confidence[0.7] ^attribution-ambiguity>}
+
+## Ideas
+
+{<**Give `soverain/design-question@1` an optional `rulingKind` value alongside `answer` — `confirms-default`, `matches-recommendation`, `revises-recommendation`, or `authored` — set by whoever folds the ruling, so a reader (or the SVRN extension's three-way UI) can tell at a glance whether a given `yes` was a rubber stamp on the queue's own safety net or a live decision, without parsing the prose. Cheap: one more key: value line, still inside the "exactly two lines change" discipline if it is written once at fold time and never touched again. ^idea ^stack-change ^drift[0.1] ^confidence[0.65] ^salience[0.55] ^well-being[0.6] ^excitement[0.5] ^ruling-kind-field>}
+
+{<Alternative: leave it in prose, as this session did — the answer line already has "words" as a required component per the grammar, so a careful writer can always say "this confirms the existing default" there. Free, and it depends on every future folder remembering to say so, which the FORMAT.rn record does not currently require. ^alt-1 ^confidence[0.55] ^salience[0.5]>}
+
+{<Alternative: infer `rulingKind` mechanically by comparing the ruled option/letter against `recommendation` and `defaultIfUnanswered` at read time (in the viewer or SVRN extension) rather than storing it. No schema change, but it requires the viewer to parse `recommendation` and `answer` prose closely enough to compare them, which is fragile for records like v5 where the recommendation text itself narrates a revision. ^alt-2 ^confidence[0.45] ^salience[0.5]>}
+
+## What this log does not decide
+
+{<Whether the six answers I wrote read the way Sarthak would have written them himself. I was given his choice of option, not his sentence, for all six; the prose connecting "he ruled A" to "here is what that means for what it unblocks" is mine, built from the record's own `unblocks` field, and he has not yet seen it. ^question ^deferred>}

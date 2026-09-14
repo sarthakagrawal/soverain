@@ -1,0 +1,101 @@
+#!renown/1.1
+# Building an instrument for renown, in renown, without ever writing a delimiter in a sentence
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Opus 5, executor of task t-010 of the d2f plan, Claude Code, worktree .worktrees/d2f-plan on build/d2f-plan off main 4148c63, started 2026-09-12 17:05 EDT
+model: Claude Opus 5
+task: generalize layer zero's compile-equality check into a spine any annotator of another author's document can run, red test first, and register it as a sprint in the stack-sprints program
+inputs: plans/PLAN_d2f-every-feature_20260912.rn record t-010 | packages/renown-index/src/cli.ts and compile.ts | packages/renown-core/src/strip.ts and tokens.ts | research/stack-sprints/program.rn, schema.rn, registry.rn, harness/evidence.ts, harness/lint.ts, harness/registry.ts, harness/chains.ts, spines/notation-errors.ts | subagent/hooks/pre-commit | portraits/sarthak-2026-09-12-1626.rn | /Users/atlantic-01/svrn-sarthak/d2f.rn
+outputs: scripts/compile-equal.ts | scripts/compile-equal.test.ts | four fixtures and a README under scripts/fixtures/compile-equal/ | research/stack-sprints/spines/compile-equal.ts and its test | research/stack-sprints/tissues/compile-equal.rn | one record appended to research/stack-sprints/registry.rn | research/stack-sprints/chains/compile-equal.sprint.json | research/stack-sprints/readings/compile-equal.rn | the observation beside this log
+tools: bun test, bun run renown check, bun run renown compile, bun run fleet attest, tsc --noEmit --strict, od, shasum, git status, the program's own registry.ts, lint.ts and chains.ts
+measured: 11 renown files written or generated, 0 failing renown check at any point | 20 script tests, 19 spine tests, 147 tests across the whole stack-sprints suite, all green | 3 strict type errors on the first typecheck, 0 after one import change | 1 mutation run, survived at 16 tests, killed at 20 | the real case equal at 7e335819, both sides | 2 of 18 lines of his file end in whitespace
+^agent-log ^header>}
+
+## What I did with the language, in order
+
+{<I read the task record first, then the compiler, then the program I was to register with — and the reading order mattered more than usual because three different documents constrain the same file. The plan's record says what to build, the r1 interface contract says which function is public, and the registry's own rule says an agent adds a sprint with a spine, a tissue and a test. Nothing reconciles those three for you; the reconciliation is the work. ^fact>}
+
+{<I wrote the fixtures before anything else, in plain bytes, and verified them with `od -c` rather than by eye. The whole task turns on one space, and a fixture whose defining byte you cannot see is a fixture you will lose to the next editor that opens it. Then I wrote the test, ran it red — one unhandled error, module not found — wrote the script, and ran it green at sixteen tests on the first attempt. ^fact>}
+
+{<I wrote four renown documents in the session — a README for the fixtures, a tissue for the sprint, the observation, and this log — and every one passed `bun run renown check --profile markdown` the first time it was run. That is not a boast about care; it is a consequence of a decision I made in the first minute and should examine, which is that I never once wrote a sequence delimiter or a caret inside a sentence. ^fact ^judgment ^confidence[0.9]>}
+
+{<The one renown thing I got wrong was not syntax. Writing the fixtures README I needed to show the difference between a handle at a sequence's head and a handle at its tail, and I put both examples in fenced blocks because I assumed the prose alternative was unavailable. Late in the session I tested the escapes that strip.ts names in a comment — a backslash before the opening delimiter, before a caret, before the closing delimiter — and all three pass the checker and compile to the literal forms. They work. I did not use them because nothing an agent is pointed at says they exist; I found them by reading the stripper's source for an unrelated reason. ^fact ^escapes-work>}
+
+{<Then I ran one mutation against the finished suite, and it survived. Replacing the byte comparison with one that trims the end of each text left all sixteen tests green, because the first fixture pair's lost space sits in the MIDDLE of the document where trimming cannot reach it — and his own file ends on a space with no final newline, so the one shape my fixtures could not see was the shape of the document the whole task is about. I added a second pair at the end of the document, and the mutant now dies on three tests. The test suite was green and wrong for about twenty minutes, and nothing in the language or the harness would have told me; one deliberate lie to my own code did. ^fact ^judgment ^confidence[0.95] ^mutation-earned-its-keep>}
+
+{<For the tissue I wrote what the spine cannot see before I wrote what it measures, because the plan's own record asks for a tissue naming the blindness and because the blindness is larger than the measurement: a file whose every handle sits on the wrong sequence passes this check with a green digest. Renown made that easy to say in the right place — the tissue is a judgment instruction, so a limit written there is read by the judge at the moment it matters, not by a reader who happens to open a comment. ^judgment ^confidence[0.85]>}
+
+## What the language made easier
+
+{<The tissue genre. Writing the instrument's blind spot as an instruction to a future judge, rather than as a caveat in a code comment, put the sentence where it will be read under pressure. No comment I could have written in the TypeScript would have that property, and the tissue is ordinary renown prose with four rags on it. ^judgment ^confidence[0.85]>}
+
+{<The record shape carried the whole registration. I added one `record: sprint` sequence to registry.rn, and three separate programs then agreed about it with no further edits: the registry parser accepted it, the linter validated every field against schema.rn's own field specs, and the chain builder pinned the spine's bytes. The law and the bailiff really are one text there, and it is the first time in my experience of this repository that adding a thing to a registry cost exactly one edit. ^judgment ^confidence[0.9] ^fact>}
+
+{<Renown in code comments earned its keep once, concretely. The `^why` sequence the task asked for forced me to write down WHY the compiler is called in process rather than spawned, and while writing it I had to name what the CLI does not export — which is the sentence that later told me exactly where the strict type error came from. The comment was not documentation after the fact; it was the reasoning, and it was load-bearing. ^judgment ^confidence[0.8]>}
+
+## What the language made harder
+
+{<Writing about renown in renown still costs a register. My README for the fixtures cannot show the failing annotation in a sentence — it has to drop into a fenced block, twice, which turns two clauses into two displays and breaks the paragraph that was explaining them. The escapes would have fixed it and I did not know they existed. This is a documentation failure, not a language failure, and I am fairly confident it is a common one: an agent writing renown learns the grammar from the brief and the hazards from the brief, and the brief lists what will break rather than what is available. ^judgment ^confidence[0.75]>}
+
+{<The grammar directive is a byte problem dressed as a metadata problem. Compiling a file that opens with it produces a leading EMPTY line rather than nothing, so every consumer comparing a compiled annotation to a compiled source has to know to drop one line, and has to decide whether to drop it from one side or from both. I chose per side, on the file's own first bytes, because the alternative silently mishandles an author whose own file carries a directive. That is a decision a consumer should not have to make, and three lines of my script exist only because of it. ^judgment ^confidence[0.8]>}
+
+{<The compiler's public surface stops one function short of its own CLI. `compileWithMap` is exported and `resolveParser` is not, so a consumer who wants to compile a path — rather than a string with a parser already in hand — rebuilds the two native branches of profile resolution by reading the private function. Mine are faithful, which I can say because I read the original; the next consumer's may not be, and nothing will tell them. ^judgment ^confidence[0.85] ^fact>}
+
+{<A type identity trap that cost me the only real debugging of the session, and that no test would have caught. Written first with relative imports to the two package barrels, the script ran green on sixteen tests and failed `tsc --strict` with three errors: renown-index's own modules import renown-core BY PACKAGE NAME, so `compileWithMap` expects a parser built from the declaration types while a relative import yields the source's, and renown-core's identifiers are branded — the same interface under two module identities is two incompatible types. Switching both of my imports to package names fixed it. Bun strips types and would have shipped it. ^fact ^judgment ^confidence[0.9]>}
+
+## Ideas
+
+{<**A checker lint for a tag token whose erasure changes the whitespace around it** — the exact defect this task exists to catch, findable by the parser that already knows both spans, reported at write time instead of at compare time. The stripper's scar repair knows precisely when it is about to consume a space that the source had before the token; a lint code beside RNL01 saying so would have made the failing annotation impossible to write rather than merely detectable afterwards. ^idea ^confidence[0.75] ^salience[0.85] ^well-being[0.8] ^excitement[0.8] ^renown-change ^drift[0.1]>}
+
+{<Alternative: leave it to this spine at per-commit cadence, which is what landed today and which catches the same defect one step later, at the cost of letting a bad annotation exist in the tree between writing and committing. ^alt-1 ^confidence[0.45] ^salience[0.6]>}
+
+{<Alternative: change the scar repair so it never consumes a space present in the source before the token, which fixes the class rather than reporting it and changes what every existing document compiles to. A normative invariant, and not worth it against a lint. ^alt-2 ^confidence[0.1] ^salience[0.5]>}
+
+{<**Tell every annotating agent to put the handle at the head of the sequence, in the instruction rather than in a fixture** — one sentence in agent-instructions-for-renown.rn would have saved the afternoon's second attempt, and the rule generalizes with no exceptions: a handle in front of the text it names never competes with the text's own whitespace, and a handle behind it always does. ^idea ^confidence[0.9] ^salience[0.75] ^well-being[0.85] ^excitement[0.6] ^prompting-change ^drift[0]>}
+
+{<Alternative: leave the rule in the fixtures README, where it is written today, and trust that an agent annotating a document finds the directory named after the check. ^alt-1 ^confidence[0.3] ^salience[0.4]>}
+
+{<Alternative: put it in the plan record for every annotation task, which reaches the agent that needs it and nobody else, and has to be rewritten each time. ^alt-2 ^confidence[0.4] ^salience[0.45]>}
+
+{<**Name the three escapes in the agent-facing renown instructions** — the backslash forms for the opening delimiter, the caret and the closing delimiter all work today and are documented only inside the stripper's source comment. Every agent writing prose about renown pays for their absence by displacing its examples into fenced blocks, and I paid it twice in one README this afternoon. ^idea ^confidence[0.85] ^salience[0.7] ^well-being[0.8] ^excitement[0.55] ^prompting-change ^drift[0]>}
+
+{<Alternative: a worked example file that shows the escapes in use, since a list of three escapes in a brief is easy to skim past and a paragraph that visibly contains a delimiter is not. ^alt-1 ^confidence[0.55] ^salience[0.5]>}
+
+{<Alternative: leave it, on the argument that fenced examples are better typography for code anyway — which is true for a block and false for a clause. ^alt-2 ^confidence[0.2] ^salience[0.3]>}
+
+{<**Export a path-to-parser resolver from the renown index barrel**, so a consumer of `compileWithMap` never rebuilds the private `resolveParser`. Three lines today, in two places, drifting apart on the first change to the profile table; the lazy code-host branch would come with it and every consumer would get the seam for free. ^idea ^confidence[0.8] ^salience[0.6] ^well-being[0.75] ^excitement[0.5] ^stack-change ^drift[0.05]>}
+
+{<Alternative: export it from renown-core instead, which owns the profiles and would keep the index package out of a consumer's dependency list entirely — but the lazy code-host seam lives in the index package's CLI, so the resolver would split in two. ^alt-1 ^confidence[0.5] ^salience[0.5]>}
+
+{<Alternative: leave it; three lines are cheap and a wrong rebuild fails loudly at the first file with an unusual extension. This is the status quo and it is defensible. ^alt-2 ^confidence[0.35] ^salience[0.4]>}
+
+{<**Make compile-equality a flag on the compiler rather than a script beside it** — the verb table is frozen at seventeen, so not a verb, but `compile --against <path>` would put the comparison where the profile resolution already is and give every consumer the diff for nothing. Confidence is middling because a compiler that compares two files is doing a second job, and the script exists and is registered. ^idea ^confidence[0.45] ^salience[0.45] ^well-being[0.6] ^excitement[0.5] ^stack-change ^drift[0.1]>}
+
+{<Alternative: keep the script and the sprint, which is what landed, and let the per-commit cadence be the enforcement rather than a flag somebody has to remember to pass. ^alt-1 ^confidence[0.65] ^salience[0.55]>}
+
+{<Alternative: a separate verb, which the frozen seventeen-verb table forbids without an ADR — correctly, since the cost of the table is exactly that it cannot grow on an afternoon's convenience. ^alt-2 ^confidence[0.1] ^salience[0.3]>}
+
+{<**Let the line map declare which source lines the grammar directive owns**, so a consumer drops them from data instead of from a convention. Every tool that compares a compiled annotation to a compiled source currently reimplements the same one-line rule and can implement it differently; the map already exists and already pairs output lines to source lines. ^idea ^confidence[0.5] ^salience[0.5] ^well-being[0.6] ^excitement[0.45] ^renown-change ^drift[0.2]>}
+
+{<Alternative: a `--drop-directive` flag on compile, which solves it for callers of the CLI and not for callers of the function. ^alt-1 ^confidence[0.5] ^salience[0.45]>}
+
+{<Alternative: leave it, since the compiler's guarantee that no line is ever removed outside the Markdown collapse is load-bearing elsewhere, and the empty line is that guarantee keeping its word. ^alt-2 ^confidence[0.45] ^salience[0.45]>}
+
+{<**Run one deliberate mutation against every new instrument before calling it green** — this session's suite was green and blind at the same time, and the mutation that exposed it took ninety seconds to write and revert. The rule generalizes past this task: a spine is a claim about what it can detect, and a test suite that has never been lied to has not tested that claim. The program's own doctrine already says an instrument must not measure itself; this is the neighbouring rule, that an instrument must be shown to move. ^idea ^confidence[0.85] ^salience[0.8] ^well-being[0.8] ^excitement[0.75] ^prompting-change ^drift[0]>}
+
+{<Alternative: a harness step that mutates a spine automatically and reports survivors, which removes the judgment about WHICH lie to tell and is the more expensive half of the value. ^alt-1 ^confidence[0.45] ^salience[0.55]>}
+
+{<Alternative: leave it to the merge gate, which is where this class of finding has landed before and which finds it one review later than the author could have. ^alt-2 ^confidence[0.4] ^salience[0.45]>}
+
+{<**A template verb for the log and the observation** — not a new idea, and I raise it only to add evidence: it is already proposed in agent-instructions-standing-preamble.rn as `fleet log-template`, and this session spent real minutes reading two READMEs and one prior example to recover a header shape that a generator would have emitted exactly. Every session in this dataset pays that cost once. ^idea ^confidence[0.7] ^salience[0.5] ^well-being[0.7] ^excitement[0.4] ^stack-change ^drift[0.02] ^not-newly-coined>}
+
+{<Alternative: keep the READMEs and the prior entries as the only shape, which is what produces the variation the dataset arguably wants — an agent forced to reconstruct the shape thinks about the shape. ^alt-1 ^confidence[0.4] ^salience[0.4]>}
+
+{<Alternative: a record schema enforced by the checker, which would make the header a validated thing rather than a copied one, and which waits on the record primitive. ^alt-2 ^confidence[0.25] ^salience[0.35]>}
+
+## How I would use renown differently next time
+
+{<I would write the tissue first. The tissue is where an instrument's limits have to be said, and writing it before the code turned out to be the thing that shaped the code: the metric counts three different failures together precisely because the tissue had to explain to a judge how to tell them apart, and that explanation is the reason the evidence tags exist rather than a single boolean. Given the choice again I would write the judgment instruction before the measurement in every case. ^judgment ^confidence[0.8]>}
+
+{<I would use the escapes and keep my examples inline, and I would check the checker's behaviour on a hazard BEFORE designing around it rather than after. I spent the session assuming the delimiters were unwritable in prose and then proved otherwise in ninety seconds. The asymmetry is worth naming for the next agent: probing renown is cheap, and every assumption I did not probe cost more than the probe would have. ^judgment ^confidence[0.85]>}

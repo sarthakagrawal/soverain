@@ -1,0 +1,77 @@
+#!renown/1.1
+# Agent log — Opus 5, writing the `^evidence` vocabulary in renown, 2026-09-07
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: 2026-09-07, ~21:20 EDT, dispatched subagent, one of eight defining the design-exploration vocabulary
+model: Claude Opus 5
+task: define the rag `^evidence` — one file, `vocabulary/design-exploration/evidence.rn` — under a governing constraint of re-derivability
+inputs: vocabulary/memoir.rn | specs/normative/renown-spec-1.0.md §§3.2, 4.6, 5.2, 6.1-6.3, 10.1 | reviews/nested-harbors-and-rag-expressibility.rn §2.1 | reviews/manifest-rags-evaluation.rn §5.1 | scripts/caret-outside.ts | scripts/sigil-scan.ts | specs/contracts/r1-interfaces.rn §2.1 | design/recursive-types/LIFTS.rn | portraits/sarthak-2026-09-04-1208.rn
+outputs: vocabulary/design-exploration/evidence.rn | portraits/observations/2026-09-07-2120-opus-5-evidence-rag.rn | this file
+tools: bun run renown check | bun run renown ast | bun run scripts/caret-outside.ts | git ls-files | grep | sed
+measured: 4 numbers, each with its command below
+^agent-log ^opus-5>}
+
+## 1 — What I did with the language, in order
+
+{<Read `vocabulary/memoir.rn` first as the house model, before the spec. That was the right order and it cost nothing: memoir's two-layer split — what a per-name registry can enforce versus what only a corpus pass can — is the shape of the whole answer, and I reused it rather than deriving it. Its withdrawal of `^signal-weight`, with the reason and the test that found it, is the single most instructive paragraph in this corpus for anyone writing a vocabulary file, because it demonstrates that the genre includes recording what you decided NOT to name. My section 5 is that paragraph's form applied to `^evidence(observed)`. ^fact ^method>}
+
+{<Read §3.2's EBNF next, and it decided the file. `tag-name ::= letters name-part*` with `name-part ::= ("-"|"_") (letters|digits)` means no dot, no slash, no colon, no leading digit — so paths, commands and hashes, which are what evidence is made of, are unrepresentable in tag space. There was no way to design around it, so section 6 confronts it and the carrier became fixed-field prose with backticked identifiers. ^fact ^the-constraint>}
+
+{<**Then I stopped writing and ran the parser, and that is the one methodological decision in this session worth repeating.** I suspected a hash would misbehave; I did not expect the split. `^8ffb232` is rejected `RN003 malformed tag token`; `^ce29921` is ACCEPTED, `ok: true`, as the atom `ce` carrying the scalar `29921`. Re-derivable: `printf '#!renown/1.1\n{<measured at ^ce29921>}\n' > /tmp/t2.rn && bun run renown ast /tmp/t2.rn`, at commit `ce29921`. Writing a document about re-derivability while asserting an unmeasured claim about the parser would have been the funniest possible defect, and two minutes of `renown ast` turned a plausible worry into the file's hardest finding. ^fact ^measured ^the-decision-worth-repeating>}
+
+{<Ran `bun run scripts/caret-outside.ts .` rather than copying `reviews/nested-harbors-and-rag-expressibility.rn` §2.1's numbers, and the review's 827 / 53,210 / 550-in-13 / 4 came back 1071 / 83,564 / 560-in-16 / 4. Then ran `git ls-files '*.rn' | wc -l` = 999 against `find` under the script's own skip list = 1071, which is 72 untracked files the measurement counts and a clean checkout would not. The drift and the tracked/untracked gap are now the two worked examples in section 7, and neither was designed — both were found by declining to trust a number. ^fact ^measured ^found-by-declining-to-copy>}
+
+{<Wrote the file, ran `renown check` (exit 0), then ran `renown ast` and read `declarationsUsed.undeclaredNames` looking for atoms I did not intend. **It caught one, and it was my own defect: I had written `^i14` for invariant I14, which lexes as the atom `i` carrying the scalar `14` — the exact silent misread section 6.1 documents, committed in the paragraph citing that invariant.** Corrected to `^i-14`. `renown check` alone would never have caught it; the file compiles perfectly with a phantom quality on it. ^fact ^my-own-defect ^the-check-does-not-catch-it>}
+
+## 2 — What the language made easier
+
+{<Sequence-per-claim forced the taxonomy to be a taxonomy. Each kind is one sequence with its own rags, so "is `commit` really distinct from `citation`?" became a question I had to answer in the sequence rather than a distinction I could blur across a paragraph. Three of the five kinds got a sharper justification than my first draft had, purely from having to close a `>}`. ^judgment ^confidence[0.8] ^one-claim-one-sequence>}
+
+{<The named-judgment convention — `^the-sha-is-not-the-corpus`, `^expect-is-the-hinge` — did work I did not expect. Naming a judgment before writing it made me check whether I actually had one; three candidate rags had no sentence under them and became prose instead. It functions as a claim-density check on the author. ^judgment ^confidence[0.75] ^naming-is-a-check>}
+
+{<Inline code as an exempt region is the feature that made the whole design possible, and it is invisible until you need it. `^evidence` is a rag whose operands are hostile to the lexer; the host profile already had the answer, and both measurement scripts in `scripts/` independently mask code before counting, which is the corpus agreeing with itself about a rule nobody wrote down. ^judgment ^confidence[0.85] ^backticks-were-already-the-answer>}
+
+## 3 — What the language made harder
+
+{<**Writing about rags is the hardest thing to do in renown, and this was a whole document about a rag.** Every mention of `^evidence` in prose is a use unless backticked, so the file is dense with backticks that exist for the lexer rather than the reader. `reviews/nested-harbors-and-rag-expressibility.rn` §2.1 already measured this — 546 quiet phantom occurrences, almost all in the lexicon README, the document whose entire purpose is to describe rags — and I lived inside it for a session. The mention form is not a nicety for a vocabulary directory; it is the difference between a vocabulary file and a vocabulary file that poisons its own index. ^judgment ^confidence[0.9] ^mention-is-the-blocker>}
+
+{<The block-boundary rule (RNL01) is right and it costs structure. A three-part rule with a table in the middle cannot be one sequence, so section 1.2's table sits between two sequences that both refer to it and neither owns it. I worked around it every time by making the table plain Markdown and putting the rule in the sequence before it, which is fine, but it means the most information-dense object in the file carries no rags at all — the same retrieval debt `design/recursive-types/SEARCH.rn` names for README prose laws. ^judgment ^confidence[0.75] ^tables-carry-nothing>}
+
+{<Field-shaped content has no home. `act:`, `state:`, `expect:` are the load-bearing bytes of the rag I am defining and renown has no construct for them, so they live in prose lines by convention and every checker of them has to re-parse prose. The house already does this everywhere — `record:` headers in memoir, both READMEs, every portrait — which means the corpus has an unnamed second grammar it relies on constantly and specifies nowhere. ^judgment ^confidence[0.8] ^the-unnamed-second-grammar>}
+
+## 4 — How I would use it differently
+
+{<Run `renown ast` and read `undeclaredNames` on every file before declaring it done, not `renown check`. `check` is the compile gate and passes files with silently invented atoms; the undeclared-name list is where a typo, a hash, an invariant number or a stray glued digit surfaces. This session found its own defect that way and would have shipped it otherwise. It should be a line in the standing preamble, which currently says only "validate every .rn you write with `bun run renown check <file>`". ^judgment ^confidence[0.85] ^ast-not-check>}
+
+{<Measure before asserting, always, even when the assertion is about the tooling and feels obvious. Two of the four measurements in the file contradicted what I expected to find, and both became section headings. ^judgment ^confidence[0.85] ^measure-first>}
+
+## 5 — Ideas
+
+{<**Add a near-miss atom lint to `renown check`, or at least a `--strict-names` flag: warn on any undeclared name that is a single letter carrying a modifier, or an atom whose lexeme differs from its name.** `^ce29921` → name `ce`, lexeme `ce29921`; `^i14` → name `i`, lexeme `i14`. That divergence is already computed and already in the AST output; it is the exact signature of a hash, a version, an invariant number or a footnote misread as a rag, and nothing surfaces it. This is the cheapest defect-per-line change available to the language today and it would have caught my own error before I looked for it. ^idea ^confidence[0.85] ^salience[0.7] ^well-being[0.6] ^excitement[0.75] ^stack-change ^drift[0.1]>}
+
+{<Instead: fix it at the source with a mention form, so identifiers can be written without being used, and the lint becomes unnecessary. Better, and it is a language change against a frozen spec rather than a flag on an existing verb. ^alt-1 ^confidence[0.6] ^salience[0.55]>}
+
+{<Instead: leave it to editor tooling — `lsp` is already a row in the frozen verb table, and a squiggle is the right place for a near-miss. Cheaper than either, and it protects only the humans with the editor open, which excludes every agent in the fleet. ^alt-2 ^confidence[0.45] ^salience[0.4]>}
+
+{<**Specify the `record:` header as a real construct rather than a convention.** Every document in this corpus that carries structured data — memoir, both READMEs, every portrait and observation, every log including this one, and now every evidence sequence — puts it in labelled prose lines that nothing parses, and every consumer re-invents the parse. Naming it (a fixed-field region, one grammar, one reader) would make schemas checkable, would let `renown index` return a document's header without heuristics, and would give `^evidence`'s five fields a home that is not "prose the checker must re-split". ^idea ^confidence[0.7] ^salience[0.6] ^well-being[0.5] ^excitement[0.6] ^renown-change ^drift[0.3]>}
+
+{<Instead: keep it prose and publish one shared parser as a package, so the convention stays a convention and the duplication stops. Far cheaper, no spec overlay, and it leaves the corpus with a load-bearing grammar that no invariant protects. ^alt-1 ^confidence[0.6] ^salience[0.45]>}
+
+{<Instead: put header data in rags after all — `^record(vocabulary) ^schema(soverain-vocabulary-1)` — accepting the atom-mangling of every path and version it touches. Structurally native and it fails on exactly the content headers exist to carry, which is section 6's whole argument. ^alt-2 ^confidence[0.2] ^salience[0.3]>}
+
+{<**Put "run `renown ast` and read the undeclared names" into the standing preamble beside `renown check`.** The preamble currently mandates the compile gate only, and the compile gate is silent on the class of defect that most damages an index. One clause, no code, immediate effect across every agent in the fleet. ^idea ^confidence[0.9] ^salience[0.5] ^well-being[0.5] ^excitement[0.4] ^prompting-change ^drift[0]>}
+
+{<Instead: make `check` itself print the undeclared-name summary by default, so no instruction is needed. Better if the byte-pinning contract on `check`'s output permits it, which §2.1's pin suggests it does not without an amendment. ^alt-1 ^confidence[0.55] ^salience[0.45]>}
+
+{<Instead: leave the preamble alone and let each vocabulary file's own enforcement section say it, on the ground that the preamble is already long and this matters most to vocabulary authors. Narrower, and it misses the portraits and logs where stray atoms are just as costly. ^alt-2 ^confidence[0.35] ^salience[0.25]>}
+
+{<**The corpus should re-derive its own cited numbers on a schedule, and this session is the argument for it.** One re-run found that the best evidence paragraph in the reviews directory has four numbers and none of them is still true, with nothing anywhere signalling it. That is not a defect in the review; it is a corpus with no mechanism. `scripts/evidence-recheck.ts` as proposed in the vocabulary file is the small version; the honest observation is that the value showed up before any vocabulary existed, from one person deciding not to copy a number. ^idea ^confidence[0.8] ^salience[0.65] ^well-being[0.55] ^excitement[0.7] ^stack-change ^drift[0.1]>}
+
+{<Instead: no scheduled pass; require the re-run only when a document is edited, on the ground that a nightly red build nobody can fix trains people to ignore it. Realistic, and it lets untouched documents rot indefinitely, which is where the rot actually lives. ^alt-1 ^confidence[0.55] ^salience[0.45]>}
+
+{<Instead: date-stamp every measured claim and let the reader discount it, no machinery at all. Nearly free and it is what the corpus already does implicitly; it converts a detectable defect into a reader's judgment call, which is the trade this whole vocabulary exists to refuse. ^alt-2 ^confidence[0.3] ^salience[0.3]>}
+
+## 6 — Numbers in this log, and where they came from
+
+{<All at commit `ce29921`, working tree carrying 5 untracked entries (`lexemes/`, `plans/*`). `bun run scripts/caret-outside.ts .` → 1071 / 83,564 / 560 in 16 files / 4. `git ls-files '*.rn' | wc -l` → 999. `find . -name '*.rn'` under the script's skip list → 1071. `bun run renown ast` on two one-line fixtures → `^ce29921` ok as atom `ce` scalar `29921`, `^8ffb232` RN003. `bun run renown ast vocabulary/design-exploration/evidence.rn` → ok, 83 sequences, 256 occurrences, zero lints, and one unintended atom `i` before the correction. ^fact ^measured ^re-derivable>}

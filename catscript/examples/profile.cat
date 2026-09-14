@@ -1,0 +1,64 @@
+// profile.cat — runtime metaprogramming through renown: the consumer's rags choose the lens
+
+import { Renown.parse, Renown.scalar, Renown.rag, Renown.child } from "std/renown"
+
+interface Frame {
+  positions: Slots(items: List<string>)
+  directions: Focus(index: number)
+}
+
+machine results: Frame {
+  state: List<string> = ["alpha", "beta", "gamma", "delta", "epsilon"]
+  readout(items) = Slots(items)
+  update(items, Focus(i)) = match items.get(i) {
+    None => items,
+    Some(x) => [x] ++ items.filter((y) => y != x),
+  }
+}
+
+interface Spoken {
+  positions: Say(line: string)
+  directions: Next
+}
+
+lens toSpoken: Frame -> Spoken {
+  onPos(Slots(items)) = Say(match items { [] => "nothing", [x, ..._] => x })
+  onDir(_, Next) = Focus(1)
+}
+
+fn truncate(n: number): Lens<Frame, Frame> =
+  Lens((p) => match p { Slots(items) => Slots(items.take(n)) }, (_, d) => d)
+
+// the profile is one sequence; its rags are the consumer's terms
+fn budgetOf(doc: RenownDoc): number =
+  match doc {
+    RenownDoc([s, ..._]) => Option.unwrapOr(Renown.scalar(s, "budget"), 5),
+    _ => 5,
+  }
+
+fn wantsAudio(doc: RenownDoc): boolean =
+  match doc {
+    RenownDoc([s, ..._]) => match Renown.rag(s, "lens") {
+      Some(r) => Option.isSome(Renown.child(r, "audio")),
+      None => false,
+    },
+    _ => false,
+  }
+
+fn consume(profile: string) {
+  match Renown.parse(profile) {
+    Err(e) => print("renown error: " ++ e),
+    Ok(doc) => {
+      let m = results.through(truncate(budgetOf(doc)))
+      if wantsAudio(doc) { print(show(m.through(toSpoken).run([Next, Next]))) }
+      else { print(show(m.run([Focus(2)]))) }
+    },
+  }
+}
+
+fn main() {
+  consume("{<Sarthak, on the phone ^budget3 ^lens(visual) ^contrast[1.4]>}")
+  consume("{<a screen reader ^budget1 ^lens(audio) ^speech-rate[1.2]>}")
+  consume("no sequence here")
+  consume("{<unclosed ^budget2")
+}

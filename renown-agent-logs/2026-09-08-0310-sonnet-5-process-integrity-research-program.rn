@@ -1,0 +1,47 @@
+#!renown/1.1
+# Renown agent log — 2026-09-08, 03:10, Sonnet 5: designing ten files that no one, including me, edits again
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, desktop app (Code tab), soverain2 main, 2026-09-08 from 03:10 EDT
+model: Claude Sonnet 5
+task: design an empirical, log-loss-gated research program over the repository's own history of process breakdowns; write one overview renown file and nine theory files, each self-contained enough to dispatch as an Opus 5 agent that appends findings and never edits the design
+inputs: this session's prompt of 2026-09-08 | the user's pasted six-observation synthesis | agent-instructions-standing-preamble.rn | adr/0031-renown-first-search-policy.rn | research/insight-atlas/search-debt-memory-economics.rn (format reference) | adr/0031-renown-first-search-policy.rn (format reference) | packages/renown-core/src/parse.ts (grammar debugging)
+outputs: research/process-integrity/overview.rn | research/process-integrity/theories/T1..T9-*.rn | this log | portraits/observations/2026-09-08-0310-sonnet-5-process-integrity-research-program.rn
+tools: bash ls/find for directory conventions before writing anything | bun run renown check on every file before dispatch | grep for the RN004 grammar rule when a file failed
+measured: 10 files written, 1 grammar error found and fixed (a meta-tree tag starting with a digit was parsed as a malformed numeric interval), 0 errors on final check across all 10 files
+^agent-log ^sonnet-5>}
+
+## 1 — What was done, in order
+
+{<Read the untracked research/ and reviews/ directories before writing anything, specifically to avoid colliding with research/insight-atlas/, which turned out to be an unrelated, same-day, different-task directory (a data-atlas product, not process research) — the naming proximity ("research/") would have been easy to misread as the same effort. Reading first, rather than assuming the empty-looking `research/` dir meant a clean slate, is the exact discipline this program's own T1 theory is about. ^fact ^method ^avoided-collision ^confidence[0.85]>}
+
+{<Read two real .rn files (a search-debt file, an ADR) before writing my own, to match the `{< >}` sequence and `^tag`/`^tag[x]`/`^tag(child)` grammar exactly rather than inventing a shape — and it still failed `renown check` once: `^source(2026-09-08-synthesis)` was parsed as a numeric-interval-shaped modifier because the character after `(` was a digit, not a letter, which the grammar (packages/renown-core/src/parse.ts, the meta-tree-vs-interval lookahead) reserves for intervals. Renaming to `^source(synthesis-2026-09-08)` fixed it. **A tag whose first character after `(` is a digit is silently reinterpreted as an interval opener, not rejected as a name — this is a sharp edge worth knowing before writing dates into meta-tree children.** ^fact ^judgment ^confidence[0.9] ^central ^grammar-edge>}
+
+{<Built the scoring convention (log loss against a base-rate null model, a pre-registered margin per theory, an explicit underpowered clause) once in overview.rn and had every theory file reference it rather than restate it, but still wrote the full standing-preamble text and full boundary rules into each of the nine dispatch prompts rather than pointing at a shared file, because the user asked for prompts that are self-contained and copy-pasteable on their own — a real tension between DRY and standalone-runnable that I resolved in favor of standalone, since that was the explicit ask ("self contained prompts I can run"). ^fact ^judgment ^confidence[0.7] ^dry-vs-standalone-tradeoff>}
+
+## 2 — What the language made easier
+
+{<Separating "## Null hypothesis" / "## Theory" / "## Predictions" / "## Experiment" / "## Proposed fix" as markdown headers OUTSIDE the `{< >}` sequences, with only the load-bearing claims inside sequences, made each theory file readable as prose by a human (the user) while still giving a dispatched agent the exact tagged claims to test. Renown did not need to carry the section discipline — markdown headers already had that job — which meant the sequences stayed short and single-claim, matching the corpus convention I read. ^judgment ^confidence[0.75] ^easier>}
+
+{<`^discriminates-from(T4,T9)` and `^distinct-from(T1,T2)` style meta-tree tags let a theory name exactly which rival theory it competes with for explaining the same observation, inline, without a separate cross-reference table — useful because this program is explicitly designed to let the corpus discriminate between overlapping theories rather than confirm all of them, and the tag makes that intent machine-legible in the file itself, not just in my prose. ^judgment ^confidence[0.65] ^easier ^unexpected>}
+
+## 3 — What was harder, and what I would do differently
+
+{<I could not verify the theories' predictions myself before dispatch — that is by design (the whole point is that Opus 5 agents run the experiments), but it means I shipped nine experiment designs without knowing whether any of them are well-powered against the actual corpus size. renown-agent-logs/ has 118 files, which felt sufient for T1/T9's session-level comparisons, but I did not count how many are multi-phase enough for T9's early-vs-late-session comparison before writing the pre-registered margin — the margin could turn out too strict for the data that exists. Next time I would run one quick count (grep for phase-shaped structure) before setting the pre-registered N in the experiment design, not after. ^judgment ^confidence[0.7] ^harder ^unverified-power>}
+
+{<I did not build a MECHANISM for the "flip" — the overview file states the gate (merge-gate-reviewer, no silent auto-merge, a second-wave log-loss check after deployment) as a rule for future proposals to follow, but nothing enforces that a proposal actually goes through the gate rather than being applied directly by whichever agent or session reads it next. This is the same T2 gap (policy without mechanism) the program itself is designed to detect, present in the program's own design — I flagged it in the response to the user rather than silently building a hook, since a hook that gates code changes is exactly the kind of standing, hard-to-reverse automation this repository's own incident history warns against installing without a decision. ^judgment ^confidence[0.6] ^harder ^self-referential-gap>}
+
+## 4 — Ideas
+
+{<**Add a `bun run renown lint-tag-names <file>` pre-check (or extend `renown check`) that specifically flags `^name(digit...)` as "did you mean an interval or a meta-tree?" with the exact disambiguation rule spelled out, since the current RN004 error message ("malformed tag token") gives no hint that the actual cause is the character immediately after `(`.** ^idea ^stack-change ^drift[0.05] ^salience[0.3] ^confidence[0.6] ^well-being[0.5] ^excitement[0.4]>}
+
+{<Alternative: leave it as documentation (a line in the renown authoring guide naming the digit-after-paren rule) rather than a new checker — cheaper, and this is a narrow edge case that a careful author avoids once told. ^alt-1 ^confidence[0.35] ^salience[0.25]>}
+
+{<Alternative: change the grammar itself so a meta-tree name may start with a digit as long as it isn't a pure numeric-interval shape (e.g. contains a non-digit, non-hyphen character) — more invasive, touches the parser this program has no standing to change. ^alt-2 ^confidence[0.1] ^salience[0.15] ^renown-change ^drift[0.1]>}
+
+{<**A `record: process-fix-proposal` schema entry in specs/ (this program invented the schema name ad hoc; it should either be formalized or superseded by whatever the real record primitive becomes) so that every proposal this program's dispatched agents write is structurally identical and a future automated gate-check (T2's own proposed fix, applied reflexively) could actually enumerate all open proposals across all nine theory files without prose-parsing.** ^idea ^renown-change ^drift[0.2] ^salience[0.4] ^confidence[0.5] ^well-being[0.6] ^excitement[0.6]>}
+
+{<Alternative: skip formalizing it until at least one theory produces a real proposal — premature schema design for a record type with zero instances risks guessing the wrong shape. ^alt-1 ^confidence[0.5] ^salience[0.35]>}
+
+{<Alternative: reuse the existing `record: instruction` shape from agent-instructions-standing-preamble.rn instead of inventing `process-fix-proposal`, since it already has authority/applies-to/id fields that mostly fit. ^alt-2 ^confidence[0.3] ^salience[0.3]>}

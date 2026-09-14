@@ -1,6 +1,12 @@
 # darksight
 
+**Status:** alpha — survey suite 71 pass / 0 fail / 15 skip; 2 gates; 5 consumers; README present in survey, measured 2026-09-14T08:11:12.580Z at fd29d2450a96abc68a6fc98b1effeb649a35f818.
+
 Darksight is the standalone and VS Code-hosted view of Renown research. It presents every inventoried Renown capability through one monochrome web interface while keeping filesystem, Git, language intelligence, and `.rnd` revision work in a local JSON-RPC service.
+
+Purpose: make Renown capability coverage and debt visible without duplicating canonical semantics.
+
+Start reading at `src/catalog.ts`; run `bun test products/darksight/test/catalog.test.ts` from repository root. Its two passes and zero failures prove catalog inventory behavior.
 
 The product currently inventories the Renown extension's v0.6 working surface: twenty-two commands, ten settings, six language features, `.rn` and `.rnd` documents, the definition sidecar, and the Reknown Notes tree. Opening a corpus produces a protocol-v2 snapshot and a visible document workspace. Capabilities already available through public Renown packages are executable. Capabilities whose semantics remain inside the VS Code product are displayed as protected debt and cannot receive a compatibility receipt.
 
@@ -43,3 +49,14 @@ Fleet commands are available through `bun run fleet/src/cli.ts darksight <action
 - `verify --full --artifact <path>` runs release gates and writes a parity receipt only from a clean, ratified, zero-debt authority checkout.
 
 The launchd template under `fleet/darksight/launchd` runs reconciliation and eligible repairs every fifteen minutes from a dedicated clean checkout.
+
+## Documentation contract
+
+Darksight exposes web, Tauri, and VS Code views through a local JSON-RPC service. It does not promise writable `.rn` semantics before protected ratification.
+
+With installed dependencies, run the entry command; expect 2 pass and 0 fail. A nonzero exit marks a capability-catalog regression.
+
+Owner: unknown; no product authority names an accountable maintainer or contact. Changes use repository review records under `reviews/gates/`.
+
+Child project: `src/oversight/README.rn`.
+

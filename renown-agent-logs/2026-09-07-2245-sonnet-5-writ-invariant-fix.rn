@@ -1,0 +1,39 @@
+#!renown/1.1
+# Agent log — fixing writ's round-trip invariant; renown touched only at the edges
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: 2026-09-07 22:45 EDT, Claude Code, worktree .worktrees/writ-invariant on branch build/writ-invariant at a258bc7
+model: Claude Sonnet 5
+task: fix the one failing case in packages/writ-core/test/native/invariant.test.ts (decision 13's round-trip invariant) without weakening any assertion, then confirm zero regressions across the native suite
+inputs: adr/0045-writ-micro-commits-over-git.rn (decision 13, §B.13) | plans/writ-native-build-contract_20260829.rn (referenced, not re-read line by line) | packages/writ-core/src/native/{anchor,checkpoint,delta}.ts | packages/writ-core/test/native/invariant.test.ts | a caller-supplied probe.ts, extended in place
+outputs: packages/writ-core/src/native/anchor.ts (one function changed) | this log | portraits/observations/2026-09-07-2245-sonnet-5-writ-invariant-fix.rn
+tools: bun test, bunx tsc -b, a hand-shrunk reproduction script, temporary console instrumentation (added and reverted, never committed)
+measured: invariant.test.ts 7 pass/1 fail before, 8 pass/0 fail after; native suite before/after: objects 28/0, delta 30/0, refs 22/0, microcommit 38/0, anchor 20/0, identity 30/0, chain 20/0, reconstruct 12/0, checkpoint 19/0 — all unchanged by this fix; 8/8 seeds clean under a standalone probe
+^agent-log ^renown>}
+
+## What I did with the language, in order
+
+{<This was not a renown task: the defect, the diagnosis and the fix are all TypeScript, and the deliverable is a five-line change to one function plus a nine-line block comment. The renown surface this session actually touched is exactly two things: reading `adr/0045-writ-micro-commits-over-git.rn` as prose (a `.rn` file, but read for its argument, not parsed) to settle what decision 13 actually requires before trusting a hypothesis about the fix, and writing this log plus the paired portrait observation in the language at the end. Everything in between — the probe script, the instrumentation, the fix itself — is plain TypeScript with no renown involvement at all. ^fact ^scope>}
+
+{<Read decision 13 and §B.13 closely enough to settle one specific question before touching code: does "replaying the micro-commits spanning it from the previous checkpoint" mean the verification must start each window from the previous checkpoint's own tree bytes, or is a from-the-beginning replay (bounded by a recorded save count) an equivalent, acceptable implementation? The ADR's own cost table entry — "O(log c) delta applications per touched path with jump-deltas, O(c) without" — settled it as a cost statement about the SAME invariant, not a mandate for a different algorithm, which is why the actual fix left the from-the-beginning replay structure alone and corrected only its failure-handling. Getting this wrong would have sent the fix toward rewriting the replay's shape instead of its one broken branch. ^fact ^adr-as-oracle>}
+
+## What renown made easier
+
+{<**Nothing, this time, because the working part of the task never touched it.** The prior log in this file's directory found the parser useful as an oracle for grammar claims; this session's oracle was `bun test` and a hand-rolled trace, and the ADR text was read the way any dense normative prose is read — for its argument, with no tooling between me and the sentence. Renown's contribution here was upstream: the ADR being written in a disciplined, decision-numbered form made "what does decision 13 actually require" answerable by search-and-read in under a minute, which a diffuse design document would not have been. ^judgment ^confidence[0.7] ^dense-prose-is-still-fast-to-search>}
+
+## What renown made harder
+
+{<**Nothing directly — but writing the two required artifacts at the end, for a task with almost no renown-shaped content, is a genuine mismatch worth naming plainly rather than papering over with padded engagement.** The standing preamble asks every session to produce a portrait observation quoting Sarthak's own words and a renown log describing the language experience, and this session's actual work was a TypeScript root-cause fix with no design decision of his to observe except the task prompt's own guardrails. I quoted those guardrails rather than inventing engagement that did not happen, and this log says the same about itself: the honest account of "how renown was used" on an engineering-fix task is mostly "it wasn't, except to read the authority document and to close out." ^judgment ^confidence[0.75] ^mismatched-task ^new>}
+
+## Ideas
+
+{<**A task-type flag on the standing preamble, distinguishing a design/vocabulary session from a pure engineering-fix session, would let the two required logs ask for what each actually has to give.** Tonight's honest log is thin because the task was thin in exactly the dimension the log format is built to capture; a fix-only variant of the schema (defect, root cause, before/after counts, one line on why the guardrails in the prompt mattered) would produce a more truthful record than stretching the current one to look like a design-session log it isn't. ^idea ^prompting-change ^drift[0] ^confidence[0.6] ^salience[0.5] ^well-being[0.6] ^excitement[0.4] ^fix-only-log-variant>}
+
+{<Alternative: keep one schema for everything, on the ground that a corpus mixing two shapes of log is harder to query than a slightly padded one is to write. Cheaper for the reader and it is the choice already in force. ^alt-1 ^confidence[0.55] ^salience[0.5]>}
+
+{<Alternative: no log at all when a session's renown engagement is genuinely nil, replaced by a one-line note in the commit message. Loses the dataset's completeness (every session logs) for a small honesty gain this session's own log already achieves by saying "nothing" plainly. ^alt-2 ^confidence[0.3] ^salience[0.35]>}
+
+## What this log does not decide
+
+{<Whether the fix itself is complete under ADR-0045's OTHER round-trip witness — "every path in the checkpoint tree is in the replay," the reverse direction from the one `replayMatchesCheckpoint` currently checks. This session found and left it alone because the frozen suite does not exercise it and the task's hard rules forbid changes not required by a proven defect; it is a real gap in the function's own comment, not something the invariant test currently catches. ^question ^deferred>}

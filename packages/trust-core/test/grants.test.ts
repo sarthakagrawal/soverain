@@ -1,0 +1,33 @@
+import { test, expect } from "bun:test";
+import { createIdentity } from "../src/identity.ts";
+import { createEntrustment, verifyEntrustment, entrustmentDigest, type Entrustment } from "../src/grants.ts";
+import { OWNER_DISCLOSURE, contentDigest } from "../src/projection.ts";
+import { canonicalJson } from "../src/validation.ts";
+import { resourceKey } from "../src/address.ts";
+import { LocalMeshBroker } from "../src/broker.ts";
+
+test("nested harbors narrow disclosure and every broker release rechecks revocation", () => {
+  const owner = createIdentity(), harbor = createIdentity(), upper = createIdentity();
+  const identities = [owner, harbor, upper], grants = new Map<string, Entrustment>(), revoked = new Set<string>();
+  let now = "2026-09-08T12:00:00Z";
+  const context = () => ({ now, publicKey: (house: string) => identities.find(identity => identity.house === house)?.publicKey ?? null, revoked: (digest: string) => revoked.has(digest), parent: (digest: string) => grants.get(digest) ?? null });
+  const resource = { houseId: owner.house, kind: "documents" as const, id: "knowledge" };
+  const root = createEntrustment(owner, { recipient: harbor.house, mode: "hosted", resource, source: "#!renown/1.1\n{<Visible {<personal secret ^private>} {<harbor only ^harbor>} ^claim>}", disclosure: { ...OWNER_DISCLOSURE, deniedTags: ["private"] }, now, expiresAt: "2026-09-09T12:00:00Z", operations: ["mesh.read", "mesh.query", "mesh.entrust"], remainingDepth: 1 });
+  grants.set(entrustmentDigest(root), root);
+  const parent = verifyEntrustment(root, context());
+  const childInput = { recipient: upper.house, mode: "hosted" as const, resource, source: root.projection!.source, disclosure: { ...OWNER_DISCLOSURE, deniedTags: ["harbor"] }, now, expiresAt: "2026-09-09T11:00:00Z", operations: ["mesh.read" as const], remainingDepth: 0, parent };
+  const child = createEntrustment(harbor, childInput), verified = verifyEntrustment(child, context());
+  expect(verified.chain).toHaveLength(2);
+  expect(JSON.stringify(child)).not.toContain("personal secret");
+  expect(child.projection!.text).not.toContain("harbor only");
+  expect(() => createEntrustment(harbor, { ...childInput, remainingDepth: 1, operations: ["mesh.read", "mesh.entrust"] })).toThrow("TRUST_GRANT_WIDENING");
+  expect(() => createEntrustment(harbor, { ...childInput, operations: ["mesh.read", "mesh.publish"] })).toThrow("TRUST_GRANT_WIDENING");
+  expect(() => createEntrustment(harbor, { ...childInput, mode: "owner-query" })).toThrow("TRUST_GRANT_WIDENING");
+  const broker = new LocalMeshBroker(owner.house, { principal: upper.house, permissions: [{ resource: resourceKey(resource), revision: contentDigest(canonicalJson(verified.projection)), operations: ["mesh.read"], expiresAt: verified.terms.expiresAt, grant: child }] }, context, () => {});
+  expect(new TextDecoder().decode(broker.authorizeAndRelease(resourceKey(resource), "mesh.read", verified.projection))).toContain("Visible");
+  expect(() => broker.authorizeAndRelease(resourceKey(resource), "mesh.publish", verified.projection)).toThrow("TRUST_DENIED");
+  revoked.add(parent.digest);
+  expect(() => broker.authorizeAndRelease(resourceKey(resource), "mesh.read", verified.projection)).toThrow("TRUST_DENIED");
+  revoked.clear(); now = "2026-09-10T12:00:00Z";
+  expect(() => verifyEntrustment(child, context())).toThrow("TRUST_MESSAGE_EXPIRED");
+});

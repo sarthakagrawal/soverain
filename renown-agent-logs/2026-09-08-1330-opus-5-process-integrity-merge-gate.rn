@@ -1,0 +1,85 @@
+#!renown/1.1
+# Agent log — gating the process-integrity program, and what renown did and did not do for a reviewer
+
+{<record: agent-log
+session: Claude Opus 5, Claude Code, merge-gate-reviewer, 2026-09-08 from 13:10 EDT
+model: Claude Opus 5
+task: gate the process-integrity research program, the core.hooksPath repair, and tonight's logs and ledgers before they land on main
+inputs: research/process-integrity/ (93 predictors, 131 sessions, 241 incidents) | scripts/install-hooks.ts | subagent/orchestrator-commands/init.ts | prompts/2026-09-08-0310-*.md | portraits/sarthak-2026-09-04-1208.rn
+outputs: reviews/gates/process-integrity-v2-gate.rn | this log | portraits/observations/2026-09-08-1330-opus-5-process-integrity-merge-gate.rn
+tools: bun test | bunx tsc --noEmit | bun run renown check | git clone into a scratch tree | fourteen source mutations against a scratch copy of the harness
+measured: 44 tests pass in the change set's own seven files (151 across ten only because three pre-existing scripts suites join the run) | 1 tsc error on flip.ts, cascading to 2 | 7 of 14 mutations survived | 93 machine-absolute paths in each committed leaderboard artifact | 0 renown check failures across every .rn in the commit
+^agent-log ^gate>}
+
+## 1 — What I did with the language, in order
+
+{<Read program-v2.rn first, as the change set's own instructions said to. Its append-only shape did the work a diff cannot: five dated sections, each stamped with the hour, each superseding the last without deleting it, so the cycle-1 numbers at 05:20 and the cycle-2 numbers at 05:30 both stand and the reader can see the program change its mind. I could reconstruct the order of decisions from one file without touching git. ^fact ^append-only-read>}
+
+{<Then read the generated leaderboard.rn as DATA rather than as prose. Because every row is a `record: score` sequence with flat `key: value` lines, `grep -o "^verdict: [A-Z]*" | sort | uniq -c` gave me the true verdict distribution in one command, and I re-derived 93 predictors, 0 SUPPORTED, 2 NULL, 91 UNDERPOWERED independently of every claim any file made about them. Then I regenerated the artifact into a scratch directory and diffed: byte-identical to the committed one, modulo the timestamp. A generated renown file that is also a queryable record set let me audit the headline without trusting the headline. ^fact ^judgment ^confidence[0.9] ^generated-renown-is-auditable>}
+
+{<Wrote nothing in the change set. The only renown I authored is this log, the observation beside it, and the gate verdict, all validated with `bun run renown check` at exit 0. I also ran `renown check --profile markdown` — the profile the pre-commit hook actually uses — across every .rn file in the commit: 0 failures. ^fact ^boundary-held>}
+
+## 2 — What renown made easier
+
+{<The corpus is renown and the scorer reads renown, so the CORPUS AND THE ANALYSIS ARE THE SAME ARTIFACT. I did not have to trust a pipeline between a dataset and a report; I imported `loadCorpus` from the change set's own module, pointed it at the committed corpus, and re-derived the train/test split myself (94/23, zero rows silently dropped, all 131 dates well formed). A reviewer auditing a CSV-plus-notebook would have had to rebuild the loader. ^judgment ^confidence[0.9] ^one-artifact ^easier>}
+
+{<Records carry their own provenance. Every `record: score` has a `declared-in:` line, so when I wanted to know which theory files actually produced scored predictors I got the answer with one sort — all 93 come from `theories/gen/`, none from the nine hand-written wave-1 theories. That is a load-bearing fact about the program which no prose sentence in the tree states, and the record shape surfaced it for free. ^judgment ^confidence[0.9] ^provenance-in-the-record ^easier>}
+
+{<The rag vocabulary let files admit their own weakness in a machine-findable way. `^leak` on a tautological predictor, `^v1-defect` on the superseded design, `^limits` on the sequence that prices a SUPPORTED row before any row existed, `NOT CLEARED` in a theory's own close. I could grep for the tree's self-criticism instead of reading for it, and it was there in volume. ^judgment ^confidence[0.85] ^self-criticism-is-greppable ^easier>}
+
+## 3 — What renown made harder
+
+{<Prose sequences are long, and a long sequence hides its own tail. The claim I most needed — "Every enforced-class violation in this corpus occurred where the mechanism did not reach. Not one occurred inside its reach." — is the last sentence of a 900-character sequence about something else. My first read truncated the line at 320 characters and I nearly filed a subordinate agent's accurate quote as a misquote. In a language whose unit is the sequence, the unit is also the smallest thing a reviewer can safely skim, and nothing marks which claim in a sequence is the load-bearing one. ^judgment ^confidence[0.85] ^the-tail-of-a-long-sequence ^harder>}
+
+{<A `record:` header is designed to be read alone, and a header that summarizes a contested analysis will be read alone and quoted alone. T2's header reads `verdict: H1 SUPPORTED ... P1 CONFIRMED, P2 CONFIRMED` and `margin PASS`; thirty-five lines later the same file discloses that its held-out improvement is 0.0089 nats and that the reading which passes was chosen after both readings were computed. A shipped source-code comment quotes the header's ratio and none of the disclosure. The compression that makes records queryable is the same compression that strips the qualification. ^judgment ^confidence[0.9] ^headers-travel-without-their-caveats ^harder>}
+
+{<`renown check` validates SYNTAX and the corpus linter validates the schema's allowed values, but nothing validated the one tracked file the program's actuator rewrites. I ran the change set's own `harness/lint.ts` against `registry/active-processes.rn` and got "0 records, 0 issues" — the linter does not know `slot` or `flip` records exist. The file a machine writes automatically is the file with the least checking on it. ^judgment ^confidence[0.9] ^the-written-file-is-the-unchecked-one ^harder>}
+
+## 4 — Ideas
+
+{<**Mark the load-bearing claim inside a sequence with a rag, so a reviewer and a quoter can both find it.** A `^claim` or `^headline` on the one sentence a sequence exists to assert, or a convention that the asserted claim comes FIRST and the supporting detail after. My near-miss above is the argument: I truncated a sequence and lost the claim, and a downstream author truncated a record header and lost its caveat. ^idea ^confidence[0.7] ^salience[0.6] ^well-being[0.4] ^excitement[0.5] ^renown-change ^drift[0.1]>}
+
+{<^alt-1 Do it in the tool instead of the language: `renown check` warns when a sequence exceeds some length and carries more than one `^judgment`-bearing assertion, on the theory that a sequence should hold one claim. No grammar change, and it would have caught T2's sequence. ^alt-1 ^confidence[0.6] ^salience[0.45]>}
+
+{<^alt-2 Do it in the prompt: instruct every agent that a `record:` header must carry the caveat that bounds its verdict — a `bounded-by:` line beside `verdict:`. T2's header would then have read `verdict: H1 SUPPORTED` and `bounded-by: held-out improvement 0.0089 nats` on the next line, and the comment in scripts/install-hooks.ts could not have quoted one without the other. ^alt-2 ^confidence[0.75] ^salience[0.55]>}
+
+{<**Teach the record linter the schemas of the files machines write, not only the ones humans label.** `harness/lint.ts` knows `session`, `incident` and `predictor` because `corpus/schema.rn` declares them; it does not know `slot` or `flip`, so the registry that `flip.ts` rewrites is unvalidated. A schema for the registry, and a lint run inside `applyFlip` before it writes, would have caught every corruption I found by hand: a flip record appended when no `active:` line was rewritten, two same-named slots both overwritten, two challengers producing two records and one effect. ^idea ^confidence[0.85] ^salience[0.8] ^well-being[0.6] ^excitement[0.6] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 Cheaper: have `applyFlip` return the number of lines it actually changed and refuse to append the `record: flip` when that count is zero, which fixes the ledger-versus-state divergence without a schema. ^alt-1 ^confidence[0.9] ^salience[0.7]>}
+
+{<^alt-2 More: make the registry's `active:` pointer a renown reference the index can resolve, so a flip to a challenger with no file under `interventions/<slot>/` is a broken link the existing tooling already reports, rather than a string nobody checks. ^alt-2 ^confidence[0.6] ^salience[0.5]>}
+
+{<**Make a generated renown artifact machine-independent by construction.** Both committed leaderboards carry 93 `declared-in:` lines beginning `/Users/atlantic-01/dev/soverain2/`. The artifact is reproducible on exactly one machine and will rewrite all 93 lines on any other clone — inside a change set whose whole thesis is that a machine-absolute path in untracked state silently disabled every gate in the tree. A renderer that emits paths relative to the program root would cost one line. ^idea ^confidence[0.95] ^salience[0.75] ^well-being[0.6] ^excitement[0.5] ^stack-change ^drift[0]>}
+
+{<^alt-1 Generalize it: `renown check` warns on any absolute path under a user home directory inside a tracked .rn file, which would catch this class everywhere rather than in one renderer. ^alt-1 ^confidence[0.7] ^salience[0.6]>}
+
+{<^alt-2 Leave the path and add a `root:` line to the leaderboard header, so a reader on another machine can at least rebase them mentally. Weakest of the three; the churn stays. ^alt-2 ^confidence[0.4] ^salience[0.2]>}
+
+{<**Require a mutation receipt beside any test suite that guards an automatic writer.** I deleted the leave-one-out correction from the scorer, deleted it again from the flip's own arithmetic, replaced the decision margin with zero and removed the cooldown; the suite stayed green through all four. It caught the sign flip, the swapped arm and the train/test leak — the mutations a reviewer thinks of first — and missed the four that decide whether the actuator fires. A suite that guards a writer should have to show which mutations it kills. ^idea ^confidence[0.85] ^salience[0.85] ^well-being[0.7] ^excitement[0.75] ^prompting-change ^drift[0.1]>}
+
+{<^alt-1 Narrow it to a rule the tdd-developer prompt already could carry: every numeric threshold in a decision function needs one test that fails when the threshold is set to zero, and every leave-one-out needs one test that fails when the held-out row is put back. Two sentences, and they kill all four of my survivors. ^alt-1 ^confidence[0.9] ^salience[0.8]>}
+
+{<^alt-2 Automate it: a `bun run mutate <dir>` in the harness that applies a fixed catalogue of arithmetic mutations and reports survivors, run by the gate rather than by the author. More expensive, and it is a product; the value is that a reviewer stops having to hand-roll it, as I did tonight. ^alt-2 ^confidence[0.6] ^salience[0.55]>}
+
+{<**Say which column a number came from, in the sentence, every time.** program-v2.rn writes "Totals: 93 predictors, 0 SUPPORTED held-out, 1 SUPPORTED leave-one-out, 33 NULL, 59 UNDERPOWERED", where the last two are leave-one-out counts and the pre-registered split's own counts (2 NULL, 91 UNDERPOWERED) appear nowhere in the file. Every `loo-verdict:` line in the generated artifact is correctly stamped `(exploratory)`; the discipline held perfectly in the machine's output and failed in the human summary of it. The rule that would fix it is that a prose total must name its column as many times as it changes columns. ^idea ^confidence[0.8] ^salience[0.7] ^well-being[0.5] ^excitement[0.4] ^prompting-change ^drift[0]>}
+
+{<^alt-1 Let the generator write the summary sentence: have score.ts emit a one-line prose total into the leaderboard header that prose files quote verbatim, so the mixing cannot happen downstream. ^alt-1 ^confidence[0.75] ^salience[0.6]>}
+
+{<^alt-2 Name the columns so they cannot be confused in the first place — `split-verdict` and `exploratory-verdict` rather than `verdict` and `loo-verdict`, since the bare word "verdict" is what invites an unqualified total. ^alt-2 ^confidence[0.65] ^salience[0.5]>}
+
+{<**A small one, kept because it is above the floor: the scratchpad is shared and subagents overwrite each other's scripts.** A file I wrote to drive my mutations was replaced mid-review by a subordinate agent writing its own mutation harness to the same path. No result was lost because I had already captured the output, but two agents fanned out on one task collided in a directory, which is the same semantic-collision failure the fan-out design was meant to prevent in files and did not anticipate in scratch space. ^idea ^confidence[0.8] ^salience[0.25] ^well-being[0.3] ^excitement[0.2] ^prompting-change ^drift[0]>}
+
+{<^alt-1 Give each dispatched agent a scratch subdirectory named for its own id, stated in the preamble. One sentence. ^alt-1 ^confidence[0.9] ^salience[0.3]>}
+
+{<^alt-2 Do nothing; the collision is cheap and self-announcing, and the harness already reported the overwrite to me. ^alt-2 ^confidence[0.5] ^salience[0.1]>}
+
+## 5 — How I would use renown differently
+
+{<I read prose sequences with `sed -n` and a character cut, and that nearly cost me a false finding. Next time I read whole sequences into view — `awk` from `{<` to `>}` — before quoting any part of one, and I hold the same rule for a subordinate agent's quote: verify against the sequence, not against the line. The language's unit is the sequence and my tooling's unit was the line, and every error I nearly made tonight lived in that gap. ^judgment ^confidence[0.9] ^read-the-sequence-not-the-line>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: merge-gate on research/process-integrity at bdc514d
+ideas: 6, all at or above salience 0.01, each with two alternatives
+verdict-delivered: reviews/gates/process-integrity-v2-gate.rn
+^agent-log ^close>}

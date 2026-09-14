@@ -9,6 +9,7 @@
  *   bun run renown index .
  *   bun run renown query --written '^completion[0,0.5)' --overlap .
  */
+import { createHash, randomUUID } from "node:crypto";
 import { parseArgs } from "node:util";
 
 import {
@@ -17,6 +18,7 @@ import {
   scalarCompletion,
   waitStates,
   waitingOn,
+  kindsOf,
   type Task,
   type Wait,
 } from "./model.js";
@@ -26,6 +28,15 @@ import { parseCompletion, renderCompletion, slugify, taskLine, todayIso } from "
 import { completionAcross, completionHistory } from "./history.js";
 import { NO_FILTER, SORTS, select, type Filter, type Sort } from "./query.js";
 import { runRepl } from "./repl.js";
+import { DecisionService, defaultReckonStateDir, openControlPlane } from "./control-plane.js";
+import { renderInbox, startInboxServer } from "./inbox.js";
+import { PlaywrightCoreBrowserPort } from "./playwright-browser.js";
+import { EncryptedHandleVault } from "./privacy.js";
+import { AGENT_TOOLS, digestOf, type AgentToolName } from "./agent-records.js";
+import { CodexAppServerRuntime } from "./agent-runtime.js";
+import { feedbackDirectiveForCard, resumeProductionAgent, resumeProductionContinuation, runProductionAgent, type TaskProcessOverride } from "./agent-host.js";
+import { validateAgentOutcome } from "./orchestrator.js";
+import type { ProcessSelection } from "./process.js";
 import {
   deleteTask,
   openStore,
@@ -60,8 +71,17 @@ const USAGE = `usage:
   reckon drop <id> --yes
   reckon log <id>
   reckon as-of <treeish>
+  reckon inbox                              review pending agent decision cards
+  reckon respond <card> yes|no|feedback [feedback words]
+  reckon resume <node>                      retry persisted agent work
+  reckon daemon [--port <loopback port>]    serve the local decision inbox
+  reckon grant <adapter> --scope <scope>... --origin <origin>...
+               --expires <ISO UTC> [--max-requests <n>]
+               [--max-amount-minor <n>] [--currency <code>] --yes
+  reckon agent <task> --goal <cloud-safe goal> [--source <scope>]...
+               [--tool <tool>]... [--risk ordinary|medical-administration|purchase|time-sensitive-booking]
 
-  global: [--root <dir>] [--json]`;
+  global: [--root <dir>] [--state-dir <dir>] [--json]`;
 
 function fail(message: string, code = 2): never {
   process.stderr.write(`reckon: ${message}\n`);
@@ -74,6 +94,80 @@ const line = taskLine;
 interface Options {
   readonly root: string;
   readonly json: boolean;
+}
+
+type AgentRiskClass = "ordinary" | "medical-administration" | "purchase" | "time-sensitive-booking";
+
+export interface StoredAgentContext {
+  readonly schema: "soverain/reckon-agent-context@1";
+  readonly riskClass: AgentRiskClass;
+  readonly processSelection: ProcessSelection;
+  readonly pendingFeedback: { readonly text: string; readonly observedAt: string } | null;
+  readonly processOverrides: readonly TaskProcessOverride[];
+}
+
+function agentContextId(nodeId: string): string {
+  return `agent-context-${nodeId}`;
+}
+
+function readAgentContext(records: ReturnType<typeof openControlPlane>["records"], nodeId: string): StoredAgentContext {
+  const value = records.getJson<unknown>(agentContextId(nodeId));
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error(`No durable agent context for ${nodeId}`);
+  const context = value as Record<string, unknown>;
+  if (Object.keys(context).sort().join(",") !== "pendingFeedback,processOverrides,processSelection,riskClass,schema" || context.schema !== "soverain/reckon-agent-context@1" ||
+    (context.riskClass !== "ordinary" && context.riskClass !== "medical-administration" && context.riskClass !== "purchase" && context.riskClass !== "time-sensitive-booking") ||
+    typeof context.processSelection !== "object" || context.processSelection === null || Array.isArray(context.processSelection) || !Array.isArray(context.processOverrides)) {
+    throw new Error(`Durable agent context for ${nodeId} is invalid`);
+  }
+  if (context.pendingFeedback !== null) {
+    if (typeof context.pendingFeedback !== "object" || Array.isArray(context.pendingFeedback)) throw new Error(`Durable agent context for ${nodeId} is invalid`);
+    const feedback = context.pendingFeedback as Record<string, unknown>;
+    if (Object.keys(feedback).sort().join(",") !== "observedAt,text" || typeof feedback.text !== "string" || feedback.text.trim() === "" ||
+      typeof feedback.observedAt !== "string" || !Number.isFinite(Date.parse(feedback.observedAt))) {
+      throw new Error(`Durable Feedback context for ${nodeId} is invalid`);
+    }
+  }
+  const overrideIds = new Set<string>();
+  for (const item of context.processOverrides) {
+    if (typeof item !== "object" || item === null || Array.isArray(item)) throw new Error(`Durable process overrides for ${nodeId} are invalid`);
+    const override = item as Record<string, unknown>;
+    if (Object.keys(override).sort().join(",") !== "instructionId,observedAt,text" || typeof override.instructionId !== "string" || override.instructionId.trim() === "" ||
+      typeof override.text !== "string" || override.text.trim() === "" || typeof override.observedAt !== "string" || !Number.isFinite(Date.parse(override.observedAt)) ||
+      overrideIds.has(override.instructionId)) throw new Error(`Durable process overrides for ${nodeId} are invalid`);
+    overrideIds.add(override.instructionId);
+  }
+  const selection = context.processSelection as Record<string, unknown>;
+  if (Object.keys(selection).sort().join(",") !== "contextIds,kindIds,projectId,taskId" || typeof selection.taskId !== "string" ||
+    (selection.projectId !== null && typeof selection.projectId !== "string") || !Array.isArray(selection.contextIds) ||
+    !selection.contextIds.every((item) => typeof item === "string") || !Array.isArray(selection.kindIds) || selection.kindIds.length === 0 ||
+    !selection.kindIds.every((item) => typeof item === "string" && item.trim() !== "") || new Set(selection.kindIds).size !== selection.kindIds.length) {
+    throw new Error(`Durable process selection for ${nodeId} is invalid`);
+  }
+  return context as unknown as StoredAgentContext;
+}
+
+export function agentContextAfterFeedback(context: StoredAgentContext, directive: ReturnType<typeof feedbackDirectiveForCard>): StoredAgentContext {
+  if (directive.instructionId === undefined) {
+    return { ...context, pendingFeedback: { text: directive.text, observedAt: directive.observedAt } };
+  }
+  const replacement = { text: directive.text, observedAt: directive.observedAt, instructionId: directive.instructionId };
+  const processOverrides = [...context.processOverrides.filter((override) => override.instructionId !== replacement.instructionId), replacement]
+    .sort((left, right) => left.instructionId.localeCompare(right.instructionId));
+  return { ...context, processOverrides };
+}
+
+export function processContinuationNodeId(nodeId: string, proposalDigest: string): string {
+  return `node-process-${createHash("sha256").update(`${nodeId}\0${proposalDigest}`, "utf8").digest("hex").slice(0, 32)}`;
+}
+
+/** {<Production process selection includes every title-derived work kind and the risk class used by action policy. ^invariant ^process-learning>} */
+export function agentProcessSelection(task: Task, riskClass: AgentRiskClass): ProcessSelection {
+  return {
+    taskId: task.id,
+    projectId: task.project,
+    contextIds: [...new Set(task.tags)].sort(),
+    kindIds: [...new Set([...kindsOf(task), riskClass])].sort(),
+  };
 }
 
 function emit(options: Options, human: string, data: unknown): void {
@@ -470,6 +564,283 @@ function verbAsOf(store: Store, options: Options, argv: readonly string[]): numb
   return 0;
 }
 
+function withDecisionService(stateDir: string, taskRoot: string): { readonly plane: ReturnType<typeof openControlPlane>; readonly decisions: DecisionService } {
+  const plane = openControlPlane({ stateDir });
+  const handles = new EncryptedHandleVault(plane.records);
+  const browser = new PlaywrightCoreBrowserPort({ records: plane.records, resolveHandle: (handle) => handles.resolve(handle) });
+  const runtime = new CodexAppServerRuntime();
+  const store = openStore(taskRoot);
+  const tasks = {
+    complete(taskId: string, outcome: "rejected" | "verified"): void {
+      const binding = plane.records.getJson<unknown>(`task-binding-${taskId}`);
+      const boundId = typeof binding === "object" && binding !== null && !Array.isArray(binding) && typeof (binding as Record<string, unknown>).taskId === "string"
+        ? (binding as { readonly taskId: string }).taskId
+        : taskId;
+      const task = readTask(store, boundId);
+      if (task.completion.kind === "scalar" && task.completion.value === "1") return;
+      saveTask(store, { ...task, completion: scalarCompletion("1") }, setSubject(task.id, renderCompletion(task.completion), "1", outcome));
+    },
+  };
+  const readyRuntime = async (): Promise<void> => {
+    const availability = await runtime.available();
+    if (!availability.ready) throw new Error(availability.why ?? "Codex App Server is unavailable");
+  };
+  const resumption = {
+    ready: readyRuntime,
+    resume: async (nodeId: string, feedback: { readonly cardId: string; readonly text: string; readonly observedAt: string }) => {
+      const context = readAgentContext(plane.records, nodeId);
+      const directive = feedbackDirectiveForCard(plane.records, nodeId, feedback);
+      const updatedContext = agentContextAfterFeedback(context, directive);
+      /** {<Pending task Feedback and exact conflict overrides remain encrypted across every later task turn and process continuation. ^invariant ^process-learning ^privacy>} */
+      plane.records.putJson(agentContextId(nodeId), updatedContext);
+      return resumeProductionAgent({
+        records: plane.records,
+        graph: plane.graph,
+        browser,
+        runtime,
+        nodeId,
+        riskClass: context.riskClass,
+        processes: plane.processes,
+        processSelection: context.processSelection,
+        feedback: directive,
+        feedbackOverrides: updatedContext.processOverrides,
+      });
+    },
+    continueAfterProcess: async (nodeId: string) => {
+      await readyRuntime();
+      const context = readAgentContext(plane.records, nodeId);
+      const run = plane.graph.getRun(nodeId);
+      if (run === null) throw new Error(`No persisted agent run ${nodeId}`);
+      const processCard = plane.graph.latestCardForNode(nodeId);
+      if (run.state !== "completed" || processCard === null || processCard.proposal.schema !== "soverain/reckon-process-patch@1") {
+        throw new Error(`Run ${nodeId} is not a completed process decision`);
+      }
+      const nextNodeId = processContinuationNodeId(nodeId, processCard.proposal.digest);
+      const next = plane.graph.getRun(nextNodeId);
+      if (next !== null && next.state !== "queued" && next.state !== "researching") {
+        const persisted = plane.graph.latestAgentOutcome(nextNodeId);
+        if (persisted === null) throw new Error(`Persisted continuation ${nextNodeId} has no durable agent outcome`);
+        return validateAgentOutcome(persisted, next.envelope);
+      }
+      if (plane.records.getJson<unknown>(agentContextId(nextNodeId)) === null) {
+        plane.records.putJson(agentContextId(nextNodeId), context);
+      } else if (digestOf(readAgentContext(plane.records, nextNodeId)) !== digestOf(context)) {
+        throw new Error(`Persisted continuation ${nextNodeId} has different durable context`);
+      }
+      if (next !== null) {
+        return resumeProductionContinuation({
+          records: plane.records,
+          graph: plane.graph,
+          browser,
+          runtime,
+          nodeId: nextNodeId,
+          riskClass: context.riskClass,
+          processes: plane.processes,
+          processSelection: context.processSelection,
+          ...(context.pendingFeedback === null ? {} : { feedback: context.pendingFeedback }),
+          feedbackOverrides: context.processOverrides,
+        });
+      }
+      return runProductionAgent({
+        records: plane.records,
+        graph: plane.graph,
+        browser,
+        runtime,
+        rootTaskId: run.envelope.rootTaskId,
+        nodeId: nextNodeId,
+        goal: run.envelope.goal,
+        sourceScopes: run.envelope.sourceScopes,
+        tools: run.envelope.tools,
+        riskClass: context.riskClass,
+        processes: plane.processes,
+        processSelection: context.processSelection,
+        ...(context.pendingFeedback === null ? {} : { feedback: context.pendingFeedback }),
+        feedbackOverrides: context.processOverrides,
+        startedAt: run.updatedAt,
+      });
+    },
+  };
+  return { plane, decisions: new DecisionService(plane, browser, tasks, resumption) };
+}
+
+async function verbAgent(options: Options, stateDir: string, taskRoot: string, argv: readonly string[]): Promise<number> {
+  const { values, positionals } = parseArgs({
+    args: [...argv],
+    allowPositionals: true,
+    options: {
+      goal: { type: "string" },
+      source: { type: "string", multiple: true },
+      tool: { type: "string", multiple: true },
+      risk: { type: "string" },
+    },
+  });
+  if (positionals.length !== 1) fail("agent needs exactly one task id");
+  if (values.goal === undefined || values.goal.trim() === "") fail("agent needs a cloud-safe --goal");
+  const risk = values.risk ?? "ordinary";
+  if (risk !== "ordinary" && risk !== "medical-administration" && risk !== "purchase" && risk !== "time-sensitive-booking") {
+    fail("--risk must be ordinary, medical-administration, purchase, or time-sensitive-booking");
+  }
+  const tools = values.tool === undefined ? [...AGENT_TOOLS] : values.tool;
+  if (tools.length === 0 || tools.some((tool) => !AGENT_TOOLS.includes(tool as AgentToolName))) {
+    fail(`--tool must name one of ${AGENT_TOOLS.join(", ")}`);
+  }
+  const sourceScopes = [...new Set(values.source ?? ["public:web"])];
+  const store = openStore(taskRoot);
+  const localTaskId = resolveId(store, positionals[0]!);
+  const task = readTask(store, localTaskId);
+  const runtime = new CodexAppServerRuntime();
+  const availability = await runtime.available();
+  if (!availability.ready) fail(availability.why ?? "Codex App Server is unavailable", 1);
+  const plane = openControlPlane({ stateDir });
+  try {
+    const rootTaskId = `task-${randomUUID()}`;
+    const nodeId = `node-${randomUUID()}`;
+    const processSelection = agentProcessSelection(task, risk);
+    plane.records.putJson(`task-binding-${rootTaskId}`, { taskId: localTaskId });
+    plane.records.putJson(agentContextId(nodeId), {
+      schema: "soverain/reckon-agent-context@1",
+      riskClass: risk,
+      processSelection,
+      pendingFeedback: null,
+      processOverrides: [],
+    } satisfies StoredAgentContext);
+    const handles = new EncryptedHandleVault(plane.records);
+    const browser = new PlaywrightCoreBrowserPort({ records: plane.records, resolveHandle: (handle) => handles.resolve(handle) });
+    const outcome = await runProductionAgent({
+      records: plane.records,
+      graph: plane.graph,
+      browser,
+      runtime,
+      rootTaskId,
+      nodeId,
+      goal: values.goal.trim(),
+      sourceScopes,
+      tools: tools as AgentToolName[],
+      riskClass: risk,
+      processes: plane.processes,
+      processSelection,
+    });
+    if (outcome.kind === "decision-card") {
+      emit(options, `${outcome.card.cardId} awaiting-decision`, outcome.card);
+    } else if (outcome.kind === "missing-access") {
+      emit(options, `missing access: ${outcome.finding.capability}: ${outcome.finding.reason}`, outcome.finding);
+    } else {
+      throw new Error("Root agent returned an internal critique outcome");
+    }
+    return 0;
+  } finally {
+    plane.close();
+  }
+}
+
+function verbInbox(options: Options, stateDir: string): number {
+  const plane = openControlPlane({ stateDir });
+  try {
+    const cards = plane.graph.awaitingDecision();
+    emit(options, renderInbox(plane.graph), cards);
+    return 0;
+  } finally {
+    plane.close();
+  }
+}
+
+async function verbRespond(options: Options, stateDir: string, taskRoot: string, argv: readonly string[]): Promise<number> {
+  const cardId = argv[0];
+  const ruling = argv[1];
+  if (cardId === undefined || (ruling !== "yes" && ruling !== "no" && ruling !== "feedback")) fail("respond needs <card> yes|no|feedback");
+  const feedback = ruling === "feedback" ? argv.slice(2).join(" ").trim() : null;
+  if (ruling === "feedback" && feedback === "") fail("feedback needs words for the agents");
+  if (ruling !== "feedback" && argv.length > 2) fail("only feedback may carry additional words");
+  const { plane, decisions } = withDecisionService(stateDir, taskRoot);
+  try {
+    const result = await decisions.respond(cardId, ruling, feedback);
+    const resumed = result.agent?.kind === "decision-card"
+      ? ` -> ${result.agent.card.cardId} awaiting-decision`
+      : result.agent?.kind === "missing-access" ? ` -> missing access: ${result.agent.finding.capability}` : "";
+    emit(options, `${cardId} ${result.ruling.state}${result.action === null ? "" : ` -> ${result.action.state}`}${resumed}`, result);
+    return 0;
+  } finally {
+    plane.close();
+  }
+}
+
+async function verbResume(options: Options, stateDir: string, taskRoot: string, argv: readonly string[]): Promise<number> {
+  const nodeId = argv[0];
+  if (nodeId === undefined || argv.length !== 1) fail("resume needs exactly one node id");
+  const { plane, decisions } = withDecisionService(stateDir, taskRoot);
+  try {
+    const outcome = await decisions.resumeFeedback(nodeId);
+    const human = "state" in outcome
+      ? `${nodeId} -> ${outcome.state}`
+      : outcome.kind === "decision-card"
+        ? `${nodeId} -> ${outcome.card.cardId} awaiting-decision`
+        : outcome.kind === "missing-access"
+          ? `${nodeId} -> missing access: ${outcome.finding.capability}`
+          : `${nodeId} -> critique completed`;
+    emit(options, human, outcome);
+    return 0;
+  } finally {
+    plane.close();
+  }
+}
+
+async function verbDaemon(options: Options, stateDir: string, taskRoot: string, port: number): Promise<number> {
+  const { plane, decisions } = withDecisionService(stateDir, taskRoot);
+  const inbox = await startInboxServer({ graph: plane.graph, decisions, port });
+  emit(options, inbox.url, { url: inbox.url, host: "127.0.0.1", port: Number(new URL(inbox.url).port) });
+  return new Promise<number>((resolvePromise) => {
+    let closing = false;
+    const close = (): void => {
+      if (closing) return;
+      closing = true;
+      void inbox.close().finally(() => { plane.close(); resolvePromise(0); });
+    };
+    process.once("SIGINT", close);
+    process.once("SIGTERM", close);
+  });
+}
+
+function verbGrant(options: Options, stateDir: string, argv: readonly string[]): number {
+  const { values, positionals } = parseArgs({
+    args: [...argv],
+    allowPositionals: true,
+    options: {
+      scope: { type: "string", multiple: true },
+      origin: { type: "string", multiple: true },
+      expires: { type: "string" },
+      "max-requests": { type: "string" },
+      "max-amount-minor": { type: "string" },
+      currency: { type: "string" },
+      yes: { type: "boolean" },
+    },
+  });
+  const adapter = positionals[0];
+  if (adapter === undefined || positionals.length !== 1) fail("grant needs exactly one adapter name");
+  if (values.yes !== true) fail("grant changes standing connector authority; repeat with --yes");
+  if (values.expires === undefined) fail("grant needs --expires <ISO UTC>");
+  const maxRequests = Number(values["max-requests"] ?? "1");
+  const maxAmountMinor = values["max-amount-minor"] === undefined ? null : Number(values["max-amount-minor"]);
+  const plane = openControlPlane({ stateDir });
+  try {
+    const grant = plane.grants.grant({
+      adapter,
+      connectorScopes: values.scope ?? [],
+      effectCeiling: {
+        maxRequests,
+        maxAmountMinor,
+        currency: values.currency ?? null,
+        allowedOrigins: values.origin ?? [],
+      },
+      grantedAt: new Date().toISOString(),
+      expiresAt: values.expires,
+    });
+    emit(options, `${grant.adapter} granted until ${grant.expiresAt}`, grant);
+    return 0;
+  } finally {
+    plane.close();
+  }
+}
+
 // ─── entry ───────────────────────────────────────────────────────────────────
 
 export function run(argv: readonly string[]): number | Promise<number> {
@@ -477,11 +848,21 @@ export function run(argv: readonly string[]): number | Promise<number> {
   let root = process.cwd();
   let json = false;
   let colour = true;
+  let stateDir: string | null = null;
+  let port = 0;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--json") { json = true; continue; }
     if (arg === "--no-colour" || arg === "--no-color") { colour = false; continue; }
     if (arg === "--root") { root = argv[i + 1] ?? root; i += 1; continue; }
+    if (arg === "--state-dir") { stateDir = argv[i + 1] ?? stateDir; i += 1; continue; }
+    if (arg === "--port") {
+      const parsed = Number(argv[i + 1]);
+      if (!Number.isInteger(parsed) || parsed < 0 || parsed > 65535) fail("--port must be an integer from 0 through 65535");
+      port = parsed;
+      i += 1;
+      continue;
+    }
     if (arg !== undefined) rest.push(arg);
   }
 
@@ -500,6 +881,13 @@ export function run(argv: readonly string[]): number | Promise<number> {
   }
 
   const options: Options = { root, json };
+  const privateState = stateDir ?? defaultReckonStateDir();
+  if (verb === "inbox") return verbInbox(options, privateState);
+  if (verb === "respond") return verbRespond(options, privateState, root, rest.slice(1));
+  if (verb === "resume") return verbResume(options, privateState, root, rest.slice(1));
+  if (verb === "daemon") return verbDaemon(options, privateState, root, port);
+  if (verb === "grant") return verbGrant(options, privateState, rest.slice(1));
+  if (verb === "agent") return verbAgent(options, privateState, root, rest.slice(1));
   const store = openStore(root);
   const args = rest.slice(1);
 

@@ -113,8 +113,16 @@ describe("T1 — nilpotency over random DAGs", () => {
 
 // ─── T1c — per-path equals per-node, over random layered DAGs ───────────────
 
-/** Brute-force path enumeration: Σ over every directed path from `sink` to `source` of Π(β·share). Independent of `evaluateAt`'s own accumulation code. */
-function pathSum(built: InfluenceGraph, source: string, sink: string, beta: Rational): Rational {
+/**
+ * Brute-force path enumeration: Σ over every directed path from `sink` to
+ * `source` of Π(share). Independent of `evaluateAt`'s own accumulation code.
+ *
+ * Ruling a1 (option C, 2026-09-08) dropped the hop attenuation: a path's
+ * weight is the bare product of its shares, with no per-hop β factor —
+ * this used to take a `beta` parameter and multiply it in at every hop; it
+ * no longer does, because the fold it is checked against no longer does.
+ */
+function pathSum(built: InfluenceGraph, source: string, sink: string): Rational {
   const edgesFrom = new Map<string, readonly { readonly to: string; readonly share: Rational }[]>();
   for (const [from, edges] of built.shares) {
     edgesFrom.set(from, edges.filter((e): e is typeof e & { share: Rational } => e.share !== null));
@@ -126,7 +134,7 @@ function pathSum(built: InfluenceGraph, source: string, sink: string, beta: Rati
       return;
     }
     for (const edge of edgesFrom.get(node) ?? []) {
-      walk(edge.to, multiply(weight, multiply(beta, edge.share)));
+      walk(edge.to, multiply(weight, edge.share));
     }
   };
   walk(source, ONE);
@@ -173,8 +181,8 @@ describe("T1c — per-path equals per-node, over random layered DAGs", () => {
         if (checkRecord(graph).length > 0) return; // RN202/RN208 etc. — not every fan-out combination is legal; skip
         const built = influenceGraph(graph);
         // Only reachable when node 0 is actually a target of SOME path from n-1.
-        const expected = pathSum(built, `node-${String(n - 1)}`, "node-0", rational(1, 2));
-        const snapshot = evaluateAt(graph, String((n) * 10), ledgerPolicyFor(graph, { sourceSeed: ZERO, signalWeights: {}, componentCaps: {}, hopAttenuation: rational(1, 2), maxDepth: n + 1 }));
+        const expected = pathSum(built, `node-${String(n - 1)}`, "node-0");
+        const snapshot = evaluateAt(graph, String((n) * 10), ledgerPolicyFor(graph, { sourceSeed: ZERO, signalWeights: {}, componentCaps: {} }));
         const component = snapshot.nodes.get("node-0")?.components["deployment"] ?? ZERO;
         expect(component).toEqual(multiply(rational(mintAmount), expected));
       }),
@@ -185,25 +193,26 @@ describe("T1c — per-path equals per-node, over random layered DAGs", () => {
   test("mutation — replacing the share product with a sum breaks the match on a two-path diamond", () => {
     // A concrete diamond: node 3 mints 8, splits 1/2 to node 2 and node 1,
     // both of which flow bare-1 to node 0. Two paths of length 2 each, share
-    // product beta*0.5 on the first hop, beta*1 on the second.
+    // product 0.5 on the first hop, 1 on the second — no hop attenuation
+    // (ruling a1, option C, 2026-09-08), so the path weight is the bare
+    // product of its shares.
     const graph = layeredRecord(4, [[3, 2], [3, 1], [2, 0], [1, 0]], 8);
     const built = influenceGraph(graph);
-    const beta = rational(1, 2);
-    const correct = pathSum(built, "node-3", "node-0", beta);
-    // The mutation: each path's weight is beta+share instead of beta*share.
+    const correct = pathSum(built, "node-3", "node-0");
+    // The mutation: each path's weight accumulates shares SUMMED instead of multiplied.
     const mutatedPathSum = (): Rational => {
       let total = ZERO;
       const edgesFrom = new Map<string, readonly { readonly to: string; readonly share: Rational }[]>();
       for (const [from, edges] of built.shares) edgesFrom.set(from, edges.filter((e): e is typeof e & { share: Rational } => e.share !== null));
       const walk = (node: string, weight: Rational): void => {
         if (node === "node-0") { total = add(total, weight); return; }
-        for (const edge of edgesFrom.get(node) ?? []) walk(edge.to, multiply(weight, add(beta, edge.share))); // MUTATED: sum, not product
+        for (const edge of edgesFrom.get(node) ?? []) walk(edge.to, add(weight, edge.share)); // MUTATED: sum, not product
       };
       walk("node-3", ONE);
       return total;
     };
     expect(compare(correct, mutatedPathSum())).not.toBe(0); // the mutation changes the answer...
-    const snapshot = evaluateAt(graph, "40", ledgerPolicyFor(graph, { sourceSeed: ZERO, signalWeights: {}, componentCaps: {}, hopAttenuation: beta, maxDepth: 5 }));
+    const snapshot = evaluateAt(graph, "40", ledgerPolicyFor(graph, { sourceSeed: ZERO, signalWeights: {}, componentCaps: {} }));
     const component = snapshot.nodes.get("node-0")?.components["deployment"] ?? ZERO;
     expect(component).toEqual(multiply(rational(8), correct)); // ...and the real fold matches the PRODUCT form, not the mutated sum form
     expect(component).not.toEqual(multiply(rational(8), mutatedPathSum()));
@@ -288,7 +297,7 @@ describe("T3 — linearity: a summed mint history equals summing evaluations, on
           mem("work", 20, "outcome", `^influence(root[1]) ^value-kind(deployment) ^unit(count) ^amount(n[${String(amount)}],d[1])`),
         ].join("\n\n"),
       );
-    const overrides = { sourceSeed: ZERO, signalWeights: {}, componentCaps: {}, hopAttenuation: rational(1, 2), maxDepth: 4 };
+    const overrides = { sourceSeed: ZERO, signalWeights: {}, componentCaps: {} };
     const evalA = evaluateAt(scenario(3), "20", ledgerPolicyFor(scenario(3), overrides)).nodes.get("root")!.components["deployment"]!;
     const evalB = evaluateAt(scenario(5), "20", ledgerPolicyFor(scenario(5), overrides)).nodes.get("root")!.components["deployment"]!;
     const evalCombined = evaluateAt(scenario(8), "20", ledgerPolicyFor(scenario(8), overrides)).nodes.get("root")!.components["deployment"]!;
@@ -407,7 +416,7 @@ describe("T5 — tie-break independence of values", () => {
         mem("work", 20, "outcome", "^value-kind(deployment) ^unit(count) ^amount(n[2],d[1]) ^influence(z[0.5],a[0.5])"),
       ].join("\n\n"),
     );
-    const snapshot = evaluateAt(graph, "20", ledgerPolicyFor(graph, { sourceSeed: ZERO, signalWeights: {}, componentCaps: {}, hopAttenuation: rational(1, 2), maxDepth: 4 }));
+    const snapshot = evaluateAt(graph, "20", ledgerPolicyFor(graph, { sourceSeed: ZERO, signalWeights: {}, componentCaps: {} }));
     expect(snapshot.nodes.get("z")!.will).toEqual(snapshot.nodes.get("a")!.will); // values tie...
     const t = tide(graph, rational(1, 2), { asOf: "20" }, { sourceSeed: ZERO });
     const print = memoir(graph, { at: "20" }, t);
@@ -574,8 +583,11 @@ describe("the print — bracketed rationals, ^observable, ^shadow, ^ordering (co
     const printed = printTide(record);
     expect(printed).toContain("^shadow");
     expect(printed).toContain("rate[1/2]");
-    expect(printed).toContain("beta[1/2]");
-    expect(printed).toContain("maxDepth[4]");
+    // Ruling a1 (option C, 2026-09-08): the hop attenuation and the depth
+    // cap are gone from the policy, so neither prints as a pinned input
+    // any more.
+    expect(printed).not.toContain("beta[");
+    expect(printed).not.toContain("maxDepth[");
     expect(printed).toContain("^observable");
     // AMENDMENT 1: sourceSeed, componentCaps and unitScales, beside the rest.
     expect(printed).toContain(bracketed("sourceSeed", ZERO));

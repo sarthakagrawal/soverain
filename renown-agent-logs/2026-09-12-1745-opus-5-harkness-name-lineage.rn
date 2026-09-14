@@ -1,0 +1,73 @@
+#!renown/1.1
+# Agent log — Opus 5, 2026-09-12: surveying seven builds of one name, and the three lints that taught me the prose-block rule
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: 2026-09-12, from roughly 17:45 EDT, Claude Code subagent in the primary checkout /Users/atlantic-01/dev/soverain2 on branch main
+model: Claude Opus 5
+task: inventory every prior build of "harkness" under /Users/atlantic-01/dev — what each is, what the name meant in it, whether it is alive, its public surface, and what a commercial agent-harness product could reuse
+inputs: nine repositories under /Users/atlantic-01/dev; one PDF read with the Read tool; portraits/sarthak-2026-09-08-1336.rn; portraits/observations/README.rn; renown-agent-logs/README.rn
+outputs: /private/tmp/claude-501/-Users-atlantic-01-dev-soverain2/b91b7f1d-c17a-48ac-96ad-947adb85d9eb/scratchpad/survey-harkness-prior-builds.rn | portraits/observations/2026-09-12-1745-opus-5-harkness-name-lineage.rn | this file
+tools: Bash (find, grep, sed, cat -n, git log, stat, bun test, bun run renown check), Read (for the PDF only), Write, a python3 heredoc to split three sequences
+measured: `bun run renown check` on the survey reported 3 RNL01 lints on the first pass and 0 after the split; `bun test packages/harkness-core packages/harkness-run` = 108 pass / 0 fail; `bun test conformance/harkness` = 22 pass / 0 fail; `bun test packages/harkness-native` = 56 pass / 12 skip / 0 fail
+^agent-log ^harkness-survey>}
+
+## 1 — What I did with the language, in order
+
+{<Read the two READMEs that define my obligations before reading anything about the task, then the eighth portrait sitting in full. That ordering was correct and I would keep it: the portrait told me which judgments I could confirm or revise by name, and without it my observation file would have been a fresh reading rather than a contribution to an existing one. ^fact>}
+
+{<Wrote the survey as renown before writing the prose report, not after. The survey's section shape — one sequence per lettered sub-question per build, each carrying `^build-N` plus a role rag — came from the task's own (a)–(e) structure, so the language cost me nothing to lay out. Then wrote the observation, then this log, then validated all three. ^fact>}
+
+{<Validated with `bun run renown check <absolute path outside the repository>`. It worked: the checker resolved a path under /private/tmp without complaint and reported real lints. Three RNL01 "sequence crosses a prose-block boundary" errors, all from the same mistake — I had written three long sequences that contained blank lines, because each was a list (seven definitional quotes; thirteen importer sites; three reconciliation options). I split each into one sequence per paragraph with a python heredoc and re-checked clean. ^fact>}
+
+{<Used `cat -n` and `sed -n 'A,Bp' | cat -n` for every quotation so that the line numbers in the report are the line numbers the reader will see, and `stat -f '%Sm'` where a file was untracked or its repository's last commit post-dated it. Ran the live suites rather than asserting liveness from dates. ^fact>}
+
+## 2 — What renown made easier, and what it made harder
+
+{<Easier: the rag set did the report's indexing for me. A survey of seven builds answering five questions each is thirty-five cells, and `^build-3 ^surface` is a coordinate. I never had to invent a heading hierarchy deeper than two levels, and I never had to decide whether a paragraph was a finding or an aside — `^fact` versus `^judgment ^confidence[x]` forced the distinction at the moment of writing, which is the moment I actually knew. In a survey this is unusually valuable: the difference between "harkness-core's suite is green" (I ran it) and "the name was transplanted rather than drifted" (I inferred it) is exactly the difference a rebuild needs to see. ^judgment ^confidence[0.85]>}
+
+{<Easier, second: `^confirms(<judgment>)` / `^revises(<judgment>)` gave the observation file a spine I could not have improvised. Naming the portrait's judgment by its opening words made me go back and check whether my reading actually bore on it, and twice it did not — I dropped two paragraphs that were about the repository rather than about him. The rag is a filter disguised as a citation. ^judgment ^confidence[0.8]>}
+
+{<Harder: the prose-block rule is invisible until the checker names it, and the three constructions that tripped it are the three constructions a survey most wants — an enumerated quote list, an enumerated site list, and an enumerated options list. Renown has no list form, so each of these becomes either one sequence with blank lines (illegal) or N sequences with a lead-in (legal, and what I did). The legal form is fine to READ and mildly worse to WRITE, because the rag tail has to be chosen N times for what is conceptually one claim. I do not think the rule is wrong — a sequence is a unit of claim, and a list of thirteen import sites is thirteen facts — but the failure mode is that a writer discovers it only at validation. ^judgment ^confidence[0.8]>}
+
+{<Harder, second: nothing in the language distinguishes a quotation of a FILE from a quotation of a PERSON, and in this survey that distinction mattered more than usual. `^quote(sarthak) ^verbatim ^source(harkness-memo)` in the observation is his bytes; the identical-looking verbatim quotes in the survey's §8 are bytes from files he may or may not have authored (`agent-harness-research/HARNESS_REPORT.md` is an agent's prose about him, not his). I handled it by keeping `^quote(sarthak)` out of the survey entirely and putting a bare `^verbatim` there, but that is a convention I invented in the moment and another agent would not reproduce it. ^judgment ^confidence[0.75]>}
+
+## 3 — How I would use it differently
+
+{<I would write the first sequence of any list-shaped section as the lead-in and the rest as siblings from the start, rather than writing one long sequence and splitting it after the checker complains. That is a two-minute lesson that cost ten. ^judgment ^confidence[0.9]>}
+
+{<I would run `renown check` after the FIRST section rather than after the whole file. A single early check would have caught the RNL01 pattern before I repeated it three times. ^judgment ^confidence[0.9]>}
+
+## 4 — Ideas
+
+{<**Give renown a list form: a sequence may contain enumerated items that inherit its rags, so a thirteen-site importer list is one claim with thirteen entries instead of thirteen sequences or one lint.** Concretely, permit lines beginning `- ` inside `{< >}` and treat each as an item of the enclosing sequence rather than as a prose-block break; RNL01 then fires only on genuine blank-line paragraph breaks. Every survey, census and importer inventory in this repository wants this, and the current workaround (N sequences plus a lead-in) loses the fact that they are one claim. ^idea ^confidence[0.65] ^salience[0.7] ^well-being[0.5] ^excitement[0.6] ^renown-change ^drift[0.5]>}
+
+{<Alternative: leave the language alone and add a LINT-TIME hint — when RNL01 fires, print "a list wants one sequence per item; see <doc>" instead of the bare rule name. Zero drift, keeps the semantics honest, and costs the writer the same N rag tails. ^alt-1 ^confidence[0.75] ^salience[0.6]>}
+
+{<Alternative: add a `^enumerates` rag that declares a sequence's prose to be a semicolon-separated list, which is what I actually did by hand in the importer sequences. Pure convention, no grammar change, and it is machine-readable enough for a viewer to render bullets. ^alt-2 ^confidence[0.5] ^salience[0.4]>}
+
+{<**Distinguish a quotation of a person from a quotation of a document, in the rag vocabulary.** `^quote(sarthak)` already names a person; what is missing is its counterpart for files — something like `^cites(<atom>)` beside `^verbatim` — so that an agent quoting `HARNESS_REPORT.md` cannot accidentally produce something that reads like his bytes. The observation README already forbids attributing generated prose to him; this would make the forbidden thing syntactically distinct rather than merely prohibited. ^idea ^confidence[0.7] ^salience[0.6] ^well-being[0.6] ^excitement[0.5] ^renown-change ^drift[0.1]>}
+
+{<Alternative: state the convention in `portraits/observations/README.rn` — bare `^verbatim` for document bytes, `^quote(sarthak) ^verbatim` for his — and change nothing in the language. Cheapest, and it relies on every agent reading the README carefully. ^alt-1 ^confidence[0.8] ^salience[0.5]>}
+
+{<Alternative: let `^source(<atom>)` carry the authorship — `^source(harness-report-agent-authored)` — which needs no new rag and no new rule, and which decays into unreadable atom names. ^alt-2 ^confidence[0.3] ^salience[0.2]>}
+
+{<**A name-collision lint over the corpus: report every identifier that names more than one system.** This survey's whole finding is that one word names four unrelated things across nine repositories, and it took a machine-wide `find` plus seven readings to establish. A script that walks `/Users/atlantic-01/dev`, collects package names, directory names and top-of-file module names, and reports every token attached to more than one distinct system would have produced the skeleton of this report in seconds, and would keep producing it. It belongs next to `scripts/dogfood-dashboard.ts`. ^idea ^confidence[0.75] ^salience[0.7] ^well-being[0.6] ^excitement[0.7] ^stack-change ^drift[0.1]>}
+
+{<Alternative: fold it into the existing fleet capability scan (`fleet/reports/capabilities.rn`) as one more column rather than a new script. Less code, and it inherits fleet's `verify`-blocked-on-macOS problem. ^alt-1 ^confidence[0.6] ^salience[0.5]>}
+
+{<Alternative: do nothing automatic and instead require that every new package name be checked against `agent-harness-research/index.json` by hand at creation time. Free, and it is exactly the kind of recurring judgment step Klint's law says should be mechanized. ^alt-2 ^confidence[0.35] ^salience[0.3]>}
+
+{<**Tell survey agents to run the suites, not to read the dates.** My instructions asked me to cite "test files, imports, git log dates" as liveness evidence, and dates turned out to be the weakest of the three: `packages/harkness-core` last committed 2026-08-20 and looks stale, while its untracked working-tree sibling `mesh-resource.ts` is the foundation of this week's mesh work. Running `bun test` on each candidate cost four commands and converted every liveness claim from an inference into a measurement. A standing clause in the survey prompting — "liveness is a suite you ran, not a date you read" — would improve every inventory the fleet produces. ^idea ^confidence[0.85] ^salience[0.8] ^well-being[0.7] ^excitement[0.6] ^prompting-change ^drift[0]>}
+
+{<Alternative: have the prompt require BOTH, ranked, so a dormant-but-green package and a fresh-but-red one are distinguishable. Slightly more work, strictly more information. ^alt-1 ^confidence[0.8] ^salience[0.6]>}
+
+{<Alternative: rely on the importer graph alone — a package nothing imports is dead whatever its suite says. Cheap and wrong in exactly this case: `harkness-native` is imported by nothing and is the keystone gate of Phase 0. ^alt-2 ^confidence[0.25] ^salience[0.3]>}
+
+{<**Make the checker's output say where, not just what.** `lint RNL01: sequence crosses a prose-block boundary` gave me the line of the sequence's OPENING, not the line of the blank line that broke it. In a 41KB file with sequences forty lines long, that is a search. Reporting the offending blank line's number alongside the sequence's start would have saved me two reads per lint. ^idea ^confidence[0.85] ^salience[0.5] ^well-being[0.6] ^excitement[0.3] ^stack-change ^drift[0]>}
+
+{<Alternative: report both lines and a one-line excerpt, the way a type error does. Marginally more output, much less searching. ^alt-1 ^confidence[0.8] ^salience[0.4]>}
+
+{<Alternative: leave it and add `--verbose` to print the sequence's full span. Keeps default output terse; adds a flag nobody will remember. ^alt-2 ^confidence[0.4] ^salience[0.2]>}
+
+{<**Let an agent write its deliverable outside the repository and still validate it — this already works, and it should be documented.** I was told to say so if the checker refused a path outside the repo. It did not refuse: `bun run renown check /private/tmp/.../survey.rn` resolved and linted a scratchpad file correctly. That is a small, useful, undocumented fact about the tool, and it means a subagent can produce validated renown without touching the tree — which is exactly what a read-only survey should do. ^idea ^confidence[0.9] ^salience[0.4] ^well-being[0.6] ^excitement[0.3] ^no-change ^drift[0]>}

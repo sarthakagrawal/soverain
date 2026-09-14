@@ -1,0 +1,26 @@
+#!renown/1.1
+# Template — `soverain/portrait-observation@1`
+
+{<record: record-template
+schema: soverain/record-template@1
+templates: soverain/portrait-observation@1
+filename: {{DATE}}-{{TIME}}-{{MODEL}}-{{SLUG}}.rn
+directory: portraits/observations/
+derived-from: portraits/observations/README.rn's own `soverain/format@1` declaration (authoritative: agent, task, portrait-read, sources), cross-checked against a fresh scan of 97 real headers under portraits/observations/ at census time
+^record-template ^portrait-observation>}
+
+{<`portraits/observations/README.rn` declares this schema's shape directly, in the same `record: format` convention `renown-agent-logs/README.rn` uses, so its four named fields win outright. All four are near-universal in the real corpus: `agent`, `portrait-read` and `sources` at 100% (97/97), `task` at 99%. ^decision ^format-wins>}
+
+{<44% of real files (43/97) also carry an `id` line the format never declares, and where present it equals the filename stem exactly — unlike `renown-agent-log@1`'s inconsistent `log-` prefix, this one convention IS uniform, but it is still a minority and still absent from the format's own text, so this template leaves it out rather than silently promoting a convention the format's own author never wrote down. ^fact ^discrepancy ^id-not-included>}
+
+{<`agent` in real files is always the model name followed by dispatch context ("Claude Opus 5, subagent of Claude Fable 5.1 session 00685c18, dispatched over…") — this template fills the model half with `{{MODEL}}` and leaves the dispatch context as a slot, since only the invoker knows why this particular agent was launched. `sources:` is left as a true empty scaffold rather than a slot, matching the design note's own instruction for every schema that carries a sources-shaped field. ^decision ^why>}
+
+```renown-template
+{<record: observation
+schema: soverain/portrait-observation@1
+agent: {{MODEL}}, <dispatch context — who launched this agent and why>
+task: <what this agent was asked to do>
+portrait-read: <the latest portrait this agent read first, e.g. portraits/sarthak-{{DATE}}.rn>
+sources:
+^observation>}
+```

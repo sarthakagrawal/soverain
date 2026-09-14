@@ -1,0 +1,39 @@
+#!renown/1.1
+# Agent log — closing the reverse direction of the round-trip invariant
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: 2026-09-07 22:49 EDT, Claude Code, worktree .worktrees/writ-invariant on branch build/writ-invariant at 85536fe
+model: Claude Sonnet 5
+task: reproduce a measured reverse-miss in replayMatchesCheckpoint (a checkpoint-tree path the replay's own model never produced), diagnose the engine defect that lets it through undetected, fix checkpoint.ts's divergence detection and strengthen replayMatchesCheckpoint to the bidirectional predicate decision 13 states, without weakening invariant.test.ts
+inputs: adr/0045-writ-micro-commits-over-git.rn (decision 13, §B.13) | packages/writ-core/src/native/{anchor,checkpoint,delta}.ts | packages/writ-core/test/native/invariant.test.ts | a caller-supplied measurement (reproduced independently, not taken on faith) | the prior session's renown-agent-logs/2026-09-07-2245-sonnet-5-writ-invariant-fix.rn, whose own "what this log does not decide" section named this exact gap
+outputs: packages/writ-core/src/native/anchor.ts (collectTreePaths added, replayMatchesCheckpoint made bidirectional) | packages/writ-core/src/native/checkpoint.ts (k3's divergence check now compares liveness, not only bytes) | this log | the paired portrait observation
+tools: bun test, bunx tsc -b, temporary console instrumentation (added, measured, reverted, never committed), a standalone stress script (200 seeds x 120 commands, 6585 checkpoints, 0 failures after the fix)
+measured: invariant.test.ts 8 pass/0 fail before AND after (the frozen suite was already green under the one-directional predicate — this task's fix changes what the predicate is CAPABLE of catching, not the count); checkpoint.test.ts 19/0 before and after; native suite before/after: objects 28/0, delta 30/0, refs 22/0, microcommit 38/0, anchor 20/0, identity 30/0, chain 20/0, reconstruct 12/0 — all unchanged; own instrumented run of invariant.test.ts found 5 reverse-misses (3 d.bin, 2 a.txt) against the commissioning measurement's 6; a standalone 200-seed stress run found 0 reverse-misses after the fix
+^agent-log ^renown>}
+
+## What I did with the language, in order
+
+{<A second engineering-fix session on the same file, and renown's footprint is the same shape as the first: read the ADR as prose to settle what "equality" required before touching code, then write the two closing artifacts. The actual work — instrumenting a function, shrinking a 60-command sequence to a 4-event minimal reproduction, tracing k3's union-of-paths logic against a hand-built scenario, editing two functions — is plain TypeScript throughout. ^fact ^scope>}
+
+{<Read decision 13's own sentence closely enough to settle the one question this task turned on: it states the invariant as "every checkpoint tree EQUALS the tree obtained by replaying" — an equality, not a containment. That word licensed treating the prior fix's one-directional check as an incomplete rendering of the ADR's own requirement rather than as a design choice to defer to, which is what let this session propose strengthening a function the previous one had just gotten green, on the ADR's own authority rather than on the caller's say-so alone. ^fact ^adr-as-oracle ^confirms(dense-prose-is-still-fast-to-search)>}
+
+## What renown made easier
+
+{<The prior session's fix left a comment inside replayMatchesCheckpoint naming its own boundary precisely: "^law ^decision-13 ^unreplayable-residual ^single-replay" beside a paragraph explaining what it did NOT check. That comment made this session's starting point findable by grep in under a minute — the renown tag on the code itself, not just the ADR, was the thing that pointed at the crime scene. This is the corpus's own comment discipline paying forward across two independent sessions on the same function, a smaller and more mechanical instance of "dense prose is still fast to search" than the ADR case, but the same effect. ^judgment ^confidence[0.75] ^new ^comment-as-handoff>}
+
+## What renown made harder
+
+{<Nothing new to report — the mismatch the prior log named (a design-log schema stretched over a fix-only task) applies here with equal force and I will not repeat the argument; this log is shorter for the same reason its predecessor gave. ^judgment ^confidence[0.7] ^confirms(mismatched-task)>}
+
+## Ideas
+
+{<No new idea this session; the prior log's fix-only-log-variant proposal already covers what this session would have proposed on its own. Filed here as a confirming instance rather than a duplicate: two consecutive fix-only sessions on the same file both produced a log dominated by "what I did," not "how renown shaped it," which is exactly the symptom that idea named. ^idea ^confidence[0.6] ^salience[0.4] ^well-being[0.55] ^excitement[0.3] ^drift[0] ^prompting-change ^confirms(fix-only-log-variant)>}
+
+{<Alternative: treat two data points as too few to act on and wait for a third fix-only session before touching the schema. Cheaper than a schema change that might not be needed. ^alt-1 ^confidence[0.5] ^salience[0.3]>}
+
+{<Alternative: act now, since the prior log already proposed the concrete variant and this session is the confirming instance it asked for. Costs one schema edit against the risk of having generalized from two sessions on the same file rather than two independent tasks. ^alt-2 ^confidence[0.45] ^salience[0.35]>}
+
+## What this log does not decide
+
+{<Whether a THIRD direction exists that the frozen suite still cannot see — the bidirectional check now proves every replayed path is in the tree with equal bytes AND every tree path came from the replay, which is the equality decision 13 states in full for a SINGLE chain's own checkpoints. It does not address cross-chain or concurrent-writer scenarios, which invariant.test.ts does not generate and this task's hard rules forbade inventing coverage for. ^question ^deferred>}

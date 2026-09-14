@@ -1,0 +1,1 @@
+TARGET: the falsification gate and the approval mechanism of the program (ADR-0050 §4–§5), not a build. See the experiments track in dialectic/prompts/tracks/experiments.md for the work; this brief exists so the renderer has a target record for the run id `experiments`.

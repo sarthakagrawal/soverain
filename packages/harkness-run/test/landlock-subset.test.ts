@@ -13,7 +13,7 @@
 import { describe, test, expect } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { scope, orScope } from "@soverain/harkness-core";
+import { scope, orScope, planDigest as corePlanDigest } from "@soverain/harkness-core";
 import * as FIX from "../../../conformance/fixtures-m3.ts";
 import * as M from "../src/landlock-subset.ts";
 
@@ -183,5 +183,35 @@ describe("planFromUniverse — the ported v1 planner rules (§2.1.4)", () => {
     expect(a.planDigest).toBe(b.planDigest);
     const c = M.planFromUniverse(buildPaper("read-src") as never, universe as never);
     expect(c.planDigest).not.toBe(a.planDigest);
+  });
+
+  // Cross-package agreement (t3 repair,
+  // design-questions/t3-does-the-visa-carry-its-world.rn): harkness-core's
+  // exported `planDigest` recomputes ground()'s local fail-closed check, and
+  // it must reproduce THIS module's own `planFromUniverse(...).planDigest`
+  // exactly, for a real universe — otherwise a correct broker's grant would
+  // be denied by ground() as if it were lying. Lives here, in a harkness-RUN
+  // test, specifically because harkness-core must not depend on harkness-run
+  // (core cannot import `planFromUniverse` to test this itself).
+  test("harkness-core's planDigest agrees byte-for-byte with harkness-run's planFromUniverse(...).planDigest", () => {
+    const plan = M.planFromUniverse(buildPaper("builder") as never, universe as never);
+    const recomputed = corePlanDigest({
+      decisions: plan.decisions,
+      writeSubtrees: plan.writeSubtrees,
+      listableDirs: plan.listableDirs,
+      deniedSymlinks: plan.deniedSymlinks,
+    });
+    expect(recomputed).toBe(plan.planDigest);
+
+    // And for a second template/universe pairing, so the agreement is not an
+    // artifact of one all-empty or trivial case.
+    const readSrcPlan = M.planFromUniverse(buildPaper("read-src") as never, universe as never);
+    const readSrcRecomputed = corePlanDigest({
+      decisions: readSrcPlan.decisions,
+      writeSubtrees: readSrcPlan.writeSubtrees,
+      listableDirs: readSrcPlan.listableDirs,
+      deniedSymlinks: readSrcPlan.deniedSymlinks,
+    });
+    expect(readSrcRecomputed).toBe(readSrcPlan.planDigest);
   });
 });

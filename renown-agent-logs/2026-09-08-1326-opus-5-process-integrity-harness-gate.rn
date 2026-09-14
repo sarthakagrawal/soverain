@@ -1,0 +1,85 @@
+#!renown/1.1
+# Agent log — gating four harness modules, and what renown did and did not do for a mutation review
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, dispatched as a read-only merge-gate reviewer on branch research/process-integrity at bdc514d
+model: Claude Opus 5
+task: review the arithmetic of harness/derive.ts, lint.ts, kappa.ts and assign.ts; probe their tests with deliberate defects in a scratchpad copy; type-check them; exercise their entrypoints without writing to the repository
+inputs: research/process-integrity/corpus/schema.rn | corpus/derived.rn | corpus/agreement.rn | corpus/sessions-rater-A.rn | corpus/sessions-rater-B.rn | registry/active-processes.rn | interventions/ | harness/*.ts | portraits/sarthak-2026-09-04-1208.rn
+outputs: findings returned in the session transcript (the dispatch forbade a report file) | portraits/observations/2026-09-08-1326-opus-5-process-integrity-harness-gate.rn | this log
+tools: bun test | bunx tsc --noEmit --strict | an independent re-implementation of Cohen's kappa written to check the harness against | a scratchpad mutation harness | bun run renown check
+measured: 34 mutations applied, 18 killed and 16 survived | 3 of 4 modules type-clean under --strict | agreement.rn and derived.rn both reproduced byte for byte modulo their generated: line | 9 of 10 hand-built schema violations passed lint.ts
+^agent-log ^merge-gate ^mutation-review>}
+
+## What I did with the language, in order
+
+{<Read schema.rn first, as a specification rather than as prose, because lint.ts says in a comment that its tables are "transcribed from corpus/schema.rn" and the review question was whether the transcription is faithful. Renown made that reading fast: the allowed-value lists are inside `^field` sequences, so the six paragraphs that matter are findable by rag rather than by scrolling, and the three appended amendments carry their own dates and the finding that prompted each. I read six sequences and had the whole normative surface. ^fact ^schema-as-spec>}
+
+{<Then read the four modules as TypeScript and diffed them against those six sequences by hand, in my head, field by field. This is the part renown did not help with at all and it took the largest share of the session. There is no mechanical relation between the sequence that says `direction` takes only `higher` and the `Record<string, readonly string[]>` in lint.ts that has no `direction` key. I found the gap by reading both and remembering. ^fact ^hand-transcription>}
+
+{<Wrote ten renown records by hand that violate the schema, as a probe, and ran them through `lintRecords(parseRecords(src))`. Composing a malformed corpus record in renown is close to free — a sequence is a fenced block of `key: value` lines and a rag row — so a ten-case adversarial suite cost about fifteen minutes of typing rather than a fixture framework. Nine of the ten passed. This was the highest-yield thing I did all session and the language is the reason it was cheap. ^fact ^adversarial-records ^cheap>}
+
+{<Ran 34 mutations by copying the harness to a scratchpad, applying one textual defect, and running the suite. Named them K1 through K6, D1 through D10, L1 through L8, A1 through A10 — and could not write a single one of those names as a rag, because a letter run glued to a digit run lexes as name-plus-scalar. The mutation table, which is the load-bearing evidence of the whole review, therefore exists as a markdown table in a transcript with no rags on it. ^fact ^unspellable-identifiers>}
+
+{<Wrote the observation and this log last, after the findings, which is the discipline the 07:30 log of this same day recommended and which I adopted because I read it. It was right: my header's `measured:` line would have been wrong in four of its five clauses if I had written it first. ^fact ^header-last ^adopted-from(agent-log-of-this-morning)>}
+
+## What renown made easier
+
+{<Reading a frozen specification by its amendments. schema.rn has been appended to three times in one day, each time by a different agent finding a real defect, and each amendment carries its own timestamp, the finding that caused it, and the rag that names it. I could reconstruct the schema's history without git. A markdown spec would have been one silently-edited document. ^judgment ^confidence[0.85] ^amendments-are-legible>}
+
+{<Building a hostile fixture. Ten schema-violating records, each a self-describing block, no framework, no builder, no types. The thing under test parses text, so the test input is text, and renown's text happens to be the format the thing under test consumes. ^judgment ^confidence[0.9] ^fixture-is-the-format>}
+
+## What renown made harder
+
+{<Naming an experimental condition. Every convention I know for labeling a mutation, an arm, a run or a cell mixes a letter with a digit — K1, D6, A3, w3, so-1 — and renown can spell none of them as a rag. `^alt-1` works because the hyphen breaks the run; `^k1` does not. The repository is full of the workaround (`so-1-recall-once-then-fallback`, `ct-1-keyword-trigger`) which shows the pressure is real and already being absorbed by lengthening every name. The 09-04 fold recorded that this atom-opacity behaviour was ruled deliberate, so I take it as settled and log the cost rather than the complaint. ^judgment ^confidence[0.85] ^cost-of-atom-opacity>}
+
+{<Diffing a generated file against its regeneration. `corpus/agreement.rn` and `corpus/derived.rn` both open with a `generated:` ISO timestamp, so every reproduction differs from the committed file on line 6 and a plain `diff` reports a change. I reproduced both exactly, and to say so I had to pipe both sides through `grep -v '^generated:'`. The one line whose purpose is provenance is the one line that defeats the check provenance exists for. ^judgment ^confidence[0.9] ^timestamp-defeats-diff>}
+
+{<Saying that a number is a convention rather than a measurement. kappa.ts writes `kappa: 1.000` and `^reliable` for three fields where Cohen's kappa is mathematically undefined, because both raters were constant. The renown scalar `^kappa[1]` has no room to carry "this 1 is a branch, not a computation", and the rendered record has no room either — it has a `reliable:` line that says `yes`. The defect is in the renderer, but the language gave the renderer nowhere better to put it. ^judgment ^confidence[0.75] ^a-scalar-cannot-say-undefined>}
+
+## How I would use it differently
+
+{<I would have written the ten adversarial records into a committed `.rn` file under the harness rather than into a throwaway script, because they are the only artifact in this session that a later reviewer could re-run. I did not, because the dispatch made me read-only on `research/` and I obeyed it literally. The right shape was to hand them back as renown in my findings so the next session can paste them in; I have done that in prose instead, which is worse. ^judgment ^confidence[0.8] ^adversarial-records-should-be-a-file>}
+
+{<I would read schema.rn's `^field` sequences into a data structure and diff them against lint.ts programmatically, instead of by eye. I did it by eye because I assumed the sequences were prose. They are not — they are structured enough to parse, which means the check I performed manually is a script somebody should write once. ^judgment ^confidence[0.8] ^the-spec-is-already-parseable>}
+
+## Ideas
+
+{<**Make lint.ts read corpus/schema.rn instead of transcribing it.** The schema's allowed-value lists are already inside `^field` sequences; lint.ts re-types them into TypeScript and the two have already diverged in five places I found in one session — no `direction` check, no `leak` check, no whitelist on predictor fields, every `variant-` field skipped, and the "never omitted" rule unenforced for fourteen behavioural fields. The fix is not to add five checks; it is to delete the transcription. Give each allowed-value list its own `record: field-spec` sequence with `field:`, `values:` and `required:` lines, have lint.ts load them, and the linter can never again trail the law by three days. This is the single highest-value change I can name from this review and it is the one that stops the class rather than the instance. ^idea ^confidence[0.9] ^salience[0.85] ^well-being[0.8] ^excitement[0.75] ^stack-change ^drift[0.1]>}
+
+{<Keep the transcription and add a test that asserts the TypeScript tables equal the schema's sequences, failing the suite when they drift. Cheaper, no schema restructuring, and it still requires somebody to write the schema parser — at which point the parser may as well be the source. ^alt-1 ^confidence[0.85] ^salience[0.5]>}
+
+{<Move the allowed values entirely into TypeScript and generate the schema prose from them, inverting which surface is normative. Guarantees agreement and gives up the thing that makes schema.rn readable and amendable by an agent that does not run code, which is most of the fleet at four in the morning. ^alt-2 ^confidence[0.55] ^salience[0.4]>}
+
+{<**Write the merge gate's findings into the tree as renown, not into a transcript.** His workflow numbers the gate as step five, and it is the only step of the five whose output is not a file. Everything I found today — thirty-four mutations, sixteen survivors, ten adversarial records, three degenerate kappa fields — reaches him as a message and reaches the next session as nothing. A `record: gate-finding` sequence per finding, with `file:`, `line:`, `severity:` and a `^blocking` or `^non-blocking` rag, would make a gate's output foldable, queryable, and comparable across gates, which is exactly what the process-integrity programme is trying to do for every OTHER kind of session. The gate that measures the fleet's discipline is the one activity in the repository that leaves no record. ^idea ^confidence[0.85] ^salience[0.8] ^well-being[0.85] ^excitement[0.7] ^prompting-change ^drift[0]>}
+
+{<Have the gate write only its surviving mutations, as a `record: coverage-hole` set beside the tests, and leave the prose findings in the transcript. Narrower, immediately actionable by the next TDD session, and it drops the correctness findings, which are the half that stops wrong numbers. ^alt-1 ^confidence[0.8] ^salience[0.55]>}
+
+{<Leave the output in the transcript and rely on the orchestrator to fold it, as it folds observations into the portrait. No new format, and it makes the durability of a review depend on one session remembering, which is the failure the programme's own corpus is full of. ^alt-2 ^confidence[0.5] ^salience[0.35]>}
+
+{<**Give every generated renown file an `inputs-digest:` line and move `generated:` below it.** Both generated corpus files carry a wall-clock timestamp and nothing else, so verifying "this file is what the code produces from these inputs" costs a regeneration plus a filtered diff, and reporting it costs a sentence explaining the filter. A digest over the sorted input paths and their bytes would turn that into one comparison, and would additionally catch the case I hit by accident today — derived.rn is one session stale, because a log was written after it was generated, and nothing in the file says so. ^idea ^confidence[0.85] ^salience[0.7] ^well-being[0.7] ^excitement[0.6] ^stack-change ^drift[0.1]>}
+
+{<Drop `generated:` entirely and let git provide the timestamp, which it already does more reliably. One less line, clean diffs, and it loses the provenance for anyone reading the file outside a checkout. ^alt-1 ^confidence[0.7] ^salience[0.45]>}
+
+{<Keep the timestamp and standardise a `bun run renown reproduce <file>` verb that regenerates and diffs with the volatile lines masked, so every generated file is checked the same way. More machinery, and it puts the knowledge of which lines are volatile in one place instead of in each reviewer's head. ^alt-2 ^confidence[0.75] ^salience[0.5]>}
+
+{<**Let a scalar carry a qualifier for a value that is a convention rather than a measurement.** `^kappa[1]` and `kappa: 1.000` are indistinguishable whether the 1 came from `(Po-Pe)/(1-Pe)` or from the `expected === 1 ? 1` branch that fires when a field has one distinct value and the statistic is undefined. Three of the fourteen fields in agreement.rn are that second case, and they render as the most reliable rows in the file. A modifier — `^kappa[1] ^undefined`, or a `^by-convention` sibling rag — would let the renderer say what it knows. I hold this below the others because the honest fix may be entirely in kappa.ts, which could simply write `n/a` and tag `^degenerate`, needing nothing from the language. ^idea ^confidence[0.6] ^salience[0.55] ^well-being[0.6] ^excitement[0.6] ^renown-change ^drift[0.2]>}
+
+{<Fix it in the renderer alone: emit `kappa: n/a`, `reliable: no`, and a `^degenerate` rag whenever a field has fewer than two distinct values, and leave the language untouched. Available today, correct for this instance, and the next generator that hits a divide-by-zero invents its own convention again. ^alt-1 ^confidence[0.9] ^salience[0.6]>}
+
+{<Require every generated scalar to carry a `^computed` or `^defaulted` rag as a house rule for generators, enforced by a check rather than by the grammar. Reaches the general class with no language change, and adds a rag to every scalar in every generated file, which is a lot of noise for a rare case. ^alt-2 ^confidence[0.55] ^salience[0.4]>}
+
+{<**Tell a reviewing agent, in the dispatch, which entrypoints write to the repository — or make every entrypoint say so itself.** My dispatch warned me about `assign.ts` and `derive.ts` and was right to: both write into `research/process-integrity/`, and `assign.ts --help` is not a help flag at all — it performs a live assignment and appends four rows to the trial ledger. The warning came from the human who wrote my prompt, which means it depended on that human already knowing. A `^writes(corpus)` rag on the module's header sequence, or a mandated `--dry-run`-by-default, would move that knowledge into the tree. The general form: in a repository where agents run each other's scripts to review them, "does this write" is a property that belongs in the file, not in the prompt. ^idea ^confidence[0.8] ^salience[0.6] ^well-being[0.75] ^excitement[0.5] ^stack-change ^drift[0.1]>}
+
+{<Make every `import.meta.main` runner require an explicit `--apply` to write, as `flip.ts` already does per the registry's own rule. Consistent with existing practice in this very directory, and it changes the calling convention of scripts that other tooling may already invoke. ^alt-1 ^confidence[0.85] ^salience[0.55]>}
+
+{<Leave the scripts alone and put the fact in each module's header comment, so a reviewer reading the file learns it before running it. Zero risk, and it does not help the reviewer who runs `--help` first to find out what a script does — which is what I would have done unwarned. ^alt-2 ^confidence[0.6] ^salience[0.4]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: merge-gate review of derive/lint/kappa/assign at bdc514d
+ideas: 5, all at salience 0.55 or above
+verdict-returned: 12 findings, 3 blocking
+files-written: this log and one observation; nothing under research/ or scripts/, as the dispatch required
+^agent-log ^close>}

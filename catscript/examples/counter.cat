@@ -1,0 +1,74 @@
+// counter.cat — interfaces, machines, lenses: consumption is composition
+
+interface Counter {
+  positions: Showing(value: number)
+  directions: Increment | Decrement | Reset
+}
+
+machine clicker: Counter {
+  state: number = 0
+  readout(n) = Showing(n)
+  update(n, Increment) = n + 1
+  update(n, Decrement) = n - 1
+  update(_, Reset) = 0
+}
+
+interface Screen {
+  positions: Text(line: string)
+  directions: Tap(button: string)
+}
+
+interface Audio {
+  positions: Say(utterance: string)
+  directions: Next | Back
+}
+
+lens toScreen: Counter -> Screen {
+  onPos(Showing(n)) = Text("count: " ++ show(n))
+  onDir(_, Tap("plus")) = Increment
+  onDir(_, Tap("minus")) = Decrement
+  onDir(_, Tap(_)) = Reset
+}
+
+lens toAudio: Counter -> Audio {
+  onPos(Showing(n)) = Say("the count is " ++ show(n))
+  onDir(_, Next) = Increment
+  onDir(_, Back) = Decrement
+}
+
+// a frame of slots with a budget: the proof sketch's step 3, corrected
+interface Frame {
+  positions: Slots(items: List<string>)
+  directions: Focus(index: number)
+}
+
+machine results: Frame {
+  state: List<string> = ["alpha", "beta", "gamma", "delta", "epsilon"]
+  readout(items) = Slots(items)
+  update(items, Focus(i)) = match items.get(i) {
+    None => items,
+    Some(x) => [x] ++ items.filter((y) => y != x),
+  }
+}
+
+// a budget is a run-time number, so a lens is a first-class value built at run time
+fn truncate(n: number): Lens<Frame, Frame> =
+  Lens((p) => match p { Slots(items) => Slots(items.take(n)) }, (_, d) => d)
+
+fn main() {
+  let screen = clicker.through(toScreen)
+  print(show(screen.run([Tap("plus"), Tap("plus"), Tap("minus"), Tap("home")])))
+  let audio = Machine.through(clicker, toAudio)
+  print(show(audio.run([Next, Next, Next])))
+  print(show(clicker.run([Increment, Reset])))
+
+  let visual = results.through(truncate(4))
+  let spoken = results.through(truncate(2))
+  print(show(visual.run([Focus(2)])))
+  print(show(spoken.run([Focus(1)])))
+  // truncating twice is truncating to the smaller budget: Poly.truncate_comp
+  let both = results.through(Lens.compose(truncate(4), truncate(2)))
+  print(show(both.readout() == spoken.readout()))
+  // the identity lens changes nothing: Poly.MonoMachine.through_id
+  print(show(results.through(Lens.id()).readout() == results.readout()))
+}

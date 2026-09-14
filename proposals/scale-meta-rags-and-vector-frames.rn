@@ -1,0 +1,672 @@
+#!renown/1.1
+# The scale annotation belongs on the read path, not in the file; and the vector space you want is a frame, not a scale type
+
+## Status
+
+{<DRAFT — proposal, not ratified. Written 2026-09-08 in answer to a two-part prompt
+(`prompts/2026-09-08-0530-scale-types-as-meta-rags-and-vector-space-scales.md`):
+(1) price automatic scale-type meta-rags with an infrastructure marker, and catalogue
+every other enforceable meta-rag; (2) ask whether a `vector-space` scale type is
+possible, how far the existing seven can be pushed toward one, and what algebraic and
+analytical structures each admits. ^provenance ^proposal>}
+
+{<SUPERSEDED IN PART, 2026-09-08 01:41 — on his ruling of that hour
+(`prompts/2026-09-08-0141-language-is-not-a-vector-space-words-are-repair-the-analysis.md`),
+§5–§9 below (the vector-space half: the I10 unrepresentability reading, the frame
+declaration, the four-of-seven verdict, the transcendence gap, and recommendation 5) are
+withdrawn and repaired in `proposals/words-are-vector-spaces.rn`: the space is the free real
+vector space on rag paths with the stored scalar as coordinate and the unqualified term at
+the origin — spec §8.1, §8.3, §8.4 — and a scale type is a per-axis reading rule, not a
+property the space has or lacks. §1–§4 (the read-path lens and the meta-rag catalogue),
+§2.3's two defects, §7.2's ordinal impossibility, §7.3's torsor result, and the structure
+catalogue of §8 stand. The repair was checked independently
+(`reviews/words-are-vector-spaces-math-check.rn`, APPROVE WITH AMENDMENTS, all applied). The
+text below is left as written so the error stays visible. ^status ^superseded-in-part
+^superseded-by(words-are-vector-spaces) ^user-directive>}
+
+{<Extends `proposals/measurement-theory-already-exists.rn` (2026-09-07), which
+established that §5.2's scale types *are* the repo's measurement theory and refuted an
+earlier, vaguer "every rag is a vector space" claim. This document does not relitigate
+that. It answers the sharper question the prompt actually asks, which is a different
+question and has a different answer. ^provenance ^confidence[0.95]>}
+
+{<Every number below is measured on this corpus as of 2026-09-08, not estimated.
+The measurement commands are in §1.1 so a reader can re-run them. ^method ^confidence[1]>}
+
+---
+
+## 0 — Bottom line
+
+{<**Part 1.** The design is right and the placement is wrong. Auto-attaching the scale
+type to every numeric rag is worth doing; writing it *into the file* is not. The same
+information delivered at read time — as a per-document header for whole-file reads and
+as inline meta-rags only for fragment delivery — costs {<4× less at the median file and
+19× less at the p90 ^measured>}, keeps the registry the single source of truth, and
+touches none of the fifteen normative invariants. Written into files it costs ~215,000
+tokens of corpus growth, creates a second source of truth that goes stale silently, and
+puts a derived value inside the stored term, which I15 forbids.
+^finding ^headline ^confidence[0.9] ^salience[0.95]>}
+
+{<**Part 1, the blocker.** {<Only 55.6% of this corpus's numeric occurrences (14,952 of
+26,909) belong to a declared dimension. ^measured ^confidence[1]>} For the other 44.4%
+there is no scale to insert — and the most valuable annotation for those is not a scale
+type but the honest marker `^undeclared`, which tells a reading agent that *no
+arithmetic is licensed here at all*. That is the case where an LLM will otherwise
+assume, so it is the case where the tokens pay for themselves.
+^finding ^blocker ^confidence[0.95] ^salience[0.9]>}
+
+{<**Part 2.** A `vector-space` scale type is not possible and would be a category error
+if it were. Scale type is a property of *one measurement position*; being a vector space
+is a property of a *family of positions plus an addition law*. The right construct is a
+**frame declaration** (§6). Meanwhile renown already has one canonical vector space and
+it is normative — G16, the free real vector space on tag names — and of the seven scale
+types, {<four admit a genuine one-dimensional real vector space and three admit only a
+free one-hot embedding that throws the numbers away ^finding>}.
+^finding ^headline ^confidence[0.9] ^salience[0.9]>}
+
+{<**Two live defects found while measuring, both executable-verified.** The registry
+accepts `pool: "sum"` on a `probability` dimension and `pool: "max"` on a
+`nominal-numeric` dimension — both forbidden by §5.2's own table (§2.3). And a
+`log-odds` dimension has no declared logarithm base, which makes the probability↔log-odds
+conversion of open question 7 ill-defined (§7.4). ^finding ^defect ^confidence[0.95]>}
+
+---
+
+## 1 — What the corpus actually looks like
+
+### 1.1 The measurements
+
+{<Every figure in this document comes from these two sweeps over `*.rn` and `*.md`,
+excluding `node_modules`, `.git`, and `.worktrees`: ^method>}
+
+```bash
+# occurrences of a numeric-modified rag, corpus-wide
+grep -rhoE '\^[A-Za-z][A-Za-z0-9_-]*(\[[^]]*\]|[0-9]+(\.[0-9]+)?)' --include='*.rn' --include='*.md' . | wc -l
+
+# per file: distinct numeric-modified names, then total numeric occurrences
+```
+
+| Quantity | Value |
+|---|---|
+| Files carrying at least one numeric-modified rag | 731 |
+| Numeric-modified occurrences, corpus-wide | 26,909 |
+| Distinct numeric-modified names | 305 |
+| Distinct names declared in the root registry | 4 |
+| Occurrences on a declared dimension | 14,952 (55.6%) |
+| Distinct names per file — mean / median / p90 / max | 3.94 / 2 / 8 / 21 |
+| Occurrences per file — median / p90 / max | 12 / 84 / 959 |
+| Occurrences ÷ distinct names, per file — median / p90 / max | **4 / 19 / 177** |
+
+{<The last row is the whole cost argument in one number. It is the amplification factor:
+how many times the inline form repeats a fact that the header form states once.
+^finding ^confidence[1] ^salience[0.9]>}
+
+### 1.2 Where the numbers concentrate
+
+{<Seven names carry 21,674 of the 26,909 occurrences — 80.5%. `^confidence` alone
+carries 10,121. ^measured>}
+
+| Name | Occurrences | Declared? |
+|---|---|---|
+| `confidence` | 10,121 | yes — probability, unit, [0,1] |
+| `salience` | 4,819 | yes — ordinal, integers [0,100] |
+| `lode-bearing` | 3,257 | **no** |
+| `drift` | 1,394 | **no** |
+| `well-being` | 757 | **no** |
+| `excitement` | 754 | **no** |
+| `novelty` | 130 | **no** |
+
+{<This table is the design's real constraint. The standing instruction in
+`agent-instructions-for-renown.rn` requires every idea to carry confidence, salience,
+enjoyment, and excitement scalars in `(0,1]`. Two of those four have declarations; two
+do not. {<A scale-insertion pass shipped today would annotate half a document and leave
+the other half silent, and a reader would reasonably read the silence as "no scale
+applies" rather than "nobody wrote one down." ^judgment ^confidence[0.9]>}
+^finding ^salience[0.85]>}
+
+---
+
+## 2 — The cost of writing the annotation into the file
+
+### 2.1 Token cost
+
+{<The inline spelling the prompt describes is a meta-rag on the numeric rag, carrying a
+second meta-rag marking it infrastructure: ^design>}
+
+```renown
+{<a claim ^confidence[0.9](scale(probability),infra)>}
+```
+
+{<`(scale(probability),infra)` is ~8 tokens under a BPE tokenizer. At 26,909 occurrences
+that is **~215,000 tokens** added to the corpus — permanently, in every file, paid on
+every read of every file whether or not the reader needed it. For scale against
+something familiar: that is roughly the size of a long book, inserted as boilerplate.
+^measured ^cost ^confidence[0.85]>}
+
+{<The header form states the same facts once per document: ^design>}
+
+```renown
+{<dimensions: confidence probability unit [0,1] pool-none | salience ordinal int [0,100] pool-none
+^machine ^scale-header>}
+```
+
+{<At ~15 tokens per declared dimension and 2,877 (file, name) slots corpus-wide, the
+header form costs **~43,000 tokens** — one fifth. But corpus totals are the wrong unit,
+because nobody reads the corpus. The unit that matters is *tokens per file read*:
+{<at the median file the header costs ~30 tokens against ~96 inline; at p90, ~120
+against ~672; at the worst file, 315 against 7,672 ^measured ^confidence[0.85]>}.
+^cost ^finding>}
+
+### 2.2 The correctness cost, which is larger than the token cost
+
+{<**Two sources of truth that can disagree.** The registry declares `confidence` as
+probability. A file says so too, 10,121 times. Change the declaration — narrow the
+domain, switch the encoding to percent, add a pool policy — and every one of those
+10,121 sites is wrong until a rewrite pass touches every file that contains one.
+{<That rewrite is a corpus-wide diff on every declaration edit, which makes declarations
+expensive to change, which means they stop being changed, which is the failure mode the
+gradual-typing guarantee G8 exists to prevent. ^judgment ^confidence[0.9] ^salience[0.9]>}
+^cost ^drift[0.9]>}
+
+{<**A derived value inside the stored term.** I15 says no computed result is part of the
+stored term unless authored. G3 already establishes the general principle for the
+analogous case: written-versus-inherited provenance is *derivable*, so materializing it
+is a cache and not a semantics, and the spec was careful to say "implementations must
+answer provenance, but need not materialize a flag." {<The scale annotation is exactly
+the same shape of object — a ζ-transform of the registry over the occurrence set — and
+deserves exactly the same ruling: answer it, do not store it.
+^judgment ^confidence[0.9] ^salience[0.85] ^lode-bearing[0.9]>} ^cost>}
+
+{<**Compile output stops being the document.** G10 says a file with no active delimiters
+compiles byte-for-byte to itself, and `renown compile` strips annotation to produce the
+human read. Inline infra meta-rags survive into the `.rn` source that humans open in an
+editor, so "hidden by default for humans" would have to be a *renderer* behaviour in
+every editor, viewer, and diff tool. On the read path it is free: the projection simply
+is not applied. ^judgment ^cost ^confidence[0.85]>}
+
+### 2.3 Two defects found while pricing this
+
+{<**Defect A — `pool` is not gated against `scale`.** §5.2's table says probability does
+not license naive addition and nominal-numeric does not license ordering. The registry
+validator checks modifier kind, domain containment, integrality, and interval-on-nominal.
+It does not check that the declared reduction is one the declared scale licenses.
+Verified by running `parseRegistryFile` on a registry declaring
+`{"scale":"probability","pool":"sum"}` and `{"scale":"nominal-numeric","pool":"max"}`:
+both are ACCEPTED. ^defect ^verified ^confidence[0.95] ^salience[0.85]>}
+
+{<The fix is a table in `packages/renown-index/src/registry.ts`, adjacent to the existing
+firing table — a map from scale to its licensed reductions, checked at declaration time,
+one new diagnostic code. {<This is the third time a §5.2 constraint has been found
+normative, cited, and unenforced; the previous instance is recorded in
+`proposals/measurement-theory-already-exists.rn` §4. ^judgment ^confidence[0.9]>}
+^recommendation ^cheap>}
+
+{<**Defect B — `log-odds` has no declared base.** `log_b(odds) = ln(odds)/ln(b)`, so a
+base change multiplies every value on the dimension by a positive constant. Ordering
+survives; the probability↔log-odds conversion of open question 7 does not, because the
+conversion is base-dependent and the registry schema has no `base` field. {<Under the
+transformation-group reading of §7.2, log-odds is a *ratio* scale — canonical zero at
+even odds, unit fixed only by the base — so leaving the base undeclared is the same
+class of omission as leaving a ratio dimension's unit undeclared.
+^judgment ^confidence[0.9] ^lode-bearing[0.85]>} ^defect ^confidence[0.9]>}
+
+---
+
+## 3 — The design: the annotation is a lens, not a file edit
+
+### 3.1 The shape
+
+{<**One rule.** The scale annotation is computed from the registry at read time and
+attached by a projection. It is never written to a `.rn` file by a tool. An author may
+write one by hand — it is ordinary renown and nothing forbids it — but the toolchain
+never does, and a hand-written one that contradicts the registry is a lint error, not a
+declaration. ^design ^rule ^confidence[0.9] ^salience[0.95]>}
+
+{<This is not a compromise between the prompt's design and the invariants. It is the
+prompt's design, placed where it costs least: the intent — "an agent reading a span
+should not need a second tool call to know what the number means" — is a property of the
+*delivery*, and delivery is where it should live. {<The corpus is the negative; the lens
+is the enlarger. `projection-proposal.rn` already made this argument for media; this is
+the same argument for machine readers. ^judgment ^confidence[0.85] ^novelty[0.7]>}
+^design ^why-here>}
+
+### 3.2 Two lenses, chosen by read shape
+
+{<**`header`** — for whole-file delivery. The projection prepends one record listing only
+the dimensions the document actually uses, with scale, encoding, domain, integrality, and
+pool. Cost is O(distinct dimensions in this file): {<median 2, p90 8, max 21 ^measured>}.
+This is the default for any agent that reads a file. ^design ^lens-header ^confidence[0.9]>}
+
+{<**`inline`** — for fragment delivery: grep hits, retrieval chunks, a quoted span, a
+diff hunk, an editor hover. The projection attaches `(scale(...),machine)` to each numeric
+rag in the fragment. Cost is O(occurrences in the fragment), which for a fragment is
+small, and the header form is unavailable to it because the fragment does not carry the
+header. {<This is the case the prompt's intuition is actually about, and the case where
+the trade is unambiguously correct: the alternative to eight tokens is a tool call.
+^judgment ^confidence[0.9] ^salience[0.9]>} ^design ^lens-inline>}
+
+{<**`none`** — the default for human delivery and for `renown compile`. Nothing is
+attached; the file is what the author wrote. ^design ^lens-none>}
+
+{<Lens selection is per-caller and per-scope, which is what `agent-instructions-scopes.rn`
+already requires of every delegation, and what `personas-as-lenses.rn` already builds:
+no lens privileged, negotiated per reader. The prompt's "hidden by default for human
+users, shown by default to other scopes" is precisely a lens default keyed on the
+consumer named in the scope. ^design ^confidence[0.85]>}
+
+### 3.3 The infrastructure marker
+
+{<The prompt asks that the scale rag itself carry a rag marking it technical
+infrastructure. On the read path this looks redundant — the projection knows what it
+inserted. It is not redundant, for one reason: **round-trip safety**. A projected
+fragment can be pasted into a file, quoted in a review, or fed back to a second tool that
+did not run the projection. That tool must be able to tell derived annotation from
+authored annotation, or it will double-insert, or strip an author's real work, or treat a
+computed value as evidence. ^design ^why ^confidence[0.9] ^lode-bearing[0.85]>}
+
+{<So the marker's contract is: **a rag carrying the marker is removable without
+information loss, because it is recomputable from the registry.** That sentence is the
+whole specification, and it is testable — the round-trip test is `project ∘ strip-marked =
+project`, and `strip-marked ∘ project = identity`. ^design ^rule ^confidence[0.9]>}
+
+{<**The marker must be declared, not named by convention.** I9 makes every name an opaque
+atom with no privileged spellings, so `^machine` in one corpus can mean whatever its
+author wants. A reserved sigil would change the grammar and cost G9. The cheap correct
+move is a registry field — `derivedMarker: "machine"` — which makes the marker
+corpus-local, declared, and mergeable under the conjunctive rule of §4.6.
+^design ^recommendation ^confidence[0.85]>}
+
+{<Two alternatives considered and rejected. {<A reserved name prefix (`__scale`) — cheaper
+to implement, but it puts a namespace convention inside an atom, which is exactly the
+implicit substructure I9 exists to forbid. ^alternative ^confidence[0.7] ^salience[0.5]>}
+{<A fourth host region kind, `derived` — clean separation, but it changes I1's partition
+and therefore every profile, which is a very large bill for a marker.
+^alternative ^confidence[0.75] ^salience[0.55]>} ^alternatives>}
+
+### 3.4 Which invariants this touches
+
+| Invariant | Inline-in-file | Read-time lens |
+|---|---|---|
+| I6 direct edges only | violates — inserts an undeclared edge into stored tags | untouched |
+| I8 sort separation | safe either way — meta-tags never enter text multisets | untouched |
+| I15 interpretation neutrality | violates — a computed value in the stored term | untouched |
+| G6 meta-tree erasure | safe — erasure still cannot change search answers | untouched |
+| G10 typed superset | at risk — infra tokens reach the human editor view | untouched |
+| G13 atomic non-decomposition | safe | untouched |
+| G8 declaration monotonicity | at risk — declaration edits invalidate files | untouched |
+
+{<The read-time design touches nothing, which is the point: it is a query answer, and
+renown already has three query kinds whose answers nobody proposes to write back into the
+source. ^finding ^confidence[0.9] ^salience[0.8]>}
+
+### 3.5 What it costs to build
+
+{<Everything needed already exists. `renown-index` holds the registry environment, the
+scale field, the AST, and the occurrence table; `renown-core` holds parse, strip, and
+canonical spelling. The new surface is: {<a lens parameter on the read path
+(`header|inline|none`) ^step>} {<a projection function from (fragment, environment) to
+annotated fragment ^step>} {<the `derivedMarker` registry field and its conjunctive merge
+^step>} {<the round-trip property test of §3.3 ^step>} {<and the scale→licensed-reduction
+table of §2.3, which is owed regardless of this proposal ^step>}. Estimate: one focused
+task, not a stream. ^design ^estimate ^confidence[0.75] ^salience[0.7]>}
+
+---
+
+## 4 — The meta-rag catalogue
+
+{<The prompt asks for every meta-rag that can be *enforced* — required of an author where
+judgement is involved, inserted by a tool where the value is determined. The dividing
+line is sharp and worth stating as a rule: {<**a meta-rag is auto-insertable exactly when
+it is a function of data the toolchain already holds; it is author-required exactly when
+it is a claim about the world that no artefact determines.** ^rule ^confidence[0.9]
+^salience[0.9] ^lode-bearing[0.9]>} Everything below is sorted by that test.>}
+
+### 4.1 Deterministic — computed, never authored, never stored
+
+| Meta-rag | Source | Notes |
+|---|---|---|
+| `scale` | dimension declaration | the prompt's subject; undefined for 44.4% of occurrences |
+| `dimension` | tag declaration | the occurrence does not name it; the tag does |
+| `encoding` | declaration | unit vs percent — the §5.1 trap where 90 is not 0.90 |
+| `domain` | declaration | what the interval means is a domain fact |
+| `integers-only` | declaration | changes what an interval denotes (§5.2) |
+| `pool` | declaration | and, once §2.3 is fixed, gated by scale |
+| `modifier-kind` | the lexeme | scalar / interval / set — purely syntactic, needs no registry |
+| `undeclared` | absence of a declaration | **the highest-value one; see §4.3** |
+| `atom-boundary` | the name grammar (I9) | see §4.4 |
+| `inherited-from` | Möbius inversion (G3) | derivable; a cache, per the spec's own ruling |
+| `occurrence-count` | the multiset | duplicates are semantic (§4.1) and easy to miss |
+| `source-span` | the parse | document, byte range, line |
+| `host-region` | the profile | prose / exempt / opaque |
+| `grammar-version` | the shebang | `#!renown/1.1` |
+| `registry-digest` | `environmentDigest` | which declarations produced this annotation |
+
+{<The last one is not decorative. An annotation computed from a registry is only as good
+as that registry, and a fragment that travelled — into a review, a subagent prompt, a
+commit message — should carry the digest of the declarations that explained it, or a
+later reader cannot tell whether the explanation still holds.
+^judgment ^confidence[0.85] ^novelty[0.65]>}
+
+### 4.2 Judgement — author-required, declarable as required, never synthesized
+
+| Meta-rag | Why judgement | Enforceable as |
+|---|---|---|
+| `proposition` | §5.3 requires the registry to say what the number is *about*; nothing determines it | a required field on probability dimensions |
+| `hypothesis` | §5.3: renown cannot prove two occurrences concern the same proposition | required before any `sum` pool |
+| `evidence-model` | independence and common-hypothesis assumptions | required by the pool policy (already a field) |
+| `basis` | measured / elicited / estimated / guessed | a required meta-rag on declared dimensions |
+| `source` | who or what produced the judgment | already in corpus use — `^source(prompt-2217)` |
+| `author-kind` | human / model / tool | `renown-authorship` already classifies this |
+| `as-of` | a number's validity window is a claim about staleness | required on dimensions declared volatile |
+| `unit` | ratio and interval scales are meaningless without one | required by scale (§7.2) |
+| `base` | log-odds; currently missing entirely (§2.3, defect B) | required by scale |
+| `audience` / `scope` | who should see this | already standing practice |
+| `frame` | which vector frame a coordinate belongs to | required by §6's frame declaration |
+
+{<**One that must be bounded rather than enforced.** Confidence about a confidence is
+ordinary renown — `^confidence[0.9](confidence[0.6])` parses, and the parser sets no depth
+limit. It is also a regress with no natural floor. {<Recommendation: a corpus doctrine
+that a judgement meta-rag may qualify an object-level rag but not another judgement
+meta-rag — a two-level rule, lintable, and consistent with §5.4's refusal to flatten the
+sibling-versus-meta alternatives. ^recommendation ^confidence[0.8] ^salience[0.6]>}
+^design ^regress>}
+
+### 4.3 The one that matters most is the one nobody asked for
+
+{<`^undeclared` is more valuable to a reading agent than `^scale(probability)`, and the
+measurement is why: 44.4% of this corpus's numeric occurrences have no declaration.
+{<For a declared occurrence the agent that guesses "probability" from the name
+`confidence` guesses right. For an undeclared one — `lode-bearing[0.9]`, `drift[0.3]` —
+the agent will guess *something*, and every guess is unlicensed arithmetic waiting to
+happen. The annotation that prevents a wrong operation is worth more than the annotation
+that confirms a right one. ^judgment ^confidence[0.9] ^salience[0.9] ^lode-bearing[0.9]>}
+^finding ^recommendation>}
+
+{<This also converts the annotation into a migration instrument. An `^undeclared` marker
+surfaced on every read is a standing, unignorable invitation to write the declaration —
+which is how the 4-of-305 declaration coverage gets fixed without a campaign.
+^judgment ^confidence[0.8] ^novelty[0.7]>}
+
+### 4.4 The atom boundary, for the reader who tokenizes
+
+{<G13 forbids decomposing `buyers_regret` into `buyers` and `regret`. An LLM reader
+decomposes by construction — sub-word tokenization is the first thing it does. So of every
+deterministic annotation available, the one whose absence causes the most silent damage to
+a *model* reader is the one that says: this is one symbol, its internal punctuation means
+nothing, and `buyer(regret)` two lines down is a different object with a directed edge.
+^judgment ^confidence[0.85] ^salience[0.8] ^novelty[0.75]>}
+
+{<It is also nearly free, because it can be delivered in the header once per document
+rather than per occurrence: a list of the multi-part atoms this document uses.
+^recommendation ^confidence[0.85]>}
+
+---
+
+## 5 — Part 2, first answer: a `vector-space` scale type is a category error
+
+{<**The obstruction is I10, and it is not incidental.** A modifier is one scalar, one
+interval, or a finite set of finite decimals. A vector of dimension `d` needs `d`
+components in one position. §12.7 refuses positional tuples on purpose, and open question
+10 keeps them deferred behind measured demand. So `scale: vector-space` has nothing to
+range over. ^finding ^confidence[0.95] ^salience[0.85]>}
+
+{<**The deeper reason is that scale type answers a different question.** A scale type says
+which operations on *one number* preserve meaning. Being a vector space is a property of a
+*set with an addition law and a scalar action* — it is a statement about a family of
+positions and how they combine, not about any position. Asking for `scale: vector-space`
+is like asking for a scale type called "database": right idea, wrong slot.
+{<The construct that occupies the right slot is a frame — §6. ^judgment ^confidence[0.9]>}
+^finding ^headline ^confidence[0.9] ^lode-bearing[0.9]>}
+
+{<**And renown already has a vector space, normatively.** G16: the atom multiset is the
+free commutative monoid on names; embedded in `ℝ^(A)`, any map from atoms into a vector
+space extends uniquely and linearly. That is a real vector space, canonically defined, and
+it is over *names*, not over modifier values. Anyone asking for "the vector space of
+renown" has already been given one; what they are actually asking for is a vector space
+over the numbers, which is §6. ^finding ^confidence[0.95] ^salience[0.85]>}
+
+---
+
+## 6 — What to build instead: the frame declaration
+
+{<**A frame is an ordered list of dimensions declared commensurable, plus the law that
+makes them add.** ^design ^definition ^confidence[0.85] ^salience[0.9]>}
+
+```text
+frame belief-state {
+  coordinates: [prior-log-odds, evidence-log-odds]
+  scale: log-odds          # every coordinate shares one scale type
+  base: e                  # and one unit
+  origin: canonical        # log-odds has a canonical zero; interval frames must name one
+  addition: componentwise
+}
+```
+
+{<The declaration carries exactly the obligations that make componentwise arithmetic
+honest: {<one scale type across all coordinates, because adding an ordinal to a ratio is
+the category error the whole of §5.2 exists to prevent ^rule>} {<one unit, because a frame
+of ratio coordinates in different units is not a vector space but a mess with a basis
+^rule>} {<a named origin for interval frames, because an interval scale has no canonical
+zero and componentwise addition of *values* is meaningless without one — only differences
+add (§7.3) ^rule>} {<and an explicit statement that the frame is an interpretation, so I15
+holds: the frame lives in the registry, the coordinates live as ordinary named sibling
+rags, and no vector is ever a stored modifier ^rule>}.
+^design ^confidence[0.85] ^salience[0.85]>}
+
+{<A vector is then spelled the way §5.4 already tells you to spell multiple qualities —
+distinct names, structure visible: ^design>}
+
+```renown
+{<the reading is consistent with the prior ^prior-log-odds[1.2],evidence-log-odds[0.8]>}
+```
+
+{<{<This is the payoff of §5.4's refusal of positional tuples arriving as a benefit rather
+than a restriction: the coordinates are self-naming, so a transposition is a compile error
+rather than a silently valid wrong vector, and the frame declaration adds the algebra
+without adding syntax. ^judgment ^confidence[0.85] ^salience[0.8] ^novelty[0.8]>}
+^finding>}
+
+{<Two alternatives considered. {<Positional tuples in the modifier — smaller to read, but
+it reopens open question 10 and needs a re-proof of deterministic parsing and indexing,
+and §12.7's transposition argument stands. ^alternative ^confidence[0.75] ^salience[0.6]>}
+{<A caller-side adapter with no registry construct at all — this is what §8.3 already
+permits, and it is strictly weaker only in that nothing is checkable; the frame
+declaration's entire contribution is that commensurability becomes a compile-time
+obligation instead of a caller's private assumption.
+^alternative ^confidence[0.8] ^salience[0.65]>} ^alternatives>}
+
+---
+
+## 7 — How far each scale type can be pushed toward a vector space
+
+{<**The test, stated once.** A real vector space needs an abelian group under addition —
+associativity, commutativity, a zero, and **an inverse for every element** — plus a scalar
+action by *all* reals, including negatives and unboundedly large ones, with distributivity.
+The two clauses that kill most candidates are inverses and unbounded scaling.
+^method ^confidence[0.95]>}
+
+### 7.1 The verdicts
+
+| Scale | Pushed as hard as possible | Genuine ℝ-vector space? |
+|---|---|---|
+| `nominal-numeric` | free (one-hot) space on the level set, `ℝ^k` | **only freely** — the numbers contribute nothing |
+| `ordered-identifier` | free space, plus a thermometer embedding `x ↦ (1[x≥c₁],…)` preserving order | **no** — the image is not closed under `+` or scaling |
+| `ordinal` | same; any monotone scoring `φ` is a choice, not a fact | **no** — see §7.2 |
+| `interval` | a 1-dim real **affine space**; its *differences* are a 1-dim vector space | **yes, as a torsor** |
+| `ratio` | with zero: a cone (`ℝ≥0`-semimodule). Without zero: `(ℝ₊,×)` with real exponentiation | **yes, once 0 is excluded** — via `log` |
+| `probability` | `[0,1]` is a convex space; its interior maps by `logit` to `ℝ` | **only via logit** — which is `log-odds` |
+| `log-odds` | `(ℝ,+)` with real scaling | **yes, directly** |
+
+{<Counting honestly: **four of seven** yield a genuine one-dimensional real vector space —
+interval (on differences), ratio (positive part, in log coordinates), probability (interior,
+in logit coordinates), and log-odds (directly). **Three of seven** — nominal-numeric,
+ordered-identifier, ordinal — yield only the free space on their level set, which is a
+vector space whose basis is the *names of the levels* and which discards the numeric
+spellings entirely. ^finding ^headline ^confidence[0.9] ^salience[0.9]>}
+
+### 7.2 Why ordinal cannot be pushed, stated precisely
+
+{<An ordinal scale is meaningful up to *any* strictly increasing transformation. A
+statement about ordinal data is meaningful exactly when its truth is invariant under that
+group — this is the Luce–Narens–Roberts meaningfulness criterion, and it is a theorem, not
+a style preference. {<Sums and means are not invariant: choose `φ(1,2,3) = (1,2,3)` and the
+mean of {1,3} equals the value 2; choose `φ(1,2,3) = (1,2,100)` and it does not. Two
+admissible scorings disagree about which of two groups has the higher mean, so "the mean
+is higher" is not a proposition about the data. ^proof ^confidence[0.95]>}
+^finding ^confidence[0.9] ^salience[0.85]>}
+
+{<The transformation groups are the compact way to hold the whole table: ^method>}
+
+| Scale | Admissible transformations | Therefore meaningful |
+|---|---|---|
+| `nominal-numeric` | all bijections of the level set | counts, mode, equality |
+| `ordinal` / `ordered-identifier` | strictly increasing bijections | order statistics, median, quantiles, max, min |
+| `interval` | `x ↦ ax + b`, `a > 0` (affine group) | differences, ratios *of* differences, means, variance |
+| `ratio` | `x ↦ ax`, `a > 0` | ratios, geometric mean, coefficient of variation |
+| `log-odds` | `x ↦ ax`, `a > 0` (base change) | sums, differences, ratios — a **ratio scale on differences** |
+| `probability` | none — it is an absolute scale | everything, but only inside `[0,1]` |
+
+{<{<That `probability` admits *no* rescaling is the sharpest single row: it is the only
+absolute scale in the table, which is why the encoding field exists (unit versus percent is
+a *different dimension*, not a rescaling of the same one) and why §5.1's refusal to read
+`^confidence90` as `0.90` is a consequence rather than a policy.
+^judgment ^confidence[0.9] ^salience[0.85] ^novelty[0.7] ^lode-bearing[0.85]>}>}
+
+{<{<And that log-odds is a *ratio* scale — canonical zero at even odds, unit set only by
+the base — is defect B of §2.3 arriving from the theory side. A ratio scale with an
+undeclared unit is underdetermined by definition.
+^judgment ^confidence[0.9] ^salience[0.8]>}>}
+
+### 7.3 Interval as a torsor, which is the most useful result here
+
+{<An interval scale has no canonical zero, so its *values* cannot be a vector space — there
+is no element to be the additive identity, and `x + y` is not invariant under `x ↦ x + b`.
+But `x − y` **is** invariant. So the correct structure is: a one-dimensional real affine
+space, equivalently a torsor over the one-dimensional vector space of differences.
+^finding ^confidence[0.95] ^salience[0.8]>}
+
+{<This is not pedantry; it licenses exactly the operations people want and refuses exactly
+the ones that go wrong. {<Affine combinations `Σλᵢxᵢ` with `Σλᵢ = 1` are meaningful and land
+back in the scale — which is why the *mean* is legitimate on an interval scale ^licensed>}
+{<combinations with `Σλᵢ = 0` are meaningful and land in the difference space — which is why
+a contrast such as `x₁ − x₂` is legitimate ^licensed>} {<and everything else — a bare sum,
+a ratio of values, a scalar multiple of a value — is not ^refused>}. A frame of interval
+coordinates must therefore name an origin (§6), at which point it becomes an honest `ℝ^k`.
+^finding ^confidence[0.9] ^salience[0.85]>}
+
+### 7.4 The transform that makes the vector space is not storable
+
+{<I10 confines modifier values to **finite decimals** — the ring `ℤ[1/10]`, dense in `ℝ`,
+closed under `+`, `−`, `×`, but not under division, `log`, or `logit`. Every construction in
+§7.1 that produces a genuine vector space does so through `log` or `logit`.
+{<Therefore: the vector space exists mathematically, is available to a caller in memory,
+and can never be written back as a renown modifier — `logit(0.9) = 2.1972…` has no finite
+decimal spelling. ^finding ^confidence[0.95] ^salience[0.9] ^lode-bearing[0.9]>} ^finding>}
+
+{<This is I15's interpretation neutrality re-derived from analysis rather than asserted from
+design, and it is the strongest available argument that the design was right: {<the storable
+values and the vector structure live on opposite sides of a transcendence gap, so a system
+that stored the vectors would be storing rounded approximations of a caller's chosen
+coordinates and calling them the corpus. ^judgment ^confidence[0.85] ^novelty[0.8]>}
+And the practical corollary is exact: the probability↔log-odds conversion of open question 7
+is a *display and interpretation* conversion permanently, never a value rewrite — which is
+what open question 7 already suspects and can now state as a theorem.
+^finding ^recommendation ^confidence[0.85]>}
+
+---
+
+## 8 — The full structure catalogue
+
+{<Every structure below is *imposable* on some scale type, and each one buys a specific,
+nameable guarantee. Read the table as a ladder: each row assumes the rows above it.
+^method ^salience[0.85]>}
+
+### 8.1 Algebraic
+
+| # | Structure | Which scales | Guarantee bought |
+|---|---|---|---|
+| 1 | set with equality (setoid) | all seven | hash indexing; the exact selector; G4's equivalence half |
+| 2 | finite discrete measurable space | nominal-numeric | counting statistics, mode, χ²; nothing else |
+| 3 | total order (chain) | all but nominal-numeric | range queries, order statistics, thresholds; G5 |
+| 4 | distributive lattice (min/max) | every total order | `max` pooling is legitimate — the spec already permits it on ordinal |
+| 5 | tropical / max-plus semiring | ordinal, interval | shortest-path and best-of folds without inventing addition |
+| 6 | commutative monoid | ratio `(ℝ≥0,+)`, log-odds `(ℝ,+)`, bags `(M(A),⊎)` | **G16** — free extension: any monoid map from atoms extends uniquely |
+| 7 | `ℝ≥0`-semimodule (cone) | ratio with zero | nonnegative combinations, conic duality; **no subtraction** |
+| 8 | convex space / barycentric algebra | probability, any bounded interval | weighted averages stay in domain; Jensen; this is what "pooling" *is* |
+| 9 | ordered abelian group | interval-differences, log-odds | subtraction, translation invariance; **Hölder's theorem** — every Archimedean totally ordered group embeds in `(ℝ,+)`, which is the representation theorem that earns the name "interval scale" |
+| 10 | 1-dim real vector space / torsor | §7.1's four | linearity, bases, `E#` of §8.2 applied to values rather than names |
+| 11 | ordered field | **none** | the impossibility that matters: no totally ordered field contains `ℂ`, since `i² = −1 < 0`. Complex modifiers and range queries are mutually exclusive — proved in `measurement-theory-already-exists.rn` §6 |
+| 12 | free commutative monoid on names | the name sort, not the value sort | already normative — G16, §8.1 of the spec |
+| 13 | free tree algebra `T ≅ A × (1+Mod) × List(T)` | the meta-tree sort | unique recursive folds; tree kernels and rule engines preserve direction — spec §8.4 |
+| 14 | Galois connection / concept lattice | the incidence of sequences and names | conjunctive queries for free; identified in `renown-mathematical-review.rn` §2.3 |
+
+### 8.2 Analytical
+
+| # | Structure | Which scales | Guarantee bought |
+|---|---|---|---|
+| 15 | discrete metric | nominal-numeric | trivial, but it makes clustering well-posed |
+| 16 | rank metric (Kendall, Spearman) | ordinal, ordered-identifier | comparison of orderings without inventing distances |
+| 17 | metric space `\|x−y\|` | interval, ratio, log-odds | triangle inequality → sound approximate-retrieval error bounds; Lipschitz arguments |
+| 18 | order topology / completeness | interval, ratio, log-odds | limits, convergence, well-posed suprema |
+| 19 | **compactness** | probability `[0,1]`, finite ordinal | every bounded optimization *attains* its maximum — argmax over a probability dimension always exists, no boundary case |
+| 20 | smooth manifold / differentiable structure | interval, ratio, log-odds; `(0,1)` via logit | gradients, and therefore calibration fitting — the reason calibration is done in log-odds and not in probability, since `logit : (0,1) → ℝ` is a diffeomorphism |
+| 21 | measure / probability space | **only if authored** | expectation and Bayes; §5.3 explicitly denies that `[0.7,0.9]` carries a density, so this must come from a declared prior and never automatically |
+| 22 | o-minimal structure `(ℝ,<)` | every ordered scale | modifier denotations are exactly the definable sets; QE reduces matching to endpoint comparisons — **this is why G5 is O(1) per probe**, and it is the boundary any future modifier grammar must stay inside to remain decidable |
+| 23 | exact arithmetic `ℤ[1/10]` | the storable values, all scales | reproducible comparison without IEEE-754 drift (open question 6) — and §7.4's gap |
+
+{<Row 22 deserves emphasis because it is a design boundary rather than a description:
+{<any extension of the modifier grammar that stays inside an o-minimal expansion of the
+reals — semialgebraic sets, say — keeps matching decidable, and any extension that leaves it
+does not. That converts "no arithmetic in modifiers" from taste into a theorem-shaped
+constraint, and it is the correct test to apply to §6's frame declaration when it is
+specified. ^judgment ^confidence[0.85] ^salience[0.8] ^lode-bearing[0.85]>}>}
+
+{<Row 19 is the quiet one worth keeping: compactness of `[0,1]` means any selection rule
+over a probability dimension has a maximizer. {<That is a guarantee the ordinal and
+log-odds dimensions do not have — an unbounded log-odds dimension can have a supremum that
+is never attained — and it is a real reason to prefer a probability dimension for anything
+whose job is to be argmaxed. ^judgment ^confidence[0.8] ^salience[0.7] ^novelty[0.75]>}>}
+
+---
+
+## 9 — Recommendation, cheapest first
+
+{<1. **Gate `pool` against `scale`** in the registry validator (§2.3, defect A). Owed
+already, independent of everything else here, verified broken today.
+^recommendation ^confidence[0.95] ^salience[0.9] ^cheap>}
+
+{<2. **Add `base` to log-odds dimensions** and make it required (§2.3, defect B). Small
+schema change; unblocks open question 7. ^recommendation ^confidence[0.9] ^salience[0.75]>}
+
+{<3. **Ship the `header` lens with `^undeclared`.** Highest value per token in the whole
+proposal, needs no new syntax, and converts declaration coverage from a campaign into a
+standing prompt. ^recommendation ^confidence[0.85] ^salience[0.9]>}
+
+{<4. **Ship the `inline` lens for fragment delivery**, with `derivedMarker` and the
+round-trip property test. This is the prompt's design, delivered.
+^recommendation ^confidence[0.85] ^salience[0.85]>}
+
+{<5. **Specify the frame declaration** (§6) and check it against row 22's decidability
+boundary before any of it becomes grammar. ^recommendation ^confidence[0.8] ^salience[0.8]>}
+
+{<6. **Do not** write scale annotations into `.rn` files, and **do not** add a
+`vector-space` scale type. ^recommendation ^confidence[0.9] ^salience[0.85]>}
+
+---
+
+## 10 — Unresolved
+
+{<{<Whether the two-level bound on judgement meta-rags (§4.2) is the right doctrine or
+merely the easiest one. It is lintable, which is why it is proposed; it is not obviously
+principled. ^open ^confidence[0.6] ^salience[0.5]>}
+{<Whether `^undeclared` should be a lens output or a compile *warning*. A warning is
+stronger and would force the declaration debt into CI; it would also fire on 11,957
+occurrences on day one, which is not a diagnostic but a wall.
+^open ^confidence[0.65] ^salience[0.7]>}
+{<Whether a frame's `origin` for interval coordinates should be a declared value or a named
+reference occurrence. The second is more honest and much more work.
+^open ^confidence[0.6] ^salience[0.6]>}
+{<Whether the 44.4% undeclared share is a defect to close or a deliberate feature of gradual
+typing operating as designed. G8 says the corpus is *supposed* to compile without
+declarations; this proposal treats the gap as debt, which may be the wrong frame.
+^open ^confidence[0.55] ^salience[0.8] ^drift[0.6]>}>}

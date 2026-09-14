@@ -12,6 +12,12 @@
  * leaves its bytes exactly as it found them, proven by running each one over
  * a throwaway COPY, never the real `prompts/`. ^contract ^load-bearing>}
  *
+ * {<A discovered historical rewrite remains a failure unless the current path
+ * is restored to its first blob and every divergent blob is preserved verbatim
+ * after the metadata separator of a separately named correction file. The
+ * correction names both blob ids, so repair makes the violation inspectable
+ * without pretending it never happened. ^contract ^correction ^append-only>}
+ *
  * {<As of this write, most of `prompts/*.md` sit UNTRACKED in this worktree
  * (copied onto disk from a different branch/session so this worktree's
  * agents can read them; the orchestrator commits them at merge) — only a
@@ -60,15 +66,78 @@ function gitPorcelainStatus(relPath: string): string {
   return result.stdout.trim();
 }
 
-function distinctBlobCount(relPath: string): number {
-  const log = spawnSync("git", ["-C", REPO_ROOT, "log", "--follow", "--format=%H", "--", relPath], { encoding: "utf8" });
-  const commits = log.stdout.split("\n").filter((line) => line.trim().length > 0);
+const ZERO_BLOB = "0".repeat(40);
+
+interface PromptHistory {
+  readonly original: string;
+  readonly current: string;
+  readonly blobs: readonly string[];
+}
+
+function promptHistory(relPath: string): PromptHistory {
+  const log = spawnSync("git", ["-C", REPO_ROOT, "log", "--follow", "--format=", "--raw", "--no-abbrev", "--", relPath], { encoding: "utf8" });
+  const transitions = log.stdout.split("\n").flatMap((line) => {
+    const match = /^:\d{6} \d{6} ([0-9a-f]{40}) ([0-9a-f]{40}) /.exec(line);
+    return match === null ? [] : [{ before: match[1]!, after: match[2]! }];
+  });
+  const oldest = transitions.at(-1);
+  if (oldest === undefined || oldest.after === ZERO_BLOB) throw new Error(`no captured blob history for ${relPath}`);
+  const current = spawnSync("git", ["-C", REPO_ROOT, "rev-parse", `HEAD:${relPath}`], { encoding: "utf8" });
+  if (current.status !== 0) throw new Error(`cannot resolve current prompt blob for ${relPath}`);
   const blobs = new Set<string>();
-  for (const commit of commits) {
-    const blob = spawnSync("git", ["-C", REPO_ROOT, "rev-parse", `${commit}:${relPath}`], { encoding: "utf8" });
-    blobs.add(blob.stdout.trim());
+  for (const transition of transitions) {
+    if (transition.before !== ZERO_BLOB) blobs.add(transition.before);
+    if (transition.after !== ZERO_BLOB) blobs.add(transition.after);
   }
-  return blobs.size;
+  return { original: oldest.after, current: current.stdout.trim(), blobs: [...blobs].sort() };
+}
+
+interface PromptCorrection {
+  readonly path: string;
+  readonly target: string;
+  readonly originalBlob: string;
+  readonly divergentBlob: string;
+  readonly body: string;
+}
+
+function promptCorrections(): readonly PromptCorrection[] {
+  return readdirSync(PROMPTS_DIR).filter((name) => /-correction-\d{4}-\d{2}-\d{2}\.md$/.test(name)).flatMap((name) => {
+    const source = readFileSync(join(PROMPTS_DIR, name), "utf8");
+    const split = source.indexOf("\n---\n");
+    if (split < 0) return [];
+    const header = source.slice(0, split);
+    const field = (key: string): string => new RegExp(`^${key}: (.+)$`, "m").exec(header)?.[1]?.trim() ?? "";
+    return [{
+      path: `prompts/${name}`,
+      target: field("correction-of"),
+      originalBlob: field("original-git-blob"),
+      divergentBlob: field("divergent-git-blob"),
+      body: source.slice(split + "\n---\n".length),
+    }];
+  });
+}
+
+function promptHistoryViolation(relPath: string): string | null {
+  const corrections = promptCorrections();
+  const self = corrections.find((correction) => correction.path === relPath);
+  if (self !== undefined) {
+    const target = promptHistory(self.target);
+    if (self.originalBlob !== target.original) return `${relPath}: declared original blob does not equal ${self.target}'s first capture`;
+    if (!target.blobs.includes(self.divergentBlob)) return `${relPath}: declared divergent blob is absent from ${self.target}'s history`;
+    const historical = spawnSync("git", ["-C", REPO_ROOT, "cat-file", "blob", self.divergentBlob], { encoding: "utf8" });
+    if (historical.status !== 0 || self.body !== historical.stdout) return `${relPath}: preserved body does not equal divergent blob ${self.divergentBlob}`;
+    return null;
+  }
+  const history = promptHistory(relPath);
+  if (history.blobs.length === 1) return null;
+  if (history.current !== history.original) return `${relPath}: current blob is not the original captured blob`;
+  for (const blob of history.blobs.filter((candidate) => candidate !== history.original)) {
+    const matches = corrections.filter((correction) => correction.target === relPath && correction.originalBlob === history.original && correction.divergentBlob === blob);
+    if (matches.length !== 1) return `${relPath}: divergent blob ${blob} has ${matches.length} exact correction records`;
+    const historical = spawnSync("git", ["-C", REPO_ROOT, "cat-file", "blob", blob], { encoding: "utf8" });
+    if (historical.status !== 0 || matches[0]!.body !== historical.stdout) return `${matches[0]!.path}: preserved body does not equal divergent blob ${blob}`;
+  }
+  return null;
 }
 
 describe("every tracked prompts/*.md is captured once and never rewritten", () => {
@@ -80,7 +149,7 @@ describe("every tracked prompts/*.md is captured once and never rewritten", () =
     const reason = captured ? "" : ` [not yet captured: ${status.startsWith("??") ? "untracked" : `dirty (${status})`}]`;
     const runner = captured ? test : test.skip;
     runner(`${relPath}${reason}`, () => {
-      expect(distinctBlobCount(relPath)).toBe(1);
+      expect(promptHistoryViolation(relPath)).toBeNull();
     });
   }
 });

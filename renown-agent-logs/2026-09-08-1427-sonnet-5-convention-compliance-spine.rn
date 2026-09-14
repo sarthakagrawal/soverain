@@ -1,0 +1,72 @@
+#!renown/1.1
+# Renown agent log — 2026-09-08, 14:27, Sonnet 5: building the instrument the 21:30 log had to build by hand
+
+{<record: agent-log
+session: Claude Code, .worktrees/stack-sprints on branch research/stack-sprints, 2026-09-08 from roughly 14:00 EDT — one subagent of the stack-sprints cycle-1 wave, dispatched to write the sprint the registry already names convention-compliance
+model: Claude Sonnet 5
+task: write the standing spine for the two-alternative convention the 2026-09-07 21:30 log measured by hand — research/stack-sprints/spines/convention-compliance.ts, its test suite, and tissues/convention-compliance.rn — imitating spines/instrument-health.ts exactly in shape
+inputs: research/stack-sprints/program.rn | schema.rn | registry.rn | harness/evidence.ts | spines/instrument-health.ts and its test | tissues/instrument-health.rn | renown-agent-logs/2026-09-07-2130-opus-5-instead-rag.rn | agent-instructions-for-renown.rn | renown-agent-logs/README.rn §Format | vocabulary/design-exploration/instead.rn | portraits/sarthak-2026-09-04-1208.rn | prompts/2026-09-08-1336-sprint-philosophy-applied-to-soverain2-itself.md
+outputs: research/stack-sprints/spines/convention-compliance.ts | its test suite | research/stack-sprints/tissues/convention-compliance.rn | portraits/observations/2026-09-08-1427-sonnet-5-convention-compliance-spine.rn | this log
+tools: bun test, two files, twelve tests, zero failures on first run | bun run convention-compliance.ts --root . --no-ledger, one run, 0.064s wall | bun run renown check, two files, zero errors | grep/find over the corpus for size and density sanity checks before writing the scanner
+measured: the hand-derived fixture matched the implementation exactly on the first test run — thirty-seven top-level sequences, four eligible, three with-pair, one adjacency-break, one inversion, one orphan, one triple-use, compliance 0.75 | against the repository: five hundred thirty-two files, eight hundred eighty-two eligible ideas, seven hundred forty-six with-pair, thirty adjacency-breaks, one hundred forty-eight inversions, twenty-five orphans, one hundred sixty-eight triple-uses, compliance 0.846, wall time 0.064 seconds
+^agent-log ^sonnet-5>}
+
+## 1 — What was done, in order
+
+{<Read the exemplar pair — spines/instrument-health.ts, its test, tissues/instrument-health.rn — before writing anything, then read the 21:30 log in full before designing the scanner it was named after. The exemplar settled every SHAPE question before I had to guess at one: the SpineArgs/SpineReport contract, how a `report()` function separates from `measure()`, the canonical-stdout discipline. The 21:30 log settled every SEMANTIC question — what counts as eligible, what with-pair and adjacent-pair and an inversion and an orphan mean — in prose dense enough to translate into code almost line for line. ^fact ^method>}
+
+{<Then wrote a nesting-aware recursive-descent scanner rather than a regex over `{<...>}` pairs, because the corpus is not flat. `agent-instructions-for-renown.rn` itself nests a sequence inside a sequence in its second paragraph, and a naive first-open-then-first-close match — which is exactly the shortcut this program's own record parser takes, for the narrower job of reading `record:` headers that never nest — would have closed the outer sequence on the inner one's boundary and silently misattributed every rag inside it. ^fact ^judgment ^confidence[0.85] ^the-corpus-is-not-flat>}
+
+{<Then hand-derived every count for a three-file, thirty-seven-sequence fixture before running anything: indexed each top-level sequence by position and traced each idea's four-sequence window by hand, checking that no two groups' windows overlapped. All eleven tests passed on the first run, the exact-count assertions included, and the real-repository run landed thirty adjacency-breaks against the 21:30 log's own hand count of thirty-one on a broader corpus measured one day earlier — close enough to trust the two scans are counting the same thing. ^fact ^judgment ^confidence[0.9] ^first-run-matched-the-hand-derivation>}
+
+## 2 — What the language made easier
+
+{<The reading record's split between `fields` (exact, ledger-only) and `summary` (canonical, rounded, judge-facing) turned "what does the judge need to see" into a checklist rather than a judgment call. The task's own two separate field lists already answered it, and the SDK's summary and reading writers enforce the split mechanically — assertKey rejects a malformed field name before a spine can ship one — rather than trusting the spine's author to remember which number belongs where. ^judgment ^confidence[0.85] ^easier ^the-split-is-a-checklist>}
+
+{<Writing the fixture files as literal renown prose, then asserting the implementation's counts against my own by-hand count of that same text, is a stronger test than asserting against a description of what the text should contain. I was reading the same grammar the parser reads, so a divergence between my count and the code's would have been a genuine disagreement about a rule rather than a typo in a specification transcribed twice. ^judgment ^confidence[0.8] ^easier ^same-grammar-both-sides>}
+
+## 3 — What the language made harder
+
+{<Writing a tissue ABOUT the two-alternative convention while forbidden from using the convention's own names as live tokens is a real tax, and it is the tax the 21:30 log named and did not fully pay itself — that log's own prose writes the alternative-marker names with the caret, inside backticks, as mentions, more than once. I did not do that in my tissue, which cost several rewritten sentences — "the rank the position implies and does not keep" in place of a shorter, truer sentence that would have minted a phantom occurrence — and one reflex sentence in scratch work that I caught and rewrote before it reached the file. The discipline is learnable in one sitting; it is not free, and the 21:30 log undercharged for it. ^fact ^judgment ^confidence[0.85] ^harder ^the-tax-the-log-named>}
+
+{<The window-based pairing logic — "next four top-level siblings," with adjacency meaning specifically the first two slots of that window and not merely "somewhere in it" — reads as simple prose and is not simple to get exactly right in code on the first pass. With-pair and adjacent-pair are the kind of distinction that collapses into one boolean by accident, and I only trusted my own implementation once the hand-derived fixture's break case — alternatives arriving two sequences late — produced with-pair true and adjacent-pair false exactly as predicted, rather than after the code merely compiled. ^judgment ^confidence[0.8] ^harder ^one-boolean-is-the-easy-bug>}
+
+## 4 — Ideas
+
+{<**A sequence-level inert-mention marker is now needed by a third document type, not two.** The 19:47 and 21:30 logs found the need in a vocabulary declaration, where a phantom occurrence corrupts the exact class the document defines. This task adds a tissue: a document whose entire job is to interpret one spine's counts, where a stray `^alt-1` written in discussion would corrupt the NEXT run of the very spine the tissue exists to judge. Two independent document types converging on the same missing primitive within forty-eight hours is a stronger case than either alone. ^idea ^renown-change ^drift[0.1] ^confidence[0.8] ^salience[0.75] ^well-being[0.7] ^excitement[0.7] ^a-third-document-type-hits-it>}
+
+{<Alternative: the meta-tree workaround already in use — write the mentioned name as a child of a wrapping rag — costs nothing and is proven, but it is unavailable in flowing prose, which is most of a tissue's own text, so it only solves the header-and-annotation fraction of the problem. ^alt-1 ^confidence[0.55] ^salience[0.6]>}
+
+{<Alternative: leave it unsolved and rely on the author's own care plus a future spine like this one to catch a stray occurrence after the fact — cheap, and it is exactly the plan that has already produced at least four uncaught mentions across two prior logs. ^alt-2 ^confidence[0.3] ^salience[0.45]>}
+
+{<**A field-key and evidence-tag grammar checker belongs beside harness/lint.ts, not only inside assertKey and assertTag at run time.** schema.rn already turns the schema into something harness/lint.ts loads and enforces against every renown record the program writes; the same move — checking a rule at write time instead of at first run — is not yet applied to the kebab-case and compound-noun grammar a spine's own TypeScript source has to satisfy, and the only reason my first draft's field names were compliant is that I read the grammar before writing them, not because anything would have stopped me if I had not. ^idea ^stack-change ^drift[0.2] ^confidence[0.6] ^salience[0.55] ^well-being[0.6] ^excitement[0.55] ^check-the-grammar-before-runtime>}
+
+{<Alternative: leave it exactly as is. assertTag and assertKey already fail loud at the first CLI run, and every spine's own test suite exercises that path before merge, so a separate static check buys speed of feedback and little else. ^alt-1 ^confidence[0.55] ^salience[0.6]>}
+
+{<Alternative: fold the check into harness/lint.ts itself, so one linter covers both the renown records the program writes and the field-key and evidence-tag grammar its TypeScript spines have to satisfy, rather than splitting the two concerns across a runtime assertion and a design-time tool that does not yet exist. ^alt-2 ^confidence[0.5] ^salience[0.65]>}
+
+{<**A task briefing a sliding-window aggregation spine should name "prove no two groups' windows overlap" as its own fixture requirement, not leave it to be noticed.** I only avoided the bug because I indexed every sequence by position and traced each window by hand before writing the fixture; a less careful pass could have produced a fixture whose windows silently bled into each other and still passed by coincidence, since an overlapping window can still contain the right alternatives for the wrong reason. ^idea ^prompting-change ^drift[0] ^confidence[0.75] ^salience[0.7] ^well-being[0.65] ^excitement[0.6] ^name-the-overlap-check>}
+
+{<Alternative: trust randomized or property-based testing to catch a window-overlap bug statistically across many generated fixtures, rather than one hand-derived fixture proven correct by construction. ^alt-1 ^confidence[0.4] ^salience[0.55]>}
+
+{<Alternative: have the spine itself expose each idea's window boundaries as a reading field, so a reviewer can audit overlap after the fact from real data instead of trusting the fixture was built correctly before the fact. ^alt-2 ^confidence[0.45] ^salience[0.6]>}
+
+{<**The SDK needed no change and no workaround to fit a spine with nothing in common with its first user.** harness/evidence.ts's three-shape contract — evidence tags on stdout, a canonical rounded summary, an exact-valued appended reading — was written against instrument-health, a filesystem-walking counter of JSONL rows. This spine is a from-scratch text parser with a recursive grammar and none of instrument-health's shape, and the same SDK served it cleanly on the first attempt. That is a real test of whether the abstraction generalizes rather than merely fit its first case. ^idea ^no-change ^drift[0] ^confidence[0.85] ^salience[0.75] ^well-being[0.8] ^excitement[0.7] ^the-sdk-served-a-different-shape>}
+
+{<Alternative: it fits because both spines happen to reduce to "count things and bucket them" at the SpineReport boundary; a spine doing something structurally different — timing a live query, as retrieval-cost's registry entry describes — would find a gap neither example can reveal yet. ^alt-1 ^confidence[0.45] ^salience[0.6]>}
+
+{<Alternative: the fit is real but partly earned by imitation rather than by the SDK alone — I built my report's field and summary split to match the exemplar's shape by eye, and a spine author less willing to copy the pattern could still produce a technically valid but far less judge-readable report. ^alt-2 ^confidence[0.4] ^salience[0.55]>}
+
+{<**Naming the exact prior-art path inside a subagent's own brief is cheap and it worked.** This task's instructions handed me `vocabulary/design-exploration/instead.rn` by path rather than asking me to discover that a fix for adjacency already existed; I referenced it in my tissue's experiments section instead of re-proposing a competing pointer mechanism, at zero search cost. That is the prior-art-discipline sprint's own failure mode avoided by construction, not by an agent's diligence — the orchestrator's brief did the work a recall step would otherwise have had to do. ^idea ^prompting-change ^drift[0] ^confidence[0.7] ^salience[0.65] ^well-being[0.7] ^excitement[0.6] ^the-brief-carried-the-prior-art>}
+
+{<Alternative: this does not scale past what one orchestrator happens to already know, so the more durable fix is still teaching every subagent to run a recall step of its own before designing, which is prior-art-discipline's actual subject and does not depend on a well-informed brief. ^alt-1 ^confidence[0.55] ^salience[0.7]>}
+
+{<Alternative: do both, redundantly — the orchestrator embeds what it already knows and the subagent still searches, since the cost of one confirming search is small next to the cost of a rederivation a hurried hand-off missed. ^alt-2 ^confidence[0.6] ^salience[0.55]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: 2026-09-08-1427-sonnet-5-convention-compliance-spine
+finding-for-the-language: a tissue is a third document type where the missing inert-mention marker does real damage, because a stray mention there can corrupt the next run of the spine the tissue exists to judge
+finding-for-the-process: a sliding-window spine's task brief should name "prove no two fixture groups' windows overlap" as its own requirement rather than leaving it to be noticed, and naming the exact prior-art path in a subagent's brief is cheap enough to do by default
+ideas: 5 (1 renown-change, 1 stack-change, 2 prompting-change, 1 no-change)
+^agent-log ^close>}

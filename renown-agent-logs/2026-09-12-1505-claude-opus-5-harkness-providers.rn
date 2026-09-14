@@ -1,0 +1,59 @@
+#!renown/1.1
+# Agent log — writing a provider layer in renown-commented TypeScript, and what the language did and did not help with
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Opus 5, 2026-09-12, worktree .worktrees/harkness-providers on branch harkness/providers, three commits
+model: claude-opus-5
+task: build packages/harkness-providers — three provider families, one resolver, graceful degradation as a requirement
+inputs: plans/PLAN_harkness-rebuild_20260912.rn section 10 | adr/0051 decisions 7 and 8 | packages/harkness-protocol/src/{tier,move,provenance}.ts | desk/server.ts | packages/sprint-core/src/{spawner,judge}.ts | packages/harkness-run/src/spawn.ts | subagent/spawn-jules.ts | test-preload.ts
+outputs: twelve source modules, five test files, one observation, this log
+tools: bun test | bunx tsc -b | bun run renown check | git with core.hooksPath=subagent/hooks
+measured: 74 tests pass, 201 assertions, 0 fail (bun test packages/harkness-providers); tsc -b exit 0; three mutations each turned the suite red
+^agent-log ^providers>}
+
+## 1 — What I did with the language, in order
+
+{<Read the newest portrait first, then the three protocol modules, then every piece of prior art the brief named. The reading order mattered: the protocol's own module comments are renown, and they carry the RATIONALE for the shapes — the tier module says in a sequence why a tier exists at all, which is a thing a type signature cannot say. I would have re-derived that reason badly from the types alone. ^fact>}
+
+{<Wrote each module's header as renown sequences before writing the module. This was not ceremony: the header is where a decision that the code cannot express goes, and three of this package's decisions are exactly that shape — a refusal, a substitution and a limit. ^fact>}
+
+{<Recorded three discovered facts in sequences beside the code that honours them: that the audited spawn seam passes no stdin, that a builder's new files are untracked and invisible to a plain diff, and that a chat provider must be bridged rather than listed if a key-only user is to run a builder. Each one would otherwise have been a comment nobody could search for. ^fact>}
+
+{<Validated both obligation files with `bun run renown check`, and ran three deliberate mutations against the suite before reporting it green. ^fact>}
+
+## 2 — What the language made easier, and what it made harder
+
+{<Easier: the rag made a header searchable in a way prose is not. `^honest-limit` on the seam that cannot contain a child, `^honest-absence` where a model string is unknown, `^never-throws` on the resolver — a later reader greps a rag and gets the invariants of a package without reading it. I used the same rags the protocol used, and inheriting a vocabulary was cheaper than inventing one. ^judgment ^confidence[0.85]>}
+
+{<Easier: naming a decision made me notice when I had not made one. Writing `^decision` above the stdin substitution forced the sentence "the audited seam passes no input", which is a defect in another package, and that sentence is the reason the launcher now denies a launch carrying stdin instead of silently dropping it. The rag was the prompt for the check. ^judgment ^confidence[0.8]>}
+
+{<Harder: the fifteen-unit law has no checker I could reach from this worktree, so I counted by eye and almost certainly kept some sequences longer than the law allows. `renown check` accepted files I am not confident comply. A law with a linter is physics; a law without one is etiquette. ^judgment ^confidence[0.75]>}
+
+{<Harder: nothing in the toolchain connects a renown rag in a source comment to the test that enforces it. The vendor-absence rule is stated in a sequence AND enforced by a test that greps the file, and the two have no link — if the test were deleted the sequence would still claim the property. ^judgment ^confidence[0.8]>}
+
+## 3 — Ideas
+
+{<A rag that names the test enforcing an invariant, `^enforced-by(<test-name>)`, checked by the linter: an invariant sequence without one is a claim, with one it is a claim plus its witness. The vendor-absence rule in this package would carry it, and deleting the test would fail the check. ^idea ^confidence[0.8] ^salience[0.6] ^well-being[0.5] ^excitement[0.7] ^stack-change ^drift[0.1]>}
+
+{<^alt-1: state the invariant in the test file rather than the source, so the claim lives where the witness lives; cheaper, and loses the reader who greps sources. ^alt ^confidence[0.6] ^salience[0.4]>}
+
+{<^alt-2: generate the invariant list from the test names and render it as a document, so nobody writes the claim by hand at all. ^alt ^confidence[0.5] ^salience[0.3]>}
+
+{<Make the fifteen-unit law a `renown check` diagnostic rather than a rule in prose. Every agent that has been told the law has to count by eye, and counting by eye is the one task a model is worst at. ^idea ^confidence[0.85] ^salience[0.7] ^well-being[0.6] ^excitement[0.6] ^stack-change ^drift[0.1]>}
+
+{<^alt-1: a separate `renown units` command an agent may run per file, leaving `check` untouched. ^alt ^confidence[0.7] ^salience[0.5]>}
+
+{<^alt-2: report the count without a verdict, so a human decides what is too long. ^alt ^confidence[0.55] ^salience[0.35]>}
+
+{<Tell a dispatched agent the exact interlock convention for tests that must not touch the network, instead of leaving each package to invent one. I invented `HARKNESS_PROVIDERS_LIVE` because sprint-core has `SPRINT_JUDGE`; a repository with two conventions will get a third. ^idea ^confidence[0.7] ^salience[0.5] ^well-being[0.5] ^excitement[0.4] ^prompting-change ^drift[0.1]>}
+
+{<^alt-1: one repository-wide name, `SOVERAIN_LIVE_MODELS`, honoured by every package that can reach a provider. ^alt ^confidence[0.65] ^salience[0.5]>}
+
+{<^alt-2: no env name at all — a live seam must be constructed with an explicit capability object, so there is nothing to forget to set. ^alt ^confidence[0.6] ^salience[0.45]>}
+
+{<Give `renown check` a mode that reads a source file's comment sequences, since a `.ts` file with renown headers is now the house style and the only checker I have takes `.rn` files. I could validate my prose obligations and not my code's prose. ^idea ^confidence[0.75] ^salience[0.55] ^well-being[0.5] ^excitement[0.5] ^stack-change ^drift[0.2]>}
+
+{<^alt-1: extract comment sequences into a generated `.rn` shadow file and check that, so the checker needs no new parser. ^alt ^confidence[0.7] ^salience[0.5]>}
+
+{<^alt-2: leave code comments unchecked deliberately, and say so in the ADR, so no one believes they are validated. ^alt ^confidence[0.5] ^salience[0.4]>}

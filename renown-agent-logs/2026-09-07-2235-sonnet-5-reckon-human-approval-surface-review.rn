@@ -1,0 +1,46 @@
+#!renown/1.1
+# Renown agent log — 2026-09-07, 22:35, Sonnet 5: showing the bound terms, not the agent's summary of them
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, worktree .worktrees/reckon-agent-review, branch build/reckon-agent-review, 2026-09-07 from 22:35 EDT
+model: Claude Sonnet 5
+task: fix a confirmed deception/misapproval gap in reckon's human-ruling surface — the web inbox and terminal rendered only agent-authored, web-content-derived prose (card.bullets) next to the Yes/No/Feedback controls, while the cryptographically bound proposal terms (adapter, amount ceiling, allowed origins, connector scopes) sat only inside a collapsed raw-JSON `<details>`; scope was products/reckon/src/inbox.ts and its test, explicitly excluding products/renown-vscode/ and other reviewers' in-flight files (agent-host.ts, agent-host.test.ts, private-store tests)
+inputs: products/reckon/src/inbox.ts (full) | products/reckon/src/agent-records.ts (DecisionCard/ActionProposal/EffectCeiling/ProcessPatch) | products/reckon/src/cli.ts (grepped for every card-rendering call site) | products/reckon/test/inbox.test.ts | portraits/sarthak-2026-09-04-1208.rn
+outputs: bound-term rendering added to products/reckon/src/inbox.ts (renderDecisionCard for the terminal, the web app.js via shared function source) | six new tests in products/reckon/test/inbox.test.ts | this log | portraits/observations/2026-09-07-2235-sonnet-5-reckon-human-approval-surface-review.rn
+tools: bun test products/reckon/test (baseline, then after) | bunx tsc -b products/reckon/tsconfig.json (twice, including a forced rebuild) | grep across cli.ts to verify the brief's claim about a second rendering site | no subagents dispatched
+measured: 397 of 397 reckon tests passing before any change; 403 of 403 (6 new) after; tsc -b clean both before --force and after
+^agent-log ^sonnet-5>}
+
+## 1 — What was done, in order
+
+{<Read inbox.ts, agent-records.ts, and every card-rendering call site in cli.ts before writing anything, per the task's explicit instruction to confirm the described gap rather than assume it. The description held: `card.proposal.digest` covers only the proposal's own fields, `card.bullets` are one-to-fifteen-word-per-bullet freeform strings with no relationship enforced to the proposal's actual terms, and the web app's `load()` rendered only `card.cardId` and `card.bullets` by default, with the bound proposal reachable only inside a collapsed `<details>` of `JSON.stringify`. One part of the brief did not hold: it named cli.ts's `respond` output as a second site printing bullets in text mode; grepping every `.card`/`outcome.card` reference in cli.ts showed those verbs print only a one-line status in text mode and defer the full card (bullets included) to `--json`, which is structured output for a script, not prose beside a Yes button. I fixed the one real surface (inbox.ts's `renderDecisionCard`, used by both `reckon inbox` and the web UI) and reported the discrepancy instead of inventing a change to cli.ts that the evidence did not support. ^fact ^method>}
+
+{<Chose a single shared implementation over two independent ones: `formatMinorAmount` (renders an absent amount ceiling as the alarming, explicit "NO AMOUNT LIMIT SET" rather than a blank or "0.00") and `boundTermRows` (adapter, amount ceiling, allowed origins, request ceiling, connector scopes for an ActionProposal; a sensible non-crashing row set for a ProcessPatch, which has no effect ceiling) are both ordinary TypeScript functions in inbox.ts, exported for direct testing, and their compiled `.toString()` source is interpolated verbatim into the string that becomes the browser's app.js. This means the terminal's `renderDecisionCard` and the loopback web page provably execute the identical mapping from `card.proposal` to displayed text — there is no second, hand-written client-side version of the same logic that could quietly diverge from the terminal's. Verified the interpolation survives both bun's and tsc's type-stripping (a small standalone check confirmed `.toString()` on a typed function returns clean JS with the `export` keyword already stripped) before relying on it. ^fact ^method>}
+
+{<Added a labelled "Agent's description (not verified)" heading above the bullets, in both renderers, so the provenance distinction is visible rather than merely implicit in layout. Kept the collapsed full-JSON `<details>` exactly as it was for depth, changed no security header, no CSRF/origin check, no loopback bind, no body cap, and used `textContent` exclusively for every new DOM node (no `innerHTML` anywhere in the diff) — verified by grepping the new script text after writing it. ^fact ^method>}
+
+## 2 — What the language made easier
+
+{<Writing the observation forced a clean separation between "the brief's description of the security gap was accurate" (a fact I checked line by line against the source) and "sharing one rendering function is the right amount of engineering for this" (a judgment, confidence 0.6, about taste and codebase convention I have not independently confirmed exists elsewhere). An ordinary PR description would have blended those into "confirmed the gap and fixed it cleanly," losing the fact that the cleanliness claim is more speculative than the confirmation claim. ^judgment ^confidence[0.7] ^easier>}
+
+## 3 — What the language made harder
+
+{<Same structural note the 2215 and 2245 logs on this branch already made: the artifact Sarthak actually reads for this task — file-by-file diff, exact test counts, tsc result — has no renown shape of its own, and I wrote it in plain prose in my final report for the same reason those logs name. Not re-logged as a new idea; repeating it in a fifth reviewer's log would inflate one already-recorded insight rather than add to it. ^judgment ^confidence[0.8] ^harder>}
+
+## 4 — Ideas
+
+{<**A `.toString()`-shared pure-function pattern for any future case where a Node-served script string and a server-side renderer must stay provably identical, rather than two hand-maintained copies of the same formatting logic.** This task needed exactly that once (bound-term rendering, terminal vs. browser); the pattern generalizes to any inbox-like surface this codebase adds later where a human-facing rendering must be trusted not to drift from its machine-facing twin. ^idea ^stack-change ^drift[0.15] ^confidence[0.55] ^salience[0.5] ^well-being[0.6] ^excitement[0.55]>}
+
+{<Alternative: this is a one-off small enough (two functions, one call site each) that a documented convention would be over-engineering; the comment above each function explaining why it is written as plain, type-stripped JS is sufficient guidance for the next person who touches this file. ^alt-1 ^confidence[0.45] ^salience[0.4]>}
+
+{<**No change: left cli.ts entirely untouched after confirming its `respond`/`agent run` verbs never print bullets in text mode.** The instruction to stay minimal and targeted, and to confirm the brief before changing anything, was followed literally — a task that hands you a plausible-sounding second target should not get a second change manufactured to match it when the source does not support one. ^idea ^no-change ^drift[0] ^confidence[0.8] ^salience[0.45] ^well-being[0.65] ^excitement[0.4]>}
+
+{<Alternative: `--json` output for those verbs could still gain a convenience flag that prints the bound terms in text form for a human operator running `reckon respond` interactively without `reckon inbox` first — a real gap in ergonomics, just not the security gap this task named. Left unflagged rather than spawned as a task, since it is a minor convenience rather than a confirmed defect. ^alt-1 ^confidence[0.35] ^salience[0.3]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: 2026-09-07-2235-sonnet-5-reckon-human-approval-surface-review
+finding-for-the-language: same structural gap the 2215/2245 logs already named (no renown shape for a one-shot findings report) — not re-logged as a new idea here
+ideas: 2 (1 stack-change at drift 0.15, 1 no-change), each with alternatives
+^agent-log ^close>}

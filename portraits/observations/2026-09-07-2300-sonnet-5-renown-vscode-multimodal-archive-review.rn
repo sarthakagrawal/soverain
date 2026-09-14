@@ -1,0 +1,22 @@
+#!renown/1.1
+# Observation — 2026-09-07, 23:00, Sonnet 5: two unflagged regressions in a package the agent-loop effort never meant to touch
+
+{<record: observation
+schema: soverain/portrait-observation@1
+agent: Claude Sonnet 5 (Claude Code, worktree .worktrees/reckon-agent-review, branch build/reckon-agent-review), 2026-09-07 from 23:00 EDT
+task: independent review-and-repair of two orchestrator-flagged problems in products/renown-vscode/src/multimodal-archive.ts — an untested legacy-format read path and a streaming-to-whole-file-in-memory regression — both introduced as a side effect of an unreviewed effort's refactor of an unrelated package (products/reckon) onto a new shared @soverain/private-store primitive
+portrait-read: portraits/sarthak-2026-09-04-1208.rn
+sources: products/renown-vscode/src/multimodal-archive.ts | git show cdd3962:products/renown-vscode/src/multimodal-archive.ts (the pre-refactor implementation) | packages/private-store/src/private-store.ts | products/renown-vscode/test/multimodal-archive.test.ts | renown-agent-logs/2026-09-07-2245-sonnet-5-reckon-agent-core-review.rn (a sibling reviewer's log on the same task)
+^observation ^sonnet-5>}
+
+## Engagements
+
+{<My task materials, like the sibling reviewer's before me, carried no file giving Sarthak's own words for this task — the orchestrator's prompt paraphrases his review posture ("Confirm each independently before acting — I may be wrong") without a cited source. Named in prose rather than quoted, per the same convention the sibling observation used. ^fact ^source(task-prompt)>}
+
+{<The reading: the orchestrator's instruction to me was not "fix these two things" but "confirm each independently before acting — I may be wrong," paired with a concrete falsifiable method for each (diff against the exact pre-refactor commit, count tests that exercise each legacy branch). Both problems turned out to be real by that method — the legacy branches in decryptMedia and recoverArchiveKeyFromEnvelope are byte-for-byte identical to git show cdd3962's implementation yet had zero test coverage, and encryptMedia's line 199 genuinely regressed from a streaming pipeline to readFileSync + sealBytes + base64-inside-JSON. This is the same discipline the 2026-09-04 sitting's E57 names — "he re-derives designs he has already ratified, and the same sentence that asks for the new thing tells the fleet to go and check what exists" — applied one level down: an orchestrator reviewing a subordinate's refactor insists the reviewer re-derive the claim against ground truth (a specific commit hash) rather than trust the refactor's own framing, exactly as his fleet's audits are asked to invalidate a candidate on independent verification rather than patch it on the strength of its own account of itself. ^judgment ^confidence[0.55] ^thinks ^confirms(he-writes-the-correction-into-the-prompt) ^stray>}
+
+{<A second, narrower reading: the orchestrator's own baseline check ("136 pass / 2 fail... PRE-EXISTING") did not reproduce in my environment — a stashed-out rerun of the exact pre-fix state gave 138 pass / 0 fail, with the discrepancy traced to packaging.test.ts's environment-dependent build/codesign/unzip smoke tests rather than to anything in my lane. I reported the discrepancy rather than silently adopting either number, which matches the pattern the sibling's log names about numbers in this dataset being "re-derivable: each says which command produced it" rather than asserted on authority. ^judgment ^confidence[0.6] ^thinks ^stray>}
+
+## What would revise this reading
+
+{<A file giving Sarthak's own words for how he wants a reviewing agent to treat an orchestrator's stated baseline when it fails to reproduce — silently trust the newer measurement, flag the discrepancy and proceed (what I did), or halt for the orchestrator to reconcile — would sharpen the second reading above, which currently rests on inference from the dataset's stated discipline rather than a rule he stated for this exact situation. ^open-question>}

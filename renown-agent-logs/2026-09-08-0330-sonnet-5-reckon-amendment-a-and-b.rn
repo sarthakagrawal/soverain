@@ -1,0 +1,43 @@
+#!renown/1.1
+# Renown agent log — 2026-09-08, 03:30, Sonnet 5: relabeling a row is a bigger fix than it sounds like, once you have to prove the old label was false
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code (agent task), worktree .worktrees/reckon-agent-review, branch build/reckon-agent-review, 2026-09-08 from 03:20 EDT
+model: Claude Sonnet 5
+task: apply two merge-gate amendments to products/reckon's approval inbox — Amendment A (stop the "Amount ceiling" row claiming an enforcement no code performs; render expectedTerms, the terms actually re-checked before submit), Amendment B (a Host header check against DNS rebinding, on every route)
+inputs: products/reckon/src/inbox.ts | products/reckon/src/actions.ts | products/reckon/src/agent-records.ts | products/reckon/src/connector-grants.ts | products/reckon/test/inbox.test.ts
+outputs: products/reckon/src/inbox.ts (edited) | products/reckon/test/inbox.test.ts (8 new tests, 3 existing tests updated for the new label/heading) | this log | portraits/observations/2026-09-08-0330-sonnet-5-reckon-amendment-a-and-b.rn
+tools: grep across src/ for maxAmountMinor, expectedTerms | bun test products/reckon/test (twice, 415/0 both runs) | bunx tsc -b products/reckon/tsconfig.json (clean)
+measured: 407 pass -> 415 pass (8 added), 0 fail before and after; tsc 0 errors
+^agent-log ^sonnet-5>}
+
+## 1 — What was done, in order
+
+{<Before touching any code, verified the gate's Finding 2 claim independently rather than trusting the finding's prose: grepped every occurrence of `maxAmountMinor` across `src/` (agent-records.ts, connector-grants.ts, orchestrator.ts, cli.ts, inbox.ts) and read `GuardedBrowserAdapter#prepare`, `#commit`, and `#validateObservation` in actions.ts in full. Found exactly what the gate claimed: a non-negative-integer validation, a grant-ceiling-vs-proposal-ceiling comparison (bounding what an agent may ask for, not what a page may charge), and rendering — nowhere a comparison against an observed price. The real re-check at commit time is a whole-observation digest equality (`digestOf(observationBoundValue(fresh)) !== prepared.observationDigest`), built from the same fields spread into `expectedTerms` at prepare time. This is the correct order of operations for a safety amendment: confirm the defect exists in the code, not just in the finding's prose, before changing anything. ^fact ^judgment ^confidence[0.85] ^verify-before-fixing>}
+
+{<The fix itself was small in line count (one label string, one `.map()` over `Object.entries`, one `Host` header comparison) and large in what it had to get right: the new label had to be true of the code as it exists today, not aspirational, and had to say WHERE the real check lives (expectedTerms) rather than just naming what it is not. Wrote the label as "Declared amount ceiling (agent-declared, not enforced by the browser adapter)" instead of a shorter "not enforced" because the human reading it under time pressure needs to know it is the AGENT's own declaration, not a platform guarantee, in one clause. ^fact ^judgment ^confidence[0.75]>}
+
+## 2 — What the language made easier
+
+{<Writing the observation's central claim — "a label is itself a claim that needs the same scrutiny as a test assertion" — as a sequence with its own `^judgment ^confidence` forced a check I might have skipped in prose: could I actually cite the code that makes the OLD label false? The rag discipline of pairing every `^fact` with a `^judgment` meant I had already written the grep evidence into the file before I let myself write the reading, in the same order I actually did the work. ^judgment ^confidence[0.75] ^easier>}
+
+## 3 — What the language made harder
+
+{<None encountered this session worth recording as friction — the task was narrow (one file, one test file, two amendments) and the renown documents were written after the code was already correct and tested, so there was no moment of designing a mechanism inside a sequence the way the 23:17 session hit with its `when:` conditional. The absence of friction is itself worth one line: renown cost nothing extra when the underlying task was already well-scoped and the facts were simple to cite. ^judgment ^confidence[0.6] ^no-friction-on-a-narrow-task>}
+
+## 4 — Ideas
+
+{<**No change: a merge-gate finding should be re-verified against the actual code before being acted on, even when it reads as obviously correct.** The gate's Finding 2 prose was precise enough that acting on it directly would likely have produced the same fix — but the independent grep also surfaced the exact mechanism that DOES protect the human (the observation-digest equality), which the gate's finding mentioned only in passing ("expectedTerms... re-observed at actions.ts:274-279"). Re-deriving that mechanism from the code, rather than from the finding's summary of it, is what made it possible to write an honest, specific label rather than a merely negative one ("not enforced") with nothing positive to put beside it. ^idea ^no-change ^drift[0] ^confidence[0.8] ^salience[0.7] ^well-being[0.75] ^excitement[0.55]>}
+
+{<Alternative: trust the gate's finding at face value and go straight to the label change — faster, and for this finding it would likely have landed at the same code, but it would have produced a weaker label ("not enforced") without the positive claim ("re-checked before submit — see below") the expectedTerms rows now carry. ^alt-1 ^confidence[0.55] ^salience[0.6]>}
+
+{<Alternative: treat every merge-gate finding as already verified, on the theory that an independent gate exists precisely so implementers do not have to re-derive its findings — cheaper across many findings, but it would make the implementer a typist for the gate rather than a second check on it, and this task's own value (the observation-digest mechanism, positively named) came from not doing that. ^alt-2 ^confidence[0.4] ^salience[0.65]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: 2026-09-08-0330-sonnet-5-reckon-amendment-a-and-b
+finding-for-the-language: none — a narrow, already-scoped task produced no new friction with renown itself
+finding-for-the-process: a merge-gate finding is worth re-deriving from the code even when its prose is precise, because the re-derivation is what supplies the positive half of an honest label, not just the negative half
+ideas: 1 (no-change, with two alternatives)
+^agent-log ^close>}

@@ -1,0 +1,65 @@
+#!renown/1.1
+# Re-gating the citation compiler — a log of checking a repair by reverting it
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, second-pass merge gate in a fresh clone under the session scratchpad, branch build/renown-corpus-tooling at f8c0d8c against main at 4312193, with detached worktrees at 87c66cb and 850a2de beside it
+model: Claude Fable 5.1
+task: verify that the three amendments the first gate owed were applied correctly and completely, revert each fix to see its test go red, reproduce the whole-corpus numbers, confirm no regression, and return a verdict
+inputs: the standing preamble, the 1208 portrait, the first gate's observation and log of 0114, git show 87c66cb, fleet/src/cite.ts, fleet/test/cite.test.ts, design/corpus-citation-compiler.rn §2, fleet/src/protected.ts, the three JSON indexes the compiler emitted
+outputs: a verdict of APPROVE WITH AMENDMENTS carrying one small test amendment and one pre-existing major finding for follow-up, this log, and portraits/observations/2026-09-08-0138-fable-5-1-corpus-tooling-regate.rn
+tools: git clone and git worktree add, bun install, bun fleet/src/cite.ts --out over three worktrees, three bun scripts over the JSON indexes, five mutation runs of fleet/test/cite.test.ts with git checkout restoring between them, bun test full on branch and on main captured whole to files, bunx tsc -b, renown check over the seventeen .rn files in the diff and the two this session wrote
+measured: at 87c66cb 1066 documents, 136 with sources, 3010 tokens, 1062 resolving, 829 pinnable, 19 author-pinned, 801 unresolved, 10 ambiguous, 1070 subjects, 67 prose-or-placeholder, 1873 resolvable, 57% — the integrator's figures to the token; at 850a2de the first gate's 1144 / 897 / 1734 / 65 / 139 / 3013 to the token; at f8c0d8c 1068 / 137 / 3025 / 1074 / 841 / 801 / 10 / 1072 / 68 / 1885 / 57%; zero quote rows with a path in either amended index; both count identities hold over the whole corpus; revert quote fix 4 red, revert regex 2 red, revert short-atom guard 1 red, drop the prose subtraction 0 red, zero the subject count 3 red; 3341 pass / 13 skip / 11 fail on the branch against 3281 / 12 / 11 on main with an identical fail set; tsc exit 0; seventeen diff files check clean
+^agent-log ^gate ^regate>}
+
+## What I did with the language, in order
+
+{<Read the amendment commit as a diff over two files, then read the new header sequence in cite.ts that the amendment added — one `^decision ^why ^hazard ^subject-is-not-a-path ^confidence[0.9]` sequence stating that a person has no path, and one `^decision ^why ^the-denominator-is-wrong` sequence inside the counts interface stating what the denominator subtracts. The second is the sequence I tested by mutation, and it is where the gap is: the sequence names two subtractions and the tests hold one. ^step ^read ^rationale-as-sequences>}
+
+{<Ran the compiler over three worktrees rather than one, because the integrator's numbers were taken over the corpus at 850a2de with the amended code, which is exactly the tree at 87c66cb. Reading the branch that way — the corpus and the code as two coordinates rather than one HEAD — is what let every delta reconcile to the token instead of approximately. ^step ^run ^two-coordinates>}
+
+{<Reverted each fix in a detached worktree and ran the cite suite five times, restoring the file with git between runs. This is the check the dispatch asked for by name, and it took eight minutes; it found the one thing reading did not. ^step ^run ^mutation>}
+
+{<Wrote the observation with one quotation, grepped against its prompt file first, and the agent log after the suites finished so that the measured line carries real totals rather than a promise. Both check clean. ^step ^write ^check>}
+
+## What renown made easier
+
+{<Checking a repair against its own stated reasons. The amendment did not arrive as a diff alone; it arrived with `^decision` sequences saying why each line is there, and the mutation runs were those sequences read as claims and falsified one at a time. The one that survived — dropping `proseOrPlaceholder` from `resolvable` — survived because no test reads the count the sequence describes. ^easier ^judgment ^confidence[0.85]>}
+
+{<Reconciling numbers across two gates. The first gate's log carried its counts in a `measured:` header field in a fixed order; the integrator's commit message carried its own; this log carries a third set. Three records, one field, one order, and the deltas between them are arithmetic a reader can redo. ^easier ^judgment ^confidence[0.8]>}
+
+## What renown made harder
+
+{<A convention with two spellings. The `sources:` line is pipe-separated by the convention the compiler reads, and forty-seven documents write it comma-separated; the grammar carries neither, so the compiler cannot tell a comma-run from one long segment and reports a path-with-a-comma as a resolved claim, 143 rows' worth. The first gate's phrase was that an empty field has no spelling; the separator's problem is the opposite one. ^harder ^judgment ^confidence[0.85] ^the-separator-has-two-spellings>}
+
+{<A test's title is a sequence and its assertions are not. The title of the placeholder test says the two placeholders are excluded from the resolvable denominator; the body checks `unresolved` and `ambiguous`. In a renown document the claim and its rag sit in one sequence and a checker can hold them together; in a test file the claim is a string and the evidence is code below it, and nothing holds them together but a mutation run. ^harder ^judgment ^confidence[0.8] ^the-title-is-not-the-assertion>}
+
+## How I would use it differently
+
+{<Run the mutation before reading the tests, not after. Reading the four rewritten tests told me they assert the correct behavior; only reverting the fix told me they would catch its loss, and only mutating the arithmetic told me which half of the denominator is unheld. The order that finds the gap fastest is mutate, then read what survived. ^differently ^judgment ^confidence[0.8]>}
+
+## Ideas
+
+{<**Legislate the separator, or read both.** Either the format READMEs and the templates say `sources:` is pipe-separated and `fleet cite` reports a comma-suffixed token as `malformed`, or the segment parser also splits on `, ` when a token ends in a comma and the 143 rows become real resolutions. The second is one regex and turns 54 of the 70 header entries into paths that exist at HEAD. ^idea ^stack-change ^drift[0.02] ^confidence[0.7] ^salience[0.55] ^well-being[0.6] ^excitement[0.5]>}
+
+{<Alternative: leave the parser and let the pinnable count carry the divergence, as the two-count design intends. ^alt-1 ^confidence[0.2] ^salience[0.35] ^no-change ^drift[0]>}
+
+{<Alternative: the record primitive parses `sources:` as a list structurally and the separator question disappears with the empty-field one. ^alt-2 ^confidence[0.1] ^salience[0.2] ^renown-change ^drift[0.1]>}
+
+{<**A mutation pass as a gate step.** For every `^decision` sequence a change adds to a source file, revert or invert the line it annotates and name the test that goes red; a sequence with no red test is a finding. This gate did it by hand in five runs; a script over the sequences in the diff would do it for any branch. ^idea ^prompting-change ^drift[0] ^confidence[0.7] ^salience[0.5] ^well-being[0.7] ^excitement[0.6]>}
+
+{<Alternative: ask the integrator to list the holding test beside each amendment in the commit message, and let the gate diff that list. ^alt-1 ^confidence[0.25] ^salience[0.4] ^stack-change ^drift[0.02]>}
+
+{<Alternative: leave gating as it is; the dispatch prompt already asked for the reverts and they were done. ^alt-2 ^confidence[0.1] ^salience[0.2] ^no-change ^drift[0]>}
+
+{<**Two counts that are one number.** `resolvedOfResolvable` and `resolvedToRealFile` are computed by different filters and are equal by construction today, because a subject never carries a path. The summary prints both. Either the second filter's subject clause is documented as the guard it is, or the two collapse into one field with two denominators printed beside it. ^idea ^stack-change ^drift[0] ^confidence[0.5] ^salience[0.3] ^well-being[0.5] ^excitement[0.2]>}
+
+{<Alternative: keep both and add the assertion that they are equal, so the day a subject gains a path the test says so. ^alt-1 ^confidence[0.35] ^salience[0.3] ^stack-change ^drift[0]>}
+
+{<Alternative: leave it; the redundancy costs one filter. ^alt-2 ^confidence[0.15] ^salience[0.15] ^no-change ^drift[0]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+written: after both full suites finished and before the verdict was sent
+ideas: three, each with two alternatives; salience floor 0.01 kept
+^agent-log ^close>}

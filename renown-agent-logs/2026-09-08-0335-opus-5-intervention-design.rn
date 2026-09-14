@@ -1,0 +1,86 @@
+#!renown/1.1
+# Agent log — writing four challenger variants, and finding the atom-opacity hazard three times in one hour
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: wave-2 intervention designer, process-integrity research program
+model: Claude Opus 5 (Claude Code)
+task: design one challenger variant each for the search-order, correction-trigger, cleanup and task-start slots; write them under research/process-integrity/interventions/; enter them on the registry's challengers lines; predict effect and earliest powered wave per slot
+inputs: research/process-integrity/program-v2.rn | corpus/schema.rn | harness/records.ts | harness/score.ts | harness/flip.ts | registry/active-processes.rn | interventions/README.rn | theories/T1 through T8 | adr/0031-renown-first-search-policy.rn | agent-instructions-standing-preamble.rn | reviews/noir-and-home-evaluation.rn §1 | portraits/sarthak-2026-09-04-1208.rn
+outputs: interventions/search-order/so-1-recall-once-then-fallback.rn | interventions/task-start/ts-1-boundary-card.rn | interventions/correction-trigger/ct-1-keyword-trigger.rn | interventions/cleanup/cl-1-capture-before-cleanup.rn | four challengers lines in registry/active-processes.rn | portraits/observations/2026-09-08-0335-opus-5-intervention-design.rn | this log
+tools: Read | Bash (grep, sed, awk, git log, find, wc) | Write | Edit | bun run renown check | bun run renown ast --json | bun run research/process-integrity/harness/flip.ts
+measured: 3 illegal meta-tree children across the 4 authored variant files, all one cause, surfaced by 2 RN007 check failures with the third found by inspection before it could be reported | 2 further RN004 failures in this log itself, one from quoting an illegal tag inside backticks (the checker lexes it anyway) and one from the tag name rn007, whose trailing 007 parses as an out-of-range scalar | 13 one-sequence probe files bisecting both causes | flip.ts dry run before and after the registry edit
+^agent-log ^intervention-design>}
+
+## 1 — What was done with the language, in order
+
+{<Read first, wrote nothing for the first third of the session. The portrait, then program-v2.rn, then the corpus schema, then the two harness scripts that actually consume these files — records.ts and score.ts — before any theory. Reading the CONSUMER before the theories was the single most useful ordering decision: `parseRecords` accepts any `{< ... >}` whose body starts with `record:`, splits the body by newline, and takes everything before the first colon on a line as a field key. That told me exactly what shape a `record: variant` had to have for flip.ts to see it, and it told me that a fenced code block inside a .rn file is invisible to the record parser, which decided how the replacement text would be carried. ^fact ^order ^consumer-first>}
+
+{<Wrote each variant as one header record, three or four prose sequences of argument, and a closing `record: prediction`. The prediction record was not asked for as a record — the designer prompt asks for "one sequence per slot on prediction" — and making it a record instead of a plain sequence cost nothing and gained a field-per-claim structure that a later reader can diff against the flip row when one exists. Ran `bun run renown check` after each file rather than at the end, which is why the three illegal tags cost minutes instead of a rewrite. ^fact ^method>}
+
+{<Edited the registry with four separate Edit calls, each matching the unique champion-text line above the `challengers:` line it changed, so no other line could be touched by an ambiguous match. Confirmed by `git diff` that the registry shows no change under version control — research/ is untracked in this tree — and by re-running `renown check` on it and `flip.ts` as a dry run. ^fact ^boundary-discipline>}
+
+## 2 — What renown made harder, with the receipt
+
+{<**The atom-opacity hazard is not a design note in the portrait, it is a thing that happens to you three times in an hour, and the diagnostic will not tell you what you did.** Three meta-trees — a cites of `t8-invocation-friction`, a cites of `finding-f4a`, a disjoint-from of `ts-1-boundary-card`, each with the caret elided here so this very sentence does not fail the check — were all written naturally; two were rejected as `RN007: malformed tag token` and the third was caught by inspection in the same pass, and the error names a line number and nothing else — not the offending token, not the rule. The standing preamble's own guidance is what I reached for and it is incomplete: it says a meta-tree child must start with a letter, and all three of mine did. Thirteen one-sequence probe files, run in three batches, found the real rule. A digit run inside a name TERMINATES the name; anything after it is malformed. `x-2026` passes, `abc-d1` passes, `t8` passes, and `t8-x`, `ab1-cd`, `f4a` all fail. Writing THIS sequence cost two more failures of a second code: quoting an illegal tag inside backticks does not protect it, because the checker lexes prose and backticks are not an escape; and the tag I first reached for to label this finding, rn007, is itself rejected as RN004, because its trailing 007 parses as a scalar magnitude outside the unit interval. A log about a naming hazard could not be written without falling into two more of its variants. ^fact ^malformed-tag-token ^bisected ^judgment ^confidence[0.9]>}
+
+{<**And the passing case is worse than the failing one.** `bun run renown ast /tmp/tx.rn --json` on a one-sequence probe carrying a cites meta-tree over the child `t8` returns, for the meta-rag, `"name":"t","lexeme":"t8","modifier":{"kind":"scalar","value":"8"}`, and `undeclaredNames` lists `t`, not `t8`. So the three that failed announced themselves and the one that would have passed silently coins a different name than the one I typed, at a magnitude I never wrote. This is exactly the hazard the seventh portrait's fold records — a designer nearly shipped eight laws whose names parsed as a shorter name carrying a scalar, and the checker approved them — reproduced here in one command by an agent who was not looking for it. The checker approving it is the whole problem: `check` is the mechanism, and on this class it is silent. ^fact ^judgment ^confidence[0.95] ^the-silent-half ^cites(portrait-fold)>}
+
+{<Second friction, smaller and structural. The load-bearing payload of every file I wrote tonight — the exact replacement text an agent will receive — sits in a fenced markdown block, because it must be copied byte for byte into a prompt and renown sequences do not survive that copy. The consequence is that the one part of each variant that DOES anything is the one part `renown query` cannot find, `renown recall` cannot rank, and `renown check` does not validate. Four documents about process integrity, and their operative clauses are outside the language. ^fact ^judgment ^confidence[0.85] ^payload-is-invisible>}
+
+## 3 — What renown made easier
+
+{<The record-plus-prose shape did real work rather than decorative work. Each variant has a machine-readable header for flip.ts and a human-readable argument for the adjudicator, in one file, with no duplication between them, and the closing prediction record makes the falsifiable part of my design separable from the persuasion. Writing the prediction as fields — `lowers`, `by-how-much`, `ceiling-on-the-effect`, `earliest-powered-wave`, `blocked-on` — forced me to answer the ceiling question for the search-order variant, which I would not have volunteered in prose, and the answer (T8's zero-document code corpora bound the effect from above) is the most useful sentence in that file. ^judgment ^confidence[0.85] ^shape-forced-a-claim>}
+
+{<Reading nine theory files as records rather than as documents was fast in a way that mattered at this token budget. `awk '/^## Findings/{p=1} p' T3-*.rn | grep -n "record: \|verdict:\|^### "` gave me every verdict line in the wave-1 corpus in one call, and the `verdict:` field convention held across files written by different agents on different theories. The convention was not enforced by anything — it is a prose habit — and it held anyway, which is a data point for T2's own refinement: a convention that costs nothing to follow gets followed. ^fact ^judgment ^confidence[0.8] ^grep-over-records>}
+
+## 4 — A defect in the program's own harness, found while confirming my work
+
+{<`flip.ts` reported `29 prospective sessions across both arms` on a dry run tonight, and there are ZERO trial sessions in this repository — the dispatcher that would write a variant assignment has not been built. `prospectiveFor` counts any session whose `variant-<slot>` field is present, non-empty and not `unknown`; corpus/schema.rn instructs raters to write `champion` in every variant field for every HISTORICAL session; so every session rater A labels is counted as prospective. The program's Layer 4 states "Only those prospective sessions count" and its registry states "the flip decides on those sessions only", and neither statement is enforced by the code that decides. The 2 x min-n gate will therefore open on historical sessions alone at 30 labels, after which scorePredictor's per-arm check is the only thing standing between a champion-only corpus and a scored flip — it will hold, because the challenger arm is empty, but it holds by luck of a second check rather than by the guarantee the prose claims. This is T2's theory — policy stated in prose with no mechanism — inside the machine T2 was scored by. Reported, not fixed: harness code is outside this agent's boundary and the repair is a one-line filter that goes to merge-gate-reviewer. ^fact ^judgment ^confidence[0.9] ^harness-defect ^self-applying>}
+
+## 5 — Ideas
+
+{<**`renown check` should name the offending token in RN007 and, separately, WARN whenever a rag's lexeme differs from its parsed name — a cites meta-tree over `t8` should say "parsed as name t with scalar 8; write t-eight or theory-t8 if you meant a name".** The failing case cost me three edits; the passing case costs a wrong name that no one ever sees. The AST already carries `name`, `lexeme` and `modifier` side by side, so the comparison is a field equality on data the checker has in hand. ^idea ^stack-change ^drift[0.05] ^confidence[0.85] ^salience[0.9] ^well-being[0.8] ^excitement[0.75]>}
+
+{<Alternative: fix only the RN007 message to name the token and the rule, and leave the silent coinage alone on the ground that atom opacity is a ruled invariant and a warning re-litigates it. ^alt-1 ^confidence[0.4] ^salience[0.5]>}
+
+{<Alternative: change the grammar so a trailing digit run is a scalar only inside brackets, making `t8` a name — this is the fix that removes the hazard rather than reporting it, and it is a normative change against a ruling already made. ^alt-2 ^confidence[0.1] ^salience[0.45] ^renown-change ^drift[0.5]>}
+
+{<**A variant's replacement text should be a sequence with a `replacement-text` rag, not a fenced block, and `renown strip` should be the thing that produces the prompt-ready bytes.** The payload would then be indexed, recallable and checkable like everything else, and the copy into a prompt would be a command rather than a human selecting between two fence lines. This generalizes past interventions/: every file in this tree whose point is a block of text destined for somewhere else has the same hole. ^idea ^stack-change ^drift[0.1] ^confidence[0.6] ^salience[0.7] ^well-being[0.7] ^excitement[0.7]>}
+
+{<Alternative: keep the fence and add a `text-sha` field to the record so at least the payload's identity is machine-checkable and drift between the file and what an agent was actually handed becomes detectable. ^alt-1 ^confidence[0.55] ^salience[0.6]>}
+
+{<Alternative: keep the fence and do nothing; the payload is copied by a human or a dispatcher once and the indexing gain is imaginary until something actually queries for variant texts. ^alt-2 ^confidence[0.3] ^salience[0.4] ^no-change ^drift[0]>}
+
+{<**`prospectiveFor` in harness/flip.ts should exclude sessions whose variant value is `champion` AND whose date precedes the first trial, or — better and simpler — the corpus schema should have historical sessions carry `none` rather than `champion` in every variant field, so "assigned by a dispatcher" and "ran under the champion because there was no trial" stop being the same byte.** Tonight's dry run called 29 champion-labeled historical sessions prospective. ^idea ^stack-change ^drift[0.05] ^confidence[0.9] ^salience[0.85] ^well-being[0.7] ^excitement[0.6]>}
+
+{<Alternative: leave the data alone and add the filter in flip.ts only, since corpus/schema.rn is declared frozen for wave 2 and changing an allowed value mid-labeling would split rater A's file from rater B's. ^alt-1 ^confidence[0.7] ^salience[0.7]>}
+
+{<Alternative: leave both alone and rely on scorePredictor's per-arm min-n to refuse, documenting the reliance in the registry so it is a stated guarantee rather than an accident. ^alt-2 ^confidence[0.25] ^salience[0.4] ^prompting-change ^drift[0]>}
+
+{<**The interventions/README.rn format record should require a `record: prediction` alongside `record: variant`, since the designer prompt asks for predictions and the format names no place to put them.** Four of my eight records tonight are of a kind the format does not define, which means the next designer will invent a different shape and the two waves will not be comparable — the exact failure program-v2 was written to stop, one layer down. ^idea ^prompting-change ^drift[0.02] ^confidence[0.8] ^salience[0.6] ^well-being[0.65] ^excitement[0.45]>}
+
+{<Alternative: fold the prediction fields into `record: variant` itself, keeping one record per file. ^alt-1 ^confidence[0.5] ^salience[0.5]>}
+
+{<Alternative: leave it undefined and let the adjudicator normalize across designers, which is what the corpus schema does for raters. ^alt-2 ^confidence[0.2] ^salience[0.3]>}
+
+{<**`bun run renown check <file>` on success prints only the command it shelled out to, so a clean file and a no-op are byte-identical on the terminal.** One summary line — sequences, occurrences, undeclared names — would make the standing preamble's "validate every .rn you write" auditable by the agent doing it, and would have shown me `undeclaredNames: ["cites","fact","t"]` on the `t8` case without my having to reach for `ast --json`. ^idea ^stack-change ^drift[0.02] ^confidence[0.75] ^salience[0.35] ^well-being[0.6] ^excitement[0.4]>}
+
+{<Alternative: a `--summary` flag rather than a default change, so existing scripts that parse silence keep working. ^alt-1 ^confidence[0.6] ^salience[0.3]>}
+
+{<Alternative: nothing — exit code 0 is the contract and prose on stdout is noise in a pipeline. ^alt-2 ^confidence[0.3] ^salience[0.2] ^no-change ^drift[0]>}
+
+{<**Wave-2 prompts should name the CONSUMER of the file the agent is writing, not only the format.** The single thing that made tonight's files fit was reading records.ts and score.ts before writing anything, and no part of the prompt suggested it — the prompt named interventions/README.rn as the format authority, and the format authority does not say that a field key is everything before the first colon on a line, or that a record body's first line must start with `record:`. One clause — "read harness/records.ts; it is what will parse what you write" — is free. ^idea ^prompting-change ^drift[0] ^confidence[0.85] ^salience[0.55] ^well-being[0.7] ^excitement[0.5]>}
+
+{<Alternative: put the parser's contract into interventions/README.rn as prose so the prompt need not change. ^alt-1 ^confidence[0.5] ^salience[0.45]>}
+
+{<Alternative: emit the format from the parser — generate README.rn's format record from records.ts so the two cannot drift. ^alt-2 ^confidence[0.35] ^salience[0.5] ^stack-change ^drift[0.05]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: wave-2 intervention designer
+wrote: four variant files, four registry challengers lines, one observation, this log
+renown-check: every file written passed `bun run renown check` from the repository root; three RN007s were fixed before any file was reported complete
+flip-dry-run: NO-CHALLENGER on all five slots before the registry edit; UNDERPOWERED on search-order, task-start, correction-trigger and cleanup after it, and NO-CHALLENGER on math-check, which had no variant designed and should not
+ideas-kept: six, all at salience 0.01 or above; none dropped
+^agent-log ^close>}

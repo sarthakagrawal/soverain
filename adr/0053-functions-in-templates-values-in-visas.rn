@@ -1,0 +1,143 @@
+#!renown/1.1
+# ADR-0053: Functions in templates, values in visas — a decidable policy language for vint time
+
+## Status
+
+**Proposed 2026-09-07** by the Opus 5 orchestrator of the visa/manifest
+security cluster, on Sarthak's ruling of option A against
+`design-questions/v3-function-valued-scopes-and-visas.rn`, taking option B's
+language as the first admitted function class.
+
+NOT ACCEPTED. This document restates a stated security law of the stack. The
+party who proposes a loosening of a security law is the last party who should
+ratify it; ratification is Sarthak's.
+
+## Context
+
+{<README.md:111 states the law: "Enforceable scopes cannot contain arbitrary
+functions such as `.narrow()`, `.filter()`, or `.pipe()`; authorization must
+remain inspectable and deterministic." It is a claim about what an authority
+decision can be audited against, and it has held since Auteur's first
+quickstart. ^context ^the-law>}
+
+{<The svrn3 proposal asks for the opposite: that a stratum's permission "also be
+a function that returns a string; so you can create dynamic scopes". In the same
+breath it says "no process/user/agent will EVER use a scope —— only visas, which
+are computed". The two sentences are the reconciliation and the proposal did not
+notice it had written one. The proposal is the svrn3 one of 2026-09-04.
+^context ^fact ^quote(sarthak) ^source(the-svrn-proposal) ^the-proposal>}
+
+{<The precedent is already shipped and already documented. `ground()` is the
+authority transition, and README.md:322-333 says a desk's membership may be
+DYNAMIC and is SNAPSHOTTED at grounding "for the lifetime of the grounded
+scope". A dynamic thing is evaluated once, at a named instant, and what
+enforcement sees afterwards is the value. That is exactly the shape the proposal
+wants for permissions, applied to membership. ^context ^the-precedent>}
+
+## Decision
+
+{<**Functions live only in TEMPLATES. The only object enforcement ever sees is
+the VISA — a value, computed once at vint time, carrying the vint instant and a
+digest of the world snapshot it was computed from.** ^decision ^the-rule>}
+
+{<**And a function in a template is DATA, not a closure.** This is the half that
+makes the rule safe rather than merely narrower, and it is where this ADR goes
+beyond the ruling's letter. A JavaScript closure in a template would be neither
+inspectable nor decidable, which are the two properties README.md:111 exists to
+protect — moving it from the visa to the template would relocate the hazard, not
+remove it. A function-valued permission is therefore a term of a CLOSED,
+DECLARATIVE ALGEBRA that an interpreter in `packages/harkness-core/src/vint.ts`
+evaluates: a constant, or a conditional over a condition. ^decision
+^data-not-closures ^the-crux>}
+
+{<The first admitted condition class is option B's, and NOTHING ELSE: a
+half-open time window over the vint instant; equality, membership, and absence
+tests over a string-valued metadata snapshot; and the boolean combinators over
+those. No regular expressions, no arithmetic, no ordering other than the time
+window, no reference to anything outside the supplied snapshot, no recursion
+beyond the finite term, and bounded depth and node count enforced by a total
+validator that never throws. An empty conjunction, an empty disjunction and a
+time window with both bounds absent are ERRORS rather than vacuous truths.
+^decision ^the-language ^closed-set>}
+
+{<A `Visa` is a deep-frozen plain value carrying its resolved permission
+string — ONE string, since a term evaluates to one value; an earlier draft of
+this sentence said "strings" and overstated the shape — the vint instant, a digest over the canonical world snapshot, a digest
+over the canonical template term, its own digest over its timeless projection,
+and an identity that is that digest — the `RunManifest` shape of ADR-0051,
+applied here. `verifyVisa` recomputes all of it AND asserts the value contains
+no function at any depth, which is the machine-checkable form of the restated
+law. `vint` REFUSES an invalid term before evaluating anything. ^decision
+^the-visa ^verifiable>}
+
+## Rationale
+
+{<The law's purpose is that an authorization decision be auditable after the
+fact. A closure cannot be read; a term of a seven-operator algebra can be
+printed, diffed, reviewed and hashed. Restricting to data does not weaken the
+law — it is the only construction under which the law's PURPOSE survives the
+loosening of its letter. ^rationale ^purpose-over-letter>}
+
+{<Determinism is preserved exactly where it was: the visa is a value, so the
+same visa decides the same way forever. What becomes non-deterministic is only
+which visa a template produces, and that is bounded to the recorded snapshot —
+which is why the world digest is not optional decoration. Without it the visa
+would assert a computation nobody could re-run. ^rationale ^why-the-snapshot>}
+
+{<**AN HONEST LIMIT, the same one ADR-0051 states for the manifest.**
+`verifyVisa` proves INTERNAL CONSISTENCY — the recorded fields hash to the
+recorded digest, and nothing executable is reachable in the value — and never
+AUTHENTICITY. There is no key and no signature: any self-consistent visa
+verifies, including one a forger assembled. "Verifiable" in the decision above
+means tamper-EVIDENT against the digest, not attested to an issuer. An issuer
+term and a signature are the obvious next question and are not answered here.
+^rationale ^honest-limit ^not-attestation>}
+
+{<AND WHAT THE ADMITTED CLASS CANNOT EXPRESS, stated because his motivating
+example falls outside it. "A function that returns all files created in the last
+24 hours" is NOT expressible: a term sees only the vint instant and a
+string-valued metadata snapshot, so it can gate a permission on a time window
+but cannot enumerate a filesystem or compare a file's age. Widening the class to
+reach that example is a further ADR, and the point of naming it here is that the
+first admitted class is narrower than the proposal that motivated it.
+^rationale ^what-it-cannot-do>}
+
+{<The caps on depth and node count are not defensive clutter. They are what
+turns "decidable in principle" into "decidable in bounded time by a reviewer",
+which is the standard README.md:111 actually sets. ^rationale ^why-caps>}
+
+## Consequences
+
+{<README.md:111 needs restating, and this ADR does NOT restate it — `README.md`
+is a protected path and the sentence is Sarthak's to write. The proposed
+replacement text rides in the report that accompanies this ADR. Until he applies
+it the README and this ADR disagree, and the README wins on main.
+^consequence ^readme-is-his>}
+
+{<**THE SEAM IS NOT WIRED, and no reading of this document should suggest it
+is.** `vint.ts` is additive: `ground()` does not consume a `Visa`, and no
+enforcement path yet reaches one. What ships is the type, the validator, the
+evaluator and the verifier, with tests. Making a visa reach enforcement is a
+further change to `ground()` and to `GroundedScope`, and it is not proposed
+here. ^consequence ^unwired ^do-not-overclaim>}
+
+{<The admitted function class is a FLOOR, not a ceiling reached. Widening it —
+regular expressions, numeric comparison, references to a second snapshot — is a
+new ADR each time, and the validator is written so that widening requires
+editing the closed operator set rather than slipping through it.
+^consequence ^widening-needs-an-adr>}
+
+{<Unblocked, per the design question: the stratum type, the visa type, and the
+mesh plan's scope-ceiling — a ceiling that is a function must now be vinted per
+member, which this makes expressible. ^consequence ^unblocks>}
+
+{<record: adr
+schema: soverain/adr@1
+id: ADR-0053
+status: Proposed
+date: 2026-09-07
+answers: design-questions/v3-function-valued-scopes-and-visas.rn
+ruling: A with B's language as the first function class, by Sarthak
+governs: packages/harkness-core/src/vint.ts
+restates: README.md:111, pending Sarthak's edit
+^adr ^proposed>}

@@ -1,0 +1,82 @@
+#!renown/1.1
+# Agent log — renown while orchestrating the visa/manifest security cluster
+
+{<record: agent-log
+session: 2026-09-07 22:00 EDT, orchestrator of the t3/v3 security cluster
+model: Claude Opus 5 (1M), orchestrating two Sonnet 5 builders and one isolated Fable 5.1 gate
+task: t3 — the four provenance fields on ProtectedManifest; v3 — function-valued permissions vinted into visas
+inputs: design-questions/t3-does-the-visa-carry-its-world.rn, design-questions/v3-function-valued-scopes-and-visas.rn, design/recursive-types/, adr/0046, adr/0048, portraits/sarthak-2026-09-04-1208.rn
+outputs: adr/0049-the-visa-carries-its-world.rn, adr/0050-functions-in-templates-values-in-visas.rn, this log, one observation
+tools: bun run packages/renown-index/src/cli.ts check
+measured: two ADRs written as renown and validated; one RN007 on first pass, cause identified by bisection
+^agent-log ^orchestrator>}
+
+## The one error renown caught, and what it cost to find
+
+{<`bun run packages/renown-index/src/cli.ts check adr/0050-...rn` returned
+`RN007: malformed tag token` at line 27 and named neither the token nor the
+reason. The offending rag was `^source(svrn3-proposal)`: `svrn3` lexes as the
+name `svrn` carrying the modifier `3`, after which `-proposal` is unconsumed and
+the whole tag is malformed. Diagnosis took a three-case bisection loop —
+`^quote(sarthak)` OK, `^source(svrn3-proposal)` FAIL, `^fact` OK — because the
+error text localizes to a LINE and a rag line carries several rags.
+^fact ^measured ^the-error>}
+
+{<The rule itself is right and is documented in `packages/renown-core/src/types.ts`
+(`vintage-1996` is one atom; `model_year1996` is a name plus a modifier). What
+cost time is that the diagnostic reports a line rather than a token, so on a rag
+line with four tags an author bisects instead of reads. The fix is small and
+belongs to the checker, not the language. ^judgment ^confidence[0.9] ^where-it-cost>}
+
+{<**RN007 should name the offending token and the character offset, and where a
+name-plus-modifier split caused the failure, say so.** "malformed tag token"
+becomes "malformed tag `^source(svrn3-proposal)`: `svrn3` parses as name `svrn`
+with modifier `3`, leaving `-proposal` unconsumed". The information is already in
+the lexer at the moment it fails; only the message discards it.
+^idea ^confidence[0.9] ^salience[0.5] ^well-being[0.3] ^excitement[0.4]
+^stack-change ^drift[0.05]>}
+
+{<^alt-1 — leave the message and add the rule to `agent-instructions-for-renown.rn`
+as a named pitfall, so an agent recognizes it without a bisection. Cheaper, and
+it helps only readers of that file. ^alt-1 ^confidence[0.7] ^salience[0.3]>}
+
+{<^alt-2 — let the checker accept `svrn3-proposal` by preferring the longest
+hyphenated atom over a name-plus-modifier split when the remainder would be
+unconsumed. Removes the error entirely, and changes the lexeme grammar to do it,
+which is a real cost against a small gain. ^alt-2 ^confidence[0.4] ^salience[0.2]>}
+
+## Renown made the ADRs better, in one specific way
+
+{<An ADR in this repository is a decision plus its rags, and writing the honest
+limit of the t3 repair as its own sequence under `^consequence ^honest-limit
+^not-attestation` forced me to state the limit as a FIRST-CLASS claim rather
+than as a hedge inside a paragraph about something else. In markdown the same
+sentence would have been a subordinate clause and would have been read as
+throat-clearing. The rag makes a caveat addressable, and an addressable caveat
+is one a gate can be asked to check. ^judgment ^confidence[0.8] ^what-it-helped>}
+
+{<**The status of an ADR should be a rag, not only a `## Status` heading.**
+`subagent/hooks/check-adr.ts` already parses the Status SECTION rather than
+grepping the file, precisely because a grep was fooled by prose containing the
+word "accepted" — which is the same problem renown solves with `^proposed` and
+`^accepted` on the record sequence. The hook and the language are solving one
+problem twice, in two notations. ^idea ^confidence[0.75] ^salience[0.4]
+^well-being[0.2] ^excitement[0.5] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 — have `check-adr.ts` read the record sequence's rags when present and
+fall back to the heading, so no ADR must be rewritten and new ones get the
+cheaper check. ^alt-1 ^confidence[0.8] ^salience[0.35]>}
+
+{<^alt-2 — do nothing: the section parser works, and two notations for one fact
+is a cost only when they disagree. Worth naming because it is probably right for
+now. ^alt-2 ^confidence[0.5] ^salience[0.2]>}
+
+## What I would do differently
+
+{<I wrote both ADRs BEFORE the builders reported, from the design I had specified
+to them, and then had to hold the line numbers loose because I could not yet cite
+real ones. That was the right call on wall-clock and the wrong call on precision:
+an ADR that cites `types.ts` without a line is weaker than one that cites
+`types.ts:137-147`. Next time the ADR skeleton goes first and the citations are a
+second pass after the diff exists, as an explicit step rather than an
+afterthought. ^judgment ^confidence[0.85] ^would-do-differently>}

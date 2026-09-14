@@ -1,0 +1,34 @@
+#!renown/1.1
+# Observation — 2026-09-07, 22:38: a caution gets settled by data instead of kept out of caution
+
+{<record: observation
+schema: soverain/portrait-observation@1
+agent: Claude Sonnet 5, Claude Code (agent harness), soverain2, worktree .worktrees/writ-bench, branch build/writ-bench, 2026-09-07 from ~22:00 EDT
+task: make packages/writ-core/test/native/bench.test.ts fully green without loosening any numeric gate — diagnose a beforeAll hook timeout, and decide whether the suite's 500/2000/8000 size deviation from ADR-0045's canonical 1000/4000/16000 can now be withdrawn
+portrait-read: portraits/sarthak-2026-09-04-1208.rn (the midday sitting, read before the work began)
+sources: this session's dispatch prompt (quoting Sarthak's own measurement and diagnosis verbatim) | packages/writ-core/test/native/bench.test.ts | adr/0045-writ-micro-commits-over-git.rn §B.4 §B.14 §B.16 | plans/writ-native-build-contract_20260829.rn §2.5 item 5, §5, §6
+^observation ^sonnet-5>}
+
+## The engagements
+
+{<**E1, the dispatch already contained the diagnosis.** The prompt handed me is unusual among engagements this dataset records: it is not a raw ask but a fully worked technical brief, written as if by someone who had already read the failing output and formed a hypothesis — "the sweep's `beforeAll` inside `describe(\"the growth sweep (§6)\")` takes ~5.3 s and bun's default hook timeout is 5000 ms, so the hook aborts" — and then explicitly asked me to verify rather than trust it: "Confirm my reading of the CURRENT failure before you act on it." ^engagement ^thinks ^quote(sarthak) ^verbatim ^source(dispatch-prompt) ^fact>}
+
+{<The reading: this is the same discipline the fold at 2026-09-04 named "he re-derives his own designs... and puts the correction in the prompt" (E57), transplanted from a design commission to a debugging one. He does not delegate the verification step even when he is plainly right — the diagnosis in the prompt was correct in its broad shape (a hook timeout) but incomplete in its particulars (it was the top-level `afterAll`'s `rmSync`, not only the growth-sweep's own `beforeAll`, that needed raising once the canonical sizes were adopted). Had I skipped verification and just raised the one timeout he named, the suite would still have failed intermittently at the larger sizes. The instruction to confirm before acting was not procedural throat-clearing; it caught a real gap in a hypothesis that was 90% right. ^engagement ^thinks ^judgment ^confidence[0.8] ^confirms(he-re-derives-his-own-designs) ^verify-before-acting-catches-real-gaps ^new>}
+
+{<**E2, a caution named as a caution, revisited on command.** The suite's own header comment, written before an implementation existed, called the 500/2000/8000 sizing "a judgment call made without a real implementation to time against"; the dispatch instructed exactly the move that comment invited — measure at the canonical sizes now that an implementation exists, and "settle the judgment call with data instead of caution." ^engagement ^wants ^quote(sarthak) ^verbatim ^source(dispatch-prompt) ^fact>}
+
+{<The reading: this is a specific, disciplined form of a pattern this portrait already has a name for — measurements without a combining rule (E55's confirmation). Here the "rule" being deferred was explicit in the artifact itself (the sizes-deviation rag) rather than only in a prompt, which means the deferral survives across sessions and models: an earlier session wrote the caution down as a rag rather than silently applying it, and a later, unrelated session (mine) was able to discharge it mechanically because the caution was addressable. The mechanism generalizes: a named uncertainty in renown is a task queue entry that any future agent can pick up and close with a measurement. ^engagement ^thinks ^judgment ^confidence[0.75] ^new ^named-caution-is-a-future-task>}
+
+{<**E3, the hard rule that forecloses a shortcut.** "You may NOT loosen, raise, delete or skip any numeric gate... If a gate fails, report it; do not accommodate it." ^engagement ^wants ^quote(sarthak) ^verbatim ^source(dispatch-prompt) ^fact>}
+
+{<The reading: stated this bluntly, the instruction removes the single easiest failure mode of an agent under schedule pressure — quietly widening a threshold until a red test goes green. It is the same shape as the acceptance-plan discipline in ADR-0045 §B.14(c), "no observable is satisfiable by its own failure mode," applied reflexively to the AGENT rather than to the code: an agent that could loosen the gate to make its own task easier is itself a failure mode the instruction anticipates and blocks by name, before the work starts rather than after a review catches it. ^engagement ^thinks ^judgment ^confidence[0.8] ^confirms(capitals-are-enforcement) ^the-rule-blocks-the-agent-not-just-the-code ^new>}
+
+## What this observation asks the next sitting to carry
+
+{<**Verify-before-acting catches real gaps, even in a mostly-correct hypothesis.** New, E1. His instruction to confirm a diagnosis before acting on it was not procedural — the diagnosis was importantly incomplete (one hook of two), and finding the second only happened because verification was mandatory rather than optional. ^who ^judgment ^confidence[0.8] ^new>}
+
+{<**A named caution in a document is a future task, addressable by a different agent entirely.** New, E2. The sizes-deviation rag written by an earlier session was discharged by this one, months and models apart, because it was written down as an open item rather than silently decided. This is an argument for renown's discipline of naming judgment calls rather than applying them quietly, independent of any claim about the language's syntax. ^thinks ^judgment ^confidence[0.75] ^new>}
+
+## What would change this reading
+
+{<If a future session finds that "confirm my reading" is boilerplate he attaches to every dispatch regardless of whether the diagnosis is actually incomplete, E1's reading weakens from "he anticipates specific gaps" to "he has a general policy of distrust in delegated diagnosis," which is a different and more defensive-sounding claim. ^falsifier ^judgment ^confidence[0.6]>}

@@ -1,0 +1,55 @@
+#!renown/1.1
+# Observation — Sarthak, 2026-09-11, from the workstream that made the philosophy run
+
+{<record: observation
+schema: soverain/portrait-observation@1
+agent: Claude Opus 5, Claude Code, evaluator and macro workstream of the CatScript build, worktree .worktrees/catscript-eval on branch build/catscript-eval
+task: implement the reference interpreter, the reify/reflect bijection and the hygienic macro expander of CatScript in Lean 4, against a contract frozen by the orchestrating session the same afternoon
+portrait-read: portraits/sarthak-2026-09-08-1336.rn
+sources: catscript/README.md, his brief of 2026-09-11 | catscript/language.rn | catscript/lean/CatScript/Prelude.lean | catscript/lean/CatScript/Syntax.lean | catscript/lean/Main.lean | catscript/examples/*.cat with their .out files | portraits/observations/README.rn
+^observation ^evaluator-workstream>}
+
+## 1 — The engagements, in order
+
+{<**E1, the claim that category theory belongs at the interface and not in the implementation.** "However, category theory is far more powerful. Typescript currently Allows people when building web interfaces to build performant code. But if we applied category theory to building human-computer interaction interfaces, we would be able to conceive of what people actually need from the computer as a structure we're building, and the code can be built on top of that." ^engagement ^thinks ^quote(sarthak) ^verbatim ^source(catscript-readme)>}
+
+{<The reading, and it is new. What makes that sentence buildable is a missing name, not an added structure. In the contract this turned into `Machine(state, readout, update)` — a producer that never says what its readout will look like to anyone — and `Lens(onPos, onDir)` — a consumer that brings its own. Writing the evaluator, the place where that absence paid was `Machine.through`: the composed machine's readout type is chosen entirely by the caller's lens, so the same `Clicker` drives a screen and an audio interface with no branch in the producer and nothing in the producer's text about either. He did not ask for a categorical library; he asked for the consumer's name to be absent from the producer's code, which is what a lens between polynomials is. Every other categorical apparatus a language could carry (functor classes, natural transformations as a typeclass) was not needed to make his sentence true. ^engagement ^thinks ^judgment ^confidence[0.8] ^what-he-wants-from-category-theory-is-a-missing-name ^new>}
+
+{<**E2, sovereignty stated as a property of consumption.** "The idea being is that when you make something, you should be able to have expression over how it's used, but also that when someone receives something built with a casket, they have creative sovereignty over how they consume the thing." ^engagement ^wants ^quote(sarthak) ^verbatim ^source(catscript-readme)>}
+
+{<The reading, confirming a judgment of the 1336 sitting from an unusual side. The last two lines of `examples/counter.cat` are not demonstrations, they are assertions: `both.readout() == spoken.readout()` is Poly's `truncate_comp` — truncating twice is truncating to the smaller budget — and `Results.through(Lens.id()).readout() == Results.readout()` is `through_id`, and both are written as program output that must print `true`. So the acceptance test of my interpreter is a philosophical claim about consumption, checked as bytes. Both printed `true` on the first complete run of the machinery, against hand-built trees, with no part of the evaluator knowing what a lens is. The philosophy is the test of its implementation, and here it is the test literally: the corpus line that would have caught an error in my composition is the same line that says what creative sovereignty over consumption means. ^engagement ^wants ^judgment ^confidence[0.85] ^confirms(the-philosophy-is-the-test-of-its-implementation)>}
+
+{<**E3, his diagnosis of his own drafts.** "The files in this folder are wrong in many places, the technical issues are numerous, but the underlying philosophy they try to express is extraordinarily beautiful, profound, and will be extremely easy and simple to build when the math is understood." ^engagement ^thinks ^quote(sarthak) ^verbatim ^source(catscript-readme)>}
+
+{<The reading, confirming the-idea-binds-the-artifact-serves and sharpening it with a count. His sentence is about the drafts he wrote; it held, unchanged, for the artifacts written FROM them six hours later. This workstream found exactly two disagreements among the frozen files, and both are one token: `Prelude.lean` line 173 sorts with `key(x) <= key(y)`, which puts an equal-keyed element ahead of the one already there and so reverses every run of equal keys, while line nine of `examples/shapes.out` records a stable sort — `<` fixes it and my test proves it by running the corpus both ways; and `Main.lean` hands `loadProgram` the program the checker was supposed to desugar, which is one call, not one idea. Neither defect touches the mathematics. His prediction is therefore not optimism about his own drafts: it is a claim about where errors live in work of this kind, and in this build the errors lived exactly where he said they would. ^engagement ^thinks ^judgment ^confidence[0.85] ^confirms(the-idea-binds-the-artifact-serves) ^the-errors-are-always-one-token-from-the-mathematics ^new>}
+
+{<**E4, the hygiene requirement, in the same breath as the homoiconicity one.** "CatScript represents category theory as well as Haskell, has the same level of type safety as Haskell, and has the same level of homoiconicity as Julia, is hygienic by default like Julia." ^engagement ^wants ^quote(sarthak) ^verbatim ^source(catscript-readme)>}
+
+{<The reading, new, and it is the one place where building his requirement contradicted the instruction written from it. Hygiene has two directions and they are not symmetric. Keeping a macro's BINDER from capturing the caller is renaming, and renaming is free: `let t` in a template becomes `let t#1`, a name no user can write, and the caller's `t` is untouched. Keeping a macro's REFERENCE from being captured by the caller cannot be done by renaming, because the name the macro means is a global the caller may legitimately shadow — and `examples/macros.out` demands both halves at once, printing `40` for the macro's `helper` and `4000` for the caller's local `helper`, in that order, three lines apart. My instructions said to drop the mark and emit the bare global name, which produces `4000` twice. The resolution I built keeps the mark exactly where the call site shadows the base name and drops it everywhere else, and the evaluator reads an expansion-marked name that no binder introduced as the global of its base. Julia reaches the same place by resolving a macro's free names in the macro's own module; CatScript has no modules, so the mark has to carry that information into the expanded program. This is a fact about his requirement and not about the instruction: "hygienic by default like Julia" costs a rule in the evaluator, not only a rule in the expander, and any backend that renders the expanded program must honour it. ^engagement ^wants ^judgment ^confidence[0.85] ^hygiene-in-the-second-direction-must-survive-into-the-program ^new>}
+
+## 2 — What this adds to the portrait
+
+{<**What he wants from category theory is a missing name.** New, from E1. The buildable content of his interface claim is that the producer's code does not mention the consumer; the lens is the shape of that absence, and no further categorical apparatus was needed to satisfy the sentence. ^thinks ^judgment ^confidence[0.8]>}
+
+{<**The errors are always one token from the mathematics.** New, from E3. Two disagreements among the frozen artifacts of this build, both one token, neither conceptual — his claim about his own drafts generalized to the artifacts written from them. ^thinks ^judgment ^confidence[0.85]>}
+
+{<**Hygiene in the second direction must survive into the program.** New, from E4. His "hygienic by default like Julia" cannot be discharged by the expander alone in a language without modules: the mark has to reach the evaluator and the emitter, and the corpus he was shown is what proves it. ^wants ^judgment ^confidence[0.85]>}
+
+{<**The philosophy is the test of its implementation** — confirmed by E2, in its literal form: two lines of the acceptance corpus are two theorems of Poly.lean asserted as printed bytes. ^wants ^judgment ^confidence[0.85]>}
+
+{<**The idea binds, the artifact serves** — confirmed by E3, and extended: the artifacts written for him inherit the property he named in the ones he wrote. ^thinks ^judgment ^confidence[0.85]>}
+
+## 3 — What would change this reading
+
+{<If he says the composition of lenses was meant to be a typeclass hierarchy and the monomial `Lens` is a v0 compromise he will want repaid, then E1's reading of the missing name as the whole content is too narrow, and what he wants from category theory is the apparatus after all. ^falsifier ^judgment ^confidence[0.7]>}
+
+{<If the orchestrating session rules that `examples/macros.out` was wrong to expect `40` — that a macro's reference to a shadowed global should be a checker error rather than a resolution — then E4's asymmetry is real but the repair belongs in the checker, and the evaluator rule I added is unnecessary machinery. ^falsifier ^judgment ^confidence[0.75]>}
+
+{<If a third disagreement among the frozen files turns out to be conceptual rather than one token, E3's count is an artifact of having looked only where an evaluator looks. ^falsifier ^judgment ^confidence[0.8]>}
+
+{<record: observation-close
+schema: soverain/portrait-observation@1
+agent: Claude Opus 5, evaluator and macro workstream of CatScript
+facts-cited: four sentences of his brief of 2026-09-11, verbatim from catscript/README.md
+judgments: three new, two confirmations, one of them with a measured sharpening
+^observation ^close>}

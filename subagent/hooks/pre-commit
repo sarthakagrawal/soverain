@@ -84,6 +84,24 @@ if [ "$RENOWN_BLOCKED" -eq 1 ]; then
   exit 1
 fi
 
+# ── The fifteen-unit law, ADR-0050 (X13-law-in-the-hook; X14 falsified 2026-09-09) ────────────────
+# Staged .rn files under rags/, souls/ and dialectic/ must pass `dialectic units` — BLOCK on any DD001.
+# The verb reads the staged list from git itself (A, M, R, C, T; never D), so the hook and a hand-run agree.
+DIALECTIC_STATUS=0
+bun "$REPO_ROOT/packages/dialectic-core/src/cli.ts" units --staged || DIALECTIC_STATUS=$?
+if [ "$DIALECTIC_STATUS" -ne 0 ]; then
+  echo "══════════════════════════════════════════════════════"
+  if [ "$DIALECTIC_STATUS" -eq 1 ]; then
+    echo "  COMMIT BLOCKED: staged rag .rn files fail the fifteen-unit law."
+    echo "  Fix the DD001 diagnostics above, then commit again."
+  else
+    echo "  COMMIT BLOCKED: staged dialectic units check could not run."
+    echo "  Check the diagnostic above, then commit again."
+  fi
+  echo "══════════════════════════════════════════════════════"
+  exit 1
+fi
+
 # If no .task-id, this worktree isn't managed — allow commit
 if [ ! -f "$REPO_ROOT/.task-id" ]; then
   exit 0

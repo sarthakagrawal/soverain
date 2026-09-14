@@ -21,13 +21,15 @@ import {
   subscriptionEnv,
 } from "./billing.js";
 import { stampOf } from "./note.js";
+import { CodexAppServerRuntime } from "./agent-runtime.js";
+import { digestOf, makeAgentEnvelope, makeDisclosureManifest } from "./agent-records.js";
 import { refuse, type Availability, type Brief, type Note, type Runner } from "./runner.js";
 import type { Task } from "./model.js";
 
 /** How long one agent may take before the run is recorded as timed out. */
 export const AGENT_TIMEOUT_MS = 15 * 60_000;
 
-interface Agent {
+export interface Agent {
   readonly name: string;
   readonly bin: string;
   /**
@@ -58,11 +60,10 @@ interface Agent {
  * The subscription is the same person's; only the door changed.
  * ^decision ^agy-not-gemini-cli>}
  *
- * {<Both get a SANDBOX flag, and both follow from the temp-directory rule
- * rather than softening it. Codex additionally refuses to start outside a git
- * repository unless told the absence is deliberate — it is: reckon started it
- * somewhere it can do no harm. The flags say to the tool what the cwd already
- * says to the filesystem. ^decision ^an-agent-answering-a-question-gets-no-repo>}
+ * {<Agy receives its sandbox flag and an empty temporary directory. Codex uses
+ * the pinned App Server runtime, which starts an ephemeral read-only thread
+ * with no workspace roots or environments. ^decision
+ * ^an-agent-answering-a-question-gets-no-repo>}
  */
 const AGENTS: readonly Agent[] = [
   {
@@ -75,10 +76,18 @@ const AGENTS: readonly Agent[] = [
   {
     name: "codex",
     bin: "codex",
-    flags: ["exec", "--skip-git-repo-check", "--sandbox", "read-only", "-"],
+    flags: [],
     deliver: "stdin",
   },
 ];
+
+export function agentsForBrief(brief: Brief): readonly Agent[] {
+  return brief.assignment.agents.map((name) => {
+    const agent = AGENTS.find((candidate) => candidate.name === name);
+    if (agent === undefined) throw new Error(`llm-cli does not know agent ${name}`);
+    return agent;
+  });
+}
 
 async function onPath(bin: string): Promise<boolean> {
   return new Promise((resolve) => {
@@ -143,6 +152,31 @@ interface Ran {
  * asked about. ^invariant ^an-agent-answering-a-question-gets-no-repo>}
  */
 async function runAgent(agent: Agent, prompt: string): Promise<Ran> {
+  if (agent.name === "codex") {
+    const runtime = new CodexAppServerRuntime();
+    const envelope = makeAgentEnvelope({
+      rootTaskId: "legacy-read-only",
+      nodeId: `legacy-${Date.now().toString(36)}`,
+      parentNodeId: null,
+      parentGoalDigest: null,
+      goal: "Answer the legacy Reckon brief without tools",
+      sourceScopes: [],
+      tools: [],
+      deadline: new Date(Date.now() + AGENT_TIMEOUT_MS).toISOString(),
+      budget: { tokens: 20_000, elapsedMs: AGENT_TIMEOUT_MS },
+      depth: 0,
+      maxChildren: 0,
+    });
+    const disclosure = makeDisclosureManifest({
+      taskId: envelope.rootTaskId,
+      promptDigest: digestOf(prompt),
+      facts: [],
+      omittedClasses: ["all-private-records"],
+      createdAt: new Date().toISOString(),
+    });
+    const result = await runtime.run({ envelope, prompt, disclosure, checkpoint: null, tools: [] });
+    return { stdout: result.text, exitCode: 0 };
+  }
   // {<Only the FLAGS are guarded, never the brief. The flags are reckon's own,
   //  and a credential in one would be reckon spending the wrong purse; the
   //  brief is the person's words, and refusing a task because its title says
@@ -190,13 +224,19 @@ export const LLM_CLI: Runner = {
   name: "llm-cli",
   what: "asks the CLIs you are logged into — a subscription, never API credit",
 
-  available: async (): Promise<Availability> => {
+  available: async (brief?: Brief): Promise<Availability> => {
     const missing: string[] = [];
-    for (const agent of AGENTS) {
-      if (!(await onPath(agent.bin))) missing.push(agent.bin);
+    let selected: readonly Agent[];
+    try { selected = brief === undefined ? AGENTS : agentsForBrief(brief); }
+    catch (error) { return refuse(error instanceof Error ? error.message : String(error)); }
+    for (const agent of selected) {
+      if (agent.name === "codex") {
+        const availability = await new CodexAppServerRuntime().available();
+        if (!availability.ready) missing.push(availability.why ?? agent.bin);
+      } else if (!(await onPath(agent.bin))) missing.push(agent.bin);
     }
     if (missing.length > 0) {
-      return refuse(`${missing.join(" and ")} not on PATH — install the CLI and log in`);
+      return refuse(`${missing.join(" and ")} unavailable — install the supported CLI and log in`);
     }
     try {
       assertSubscriptionOnly(subscriptionEnv(process.env));
@@ -212,7 +252,7 @@ export const LLM_CLI: Runner = {
     const stripped = strippedNames(process.env);
 
     const notes: Note[] = [];
-    for (const agent of AGENTS) {
+    for (const agent of agentsForBrief(brief)) {
       let body: string;
       let exitCode: number | null;
       try {

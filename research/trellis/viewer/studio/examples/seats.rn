@@ -1,0 +1,187 @@
+#!renown/1.1
+
+{<Keep a place for everyone
+
+```trellis
+{
+  "format": "trellis-a6/1"
+}
+```
+
+^trellis-program>}
+
+{<
+
+```trellis
+{
+  "id": "seats",
+  "label": "Seats available",
+  "x": 55,
+  "y": 45,
+  "value": 3,
+  "unit": "seats"
+}
+```
+
+^trellis-node ^number ^resource>}
+
+{<
+
+```trellis
+{
+  "id": "request",
+  "label": "Seats requested",
+  "x": 55,
+  "y": 255,
+  "value": 2,
+  "unit": "seats"
+}
+```
+
+^trellis-node ^number ^request>}
+
+{<
+
+```trellis
+{
+  "id": "open",
+  "label": "Reservations open",
+  "x": 330,
+  "y": 280,
+  "value": true
+}
+```
+
+^trellis-node ^flag ^policy>}
+
+{<
+
+```trellis
+{
+  "id": "fits",
+  "label": "Everyone fits?",
+  "x": 330,
+  "y": 45,
+  "operator": "lte"
+}
+```
+
+^trellis-node ^compare ^constraint>}
+
+{<
+
+```trellis
+{
+  "id": "ready",
+  "label": "Both requirements",
+  "x": 605,
+  "y": 170
+}
+```
+
+^trellis-node ^all ^requirement>}
+
+{<Reserve the whole request or change nothing.
+
+```trellis
+{
+  "id": "reserve",
+  "label": "Reserve together",
+  "x": 875,
+  "y": 170,
+  "effect": "consume"
+}
+```
+
+^trellis-node ^action ^effect>}
+
+{<request supplies left to fits.
+
+```trellis
+{
+  "id": "w-request-fits-left",
+  "from": "request",
+  "to": "fits",
+  "port": "left"
+}
+```
+
+^trellis-wire>}
+
+{<seats supplies right to fits.
+
+```trellis
+{
+  "id": "w-seats-fits-right",
+  "from": "seats",
+  "to": "fits",
+  "port": "right"
+}
+```
+
+^trellis-wire>}
+
+{<fits supplies input to ready.
+
+```trellis
+{
+  "id": "w-fits-ready-input",
+  "from": "fits",
+  "to": "ready",
+  "port": "input"
+}
+```
+
+^trellis-wire>}
+
+{<open supplies input to ready.
+
+```trellis
+{
+  "id": "w-open-ready-input",
+  "from": "open",
+  "to": "ready",
+  "port": "input"
+}
+```
+
+^trellis-wire>}
+
+{<ready supplies guard to reserve.
+
+```trellis
+{
+  "id": "w-ready-reserve-guard",
+  "from": "ready",
+  "to": "reserve",
+  "port": "guard"
+}
+```
+
+^trellis-wire>}
+
+{<seats supplies resource to reserve.
+
+```trellis
+{
+  "id": "w-seats-reserve-resource",
+  "from": "seats",
+  "to": "reserve",
+  "port": "resource"
+}
+```
+
+^trellis-wire>}
+
+{<request supplies amount to reserve.
+
+```trellis
+{
+  "id": "w-request-reserve-amount",
+  "from": "request",
+  "to": "reserve",
+  "port": "amount"
+}
+```
+
+^trellis-wire>}

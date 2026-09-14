@@ -11,7 +11,9 @@ const policy: WillPolicy = {
   materialityWeights: { primary: rational(4), substantial: rational(2), supporting: rational(1) },
   signalWeights: Object.fromEntries(["realized-net-revenue", "qualified-usage", "explicit-acceptance", "verified-reuse", "deployment", "downstream-citation", "subscription", "rsvp", "tool-download", "refund", "revert", "correction"].map((kind) => [kind, rational(kind === "refund" || kind === "revert" ? -1 : kind === "qualified-usage" ? 1 : kind === "realized-net-revenue" ? 2 : 1)])) as Record<ValueKind, ReturnType<typeof rational>>,
   componentCaps: {},
-  unitScales: { usd: rational(1), count: rational(1) }, hopAttenuation: rational(1, 2), maxDepth: 4,
+  unitScales: { usd: rational(1), count: rational(1) },
+  likesFeedPotential: false,
+  potentialCarries: false,
   cutoff: "2026-08-19T23:59:59Z", eligibleEvidenceClasses: ["observed", "causally-identified"], prohibitedUses: ["person or agent evaluation", "project authority", "runtime authority", "fleet activation"],
 };
 const work = (id: string, revision: number): WorkRef => ({ workId: id, revision, digest: sha(`${id}:${String(revision)}`) });
@@ -40,7 +42,12 @@ describe("Will deterministic projection", () => {
     const earlier = work("work:earlier", 1); const later = work("work:later", 2);
     const events: WillEvidenceEvent[] = [valueEvent(later), influenceEvent(later, { kind: "work", work: earlier }), influenceEvent(earlier, { kind: "principle", principle })];
     const snapshot = evaluateWill({ evaluatorPrincipal: "user:a", principle, policy, events, scorerDigest: sha("scorer") });
-    expect(snapshot.components["realized-net-revenue"]).toEqual(rational(5));
+    // Ruling a1 (option C, 2026-09-08): no hop attenuation. The mint of 10 at
+    // work:later crosses the one work->work hop to work:earlier unattenuated
+    // (allocation 1, no ×1/2), then the bare hop onto the principle: 10 -> 10.
+    // will = sourceSeed(1) + component(10) * signalWeights.realized-net-revenue(2) = 21.
+    expect(snapshot.components["realized-net-revenue"]).toEqual(rational(10));
+    expect(snapshot.will).toEqual(rational(21));
     const invalid = influenceEvent(earlier, { kind: "work", work: later });
     const rejected = evaluateWill({ evaluatorPrincipal: "user:a", principle, policy, events: [valueEvent(earlier), invalid], scorerDigest: sha("scorer") });
     expect(rejected.status).toBe("insufficient");
@@ -65,7 +72,14 @@ describe("Will deterministic projection", () => {
     expect(snapshot.missingness).toHaveLength(2);
   });
 
-  test("caps projection components and enforces the configured hop depth", () => {
+  // Ruling a1 (option C, 2026-09-08) dropped both the hop attenuation and
+  // the depth cap: without a per-hop factor, the depth cap was the only
+  // thing left of the second knob, so it went too. The premise of the former
+  // "shallow" case (a depth-cap override truncating the walk before it
+  // reaches the principle) no longer exists — there is no policy parameter
+  // left to enforce a hop depth — so that half of the test is deleted rather
+  // than reworked.
+  test("caps projection components without limiting propagation depth", () => {
     const first = work("work:first", 1); const second = work("work:second", 2); const third = work("work:third", 3);
     const events: WillEvidenceEvent[] = [
       valueEvent(third, 100),
@@ -73,10 +87,14 @@ describe("Will deterministic projection", () => {
       influenceEvent(second, { kind: "work", work: first }),
       influenceEvent(first, { kind: "principle", principle }),
     ];
-    const shallow = evaluateWill({ evaluatorPrincipal: "user:a", principle, policy: { ...policy, maxDepth: 1 }, events, scorerDigest: sha("scorer") });
-    expect(shallow.components["realized-net-revenue"]).toBeUndefined();
-    const capped = evaluateWill({ evaluatorPrincipal: "user:a", principle, policy: { ...policy, maxDepth: 2, componentCaps: { "realized-net-revenue": rational(10) } }, events, scorerDigest: sha("scorer") });
-    expect(capped.components["realized-net-revenue"]).toEqual(rational(25));
+    // The mint of 100 at work:third crosses two work->work hops unattenuated
+    // (allocation 1 at each single-edge node), then the bare hop onto the
+    // principle: 100 -> 100 -> 100 -> 100. The component is printed UNCAPPED
+    // (evaluateWill caps only when folding into the scalar), so it reads 100
+    // even though the cap binds first for the scalar: will = sourceSeed(1) +
+    // min(100, componentCaps.realized-net-revenue=10) * signalWeights.realized-net-revenue(2) = 21.
+    const capped = evaluateWill({ evaluatorPrincipal: "user:a", principle, policy: { ...policy, componentCaps: { "realized-net-revenue": rational(10) } }, events, scorerDigest: sha("scorer") });
+    expect(capped.components["realized-net-revenue"]).toEqual(rational(100));
     expect(capped.will).toEqual(rational(21));
   });
 

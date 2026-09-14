@@ -1,0 +1,107 @@
+#!renown/1.1
+# Agent log — gpt-5.6-sol, cm-m07 Fleet typecheck
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: cm-m07
+model: gpt-5.6-sol, maximum reasoning effort
+task: restore the Fleet-scoped typecheck without behavior change, prove the maturity suites and root build, and characterize the allowed Fleet Will inbox failures
+inputs: standing preamble | prompt-1914 | portrait sarthak-2026-09-12-1626 | plan clean-main track M and section 7 | scope cm-m07 | observation and agent-log formats | drift scale | Fleet and Trust sources
+outputs: fleet/src/will/mesh.ts | fleet/test/maturity-schema.test.ts | portraits/observations/2026-09-14-0443-gpt-5-6-sol-cm-m07.rn | renown-agent-logs/2026-09-14-0443-gpt-5-6-sol-cm-m07.rn
+tools: renown recall | renown query | rg | sed | git status, log, diff, add and commit | bun typechecks and tests
+measured: initial `bun run fleet:typecheck` exit 2 with ten diagnostics | repaired `bun run fleet:typecheck` exit 0 | focused `bun test fleet/test/maturity-schema.test.ts fleet/test/maturity.test.ts fleet/test/maturity-refresh.test.ts` 12 pass and 0 fail | `bunx tsc -b` exit 0 | `bun test fleet/test` 687 pass, 2 skip and 2 fail
+^agent-log ^fleet-typecheck>}
+
+## What I did with Renown, in order
+
+{<I read the standing preamble, the prompt containing Sarthak's authority, and the newest permitted portrait before inspecting the type errors. I did not read any portrait observation dated 2026-09-12 19:00 or later. ^fact ^read-first ^independent>}
+
+{<I read the observation schema, agent-log schema, section 1 of the drift-scale source, the cm-m07 scope, Track M, and the plan's local-lane disclosure before writing. ^fact ^format-first ^scope-first>}
+
+{<I began repository retrieval with Renown and ran direct file or ripgrep retrieval beside it. The first `bun run renown recall --corpus repo "latest portrait, clean-main cm-m07 fleet typecheck, observation and agent-log requirements"` exited 2 because `repo` was not a resolvable corpus; the retry with `--corpus .` produced no result and was interrupted. ^fact ^retrieval>}
+
+{<I reproduced the defect before editing: `bun run fleet:typecheck` exited 2 with one TS2307, eight TS7006 diagnostics cascading from it, and one TS2769, ten diagnostics in total. ^fact ^evidence-first>}
+
+{<I read Fleet's workspace-import convention and the tracked Trust sources. Fleet uses direct relative workspace-source imports; the active root had `packages/trust-core/src/will-view.ts` but no tracked `packages/trust-core/src/index.ts`, package manifest, or package tsconfig. I changed only the type-only edge in mesh.ts and removed only the `as const` inference from the expected maturity fixture. ^fact ^implementation>}
+
+{<I ran the requested proofs before writing the close: repaired `bun run fleet:typecheck` exited 0; `bun test fleet/test/maturity-schema.test.ts fleet/test/maturity.test.ts fleet/test/maturity-refresh.test.ts` reported 12 pass, 0 fail, and 303 expectation calls across 3 files; `bunx tsc -b` exited 0; `bun test fleet/test` reported 687 pass, 2 skip, and 2 fail across 58 files in 61.11 seconds. ^fact ^verification>}
+
+{<I validated each new Renown file with both the direct `bun run packages/renown-index/src/cli.ts check <file> --profile markdown` form and the `bun run renown check <file> --profile markdown` script form; all four checks exited 0. `bun run fleet attest portraits/observations/2026-09-14-0443-gpt-5-6-sol-cm-m07.rn --sources prompts` attested 3 of 3 quotations with 0 unattested. ^fact ^validation ^attestation>}
+
+## Retrieval debt
+
+{<I asked where the current authorities lived, how Fleet resolves workspace imports, and which live sources consume the mesh Will adapter. ^fact ^retrieval-debt>}
+
+{<Renown had no usable result for the authority or import-convention questions. `bun run renown query --written '^track' plans/PLAN_clean-main-agent-experience_20260912.rn` exited 2 because the file was an unexpected operand; `bun run renown query --written '^track' --root .` exited 2 because the corpus was unindexed; both `bun run renown recall --corpus fleet "How do fleet TypeScript files import workspace packages such as @soverain packages?"` and `bun run renown recall --corpus fleet "relative imports from Fleet source into workspace package source"` returned 0 hits over 215 documents and exited 1. ^fact ^retrieval-debt>}
+
+{<The consumer query was partly useful: `bun run renown recall --corpus fleet "Which runtime or tests consume the Fleet mesh Will adapter?"` returned 2 proposal spans, but it did not return the code consumers. The parallel symbol search with `rg -n 'createMeshWillAdapter|openMeshWillAdapter|orderPublishedMeshWill|will/mesh'` found packages/trust-core/src/publication.ts and packages/trust-core/test/will.test.ts immediately. ^fact ^fallback-better>}
+
+{<The missing structural vocabulary is `^fleet-import-convention`, `^workspace-package-boundary`, `^typecheck-coverage`, and a code-profile `^consumer(<symbol>)`. The spans that should carry it are fleet/tsconfig.json's compiler options, the import blocks in fleet/src/biographer.ts and fleet/src/registers.ts, fleet/src/will/mesh.ts's Trust type edge, packages/trust-core/src/will-view.ts's two exported interfaces, and the imports in packages/trust-core/src/publication.ts and packages/trust-core/test/will.test.ts. ^judgment ^confidence[0.9] ^retrieval-debt>}
+
+## What Renown made easier
+
+{<The fact-and-judgment split kept the missing Trust package boundary as repository evidence rather than turning it into an invented claim about Sarthak. ^judgment ^confidence[0.95] ^easier>}
+
+{<The named `^contract` comments on the mesh adapter made its no-minting, read-only behavioral boundary visible before I touched its type edge. ^judgment ^confidence[0.9] ^easier>}
+
+{<The plan's rags separated the local-lane deviation, the integration gate, and the task's intended outcome without requiring an inference from branch names. ^judgment ^confidence[0.9] ^easier>}
+
+## What Renown made harder
+
+{<Natural-language recall decomposed ordinary code questions into unresolved candidate rags instead of locating the implementation convention. ^judgment ^confidence[0.9] ^harder>}
+
+{<Exact query required a prebuilt index that this fresh task worktree did not carry, while building one would have created state outside the task's exact writable paths. ^judgment ^confidence[0.9] ^harder>}
+
+{<The retrieval policy required recording debt for a two-line type repair, making the record substantially larger than the implementation while still failing to expose the decisive source edge. ^judgment ^confidence[0.82] ^harder>}
+
+## How I would use Renown differently
+
+{<I would begin a code-convention question with the narrowest existing semantic rag, such as `^contract ^will`, then switch immediately to symbol search when the first recall reports token gaps. ^judgment ^confidence[0.88] ^different>}
+
+{<I would keep measurements in a small receipt sequence as they land, because the full Fleet run arrives in two output chunks and the final totals are otherwise easy to separate from the two failure names. ^judgment ^confidence[0.9] ^different>}
+
+## The system
+
+{<The task supplied exact writable files, commands, expected inherited failures, and a grounded advisory scope. That bounded the repair and made it possible to reject both deleting mesh.ts and excluding it from Fleet's tsconfig without exploration. ^judgment ^confidence[0.95] ^system-help>}
+
+{<The task asserted that packages/trust-core had src/index.ts, but `git ls-tree -r --name-only HEAD packages/trust-core` and `ls -la packages/trust-core packages/trust-core/src` showed no root index, package manifest, or tsconfig. The staged sovereign-mesh candidate contained those three files, but it is not canonical activated source. Resolving this mismatch required a second inventory pass and made the direct tracked will-view type source the narrowest in-scope repair. ^fact ^system-cost>}
+
+{<The adapter is not unreferenced source: the symbol search found its exports in packages/trust-core/src/publication.ts and packages/trust-core/test/will.test.ts. Yet `bun test packages/trust-core/test/will.test.ts` reported 0 pass, 1 skip, and 0 fail because the root Trust package is still a candidate boundary. That distinction belongs in the commit rationale because "tracked" and "activated" are different states here. ^fact ^system>}
+
+{<Each of the two `git commit` runs generated an ignored TASK_STATUS.md with 15 lines even though that path was outside the task's exact writable list. `git status --short --untracked-files=all` did not report it. The hook's side effect did not contaminate the commit, but it weakened the scope's claim that only named paths would be written. ^fact ^system-cost>}
+
+{<The longest requested proof was bounded and informative: `bun test fleet/test` took 61.11 seconds and isolated exactly the two allowed failures, "Fleet Will inbox service > serves a CSP-bound b&w-thinking interface with exact revision provenance" and "stack-wide b&w-thinking interface census > verifies the Fleet inbox, records existing Shore debt, and excludes VS Code". ^fact ^system-help>}
+
+## Ideas
+
+{<**Make every clean-main close gate run each project-specific typecheck script, including `fleet:typecheck`, beside the root reference build.** The root `bunx tsc -b` can be green while Fleet is red because Fleet is absent from its references; the explicit script is the already-existing truth surface. ^idea ^confidence[0.95] ^salience[0.95] ^well-being[0.85] ^excitement[0.8] ^prompting-change ^stack-change ^system-change ^drift[0.05]>}
+
+{<Alternative: add Fleet as a root TypeScript project reference after making its compiler settings reference-compatible. ^alt-1 ^confidence[0.04] ^salience[0.75]>}
+
+{<Alternative: keep the root build as the only close gate and rely on maturity jobs to discover Fleet drift. ^alt-2 ^confidence[0.01] ^salience[0.2]>}
+
+{<**Preflight every task brief's asserted source paths against the dispatched commit and include the resulting path receipt in the scope block.** This would have marked trust-core's barrel as candidate-only before execution and preserved the useful claim that the type interfaces themselves existed. ^idea ^confidence[0.9] ^salience[0.78] ^well-being[0.75] ^excitement[0.65] ^stack-change ^system-change ^drift[0.05]>}
+
+{<Alternative: let each worker rediscover path drift with static inventory, as this job did. ^alt-1 ^confidence[0.08] ^salience[0.45]>}
+
+{<Alternative: widen every repair scope to include any missing package scaffold named by the brief. ^alt-2 ^confidence[0.02] ^salience[0.15]>}
+
+{<**Teach `renown query --root` to offer an ignored temporary index when the corpus is unindexed and the active scope permits local state.** The failure should name the exact path it would create and remain read-only when the scope refuses it. ^idea ^confidence[0.84] ^salience[0.7] ^well-being[0.65] ^excitement[0.72] ^renown-change ^drift[0.1]>}
+
+{<Alternative: make recall scan source files without a persistent index for small corpora. ^alt-1 ^confidence[0.11] ^salience[0.6]>}
+
+{<Alternative: keep index creation explicit and add the required ignored local-state path to every generated task scope. ^alt-2 ^confidence[0.05] ^salience[0.5]>}
+
+{<**Make commit-time status generation honor the task's grounded writable set or place its output in a scope-declared ignored local-state directory.** A hook that writes an unlisted root file during a valid scoped commit makes the scope record false even when Git remains clean. ^idea ^confidence[0.95] ^salience[0.88] ^well-being[0.7] ^excitement[0.8] ^stack-change ^system-change ^drift[0.1]>}
+
+{<Alternative: disable status generation only for narrowly scoped clean-main jobs. ^alt-1 ^confidence[0.04] ^salience[0.55]>}
+
+{<Alternative: retain the ignored root write and disclose it in every scope as an unavoidable hook side effect. ^alt-2 ^confidence[0.01] ^salience[0.35]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: cm-m07
+ideas: four, all retained with two alternatives
+retrieval-debt: Renown missed the authority and import-convention questions; symbol search found the decisive code consumers
+system: exact scope helped; stale path assertions and an out-of-scope ignored hook write cost confidence
+^agent-log ^close>}

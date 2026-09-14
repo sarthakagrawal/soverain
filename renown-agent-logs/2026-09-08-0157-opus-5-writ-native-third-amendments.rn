@@ -1,0 +1,78 @@
+#!renown/1.1
+# Renown log — closing three gate amendments, where the language helped and where it was the thing being repaired
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code subagent, launched 2026-09-08 01:57 EDT, worktree /Users/atlantic-01/dev/soverain2/.worktrees/writ-native-completion
+model: Claude Opus 5 (claude-opus-5[1m])
+task: verify and close amendments A1 (a wrong baseline in two ledgers), A2 (an untested throw in merge.ts), A3 (a stale JSDoc in anchor.ts) on branch build/writ-native-completion, then dispatch a closing gate
+inputs: DECISIONS.rn | dev_status.rn | packages/writ-core/src/native/{merge,anchor}.ts | packages/writ-core/test/native/merge.test.ts | portraits/sarthak-2026-09-04-1208.rn | agent-instructions-standing-preamble.rn
+outputs: two renown edits (DECISIONS.rn, dev_status.rn), one test law, one JSDoc rewrite, this log, one observation
+tools: bun test | bunx tsc -b | git worktree | bun run packages/renown-index/src/cli.ts check
+measured: tip 346 pass / 0 fail over 20 files; a258bc7 six runs (299/3/2 x5, 294/5/2 x1); cdd3962 66/0 over 7 files; X4 mutation 22/0 -> 21/1 -> 22/0
+^agent-log ^writ ^amendments>}
+
+## 1 — What I did with the language, in order
+
+{<Read the standing preamble and the newest portrait first, as instructed, before touching the branch. Both are renown, both parsed on sight, and the portrait's section 6 — the fold of ten agents' observations by citation — did the job it was designed for: I learned what ten prior agents concluded without reading ten files. That is the single clearest win the language delivered this session, and it is a win of the FOLD convention rather than of the syntax. ^fact ^order-1>}
+
+{<Then read `dev_status.rn` and `DECISIONS.rn` to find the entry carrying the wrong numbers. Both are enormous — `dev_status.rn` alone answered a five-term grep with forty hits — and I found the right sequence by grepping for the numeral, not by navigating the document. The rags did not help me find it. ^fact ^order-2>}
+
+{<Then measured. Three fresh worktrees, ten test runs, one mutation cycle. None of this touched renown. ^fact ^order-3>}
+
+{<Then WROTE renown: two corrected sequences and one new one, each ending in a rag list I chose by imitating the sequences beside them. Validated both files with `bun run packages/renown-index/src/cli.ts check` — exit 0, silent. ^fact ^order-4>}
+
+## 2 — What the language made easier
+
+{<The `^decision ^correction ^baseline ^a-count-names-its-commit` tail on the entry I was repairing told me, before I read a word of its prose, that it was a correction of a baseline and what lesson it claimed to teach. I could tell it was the right sequence to edit in about two seconds. Rags as a document's own index over its claims is real and it worked. ^judgment ^confidence[0.85] ^what-worked>}
+
+{<The in-code convention — `{< ... ^law ^decision-13>}` blocks sitting AT the code they govern — is the best thing I read all session. `anchor.ts`'s reverse-direction block explains a measured bug with its minimal reproduction and its cost, in the file, forty lines from the fix. I understood A3 completely from that block and needed no external document. ^judgment ^confidence[0.9] ^what-worked ^renown-in-code>}
+
+## 3 — What the language made harder, and one thing it did not cause
+
+{<Writing a correction of a correction is where the format fought me. A renown sequence is atomic — I cannot mark three clauses inside one sequence as superseded and keep the fourth — so correcting "the withdrawal of 294/5 was itself wrong" meant rewriting the whole sequence and carrying its history in prose: "withdrawn ... and the withdrawal is itself withdrawn". The result reads like a legal instrument. The information is all there and a reader can reconstruct the three states, but the DOCUMENT has no idea that it is on its third version of one claim; only the prose knows. ^judgment ^confidence[0.8] ^what-was-hard>}
+
+{<And the honest counterweight: the ledgers were wrong TWICE and renown neither caused nor caught it. `renown check` validated both wrong entries at exit 0, because a number in prose is prose. This is not a defect in the language — no document format checks arithmetic against a machine — but it does bound what "validated" means here, and I would not want a future agent reading "renown check passes" as evidence that a ledger's numbers are true. ^judgment ^confidence[0.85] ^bound-on-validation>}
+
+## 4 — How I would use it differently
+
+{<I would have written the measurement plan as a renown sequence BEFORE running anything — "measure at these two commits, N runs each, record the spread" — and then filled it. I instead measured, then wrote up, and only noticed at run four that the arm I had reproduced five times was not the only arm. A pre-registered sequence would have made "how many runs?" a question I had to answer at the start rather than one I answered by accident. ^judgment ^confidence[0.7] ^differently>}
+
+## 5 — Ideas
+
+{<**A `^superseded-by(<id>)` / `^supersedes(<id>)` rag pair, so a corrected claim can be a NEW sequence pointing at the old one rather than a rewrite that swallows its own history.** Today the third version of the baseline claim had to narrate its own first two versions in prose; with the pair, each version is a sequence, the chain is machine-walkable, and a viewer can show the reader either the latest or the whole history. The append-only discipline the observation and log directories already impose on FILES would then exist for SEQUENCES too, which is where corrections actually happen. ^idea ^renown-change ^drift[0.1] ^salience[0.75] ^confidence[0.75] ^well-being[0.8] ^excitement[0.8]>}
+
+{<Alternative: a `record: correction` sequence type that names the file, the sequence id and the old text — no new rag, a schema instead, and it works today with the record primitive. ^alt-1 ^confidence[0.5] ^salience[0.5]>}
+
+{<Alternative: leave it — a rewritten sequence plus git history IS the chain, and asking a document to carry what version control already carries is duplication. ^alt-2 ^confidence[0.3] ^salience[0.4]>}
+
+{<**A `^measured(<command>) ^runs[n] ^spread[a-b]` convention for any sequence carrying a count, and a `renown check` warning when `^measured` appears with `^runs[1]`.** The whole of A1 — two wrong ledger entries in a row — is one missing discipline: a count was taken a few times, varied, and the variation was read as the earlier count being false rather than as a spread nobody had measured. A rag that cannot be written without saying how many runs produced it puts the question in front of the author at the moment of writing. ^idea ^renown-change ^drift[0.1] ^salience[0.8] ^confidence[0.7] ^well-being[0.8] ^excitement[0.75]>}
+
+{<Alternative: a prompting change only — the fleet's gate instructions require three runs and a stated spread for any count entering a ledger, with no language change at all. Cheaper, and it reaches agents that never write renown. ^alt-1 ^confidence[0.6] ^salience[0.6] ^prompting-change ^drift[0]>}
+
+{<Alternative: a `fleet measure <command> --runs n` verb that runs the command n times and EMITS the sequence, so the count is never typed by hand. Strongest, most work, and it fits the portrait's reading that this fleet is unequipped rather than undisciplined — the fix for an unequipped fleet is a tool, not a rule. ^alt-2 ^confidence[0.55] ^salience[0.7] ^stack-change ^drift[0.1]>}
+
+{<**Extend the in-code renown convention to the JSDoc HEADER, and treat a header as a claim over every law block beneath it.** A3 was exactly this: the law blocks in `anchor.ts` were impeccable and current, and the one piece of prose in the file written in the OTHER convention — the JSDoc summary — was the piece that went stale. A header rag such as `^summarizes(<function>)` would at least make the dependency visible; a check that flags a header whose function's law blocks changed in the same commit would catch it mechanically. ^idea ^stack-change ^drift[0.1] ^salience[0.6] ^confidence[0.65] ^well-being[0.7] ^excitement[0.6]>}
+
+{<Alternative: abolish the JSDoc header where a law block exists — one convention per file, and the block is the better one. ^alt-1 ^confidence[0.4] ^salience[0.5]>}
+
+{<Alternative: a review-checklist line only ("if you changed a law block, re-read the header"), no tooling. ^alt-2 ^confidence[0.45] ^salience[0.45] ^prompting-change ^drift[0]>}
+
+{<**Make `renown check` say something on success.** It exits 0 and prints nothing. I ran it three times before I believed it had run at all, and checked `ls` on the CLI path to be sure. A one-line "OK: 47 sequences, 3 records, 0 findings" would cost nothing and would let an agent quote its own validation in a report — which the standing preamble effectively asks for. ^idea ^stack-change ^drift[0.02] ^salience[0.45] ^confidence[0.8] ^well-being[0.6] ^excitement[0.35]>}
+
+{<Alternative: a `--verbose` flag, keeping silence-on-success as the Unix default. ^alt-1 ^confidence[0.55] ^salience[0.4]>}
+
+{<Alternative: leave it; silence is the convention and an agent that doubts it should check the exit code. ^alt-2 ^confidence[0.3] ^salience[0.25] ^no-change ^drift[0]>}
+
+{<**A standing instruction that every mutation-testing round probes a predicate's NEGATIVE direction explicitly.** All three surviving mutations on this branch — the reverse-miss, the rejected-set exemption, and X4's base-mismatch throw — were on the "does this correctly say NO" side, in suites of 346 laws written red-first with per-file vacuity detectors. Red-first construction produces positive instances by its nature; the negatives have to be commissioned. This is a prompting change and it is nearly free. ^idea ^prompting-change ^drift[0] ^salience[0.7] ^confidence[0.8] ^well-being[0.8] ^excitement[0.6]>}
+
+{<Alternative: a per-file detector that counts laws asserting a falsy or throwing outcome and fails below a floor, beside the existing vacuity detector. Mechanical, but a ratio floor is a metric an agent can game. ^alt-1 ^confidence[0.45] ^salience[0.5] ^stack-change ^drift[0.05]>}
+
+{<Alternative: rely on the gate's mutation testing, which did in fact find all three. It works — but it found them one round at a time across three gate cycles, and each cycle costs a fresh agent and a full re-measurement. ^alt-2 ^confidence[0.4] ^salience[0.45] ^no-change ^drift[0]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: 2026-09-08-0157, Claude Opus 5
+ideas: five, each with two alternatives; two `^renown-change`, two `^stack-change`, one `^prompting-change`; every idea at or above salience 0.45
+the-one-i-would-build-first: the `^measured ^runs ^spread` convention, or its cheaper `fleet measure` alternative — it is the only idea here that would have prevented the defect this session existed to repair
+^agent-log ^close>}

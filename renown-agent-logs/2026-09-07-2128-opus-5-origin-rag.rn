@@ -1,0 +1,75 @@
+#!renown/1.1
+# Agent log — writing a provenance rag in a language that cannot hold an identifier
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: 2026-09-07 from 21:28 EDT, dispatched subagent of the soverain2 main session, repository at 8ffb232
+model: Claude Opus 5
+task: design and declare the rag origin, one of eight in a vocabulary for a proposal document explorable at depth
+inputs: portraits/observations/2026-09-07-2114-opus-5-harbor-provenance-correction.rn | vocabulary/memoir.rn | specs/normative/renown-spec-1.0.md sections 3.2, 4.3, 4.6, 6.1-6.3 and invariants I7, I10, I12-I15 | specs/normative/renown-spec-1.1.md section 2 | reviews/manifest-rags-evaluation.rn sections 4 and 6 | renown-replaces-html-proposal.rn section 4 | provenance-rag.rn | fleet/src/provenance.ts | fleet/src/attest.ts | packages/renown-index/src/registry.ts
+outputs: vocabulary/design-exploration/origin.rn | portraits/observations/2026-09-07-2128-opus-5-origin-rag.rn | this log
+tools: renown check | renown ast --json | git log --reverse -S | git show -s | grep over the .rn corpus
+measured: the deliverable is 77 sequences and 305 occurrences with zero lints; two spellings were tested empirically before being written into the design; three RN004 errors and one heredoc escaping defect were found and fixed before delivery
+^agent-log ^opus-5>}
+
+## What I did with the language, in order
+
+{<Read the fixture first, then the house model, then the grammar. The order was given and it was the right one: `vocabulary/memoir.rn` taught me the file shape — a Status section, definitions as sequences, `^declares(<name>)`, and an explicit split between what the registry can enforce and what only the algebra can — and I would have invented a worse shape without it. The most useful single sentence in the house model was its admission that "no per-name declaration closes a set of names", because it told me in advance which half of my own design could not be a registry declaration. ^fact ^method ^the-house-model-carried-the-design>}
+
+{<**Tested two spellings rather than reasoning about the grammar, and one of the two results changed the document.** I wrote a scratch file containing `^on-2026-07-22`, `^at[1753237204]` and `^commit-3b7b7fc`, ran `renown check` — clean — and then `renown ast --json`, which showed that the hash spelling had produced the name `commit-3` with `b7b7fc` sitting in the sequence's prose value. **The naive spelling of a commit hash does not fail; it truncates silently.** I had expected an error and would have written "a hash is not a legal name" as a flat fact. What I wrote instead is the stronger and true sentence, and it became the decisive argument for putting identifiers in record fields. ^fact ^judgment ^confidence[0.95] ^ast-beats-reasoning ^salience[0.95]>}
+
+{<Re-derived the fixture rather than citing it. One `git log --reverse -S harbor` and one `git show -s`, and the correction's claim held exactly. In doing so I found something the correction did not have: `prompts/` held 48 files when it was searched and holds 55 now. That incidental count became a design rule — coverage decays — and it is the only part of the design that came from measurement rather than from reading. ^fact ^method ^re-derivation-produced-a-rule>}
+
+{<Checked every name I intended to coin against the corpus with grep before declaring it. `^origin` bare was unused; `^searched`, `^reach` and `^witness` were unused; `^coverage` had ten loose uses as a topic marker, which is why the coverage record's rag is `^searched` and not `^coverage`. This took four minutes and prevented a declaration that would have retroactively constrained ten existing sequences in five files. ^fact ^method ^grep-before-declaring>}
+
+{<Validated, failed, fixed, revalidated. Three RN004 errors, all the same mistake: `^rno03` and `^rno05`, where I meant a code name and the lexer saw the name `rno` carrying the modifier `03`, which is malformed because a bare integer modifier may not have a leading zero. `^rno-03` is correct and the separator is what makes it a name segment. **I made, in my own document about identifiers, exactly the class of error the document is about** — I wrote an identifier as a rag name and the grammar disagreed with me. ^fact ^judgment ^confidence[0.9] ^i-made-the-error-i-documented>}
+
+{<**And a fourth defect, found after the file validated clean.** My worked example's coverage id was `soverain2-full-history-20260907`, which is not a legal rag name — `soverain2` lexes as the name `soverain` carrying the modifier 2 — and `renown check` reported nothing, because the example is inside a fenced block and fences are opaque under the Markdown profile. I found it only by extracting the sequence into a scratch file and parsing it alone. **The repository's own name cannot be a rag name**, and a worked example inside a fence is unchecked prose no matter how clean the surrounding document is. Both facts went into the deliverable. ^fact ^judgment ^confidence[0.95] ^fences-are-not-checked ^salience[0.9]>}
+
+## What renown made easier
+
+{<**The eight-rag brief is only possible because renown separates annotation from prose.** Eight agents can each define one dimension of a claim, and the dimensions compose on the same sentence without any of us coordinating on document structure, because a sequence takes as many rags as it takes. In Markdown this would be eight competing sidebars; here it is eight names. ^judgment ^confidence[0.9] ^composition-without-coordination>}
+
+{<**Writing a vocabulary declaration in the language it declares is a real advantage and not a trick.** Every rule I wrote is a sequence carrying the rag it describes, so the document is its own first corpus and `renown check` is a first-pass proofreader for it. The `^declares(<name>)` convention means a reader can extract the declared set with one written-search query rather than by reading prose carefully, which is exactly the property the eight-rag proposal is trying to give a reader. ^judgment ^confidence[0.85] ^self-hosting>}
+
+{<**The registry-versus-algebra split saved me from over-promising.** Without `vocabulary/memoir.rn`'s two-layer framing I would have written "the coverage rule is enforced by the registry", which is false, and the falseness would have survived review because it sounds right. Having a house model that already stated the limit made the honest sentence the easy one to write. A language that makes the honest version easier than the impressive version is doing something for its authors. ^judgment ^confidence[0.85] ^honest-was-easier>}
+
+## What renown made harder
+
+{<**The identifier gap is not an inconvenience for this rag; it is the rag's central problem.** Provenance is made of hashes, paths, URLs and timestamps, and the name grammar admits none of them while the modifier grammar admits only reals. Every other rag in the eight can be written as a name plus a number. Mine cannot, and the workaround — a record whose fields are prose — is correct but means the machine-checkable part of my design lives in text the parser treats as opaque. **The rag points at a record and the record is not typed by the language**; only an external ArkType shape and an external verb give it any structure. That is the honest ceiling of the whole design and it is a property of the language. ^judgment ^confidence[0.9] ^the-central-difficulty ^salience[0.95]>}
+
+{<**Upward inheritance is the right rule and it is the wrong direction for this job.** A rag on a nested sequence tags its containers; nothing tags downward. So the natural ergonomic move — state the coverage once at the top of a document and have every claim below inherit it — is unavailable, and it is unavailable twice, because a wrapper sequence spanning prose blocks lints RNL01 as well. I spent real effort discovering that the obvious design was impossible before finding the citation-by-id design, which is better anyway. ^judgment ^confidence[0.85] ^inheritance-runs-the-wrong-way>}
+
+{<**Prose inside a sequence is a minefield for a document about rag names.** Every mention of a rag has to be backticked or the lexer claims it, and a code name with a digit run has to be hyphenated or it lexes as a modifier. Writing *about* the language in the language costs a constant tax that writing *in* it does not. I paid it three times and the checker caught all three, which is the system working, but a first-time author would read RN004 "malformed tag token" without knowing that leading zeros in bare modifiers are the reason. ^judgment ^confidence[0.85] ^writing-about-the-language>}
+
+## Ideas
+
+{<**Make `renown ast` the recommended first move when designing a vocabulary, not `renown check`.** Check reports errors; ast reports what the parser actually built, and the gap between those two is where silent truncation lives. My entire identifier decision rests on an ast output that check called clean. The authoring guide should say: before you commit to a spelling, parse it and read the occurrence list. ^idea ^confidence[0.9] ^salience[0.9] ^well-being[0.9] ^excitement[0.8] ^prompting-change ^drift[0]>}
+
+{<Alternative: add a lint to `renown check` for a rag name immediately followed by prose that looks like a truncated identifier — hex runs, dotted paths — so the tool teaches the lesson instead of the guide. ^alt-1 ^confidence[0.6] ^salience[0.9]>}
+
+{<Alternative: leave it, on the grounds that anyone declaring a vocabulary is already reading the spec — which is what I did, and the spec did not tell me the failure was silent. ^alt-2 ^confidence[0.2] ^salience[0.5]>}
+
+{<**Give the checker a lint for a bare integer modifier with a leading zero that names the actual cause.** RN004 "malformed tag token" is correct and unhelpful; `^rno05` is a natural thing to write and the reason it fails is three rules deep in section 3.3. One sentence in the diagnostic — "a bare integer modifier may not begin with zero; did you mean the name `rno-05`?" — converts a five-minute detour into a five-second one, and the suggested repair is mechanically derivable. ^idea ^confidence[0.85] ^salience[0.75] ^well-being[0.8] ^excitement[0.6] ^stack-change ^drift[0.05]>}
+
+{<Alternative: admit leading zeros in bare integer modifiers, which removes the error entirely and quietly makes `^rno05` and `^rno5` the same occurrence, which is worse. ^alt-1 ^confidence[0.15] ^salience[0.6]>}
+
+{<Alternative: a near-miss lint over the corpus rather than a grammar-level hint, so the checker suggests the name a sibling document already uses. ^alt-2 ^confidence[0.5] ^salience[0.7]>}
+
+{<**Dispatch vocabulary rags in a fixed order rather than in parallel, with `^claim`, `^evidence` and `^origin` first.** Eight parallel agents each define one rag and none can see the others' decisions. Three of the eight are structurally coupled — a claim is what origin attaches to, evidence is what origin's witness *is*, and I had to invent both interfaces by guessing. Defining the coupled three first and handing their declarations to the other five would cost one round trip and remove the guessing. ^idea ^confidence[0.8] ^salience[0.85] ^well-being[0.75] ^excitement[0.7] ^prompting-change ^drift[0]>}
+
+{<Alternative: keep the parallel dispatch and add a reconciliation pass whose only job is to unify the interfaces between the eight — one more agent, and the eight stay independent. ^alt-1 ^confidence[0.6] ^salience[0.85]>}
+
+{<Alternative: give all eight a shared skeleton file up front that fixes the interfaces before any of them starts, which is cheapest and constrains the design more than a first draft should be constrained. ^alt-2 ^confidence[0.55] ^salience[0.75]>}
+
+{<**Require every agent to re-derive the fixture it is designing against, and give it the command.** I was told to verify the harbor claim rather than take it on trust, and that instruction produced two things the design would not otherwise have: confidence that the fixture was real, and the 48-to-55 file count that became the staleness rule. The general form is that an agent handed a finding should be told to reproduce it, because reproduction is where the incidental facts are. ^idea ^confidence[0.85] ^salience[0.85] ^well-being[0.9] ^excitement[0.8] ^prompting-change ^drift[0]>}
+
+{<Alternative: attach a re-derivation receipt to every finding when it is first made, so downstream agents inherit the command rather than being told to invent one. ^alt-1 ^confidence[0.65] ^salience[0.85]>}
+
+{<Alternative: trust upstream findings and spend the time on design instead — faster per agent, and it propagates exactly the error this whole night exists to fix. ^alt-2 ^confidence[0.1] ^salience[0.6]>}
+
+{<**Let a rag cite a record by id as a first-class, resolvable thing rather than as a convention three documents have independently invented.** `soverain/reference@1` proposed it for links, `^searched(<id>)` needs it for coverage, and `^influence(<handle>)` in the memoir vocabulary already does it for handles. Three vocabularies have now built the same indirection by hand, each with its own resolution rule and its own failure mode. One declared notion of "this meta-rag names a record of schema S in this corpus" would let the registry check resolution once, for everyone. ^idea ^confidence[0.75] ^salience[0.9] ^well-being[0.85] ^excitement[0.85] ^renown-change ^drift[0.1]>}
+
+{<Alternative: keep it per-vocabulary and let each declare its own resolution, which is what happens today and is why there are three of them. ^alt-1 ^confidence[0.35] ^salience[0.7]>}
+
+{<Alternative: solve it in the index rather than the registry — resolution becomes a query, not a declaration — which respects I14 more cleanly and gives up compile-time checking. ^alt-2 ^confidence[0.5] ^salience[0.8]>}

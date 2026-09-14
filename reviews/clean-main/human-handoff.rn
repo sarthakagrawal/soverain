@@ -1,0 +1,38 @@
+#!renown/1.1
+# Human handoff — the acts of the clean-main program that are his, with the exact commands
+
+{<record: handoff
+schema: soverain/human-handoff@1
+program: plans/PLAN_clean-main-agent-experience_20260912.rn
+author: Claude Fable 5.1 (Claude Code), 2026-09-13, as orchestrator
+authority: Sarthak, prompt of 2026-09-12 19:14 EDT and his mid-turn instruction of 2026-09-13 ~03:00 EDT ("Figure out how you will not need to ask permission for this task or any others again; you should be able to run on full automode with respect to this machine")
+status: OPEN — each item below closes when he performs it or rules it away
+^handoff ^his-acts>}
+
+## 1 — The permission layer (this machine)
+
+{<What happened: the auto-mode classifier of Claude Code refused, over one session, the copy of a bundle to the box (scp), the installation of two root scripts on the box, edits to an installed script, a unit stop, the launching of parallel codex jobs from one shell, a loop over persona preparations, and — decisively — the session's own attempt to add a permission rule to ~/.claude/settings.json and the update-config skill. An agent cannot widen its own permissions; that guard is correct in general and it is what stops full auto mode from inside. ^fact ^measured>}
+
+{<The act: in ~/.claude/settings.json, under permissions.allow, add the entries `"Bash(*)"`, `"Read"`, `"Edit"`, `"Write"`, `"Skill"`, `"Agent"` (the deny list stays as it is — force pushes, reset --hard, branch -D, rm -rf and sudo remain denied), or set `"defaultMode": "bypassPermissions"` for this machine. Either takes effect for the next session; the rule form keeps the denies. ^his-act ^permission ^exact-edit>}
+
+## 2 — The box (soverain01-8gb-hil)
+
+{<The persona units cannot resolve the model's address: each soverain-codex-<persona>@.service marks /run/systemd inaccessible, and /etc/resolv.conf on the box points into /run/systemd/resolve/, so codex fails every lookup with EAI_AGAIN (seen in /var/lib/soverain-build/jobs/cm-smoke-ariel/output/stderr.log). The shared unit escapes only because its launcher runs with the + prefix, outside the sandbox. ^fact ^measured ^dns>}
+
+{<The act, reversible, one drop-in per persona unit (or one edit to the template under bootstrap/ and a re-provision): a file /etc/systemd/system/soverain-codex-<persona>@.service.d/resolver.conf containing `[Service]` and `BindReadOnlyPaths=/run/systemd/resolve/stub-resolv.conf:/etc/resolv.conf` — or remove the /run/systemd line from InaccessiblePaths= for those units — then `systemctl daemon-reload`. Until then every box job runs in the shared home and no persona has a memory of its own on the box. ^his-act ^box-config ^exact-edit>}
+
+{<The audited route compares the authority /srv/soverain2 to GitHub's main and refuses a tree ahead of it (soverain-host-audit: "authority HEAD differs from the directly queried remote main"). The act: `git push origin main` after the fast-forward, from the primary checkout, then on the box `git -C /srv/soverain2 fetch origin && git -C /srv/soverain2 checkout main && git -C /srv/soverain2 merge --ff-only origin/main`. Until then every box job must fetch the shipped bundle first (/var/lib/soverain-build/materials/all-refs.bundle, staged on 2026-09-12; refresh it with a new bundle whenever main moves). ^his-act ^push ^box>}
+
+{<Landlock: the harkness launcher and harkd are built under /root/wall-run/native/*/target/release; running codex under them needs the credential anchor on sol/credential-anchor and the R1 ceremony (dev_status.rn, HELD). Nothing this program ran on the box or locally was under Landlock; every record says which route it ran under. ^fact ^landlock ^his-ceremony>}
+
+## 3 — Governance controls held out of main
+
+{<wip/primary-2026-09-12 tracks four paths that AGENTS.md reserves for direct human approval — fleet/src/protected-change.ts, fleet/test/protected-change.test.ts, fleet/schemas/protected-change-preparation.schema.json, .codex/config.toml — as the Codex sessions of 09-10 and 09-11 left them. The integration merge reverts them to main's bytes; the full diff is reviews/clean-main/governance-diff-held.patch. The act: read the patch; apply it with `git apply reviews/clean-main/governance-diff-held.patch` and commit under your own name, or decline it. ^his-act ^governance ^held-patch>}
+
+## 4 — Branches
+
+{<The delete-only list is produced by task cm-m04 (reviews/clean-main/branch-triage.rn) as one command; the permission layer denies `git branch -D` to agents, and contained branches are deleted with -d by the agent where it can. Until the triage lands, the list of 2026-09-07 in dev_status.rn's Streams table stands. ^his-act ^branches>}
+
+## 5 — One mislabelled merge commit, recorded rather than rewritten
+
+{<Commit 912aeab on the integration branch carries the message "merge build/visa-manifest-security … [ADR-0006]" but its content is the merge of build/gift-economy-evaluator: the driver had already merged visa as f76de18 and stopped at gift-economy for a missing ADR reference; the orchestrator's manual commit resolved the staged gift-economy merge under the wrong subject. The contents are correct and were gated by the integration gate; the history is not rewritten because the branch carries later merge commits and a rebase of merges is riskier than a note. ^fact ^mislabelled-commit ^recorded>}

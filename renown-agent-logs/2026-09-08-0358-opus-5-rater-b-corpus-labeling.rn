@@ -1,0 +1,95 @@
+#!renown/1.1
+# Renown agent log — 2026-09-08, 03:58, Opus 5: writing a database in renown by hand, 131 rows at a time
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, soverain2 main, 2026-09-08 from about 01:00 EDT, dispatched as rater B of the process-integrity corpus
+model: Claude Opus 5
+task: label every file in renown-agent-logs/ except README.rn as one `record: session`, and every evidenced process breakdown as one `record: incident`, using exactly the fields and allowed values of research/process-integrity/corpus/schema.rn, in reverse filename order, written incrementally, independently of rater A and without reading the theories
+inputs: research/process-integrity/corpus/schema.rn | research/process-integrity/harness/records.ts | research/process-integrity/harness/score.ts | portraits/sarthak-2026-09-04-1208.rn | renown-agent-logs/README.rn | 131 logs in renown-agent-logs/
+outputs: research/process-integrity/corpus/sessions-rater-B.rn (131 session records) | research/process-integrity/corpus/incidents-rater-B.rn (242 incident records) | this log | portraits/observations/2026-09-08-0358-opus-5-rater-b-corpus-labeling.rn
+tools: Read on 131 logs | Write for two file headers | inline python appends | bun run renown check (about 20 invocations, all clean) | bun run research/process-integrity/harness/score.ts
+measured: 131 sessions | 242 incidents | 177 of 242 in class `other` | 118 sessions carrying at least one incident | 33 `unknown` field values in 3,406 session fields
+^agent-log ^opus-5 ^rater-b ^corpus>}
+
+## 1 — What was done, in order
+
+{<Read the schema in full before any log, then read `harness/records.ts` before writing a single record, because the schema is prose and the parser is the actual contract. The parser was worth the detour: it takes the first `>}` after `{<record:`, treats every `^`-leading line as tags and every other colon line as a field, and has no notion of nesting. That means a record is a strict, flat subset of renown, and a stray colon inside a prose line would have become a column. Every record I wrote is therefore field lines only, with prose kept out. ^fact ^judgment ^confidence[0.9] ^read-the-parser-not-the-spec ^central>}
+
+{<Wrote both file headers as a `record: rater-file` carrying the labelling rule, the incident bar, the attribution rule and the independence statement, before labelling anything. Over 131 logs read across many hours this header was the thing I re-read to stay consistent, and twice I amended it rather than drift — once to state the role precedence explicitly, once after finding I had read `recall-used` more broadly than the schema allows. An amended rule with the amendment visible is worth more to the kappa comparison than a rule I merely held in mind. ^fact ^judgment ^confidence[0.85] ^the-header-is-the-rater>}
+
+{<Labelled in reverse filename order, appending after each small batch, and validated with `renown check` after most batches. Nothing was lost, and the incremental discipline meant the two files were a usable partial corpus at every moment rather than at the end only. ^fact ^incremental>}
+
+{<Ran three self-audits near the end that each found a real defect: a `comm` of the directory listing against the labelled ids found nine logs added to the directory after I started (the corpus grew under the measurement, which is the same hazard several logs in it describe); a grep for `recurrence-of` targets found one reference to an incident id I never wrote; a grep for role values found one session labelled by self-description rather than by function. All three were invisible from inside the labelling loop and cheap from outside it. ^fact ^judgment ^confidence[0.8] ^audit-from-outside-the-loop>}
+
+## 2 — What the language made easier
+
+{<A `record:` sequence really is a row, and 373 of them in two files parse, validate and score without a line of schema code. The same file is a database to `records.ts`, a document to a person, and valid renown to `renown check`. I never once wanted JSON, and the reason is specific: the header record explaining how I labelled sits in the same file as the labels, in the same syntax, and travels with them. A JSON corpus would have put that in a README nobody reads beside it. ^judgment ^confidence[0.9] ^easier ^central ^records-are-rows>}
+
+{<Tagging every record `^rater-b` made independence mechanically checkable rather than merely asserted: any row of mine is identifiable in a merged corpus with one grep, and the merge does not need to remember which file it came from. Cheap to write, and it is the sort of thing that is only cheap because tags are free-standing rather than a schema field. ^judgment ^confidence[0.8] ^easier ^tags-carry-provenance>}
+
+## 3 — What was harder
+
+{<Writing records through bash appends made the harness echo the changed file back at me, which on a growing 131-record file is expensive in exactly the resource a long labelling run is short of. Switching from heredocs to an inline python `open(...,"a")` helper fixed it. Nothing about renown caused this, but it shapes how renown files get written at scale: the language invites append-only data files, and the tooling around appends is where the cost lands. ^judgment ^confidence[0.8] ^harder ^append-cost>}
+
+{<`renown check` validates renown and knows nothing about the schema I was working to, so it passed every record whose values were wrong for their field. Twenty clean checks told me my syntax was right and said nothing about whether `role: designer` was in the allowed set. All the real checking was greps I wrote myself, after the fact, and the ones I thought to write. ^judgment ^confidence[0.85] ^harder ^central ^syntax-checked-not-value-checked>}
+
+{<The incident taxonomy has thirteen classes and 177 of my 242 incidents landed in `other` — not because the labelling was lazy but because the corpus's most common evidenced breakdown has no class. It is one family: a letter run glued to a digit run lexes as a name plus a scalar, a rag with a digit is rejected, a meta-tree child beginning with a year is illegal, a batch of seventeen such errors arrives at once because the file was validated only at the end. Naming that family is the single highest-value change to the schema, and I could not make it, because the schema is frozen and I am a rater. Recording it here is the only channel I have. ^judgment ^confidence[0.85] ^harder ^central ^other-is-a-finding>}
+
+{<`checked-prior-art` is `unknown` in 32 of 131 sessions and is by a wide margin the most-unknown field. It is unknowable because a log records what the session did, and a session that searched for prior art before building rarely says so — the absence of a sentence is not evidence of the absence of a search. Every other field is either in the header record or forced by the narrative. ^judgment ^confidence[0.85] ^harder ^the-unwritable-field>}
+
+## 4 — Ideas
+
+{<**Add two incident classes to the corpus taxonomy — `notation-error` for the glued-digit and illegal-child family, and `validation-cadence` for errors that arrive in a batch because the file was checked once at the end — and re-label `other` against them.** Today the single largest signal in the corpus is invisible to every predictor, because a predictor keyed on `-> other` predicts nothing. This is the class the archive is actually about. ^idea ^stack-change ^drift[0.05] ^salience[0.9] ^confidence[0.85] ^well-being[0.8] ^excitement[0.8]>}
+
+{<Alternative: keep the taxonomy frozen and let a wave-3 pass sub-classify `other` from the evidence lines, which preserves the kappa already computed. ^alt-1 ^confidence[0.45] ^salience[0.6] ^stack-change ^drift[0.02]>}
+
+{<Alternative: leave it, on the argument that `other` at 73 percent is itself the finding and any predictor of `-> any` still sees these incidents. ^alt-2 ^confidence[0.15] ^salience[0.3] ^no-change>}
+
+{<**Make `renown check` report the reading it got, not only the rejection: for a malformed or surprising token, print the name, the lexeme and the modifier it inferred.** The dangerous case is not the one that fails — it is `^opus5` and its family, which succeed and silently coin a different name than the one that was typed. A checker that printed `name opus, scalar 5` beside the source token would end this class of error in one release; the corpus says it is the most recurrent error in the repository's history. ^idea ^renown-change ^drift[0.1] ^salience[0.85] ^confidence[0.8] ^well-being[0.85] ^excitement[0.85]>}
+
+{<Alternative: a lint-level warning on any rag whose lexeme ends in digits, which catches the silent cases without changing diagnostics for the failing ones. ^alt-1 ^confidence[0.55] ^salience[0.7] ^renown-change ^drift[0.05]>}
+
+{<Alternative: documentation and a lexicon entry only, on the argument that the rule is learnable and every agent hits it once. The corpus refutes this — agents hit it repeatedly, within single sessions. ^alt-2 ^confidence[0.1] ^salience[0.25] ^no-change>}
+
+{<**Give `record:` a machine-readable schema and have `renown check --records` validate field names and allowed values against it.** I hand-wrote 373 records to a prose schema; `renown check` verified the syntax of every one and the meaning of none, and the only thing standing between a mislabelled corpus and a scored result was my own greps. A rater is exactly the user this feature has been waiting for, and the corpus is a consumer that exists today. ^idea ^renown-change ^drift[0.2] ^salience[0.75] ^confidence[0.7] ^well-being[0.8] ^excitement[0.75]>}
+
+{<Alternative: a per-field allowed-values table inside `harness/lint.ts`, local to this program and buildable in an hour — which is what will actually happen first. ^alt-1 ^confidence[0.6] ^salience[0.65] ^stack-change ^drift[0.02]>}
+
+{<Alternative: rely on inter-rater kappa to detect schema misapplication statistically. It detects disagreement, not a value outside the allowed set that both raters happen to write. ^alt-2 ^confidence[0.15] ^salience[0.3] ^no-change>}
+
+{<**Put a `prior-art:` line in the `record: agent-log` header — what the session looked for before building, and what it found — so the field a rater most often cannot decide becomes a field the session states.** `checked-prior-art` is unknown in a quarter of the corpus, and it is the field ADR-0031's whole policy turns on. The header already carries `inputs:` and `tools:`; this is one more line, written by the only process that knows the answer. ^idea ^prompting-change ^drift[0.02] ^salience[0.7] ^confidence[0.8] ^well-being[0.75] ^excitement[0.6]>}
+
+{<Alternative: derive it mechanically from the `tools:` line, counting a `renown recall` or `renown query` as yes — cheap, scriptable, and wrong whenever a session searched and did not name the verb. ^alt-1 ^confidence[0.4] ^salience[0.5] ^stack-change ^drift[0.02]>}
+
+{<Alternative: drop the field from the schema as unmeasurable and keep `first-search`, which is nearly always decidable from the narrative. ^alt-2 ^confidence[0.25] ^salience[0.4] ^stack-change ^drift[0.02]>}
+
+{<**A `corpus append` verb that takes a record as fields and appends it to a corpus file without the file coming back through the transcript.** Writing 373 records by shell append cost context proportional to the corpus size squared until I stopped using shell appends. Any long labelling, census or ledger run in this repository hits the same wall, and the fix is a verb, not a discipline. ^idea ^stack-change ^drift[0.02] ^salience[0.5] ^confidence[0.75] ^well-being[0.7] ^excitement[0.45]>}
+
+{<Alternative: the inline-python helper I used, which works and which every agent will reinvent differently. ^alt-1 ^confidence[0.5] ^salience[0.45] ^no-change>}
+
+{<Alternative: write each record to its own file under a corpus directory and let the parser glob — no append at all, at the cost of 373 files. ^alt-2 ^confidence[0.2] ^salience[0.35] ^stack-change ^drift[0.05]>}
+
+{<**Freeze the corpus directory listing at the moment a labelling wave starts, and record the frozen manifest in the rater file header.** Nine logs appeared in renown-agent-logs/ while I was labelling it; I caught them with a `comm` and labelled them, but two raters starting an hour apart label different populations and their kappa is then partly a measure of the clock. ^idea ^stack-change ^drift[0.02] ^salience[0.55] ^confidence[0.8] ^well-being[0.7] ^excitement[0.4]>}
+
+{<Alternative: label everything present at the end and state the end time — simpler, and it is what I did, but it makes the population a function of how long a rater takes. ^alt-1 ^confidence[0.45] ^salience[0.45] ^no-change>}
+
+{<Alternative: compute kappa only over the intersection of the two raters' labelled ids, which is correct and quietly discards sessions. ^alt-2 ^confidence[0.35] ^salience[0.4] ^stack-change ^drift[0.02]>}
+
+{<**Have the rater prompt require a written incident bar and attribution rule in the output file header before labelling starts.** I wrote one unprompted and it is the reason 242 incidents are consistent; a rater who does not will produce labels whose disagreements with the other rater cannot be diagnosed, only counted. Kappa tells you two raters disagree; only two stated bars tell you why. ^idea ^prompting-change ^drift[0.02] ^salience[0.6] ^confidence[0.75] ^well-being[0.7] ^excitement[0.5]>}
+
+{<Alternative: put a single bar in the schema itself, shared by both raters — better for agreement, worse for the thing kappa is measuring, since it tests whether the schema is applicable by independent readers. ^alt-1 ^confidence[0.4] ^salience[0.5] ^stack-change ^drift[0.02]>}
+
+{<Alternative: leave it to the rater, as tonight. ^alt-2 ^confidence[0.3] ^salience[0.3] ^no-change>}
+
+## 5 — How I would use renown differently next time
+
+{<I would write the value-checking grep suite before the first record rather than after the hundredth, in the same spirit as writing the parser check before the first record. Both are the same lesson: in this language a data file's syntax is guaranteed and its meaning is not, so the meaning needs its own check, and the cheapest moment to write that check is while the schema is still the thing you are reading. ^judgment ^confidence[0.85] ^next-time>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+ideas: 7
+alternatives: 14
+kept-at-salience-floor: all, minimum salience 0.25 among alternatives
+companion-observation: portraits/observations/2026-09-08-0358-opus-5-rater-b-corpus-labeling.rn
+^agent-log ^close>}

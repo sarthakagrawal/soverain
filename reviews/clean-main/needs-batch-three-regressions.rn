@@ -1,0 +1,38 @@
+#!renown/1.1
+# Batch-three regression reconciliation — check summaries and explicit-root query envelopes
+
+{<record: regression-reconciliation
+schema: soverain/regression-reconciliation@1
+job: cm-w04b
+branch: job/cm-w04b
+base: merge/clean-main-2026-09-12 at 0f021d8
+scope: packages/renown-index and the two batch-three regressions found by the integrated root run
+fixes: 1c590a6 | 7ce4139
+^review ^regression ^batch-three>}
+
+{<record: failure
+name: tsc -b typechecks the project references cleanly
+cause-commit: 3f4982c
+cause: the opt-in check summary counted prose sequences by asking the RagId set about a branded SequenceId, producing TS2345 and making the stock-node wave demo fail through the project build
+fix-commit: 7ce4139
+fix: begin with the graph's SequenceId keys, delete the RagId keys through set iteration, delete virtual sequence keys, and report the remaining prose-sequence count without a cast; 1c590a6 names the fixture's expected three prose sequences
+proof: the author's red `node_modules/.bin/tsc -b tsconfig.json --pretty false` exited 2 with one TS2345 diagnostic; the author's resumed `bun test conformance` ran 352 tests across 29 files with 349 pass, 2 skip, and 1 unrelated failure, and the stock-node wave demo was not a failure
+^failure-record ^resolved ^type-safety ^compatibility>}
+
+{<record: failure
+name: §1.4 — the frozen expectation demo-corpus-expected.json holds the whole catalog under the pinned serialization
+cause-commit: a45f1ef
+cause: repository-local query bootstrap treated an explicit `--root` like an implicit repository query, selected and populated a local index that the pre-existing invocation had never touched, and changed its captured query-written envelope; 4d70209 was not the cause
+fix-commit: 7ce4139
+fix: opt into repository-local bootstrap only when both `--db` and `--root` are absent, retain bootstrap notices on stderr, and leave the frozen expectation untouched; 1c590a6 pins the explicit-root exit code, stdout, empty stderr, and absent local index file
+proof: the author's red `bun test conformance/renown-e2e/demo-corpus.test.ts -t "frozen expectation"` exited 1 with 0 pass, 1 fail, and 13 filtered tests, naming query-written as the only differing step; the author's resumed `bun test conformance` ran 352 tests across 29 files with 349 pass, 2 skip, and 1 unrelated failure, and the frozen catalog was not a failure
+^failure-record ^resolved ^query-envelope ^compatibility>}
+
+{<The full conformance command's sole remaining failure was `VS Code documentation claims > run the mock-backed claim bijection in an isolated Bun process`: VSC-INSTALL-1 found products/renown-vscode/dist/extension.js absent. That product path is outside cm-w04b's write scope, so this job neither repaired it nor represented the full conformance tree as green. ^fact ^conformance ^not-green ^scope-boundary>}
+
+{<record: reconciliation-close
+schema: soverain/regression-reconciliation@1
+job: cm-w04b
+result: both batch-three regressions resolved; full conformance retains one unrelated out-of-scope failure
+scratch-worktrees: none remain with the scratch-cm-w04b prefix in `git worktree list --porcelain`
+^review ^close ^honesty>}

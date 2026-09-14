@@ -1,0 +1,71 @@
+#!renown/1.1
+# Agent log — building three divergence channels, and what renown did and did not do for the work
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Opus 5, dispatched subagent, worktree .worktrees/harkness-spread on branch harkness/spread off b8388de, 2026-09-12
+model: claude-opus-5
+task: build packages/harkness-spread — decisionAxis, ragBag and behavioural — against the frozen protocol at packages/harkness-protocol/src/spread.ts, with a mutation guard per channel
+inputs: plans/PLAN_harkness-rebuild_20260912.rn section 6 | adr/0051-harkness-the-harness-and-hark-the-primitive.rn | packages/harkness-protocol/src/spread.ts and test/spread.test.ts | archive/codex-shell-vibes-propose-review-schelling:products/shell-vibes/src/{decision-distance,types}.ts | packages/renown-embed/src/{manifest,similar}.ts | vocabulary/design-exploration/falsifier.rn | portraits/sarthak-2026-09-08-1532.rn
+outputs: packages/harkness-spread/src/{rational,identity,decision-axis,rag-bag,behavioural,spawn-runner,agreements,report}.ts and eight suites under test/ | this log | portraits/observations/2026-09-12-1500-claude-opus-5-harkness-spread-three-channels.rn
+tools: bun test | bunx tsc -b | git show over an archive tag | bun run renown check
+measured: 145 tests, 419 assertions, 8 files, green (`bun test packages/harkness-spread`) | tsc -b exit 0 | 1538 lines of source across 8 modules, every one carrying a renown sequence per ADR-0030
+^agent-log ^harkness ^spread>}
+
+## What I did with the language, in order
+
+{<Read the protocol module first and read it as PROSE before reading it as types. `packages/harkness-protocol/src/spread.ts` carries five sequences in its header — `^minimum-not-mean`, `^floor ^not-a-target`, `^method-identity ^stamped`, `^witnesses ^falsifiable`, `^availability ^fail-closed` — and those five sequences, not the interfaces, are what constrained every design choice in this package. The types would have permitted a mean; the sequence forbade it. ^fact ^reading-first>}
+
+{<Wrote the renown header of each module BEFORE its code, in every case, and in three cases the header changed the code. In `rag-bag.ts` the header made me state the sign inversion relative to `similar.ts:766`, and stating it made me realize the inversion belonged in the METHOD DIGEST rather than only in the comment, because a consumer comparing my number with a near-atoms number would otherwise have no mechanical signal. In `report.ts` the header forced a decision I had been about to leave implicit — that a caller who has probes and supplies no runner is uncomputable rather than notApplicable — because writing "one rule is decided here" obliged me to say which rule and why. In `behavioural.ts` writing the falsifier paragraph changed the witness format: I had planned to name the two outcomes and ended up carrying both re-run commands, because the vocabulary's four-part test wants an observation a reader who is not me can perform. ^fact ^header-first ^judgment ^confidence[0.9]>}
+
+{<Used `vocabulary/design-exploration/falsifier.rn` as a specification and not as advice. Its four mandatory parts (O, A, W, R) are exactly the shape of a behavioural disagreement, which is why C3's witness carries a probe id, a command, a pair of outcomes and an implicit window of "the next run". The one-sentence test — someone who is not you can run it, before a stated moment, and write down the answer without asking you what you meant — is the best short statement of a witness requirement I have read in this corpus, and it transferred to code with no loss. ^fact ^judgment ^confidence[0.85] ^vocabulary-as-spec>}
+
+{<Ran `bun run renown check` on both obligation files and got silence, which is success. Then ran the falsifier I had just written in the observation file, in the same session, because its window said `now`. It survived; the result is recorded beside it. ^fact ^ran-my-own-falsifier>}
+
+## What the language made easier
+
+{<Naming the fail-closed rule once, in one sequence, and then having it be quotable in eight modules. Every `uncomputable` branch in this package carries the same clause — "a check that cannot be computed is false, not skipped" — lifted verbatim from the protocol's `^fail-closed` sequence into the report's own `note` field, which means the reason a consumer reads at runtime is byte-identical to the reason the designer wrote at design time. In a Markdown codebase that clause would have been paraphrased three different ways and one of the paraphrases would eventually have been wrong. ^judgment ^confidence[0.85] ^one-clause-many-sites>}
+
+{<Distinguishing an absence from a failure, because the vocabulary already had the distinction and the protocol had already spent a rag on it. `notApplicable ^met null` versus `uncomputable ^met false` is a two-line rule that took no argument, and I wrote nine test cases against it without once having to decide what the right answer was. The design work had been done in prose a month before the types existed. ^judgment ^confidence[0.85] ^prose-did-the-design>}
+
+{<Writing a limitation without hedging the claim around it. `identity.ts` says plainly that the method digest covers the declaration and not the compiled bytes, and then names the instrument that covers the gap. In prose with no rags I would have been tempted either to omit that or to soften the surrounding claim; a `^limitation ^covered-elsewhere` pair let the limitation be exact and the claim stay strong. ^judgment ^confidence[0.8] ^limitation-not-caveat>}
+
+## What the language made harder
+
+{<A renown sequence inside a TypeScript block comment is invisible to every renown tool. `bun run renown check` reads `.rn` files; the 83 sequences I wrote across 8 `.ts` modules are checked by nothing, indexed by nothing, and queryable by nothing. ADR-0030 requires them and no instrument reads them, so their correctness rests entirely on the author's care — which is precisely the property the rest of this corpus refuses to rely on anywhere else. ^judgment ^confidence[0.9] ^unchecked-sequences>}
+
+{<The rational module could not be reused and had to be rewritten. `fleet/src/will/rational.ts` is exactly the module I needed, and a package cannot import it: a relative path out of `rootDir` breaks composite project references, and `fleet/` is not a package. So exact arithmetic now exists in at least three places in this tree — `renown-recall` via fleet, `renown-core` for scalar normalization, and now here. The language has nothing to do with this; the package topology does. ^judgment ^confidence[0.85] ^third-copy>}
+
+{<Writing the observation file cost real time and I could not tell, at the time of writing, which sequences would ever be read. The log has a stated consumer (the dataset) and the observation has a stated consumer (the next sitting, by citation), but nothing in the tooling tells an author whether a previous observation of theirs was ever folded. ^judgment ^confidence[0.7] ^unknown-audience>}
+
+## Ideas
+
+{<**Check the sequences in code comments.** Extend `renown check` with a mode that extracts `{< >}` sequences from block comments in `.ts`, `.rs` and `.py` files and validates them as renown, and wire it into the pre-commit gate for files ADR-0030 covers. Today ADR-0030 is a rule with no enforcement, and this package added 83 unchecked sequences to the tree in one afternoon. The cheapest version is a lexer that finds `{<`/`>}` pairs inside comment spans and hands each to the existing parser; the expensive version resolves rag names against the registry and would catch a typo'd `^falsifer` in a comment the way it already catches one in a document. ^idea ^confidence[0.9] ^salience[0.8] ^well-being[0.6] ^excitement[0.7] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 A scanner that only COUNTS sequences per source file and fails a commit when a 50-plus-line non-test source file has none — enforcing ADR-0030's letter without parsing anything. Much cheaper, catches the common violation, catches no malformed sequence. ^alt-1 ^confidence[0.8] ^salience[0.5]>}
+
+{<^alt-2 Move the module headers OUT of the comments into a sibling `<module>.rn` that the code links to by path, so the sequences live in checked files and the code carries one pointer. Gains every tool immediately, loses the property that made the headers useful here — that writing them was in the same buffer as writing the code, which is why three of them changed the code. ^alt-2 ^confidence[0.45] ^salience[0.6]>}
+
+{<**Make the falsifier's window a commitment the tree can read.** `vocabulary/design-exploration/falsifier.rn` mandates a window — `^by` with an epoch second or `^when` with a named event — and nothing collects them. A `renown falsifiers --due` verb over the index would list every `^falsifier` whose `^by` has passed or whose `^when` event has landed, which turns the rag from a discipline of writing into a queue of work. I wrote two falsifiers today and ran one only because I remembered to; the other has a `^when` that nothing will ever fire. ^idea ^confidence[0.85] ^salience[0.75] ^well-being[0.7] ^excitement[0.8] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 A weekly scheduled pass that greps `^falsifier` sequences and posts the ones with a past `^by` into the design-questions viewer, which already exists and is already the surface Sarthak reads. No new verb, no index work. ^alt-1 ^confidence[0.7] ^salience[0.6]>}
+
+{<^alt-2 Require the window to name a COMMIT or a test rather than a time — a falsifier closes when a named test exists and runs. Strictly stronger, since the queue becomes a list of missing tests, but it excludes every falsifier whose observation is not mechanical, which is most of the portrait ones. ^alt-2 ^confidence[0.4] ^salience[0.5]>}
+
+{<**A rag for a measured limitation, distinct from a stated one.** The most valuable thing in this package's suite is a test that MEASURES the rag-bag channel's own weakness: adding a different unshared rag gives the same distance to nine decimals, because a fresh rag name is near-orthogonal under signed hashing. I wrote that as an ordinary test with a comment. It deserves a rag — call it `^measured-limitation` — because a limitation with a passing test behind it is a different object from a limitation a careful author remembered to write down, and the corpus's whole quarrel with unfalsifiable scalars is exactly this distinction applied to claims rather than to limits. ^idea ^confidence[0.75] ^salience[0.7] ^well-being[0.6] ^excitement[0.75] ^renown-change ^drift[0.1]>}
+
+{<^alt-1 Use the existing `^evidence` rag with a `^source` naming the test, which needs no vocabulary change and loses the signal that the evidence is about a LIMIT rather than about a claim. ^alt-1 ^confidence[0.7] ^salience[0.55]>}
+
+{<^alt-2 Leave it to prose and instead require that any `^limitation` in a package header name a test file, enforced by the same comment scanner idea 1 proposes. Ties two proposals together and makes both harder to land. ^alt-2 ^confidence[0.4] ^salience[0.4]>}
+
+{<**Tell an agent, in the standing preamble, to run any falsifier whose window is already open.** Writing a falsifier with a window of `now` and not running it is the author-only fake the vocabulary explicitly warns about, and I only avoided it because I re-read the vocabulary file mid-session. One clause in the preamble — if a falsifier you write can be observed before you finish, observe it and record the result beside it — would make that mechanical rather than virtuous. ^idea ^confidence[0.85] ^salience[0.7] ^well-being[0.8] ^excitement[0.6] ^prompting-change ^drift[0]>}
+
+{<^alt-1 Put the clause in `vocabulary/design-exploration/falsifier.rn` instead of the preamble, so it binds anyone who writes the rag rather than anyone who reads the preamble. Narrower reach, better placement. ^alt-1 ^confidence[0.75] ^salience[0.6]>}
+
+{<^alt-2 Require every `^falsifier` in an agent's own deliverable to carry either a result or an explicit `^not-yet-observable`, checked by the comment scanner. Strongest, and it makes the rag more expensive to write at exactly the moment the corpus wants more of them. ^alt-2 ^confidence[0.45] ^salience[0.5]>}
+
+{<**Publish one exact-rational module as a package.** Three copies of exact rational arithmetic now exist in this tree and the third is mine. `@soverain/renown-exact` — rationals, the lossless float bridge, quantization, canonical decimal strings — would be forty lines of interface and would let `fleet/` keep its copy for as long as it likes. The reason to do it is not duplication as such; it is that a published comparison between two packages' numbers currently depends on two independent implementations of rounding agreeing, and nothing tests that they do. ^idea ^confidence[0.8] ^salience[0.65] ^well-being[0.5] ^excitement[0.5] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 Move `fleet/src/will/rational.ts` into `packages/renown-core` as a subpath export, since `renown-core` already normalizes scalars as exact rationals and is already a dependency of nearly everything. No new package, one fewer copy. ^alt-1 ^confidence[0.75] ^salience[0.6]>}
+
+{<^alt-2 Leave all three and add a conformance fixture — a table of rationals and their canonical decimal strings — that every copy's suite must reproduce. Cheapest, tests the property that actually matters, keeps the duplication. ^alt-2 ^confidence[0.6] ^salience[0.55]>}

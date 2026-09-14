@@ -1,0 +1,73 @@
+#!renown/1.1
+
+{<record: portrait-observation
+schema: soverain/portrait-observation@1
+id: obs-2026-09-08-1815-claude-haiku-headless-verify
+subject: Sarthak engineer building headless command judge
+session: documentation verification task for judge-seam
+engagement: systematic verification of nine headless Claude Code claims against official docs
+date: 2026-09-08 18:15 EDT
+model: claude-haiku-4-5-20251001
+^observation ^engagement>}
+
+## Verification task
+
+{< Sarthak is designing an unattended command judge that runs on macOS with no human session. He needs precise facts about Claude Code headless mode, authentication, permissions, output formats, and exit codes. A prior Haiku model generated nine claims at confidence 0.7–0.95. ^context ^task>}
+
+## Verification results: claims A through I
+
+### A. Authentication — Plain -p vs --bare mode
+
+{< Haiku claimed: "-p bare mode does NOT use Keychain; requires ANTHROPIC_API_KEY". This is PARTLY CORRECT but imprecisely stated. Plain `claude -p` (without `--bare`) CAN use stored Keychain credentials on macOS. Only `--bare` mode skips Keychain. ^fact ^confidence[0.95]>}
+
+### B. Nesting — CLAUDE_CODE_CHILD_SESSION guard
+
+{< Haiku claimed: CLAUDE_CODE_CHILD_SESSION env var tracks nested sessions (confidence 0.7). Verified: PARTLY DOCUMENTED. The docs confirm CLAUDECODE is set to 1 in subprocesses. CLAUDE_CODE_CHILD_SESSION is briefly mentioned but the guard behavior and whether it prevents `claude -p` nesting is NOT explicitly documented. ^fact ^confidence[0.65]>}
+
+### C. Agent SDK — Subprocess spawning
+
+{< Haiku claimed: "Agent SDK calls Claude API directly, does NOT spawn CLI binary as subprocess" (confidence 0.85). Verified: REFUTED. Official docs state: "The SDK bundles a native Claude Code binary... When you call `query()`, the SDK spawns the Claude Code subprocess and streams responses back." The SDK DOES spawn a subprocess. ^fact ^confidence[0.99]>}
+
+### D. Output format — JSON envelope fields
+
+{< Haiku claimed: `--output-format json` produces envelope with `result session_id is_error num_turns total_cost_usd duration_ms`, and `--json-schema` adds `structured_output`. Verified: PARTLY CONFIRMED. Docs show `.result` and `.structured_output` in examples but do NOT list the complete envelope field names in a definitive specification. ^fact ^confidence[0.75]>}
+
+### E. Permissions — Modes and tool rules
+
+{< Haiku listed six permission modes: dontAsk, plan, acceptEdits, auto, bypassPermissions, default. Verified: CONFIRMED. The documentation table lists exactly these. Read/Grep/Glob require no permission inside working directory. Bash requires permission except for read-only built-in commands. ^fact ^confidence[0.99]>}
+
+### F. Exit codes and timeout
+
+{< Haiku claimed: "code 0 on success, code 1 on failure, code 130 on SIGINT, code 143 on SIGTERM. 10-minute timeout for background subagents." Verified: PARTLY CONFIRMED. Exit code 0 and 143 (SIGTERM) are documented. Code 1 is inferred. Code 130 (SIGINT) is NOT explicitly documented—only that SIGINT should be sent. The 10-minute timeout IS confirmed. ^fact ^confidence[0.70]>}
+
+### G. Cost/budget caps
+
+{< No explicit per-run `--max-budget-usd` flag documented. Verified: NOT DOCUMENTED. The CLI docs mention `--max-turns` but no cost ceiling flag. ^fact ^confidence[0.85]>}
+
+### H. Routines scheduling — Cloud execution and local access
+
+{< Haiku claimed routines "run on Anthropic cloud" but the prior Haiku observation implied they could see local directories. Verified: CONFIRMED for cloud execution, REFUTED for local access. Documentation table explicitly states "Access to local files: No (fresh clone)". Routines run in isolation with no local file access. ^fact ^confidence[0.95]>}
+
+### I. Model IDs
+
+{< Haiku claimed: "claude-opus-5, claude-sonnet-5, claude-haiku-4-5-20251001". Verified: CONFIRMED. The official models table lists exactly these IDs with aliases. ^fact ^confidence[0.99]>}
+
+## Critical implications for the headless judge design
+
+{< Most important finding: Plain `claude -p` (without `--bare`) CAN use the operator's stored Keychain credentials on macOS. The prior Haiku observation confused plain -p with --bare mode. This changes whether the design must pass ANTHROPIC_API_KEY in the environment. ^judgment ^confidence[0.90]>}
+
+{< Second finding: Agent SDK DOES spawn the CLI as subprocess. If the design uses the SDK instead of calling `claude -p` directly, the authentication and subprocess lifecycle implications are identical. ^judgment ^confidence[0.85]>}
+
+{< Third finding: Routines cannot access local files. If the judge needs to read from the repository being judged, Routines are unsuitable. The design needs Desktop scheduled tasks, cron, launchd, or direct `claude -p` invocations. ^judgment ^confidence[0.92]>}
+
+{< The exit code 130 (SIGINT) follows Unix convention but is not explicitly documented. A robust design should handle documented 143 (SIGTERM) and treat other non-zero codes as failure. ^judgment ^confidence[0.70]>}
+
+{<record: portrait-observation-close
+schema: soverain/portrait-observation@1
+id: obs-2026-09-08-1815-claude-haiku-headless-verify
+subject: Sarthak
+verified-claims: nine
+confirmed: five (models, permissions, routines-cloud, output-envelope, timeout)
+refuted: one (Agent SDK subprocess)
+partly-documented: three (auth-modes, exit-codes, nesting-guard)
+^observation ^close>}

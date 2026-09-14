@@ -1,5 +1,7 @@
 # `arrow-guardd` / `arrow-view` architecture and code review
 
+**Status:** experiment — survey suite 0 pass / 0 fail / 0 skip; 0 gates; 0 consumers; README present in survey, measured 2026-09-14T08:11:12.580Z at fd29d2450a96abc68a6fc98b1effeb649a35f818.
+
 ## Executive verdict
 
 The underlying pattern is legitimate: a trusted local broker can authenticate a Unix-domain-socket peer with kernel-supplied credentials, derive a least-privilege Arrow view, place that view in a `memfd`, and pass the descriptor with `SCM_RIGHTS`. This can be an efficient way to distribute **already-materialized, immutable, local-only views** without named temporary files or copying the entire payload through a socket.

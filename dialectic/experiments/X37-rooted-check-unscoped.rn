@@ -1,0 +1,58 @@
+#!renown/1.1
+# X37 — does a rooted check give a verdict on the corpus, or on the directory?
+
+{<record: experiment
+schema: soverain/dialectic-experiment@1
+id: X37-rooted-check-unscoped
+registered: 2026-09-10, by the second synthesis of the rag-loyal-opposition run, after the freeze check exited 1 on a corpus carrying no diagnostic
+inefficiency: `dialectic check <dir> --root <rag>` computes reachability already — it prints DD008 for every file the root does not reach — and then returns a verdict over the whole directory anyway. On this corpus it printed ten diagnostics and exited 1, and not one of the ten falls on the twenty-three files the root reaches: seven DD008 and three DD002 all land on seven files of another corpus that shares the directory, the DD002s for a rag whose file that other corpus never wrote. The task commissioning this build required it to "pass `dialectic check rags --root loyal-opposition` with zero diagnostics", and no corpus landing in a shared directory can satisfy that however clean it is. Both build records and both syntheses of this run had to explain in prose which diagnostics were theirs. An approval gate reading the exit code is then either waived or unsatisfiable, and a waived gate is not a gate; worse, the only way to make the number clean is to write a file nobody asked for, which is laundering
+null-hypothesis: a rooted check's verdict is determined by the corpus its root reaches — the exit code and the reachable set's cleanliness agree, disagreeing at a rate no greater than 5 percent
+alternative: the two disagree at a rate above 5 percent (one-sided)
+test: exact binomial, k disagreeing invocations of N, p = P(X >= k | N, 0.05)
+alpha: 0.15
+alpha-source: registry/active-processes.rn slot dialectic-alpha (ADR-0050 §4)
+unit: one invocation of `dialectic check <dir> --root <rag>` on a committed corpus of this program
+disagreement: the exit code is 1 while every diagnostic falls on a file the root does not reach, or the exit code is 0 while a reachable file carries one
+outcome-measurement: `dialectic check --only-reachable` computes both verdicts in one pass, the directory verdict as today and the reachable-set verdict, and `dialectic experiment X37` counts the invocations on which the two disagree
+engineering-now: build the `--only-reachable` flag. The reachable set is already computed to emit DD008, so the change is to partition the diagnostics by it and let the flag choose which partition sets the exit code, with the unreachable partition still printed as notes so nothing is hidden. Engineered by gpt-5.6-luna at max and reviewed by gpt-5.6-sol at max, at registration, because the flag is also the instrument that measures the outcome
+if-falsified: the directory verdict does not describe the build; make `--only-reachable` the default whenever `--root` is given, and say in rags/README.rn that a rooted check is a verdict on the root's corpus and nothing else
+if-not-falsified: shared directories are rare enough that the two verdicts agree, and the flag stays a convenience
+min-n: 20 invocations
+pilot-datum: this corpus at its freeze. `dialectic check rags --root loyal-opposition` exits 1 with ten diagnostics, being seven DD008 and three DD002, every one of them on the seven files committed at b9bacfb before this branch's base. The twenty-three files the root reaches carry none. The two verdicts disagree on this invocation. Pilot reported and NOT counted in the test
+^experiment ^x37 ^registered>}
+
+{<The checker already knows which files the root reaches, and prints them ^rationale ^fact>}
+
+{<It then judges the directory, so a clean corpus can exit one ^rationale ^fact>}
+
+{<A gate nobody can satisfy is waived, and that is no gate ^rationale ^judgment ^confidence[0.9]>}
+
+{<The alternative is writing a file nobody asked for, which is laundering ^rationale ^judgment ^confidence[0.85]>}
+
+{<record: amendment
+schema: soverain/dialectic-experiment@1
+amends: X37-rooted-check-unscoped
+appended: 2026-09-11, by orch-buterin-6, after the first drawn review blocked on stdout
+why-an-amendment-and-not-a-ruling: the review's blocking finding rests on a requirement the registration never wrote down, and an engineer returned for failing an unwritten rule has been judged by a name rather than a rule
+what-the-registration-actually-says: the unreachable partition is "still printed as notes so nothing is hidden", which authorises a changed rendering and forbids a suppression
+what-the-reviewer-read-it-to-mean: that the unreachable partition must print byte-identically with and without the flag, only the exit differing
+why-both-readings-are-honest: "as notes" is a rendering and "nothing is hidden" is a guarantee, and the registration never said which one binds
+the-rule-now-written-once-so-either-party-can-check-it ^elaboration
+the-flag-MAY-change: the exit code; the JSON object by ADDITION of fields only; the human header by appending the two verdicts; each unreachable diagnostic line by a leading marker
+the-flag-MUST-NOT-change: which diagnostics are printed, or in what order. Every diagnostic the flagless run prints, the flagged run prints, in the same sequence
+the-check-that-settles-it: strip the markers and the header suffix from the flagged run, and the remaining bytes equal the flagless run's bytes exactly
+how-it-is-tested: by comparing two captured runs, not by asserting a count — which is the reviewer's amend finding at test line 90, adopted here as a requirement
+what-this-costs-the-reviewer: its blocking finding becomes an amend, because a marker and a header suffix are now permitted by the rule it was checking against
+what-this-costs-the-engineer: a comparison test it did not write, and the strict-TypeScript failure at test line 130 either way
+what-it-costs-neither: the guarantee. Nothing may vanish under the flag, and now a command proves it rather than a reading
+^amendment ^x37 ^stdout-under-the-flag>}
+
+{<The registration authorised a rendering and promised a guarantee ^fact>}
+
+{<It never said which of the two binds, so both readings were honest ^judgment ^confidence[0.9]>}
+
+{<A rule written after the work still binds better than an inferred one ^judgment ^confidence[0.85]>}
+
+{<Markers and a header suffix are allowed; a missing diagnostic is not ^decision>}
+
+{<The comparison is a command now, and no longer a reading ^decision>}

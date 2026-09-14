@@ -13,13 +13,34 @@
  *
  * 1. TRIGGER vs MAGNITUDE (contracts.ts / evaluator.ts's oldest rule,
  *    restated by §8): a confirmed outcome remains the sole trigger. A work
- *    with attention and no outcome this tide mints nothing -- the pool is
- *    unclaimed and vanishes, exactly as an unclaimed like's weight would.
- *    Attention alone is worth nothing.
+ *    with attention and no outcome this tide mints nothing this tide --
+ *    the pool is unclaimed. Before ruling a3 it simply vanished, exactly as
+ *    an unclaimed like's weight would; as of a3 (below) an unclaimed pool
+ *    instead carries, decayed, into the next tide's pool, gated on
+ *    `policy.potentialCarries`. Either way, attention alone mints nothing.
+ *
+ * RULING a3 (option A, 2026-09-08): unconverted potential on a work carries
+ * across tide boundaries, decaying at the same rate r as will, and converts
+ * additively at the next confirmed outcome on that work -- one decay law
+ * for both quantities, per principles/will.rn's "Attention as potential"
+ * amendment and its one-parameter rule. `claimAttentionPoolsDetailed` below
+ * reports WHICH works a tide's pools were claimed for, so tide.ts's
+ * `computeTideRecord` can carry every unclaimed work's pool forward on
+ * `TideRecord.potential` rather than letting `claimAttentionPools`'s plain
+ * total silently drop it. This mirrors `computePotential` in
+ * `packages/renown-algebra/src/fold/ledger.ts` exactly.
  * 2. TWO TABLES, NOT ONE: a view is anonymous and cannot write a directed
  *    contact-sheet edge the way a named like can. Attention events never
  *    touch turnContactSheet or the contact_sheet table; they live in their
  *    own store table (attention_events) and their own in-memory pool here.
+ *
+ * RULING a2 (option A, 2026-09-08): a like adds the SAME potential as a
+ * view -- `attentionPools`'s `likeValueEvents` parameter below folds a
+ * like-unit `WillValueEvent` into this same pool at the same weight, gated
+ * by tide.ts on `policy.likesFeedPotential`. This does not disturb rule 2:
+ * a like still writes turnContactSheet exactly as before (tide.ts's own,
+ * separate code path), a view still never does, and the two tables stay
+ * two tables -- only the POOL, not the sheet, now has two contributors.
  *
  * DESIGN NOTE on "the pool sets the magnitude": §8 reads, literally, as
  * replacing the ValueKind-derived magnitude with the pool's. Read that
@@ -87,7 +108,15 @@ export function validateAttentionEvent(value: unknown): AttentionEvent {
   return Object.freeze(value as AttentionEvent);
 }
 
-function workKeyOf(work: WorkRef): string {
+/**
+ * Exported (ruling a3, option A, 2026-09-08): tide.ts's carry needs the same
+ * key a pool is keyed by, both to decay a prior tide's unclaimed pool into
+ * this tide's carry-in and to key the persisted `TideRecord.potential` map
+ * itself -- so this is no longer a private detail of the fresh-pool
+ * computation below. will-attention.test.ts already asserts pool keys in
+ * exactly this literal form, so the format itself was never private.
+ */
+export function workKeyOf(work: WorkRef): string {
   return `${work.workId}\0${String(work.revision)}\0${work.digest}`;
 }
 
@@ -98,16 +127,36 @@ function workKeyOf(work: WorkRef): string {
  * a per-tide thing: it is computed fresh from the window's raw events every
  * time (idempotent, replayable) and never carried or accumulated across
  * tides -- there is nothing to carry, because an unclaimed pool vanishes.
+ *
+ * `likeValueEvents` (ruling a2, option A, 2026-09-08): a `WillValueEvent`
+ * whose `unit` is `"like"`, observed in the same window, contributes the
+ * SAME weakestTouchWeight into the SAME pool as an anonymous attention
+ * event -- a like adds the same potential as a view, converting only at a
+ * confirmed outcome (ADR-0036's zero-allocation rule for likes is untouched;
+ * `claimAttentionPools` below still never treats a like as a qualifying
+ * claimant). This module stays free of `WillPolicy` machinery, per its own
+ * header -- the caller (tide.ts) is the one that reads
+ * `policy.likesFeedPotential` and decides whether to pass any events here at
+ * all; an empty array (the default) reproduces the pre-ruling behaviour
+ * exactly.
  */
 export function attentionPools(
   events: readonly AttentionEvent[],
   windowStartMs: number,
   windowEndMs: number,
   decayRate: Rational,
+  likeValueEvents: readonly WillValueEvent[] = [],
 ): ReadonlyMap<string, Rational> {
   const weight = weakestTouchWeight(decayRate);
   const pools = new Map<string, Rational>();
   for (const event of events) {
+    const at = Date.parse(event.observedAt);
+    if (at <= windowStartMs || at > windowEndMs) continue;
+    const key = workKeyOf(event.work);
+    pools.set(key, add(pools.get(key) ?? ZERO, weight));
+  }
+  for (const event of likeValueEvents) {
+    if (event.unit !== "like") continue;
     const at = Date.parse(event.observedAt);
     if (at <= windowStartMs || at > windowEndMs) continue;
     const key = workKeyOf(event.work);
@@ -133,7 +182,37 @@ export function claimAttentionPools(
   windowValueEvents: readonly WillValueEvent[],
   pools: ReadonlyMap<string, Rational>,
 ): Rational {
-  if (pools.size === 0) return ZERO;
+  return claimAttentionPoolsDetailed(windowValueEvents, pools).total;
+}
+
+export interface AttentionClaimResult {
+  /** The total additional mint, summed across every work whose pool was claimed this tide. Identical to `claimAttentionPools`'s return. */
+  readonly total: Rational;
+  /**
+   * Ruling a3 (option A, 2026-09-08): which works' pools were actually
+   * claimed this tide -- i.e. had >=1 qualifying outcome, so their pool
+   * converts and resets to zero rather than carrying forward. A work whose
+   * key is absent from this set (but present in `pools`) is UNCLAIMED: its
+   * whole pool is what the next tide's carry-in decays from, per
+   * `computePotential` in packages/renown-algebra/src/fold/ledger.ts (the
+   * reference implementation this mirrors).
+   */
+  readonly claimedWorkKeys: ReadonlySet<string>;
+}
+
+/**
+ * Same grouping and proportional-share logic as `claimAttentionPools`, but
+ * also reports WHICH works were claimed -- ruling a3 needs this to decide,
+ * per work, whether its pool resets to zero (claimed) or carries forward
+ * decayed into the next tide (unclaimed). `claimAttentionPools` above is now
+ * a thin wrapper over this that keeps its original signature and behaviour
+ * exactly, so every existing caller and test is unaffected.
+ */
+export function claimAttentionPoolsDetailed(
+  windowValueEvents: readonly WillValueEvent[],
+  pools: ReadonlyMap<string, Rational>,
+): AttentionClaimResult {
+  if (pools.size === 0) return Object.freeze({ total: ZERO, claimedWorkKeys: Object.freeze(new Set<string>()) });
   const byWork = new Map<string, WillValueEvent[]>();
   for (const event of windowValueEvents) {
     if (event.unit === "like") continue; // likes are never outcomes; zero allocation, per ADR-0036
@@ -145,13 +224,15 @@ export function claimAttentionPools(
     byWork.set(key, group);
   }
   let total = ZERO;
+  const claimedWorkKeys = new Set<string>();
   for (const [key, group] of byWork) {
     if (group.length === 0) continue; // no outcome this tide on this work -> the pool vanishes
     const pool = pools.get(key)!;
     let denominator = ZERO;
     for (const event of group) denominator = add(denominator, event.value);
     if (compare(denominator, ZERO) <= 0) continue;
+    claimedWorkKeys.add(key);
     for (const event of group) total = add(total, multiply(pool, divide(event.value, denominator)));
   }
-  return total;
+  return Object.freeze({ total, claimedWorkKeys: Object.freeze(claimedWorkKeys) });
 }

@@ -1,0 +1,72 @@
+#!renown/1.1
+# The design-exploration vocabulary — eight rags, eight authors, and what the process found
+
+{<record: format
+schema: soverain/format@1
+subject: vocabulary/design-exploration/
+defines: eight rags for reading a design document at depth — claim, because, origin, evidence, instead, cost, falsifier, unresolved
+authored: 2026-09-07, eight Claude Opus 5 subagents, one per rag, each dispatched by the orchestrating Opus 5 session under the standing preamble
+commissioned-by: Sarthak, prompt of 2026-09-07 20:30 EDT, "each rag so created should be created by an opus 5 subagent you dispatch"
+first-consumer: proposals/renown-native-development.rn
+^format ^vocabulary>}
+
+## What this is
+
+{<Eight files, 1,691 lines, one rag each, written independently and in parallel by eight Opus 5 subagents that could not see each other's work. The vocabulary lets a reader project a design document at four depths: `^claim` alone is the proposal, plus `^because` is the argument, plus `^evidence` is the audit, plus the rest is everything the author knows including what would prove them wrong. The projection is a query over one document, never a second document that can drift from the first. ^definition ^purpose>}
+
+{<Independence was the method and it had a cost worth recording: eight agents working blind produced eight good files and three collisions, all in the same place — identity. Nobody was told how a claim is named, so three answers came back. Section 3 records which won and which is still open. ^method ^judgment ^confidence[0.9]>}
+
+## What each rag decided, in one line
+
+| rag | the decision that matters | modifier |
+|---|---|---|
+| `claim` | claim closure — every referring expression resolves inside the claim, so the surface projection reads as prose | none |
+| `because` | nesting is the content: siblings are independent supports, nesting is a chain; depth is fragility | none, `modifierKinds: []` |
+| `origin` | an origin claim without a resolvable coverage record is a violation, not a weaker claim | none |
+| `evidence` | four required fields, and staleness is checked in a separate pass with its own exit code | none |
+| `instead` | explicit backward pointer to a handle; floor of two alternatives kept, ceiling dropped | none |
+| `cost` | orthogonal to drift — drift governs admissibility, cost governs scheduling | ordinal meta-tag, no arithmetic |
+| `falsifier` | four mandatory parts; unfalsifiable claims permitted but must say which kind | none, window as meta-tag |
+| `unresolved` | a dated permanently-true observation; closure is a separate sequence; ties resolve to open | none |
+
+{<Seven of the eight refused a modifier, independently and for the same reason each time: a number attached to a judgment looks like a measurement and is not one. None of them was told to refuse. That convergence is the strongest signal the batch produced, and it is a finding about the corpus's four-scalar convention rather than about these eight names. ^judgment ^confidence[0.85] ^seven-refusals>}
+
+## Reconciliations applied
+
+{<**Identity is `^handle`, and `^claim` takes no meta-tree.** `claim.rn` withdrew an authored per-claim identifier; `instead.rn` independently reused `^handle`, already declared in `vocabulary/memoir.rn`; `falsifier.rn` and `cost.rn` reference the same. Four of eight converged without coordination, so `^handle` wins. `proposals/renown-native-development.rn` was rewritten accordingly: thirty-six `^claim(rnd-NNN)` became `^claim ^handle(rnd-NNN)`. ^decision ^identity ^applied>}
+
+{<**Alternatives now carry an explicit target.** Twelve `^instead(<relation>)` occurrences in the proposal became `^instead(<handle>(<relation>))`, and `weaker-version` was mapped to the taxonomy's `weaker`. Binding them was authorship rather than inference — the author knew each target — which is exactly the distinction `instead.rn` draws when it rejects adjacency. ^decision ^applied>}
+
+{<**A withdrawal was reopened on a false premise, and the premise is the fixture again.** `claim.rn` withdrew `^claim-id` partly because "Sarthak has never once cited a source in a form a machine could resolve". Checked against his verbatim text only, below the separator, in every prompt file: six of fifty-five prompts cite a resolvable path. The withdrawal survives on its other two reasons — memoir already declares a handle, and two identifier names for one concept is a defect — but the reason that was measured was measured wrongly, from `prompts/` alone, with coverage unstated. **The vocabulary's own first file committed the error the vocabulary exists to prevent.** ^decision ^correction ^the-fixture-again ^confidence[0.9]>}
+
+## Open, and not papered over
+
+{<**Two identity schemes remain.** `^handle` is used by `claim`, `instead`, `cost`, `falsifier` and `evidence`; `unresolved.rn` specifies `^house(<name>)` plus `^ask(<slug>)`, and `evidence.rn` uses both. The `^house` pair solves something `^handle` does not — collision-free naming across a network with no central allocator — so this is a real design question and not a merge conflict. It is unresolved. ^unresolved ^house(soverain) ^ask(two-identity-schemes)>}
+
+{<**A third convention exists in the tree and was not migrated.** `proposals/svrn3-trust-harbor-2026-09-04.rn` carries 106 `^claim(p-NNN)` occurrences and `^review(r-NNN,settled(<verdict>))`, three days older than this vocabulary. Nothing here rewrites it, and `instead.rn` argues correctly that an automatic rewriter would mint wrong edges. ^unresolved ^house(soverain) ^ask(trust-harbor-migration) ^origin(svrn-three-trust-harbor)>}
+
+{<**Nothing here is enforced.** Every file separates what the registry could check from what would need an algebra-level check, and ships neither. A vocabulary that is only a convention is what tonight's provenance failure was made of. ^unresolved ^house(soverain) ^ask(enforcement) ^cost(l)>}
+
+## What the process found in the language itself
+
+{<**A commit hash is silently corrupted, silently altered, or loudly rejected, depending on its first character.** Reproduced this session against the shipped parser: `^8ffb232` raises RN003 and fails correctly; `^ce29921` is accepted as the atom `ce` carrying the scalar 29921; `^commit-3b7b7fc` is accepted as the atom `commit-3` and **leaves `b7b7fc` in the compiled prose** — `renown compile` emits "cited b7b7fc here" with exit 0 and no lint. A git hash begins with a letter about three times in eight, so the common case is silent. The specification's central guarantee is that a document compiles faithfully or fails loudly and that there is no third outcome; this is the third outcome, in the identifier a provenance system is built on. ^evidence ^defect ^silent-corruption ^salience[0.95]>}
+
+{<**A question identifier vanishes.** `^q11` is accepted, and compiles to nothing — the token is consumed as the atom `q` carrying the scalar 11, and the text disappears from the output. Same class, different loss. ^evidence ^defect>}
+
+{<**The standing preamble contains an instruction that cannot be followed.** It directs every agent in this repository to write `^quote(sarthak) ^verbatim ^source(<file>)`; a path raises RN007. Its own worked example uses `^source(prompt-1857)`, a hyphenated atom, and `portraits/observations/README.rn` states the correction explicitly. The instruction text and its example disagree, and the text is what is inserted into every agent prompt. Two of the eight agents hit it. ^evidence ^defect ^preamble>}
+
+{<**`renown check` does not see fenced examples.** Fenced blocks are opaque, so every renown example in every document in this corpus — including the worked examples in these eight files — is unverified prose. One agent found two defects in its own example only by extracting and parsing it separately. ^evidence ^defect ^unchecked-examples>}
+
+{<**And the corpus suspends its own append-only discipline in the one place questions actually get closed.** `design-questions/FORMAT.rn` rules that closing a question "rewrites exactly two lines of the record in place". Every other record type in the tree forbids that. `unresolved.rn` proposes the append-only alternative. ^evidence ^inconsistency>}
+
+## The measurement that reconciled itself
+
+{<Two counts of the same quantity disagreed and the disagreement was the point. `instead.rn` measured 664 `^alt-1`, 656 `^alt-2` and zero `^alt-3`; the orchestrating session re-ran it and got 739, 723 and three. Both are correct: the first covers tracked files, the second the working tree including untracked work and worktrees, and the three `^alt-3` occurrences are in the measuring agent's own output, written after it measured. Same question, two answers, reconciled only by declaring what was searched — which is `^origin`'s coverage rule demonstrating itself, on the second day of its existence, without anyone arranging it. ^evidence ^judgment ^confidence[0.95] ^coverage-demonstrated ^salience[0.9]>}
+
+{<record: format-close
+schema: soverain/format@1
+subject: vocabulary/design-exploration/
+applied: identity unified on handle across the proposal; alternatives bound to explicit targets; one withdrawal reopened
+open: two identity schemes | the trust-harbor p-series unmigrated | no enforcement anywhere
+found: three silent-misparse cases in the shipped parser | an unfollowable clause in the standing preamble | fenced examples unchecked | an append-only exception in the question format
+^format ^close>}

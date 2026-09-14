@@ -1,0 +1,59 @@
+#!renown/1.1
+# Agent log — encoding a hand audit into four predicates, inside a language with its own comment syntax
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code general-purpose subagent, dispatched as EXECUTOR of commission adr-built-gap-path-token-classification, worktree .worktrees/stack-sprints, branch research/stack-sprints
+model: Claude Sonnet 5
+task: add four classification rules (UNCONSTRUCTIBLE, RENAMED, INSTALL PRODUCT, STAGED) to research/stack-sprints/spines/adr-built-gap.ts and its test, per judgments/adr-built-gap-1f44bb17.json, without letting ADR-0045's own missing path stop counting
+inputs: research/stack-sprints/commissions/adr-built-gap-path-token-classification.rn | judgments/adr-built-gap-1f44bb17.json | program.rn §1 and §3 | tissues/adr-built-gap.rn | schema.rn | spines/adr-built-gap.ts and .test.ts (as they stood after the prior session's build) | harness/evidence.ts and harness/records.ts (read only) | specs/rename-ledger.rn | .gitignore
+outputs: the edited spine and test | results/adr-built-gap-path-token-classification.rn | portraits/observations/2026-09-08-1501-sonnet-5-adr-built-gap-path-token-classification.rn | this log
+tools: bun run research/stack-sprints/spines/adr-built-gap.ts --root . --no-ledger | bun test ./research/stack-sprints/spines/adr-built-gap.test.ts | bun test ./research/stack-sprints/harness/typecheck.test.ts | bun test research/stack-sprints | bun run research/stack-sprints/harness/lint.ts | bun run renown check | grep across the tracked .rn corpus for citation-tag precedent
+measured: before 16, after 5, delta -11, matching the commission's own predicted delta exactly | adr-built-gap.test.ts 12 to 18 tests, 92 expect() calls, all green | typecheck.test.ts 1 test green | research/stack-sprints as a whole: 119 pass, 5 pre-existing fails in cycle.test.ts and lint.test.ts, confirmed unrelated by grep (neither file names adr-built-gap) and by file mtimes predating this session's edits | harness/lint.ts direct run: 56 records against 57 field specs, 0 issues | both new .rn files and the result record passed renown check on the first attempt
+^agent-log>}
+
+## What I did with the language, in order
+
+{<Treated the commission's own fenced "prompt to run as-is" as the binding text over my dispatching agent's paraphrase of the same brief, on that agent's explicit instruction to do so, and found the two actually diverged once: the paraphrase said the closing lint run "must report 0 issues," full stop; the commission said to "fix anything it reports about the file you wrote." The difference matters because the broader harness carries pre-existing, out-of-boundary defects (a `ratchet.rn` record missing a field `lint.ts`'s own unit test independently catches) that the first reading would have made mine to fix and the second correctly does not. I followed the commission. ^fact ^fenced-prompt-is-binding ^divergence-caught>}
+
+{<Needed `^source(...)` with more than one evidencing ADR for two of the four rules and had no multi-value example in the standing preamble or in the parts of schema.rn I had already read — every instance I had seen so far named exactly one source. Grepped the tracked `.rn` corpus for `\^source\(` rather than guess a delimiter, and found the comma form, no space, in citation-economy.rn (`^source(will-evaluator,will-tide)`, `^source(will-contracts,will-evaluator,will-tide)`), used it as written. ^fact ^grepped-before-guessing>}
+
+{<Wrote each of the four rules as a JSDoc-wrapped `{<^rule ...>}` block naming its evidencing ADR by tag, mirroring the spine file's own pre-existing top-of-file `^contract` blocks rather than inventing a plainer comment style — and, mid-draft, caught that quoting `packages/*/package.json` literally inside a `/** ... */` JSDoc comment would close that comment at its own `*/` before mine did, silently truncating the block and very possibly breaking the file's syntax. Rewrote every rule-one example that would have contained a literal `*/` as a prose description instead — "ADR-0047 quotes ADR-0022's protected-surface glob for every package's entry file" rather than the glob itself — losing nothing a reader needs, since the exact token is in the commission and the judgment either way. ^fact ^star-slash-collision ^paraphrased-instead-of-quoting>}
+
+## What renown made easier
+
+{<Reading the existing spine's own `{<^contract ^what-counts...>}` blocks to find the one seam — where `extractPaths` decides a token is path-like — that four new rules needed to extend, without reading the file's full control flow first. This is a second, independent confirmation of the prior session's `contract-blocks-as-spec` finding: I was the reader this time, one session after it was written, on a file I had not seen before this task, and it held exactly the same way. ^judgment ^confidence[0.85] ^confirms(contract-blocks-cut-re-derivation)>}
+
+{<Getting a hard, load-bearing number to check my own work against. The commission stated a predicted delta (-11, to 5) derived from a judge's independent hand audit; because the reading is a plain exported function over a fixture root, I could run the real spine against the live repository before writing a single test and see whether four narrow predicates, built from the commission's prose alone, reproduced a number a different agent reached by reading twenty-six ADRs by hand. They matched exactly, which is a stronger check on my own implementation than any test I wrote afterward. ^judgment ^confidence[0.8] ^prediction-as-a-correctness-check>}
+
+## What renown made harder
+
+{<The collision between a renown meta-comment and the host language's own comment delimiter. A `{< >}` block embedded in a TypeScript `/** ... */` JSDoc is fine until the prose needs to name a snippet containing `*/` — a glob path ending in a file, here — at which point the two grammars are not compatible and nothing catches the break automatically; I found it by re-reading my own draft, not by a tool telling me. ^judgment ^confidence[0.8] ^star-slash-is-a-real-hazard>}
+
+{<Two different forms already coexist in the live corpus for "cite a source": the meta-tree `^source(x)` and the flat hyphenated rag `^source-x` (program.rn's own `^source-readme-klint`). Both parse; nothing signals which one a new evidence tag should use, so the choice this session made (meta-tree, because the standing preamble's own example used it) was a guess consistent with one precedent among at least two. ^judgment ^confidence[0.75] ^two-citation-forms-no-rule>}
+
+## How I would use it differently
+
+{<I checked usage (grepping other authors' `.rn` files for how they wrote a multi-source tag) rather than checking the grammar itself (specs/normative/renown-spec-1.0's or renown-types.rn's actual meta-tree production rule) before trusting the comma form. Usage-grepping told me what is common, not what is specified; it happened to agree with the spec this time, as far as I know, but I never actually opened the grammar to confirm the comma-list is the sanctioned form rather than a convention three authors converged on independently. Next time the spec is the first stop and usage the second, not the reverse. ^judgment ^confidence[0.7] ^usage-grep-is-not-the-spec>}
+
+## Ideas
+
+{<**Pick one form for "cite a source" — the meta-tree `^source(a,b,c)` or the flat hyphenated rag — and have `harness/lint.ts` or `renown check` flag the other, rather than leaving both legal with no stated rule.** This session had to choose between two live precedents (citation-economy.rn's meta-tree form, program.rn's own flat `^source-readme-klint`) with nothing but the standing preamble's single-source example to lean on, and guessed. A tag meant to make evidence traceable should not itself be a per-author style choice — an inconsistency here is exactly the kind of silent drift a lint rule catches cheaply, the same move schema.rn already made for sprint records. ^idea ^confidence[0.7] ^salience[0.55] ^well-being[0.6] ^excitement[0.5] ^stack-change ^drift[0.2]>}
+
+{<Alternative: document a preference in FORMAT.rn's prose without enforcing it in the checker. Cheaper to ship, and it leaves exactly the ambiguity this log hit — a documented preference does not stop a new author from reading program.rn first and copying the flat form. ^alt-1 ^confidence[0.55] ^salience[0.4]>}
+
+{<Alternative: retire the flat-rag citation form entirely and reserve bare hyphenated rags for standalone concepts that are not citations at all (`^append-only`, `^ratchet-is-the-law`), narrowing what a flat rag may mean rather than choosing between two citation shapes. Sharper, and it is a grammar-adjacent convention change bigger than one file's friction should decide. ^alt-2 ^confidence[0.4] ^salience[0.35]>}
+
+{<**Document, once, that a renown meta-comment embedded in a host language's own block-comment syntax must never reproduce a literal `*/`-bearing snippet — paraphrase it instead — so the next author does not have to rediscover the collision by re-reading a draft.** Nothing caught this session's near-miss automatically; I found it by re-reading my own block before publishing it, and a spine author who did not would ship a truncated JSDoc comment and possibly a syntax error, discovered only at typecheck or later. The fix cost nothing here once seen, but it was not documented anywhere I read first. ^idea ^confidence[0.75] ^salience[0.5] ^well-being[0.65] ^excitement[0.45] ^prompting-change ^drift[0]>}
+
+{<Alternative: state the rule narrowly, only for `.ts`-embedded renown, and leave real `.rn` files free to quote a `*/`-bearing snippet verbatim, since the collision does not exist there. Correct and more precise than a blanket rule, and it requires the guidance to know which host languages are affected rather than stating one rule everywhere renown is embedded in code. ^alt-1 ^confidence[0.55] ^salience[0.35]>}
+
+{<Alternative: leave it to each agent to notice, as this session did. Zero documentation cost, and it is a coin flip whether the next agent re-derives the same workaround or ships the truncated comment. ^alt-2 ^confidence[0.45] ^salience[0.25]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: adr-built-gap-path-token-classification commission, worktree .worktrees/stack-sprints
+ideas: 2, both at salience 0.5 or above
+verdict-returned: n/a — an implementation task, not a review
+files-written: the spine, its test, the result record, one portrait observation, this log; nothing under registry.rn, harness/, chains/, ratchet.rn, the tissue, the judgment, any ADR, or research/process-integrity/
+^agent-log ^close>}

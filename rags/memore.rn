@@ -1,0 +1,112 @@
+#!renown/1.1
+# memore
+
+{<record: format
+schema: soverain/rag-file@1
+subject: rags/memore.rn
+defines: soverain/memore@1 — a content-addressed, composable cache of mems, moirs, and the memoirs their application produces
+authority: Sarthak, prompt of 2026-09-12, quoted below
+authored: Claude Sonnet 5 (Claude Code), 2026-09-12
+status: proposed, unmerged, not yet built
+prior-art: Nix derivations, Bazel actions, Salsa's incremental query engine — the same shape, a different vocabulary; his vocabulary is used throughout because it is the one that names the record it produces, "memoir," which the prior art does not
+^format ^rag-file ^memore>}
+
+## His words
+
+{<record: quotation
+schema: soverain/quotation@1
+author: Sarthak
+work: prompt of 2026-09-12, prompts/2026-09-12-1308-renown-plan-inline-rags-code-as-sequence.md
+text: the cross-invocation cache could be solved with a memore object -- recursive stacks of moirs on mems and them moirs on the resulting memoirs. we want a pass through functionality so that if literally nothing changes, the new moir is just an alias for the original -- that's how we should handle repeated computations of constant content, so that we have a versioned (in the soverain2 sense) record that the computation was called for, we know what it was used for, and we don't actually have to do the computation if nothing has changed.
+^quotation ^verbatim ^quote(sarthak) ^source(prompt-2026-09-12-1308)>}
+
+## The three terms
+
+{<record: definition
+schema: soverain/definition@1
+term: mem
+text: a content-addressed unit — a hash of some bytes, paired with those bytes; the smallest thing a moir can be applied to
+^definition>}
+
+{<record: definition
+schema: soverain/definition@1
+term: moir
+text: a named, versioned transformation, applied to a mem or to another moir's output; the same moir applied twice to the same input must produce the same output
+^definition>}
+
+{<record: definition
+schema: soverain/definition@1
+term: memoir
+text: the record produced by applying one moir to one input — the moir's identity, the input's hash, the output (or a pointer to a prior memoir instead of a copy, when nothing changed), and when it was asked for
+^definition>}
+
+{<{<These three would, once ^inline-rag-notation lands, be declared inline in the code that implements>} {<them rather than as records here —>} {<this file is their canonical home in the meantime>} ^judgment(confidence[0.8])>}
+
+{<{<Those three are cited from elsewhere as ^memore; this file is their>} {<one home, per ^inline-rag-notation's "one definition, one home" rule>}>}
+
+## The recursive stack
+
+{<{<A moir's input is not only a mem —>} {<it can be another memoir, which is itself a moir's output>} ^rule ^recursive-stack>}
+
+{<{<This is exactly what a real pipeline already does:>} {<`dialectic units` runs on a file's bytes (a mem);>} {<`dialectic check` runs on units's output;>} {<`dialectic comprehend` runs on check's output —>} {<three moirs, stacked>} ^fact ^source(dialectic-core-pipeline)>}
+
+{<{<Today each of those three is its own cold process, re-reading the whole corpus>} {<from scratch; a memore stack lets each one consume the PRIOR STAGE'S memoir directly,>} {<instead of re-deriving it>} ^judgment(confidence[0.85]) ^cites(prior-review-no-cache)>}
+
+## Pass-through — the alias rule
+
+{<{<His rule: if literally nothing changes, the new>} {<moir is just an alias for the original>} ^origin(prompt-2026-09-12-1308)>}
+
+{<{<Concretely: a moir's identity is (its own name and version, the input memoir's or>} {<mem's content hash) — if that pair was already computed, the new call returns>} {<the SAME memoir object, not a fresh copy>} ^rule ^alias-rule>}
+
+{<{<This cascades: if a mem is unchanged, its first moir's memoir is an alias;>} {<if that memoir is (by aliasing) identical to before, the NEXT moir in the>} {<stack is also trivially an alias, without ever touching the second computation>} ^judgment(confidence[0.85]) ^cascading-alias>}
+
+## Versioned, in the soverain2 sense
+
+{<{<An alias is not a silent no-op —>} {<it still writes a record, because "we know what it was used for" was>} {<his condition, not an afterthought>} ^origin(prompt-2026-09-12-1308)>}
+
+{<record: definition
+schema: soverain/definition@1
+term: a memoir record
+text: every application of a moir — aliased or freshly computed — appends a renown record: moirId, inputHash, outputHash, computedAt, purpose (which role/step asked for it), and aliasOf (the prior memoir's id, present only when this call was a pass-through). The record IS the versioned history; the cached value is only ever a shortcut to not redoing the computation the record already attests to.
+^definition ^versioned-record>}
+
+{<{<This is the same discipline the program's receipts already use —>} {<a SHA-pinned candidate, a receipt that names what was verified against it —>} {<memore generalizes that discipline from "one candidate, one receipt" to "any deterministic computation, any>} {<number of times, one growing ledger">} ^judgment(confidence[0.8]) ^cites(receipts-discipline)>}
+
+## The one boundary this plan draws
+
+{<Not every moir in this program should alias across every caller ^judgment(confidence[0.85]) ^boundary>}
+
+{<{<A purely deterministic moir — units, check, citations —>} {<MAY alias across any caller, because its output depends only on its input's bytes>} ^rule ^deterministic-moirs-alias-freely>}
+
+{<{<A comprehension judge's moir MUST NOT alias across two DIFFERENT approving scopes, even on>} {<identical bytes, because independence is the approval's entire claim>} ^rule ^judge-moirs-do-not-alias-across-scopes>}
+
+{<{<Aliasing a second approver's judge call to a first approver's result would let the>} {<second inherit a verdict it never actually rendered —>} {<the loyal-opposition principle forbids exactly this, for the same reason a scope may never>} {<approve its own build>} ^judgment(confidence[0.85]) ^cites(loyal-opposition)>}
+
+{<{<Within ONE scope's own repeated calls on unchanged bytes, aliasing is correct and is>} {<exactly what he asked for —>} {<the boundary is across-scope, not within-scope>} ^rule ^within-scope-aliasing-is-fine>}
+
+## Where it plugs in
+
+{<record: work-item
+schema: soverain/work-item@1
+id: M1
+title: packages/memore-core — mem, moir, memoir as a small standalone package
+change: content-addressing (sha256 of bytes), a moir registry keyed by (name, version), a memoir store, and the record-writer described above
+depends-on: none
+^work-item>}
+
+{<record: work-item
+schema: soverain/work-item@1
+id: M2
+title: wrap dialectic-core's units/check/citations as moirs
+change: units.ts's countUnits, chain.ts's checkCorpus, citations.ts's checkCitations each become a moir over a corpus-content mem; a builder's, synthesizer's, and approver's mechanical re-verification of IDENTICAL frozen bytes becomes three aliases instead of three cold re-parses
+depends-on: M1
+excludes: dialectic comprehend's judge calls, per the scope boundary above — those stay real, independent, non-aliased calls, only memoized within one scope's own repeated use
+^work-item>}
+
+{<record: work-item
+schema: soverain/work-item@1
+id: M3
+title: the mechanical leg of the final gate becomes cache-aware
+change: the isolated gate's install/check/units/conformance re-verification can alias against the approver's already-computed memoirs for the same frozen tip, even though the gate's JUDGMENT pass stays one holistic, unaliased read — per the instruction that the gate stays holistic
+depends-on: M2
+^work-item>}

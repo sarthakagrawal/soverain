@@ -1,0 +1,82 @@
+#!renown/1.1
+# Renown agent log — 2026-09-07, 21:00: designing a rag for open decisions, and finding that the standing preamble asks for a rag the grammar forbids
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, dispatched subagent, soverain2 main, 2026-09-07 from 21:00 EDT
+model: Claude Opus 5
+task: define `^unresolved`, one rag of an eight-rag design-exploration vocabulary — the rag that records a decision nobody has made
+inputs: reviews/nested-harbors-and-rag-expressibility.rn §10 | reviews/manifest-rags-evaluation.rn §9 | dev/wholenest/genAI-tradeoffs/questions.rn | design-questions/FORMAT.rn, m3-fee-basis.rn | adr/0024-question-triage-bar-and-design-questions-viewer.rn | vocabulary/memoir.rn | specs/normative/renown-spec-1.0.md §3.2, §3.3, §4.6, §6.1–6.3 | portraits/sarthak-2026-09-04-1208.rn
+outputs: vocabulary/design-exploration/unresolved.rn (180 lines) | portraits/observations/2026-09-07-2100-opus-5-unresolved-rag.rn | this log
+tools: bun run renown check (7 invocations, 2 on a scratch file, 3 diagnostics, all resolved) | bun run renown strip (2, to prove fence opacity) | bun run renown --help (1, to confirm the proposed verb name is free)
+measured: 50 records carrying `record: design-question` in design-questions/ | 36 `^qid-` addresses in wholenest questions.rn, of which 36 answer bodies read `Unanswered` | 16 hand-numbered questions across the two reviews of tonight | commands in the body
+^agent-log ^opus-5>}
+
+## What I did with the language, in order
+
+{<Read five documents written in renown before writing a line of it: two evaluations, one foreign question file, one vocabulary declaration and one portrait. The vocabulary declaration — `vocabulary/memoir.rn` — was the only one I read as a TEMPLATE rather than as content, and it is the reason this file has the shape it has: its two-enforcement-layers section, its `^declares` / `^structural` split, and its withdrawal of `^signal-weight` with a stated reason gave me three sections I would otherwise have had to invent. Writing a vocabulary file with a house model in front of me took perhaps a third of the time it would have taken without one. ^fact ^house-model ^easier>}
+
+{<Tested five grammar constructs on a scratch file before committing to them, because three of the constructs I wanted were ones I could not predict from the spec alone: a sequence nested inside another sequence within one paragraph (legal), an integer epoch modifier (legal), a meta-tag whose value is a kebab slug (legal), a name ending in a digit run inside a meta-tree (legal but treacherous), and a fenced code block containing what look like sequences (opaque — proved by `renown strip`, which returned the fence bytes untouched). Four minutes, and it prevented a file whose worked example would have been a live question the fold would later pick up as real. ^fact ^scratch-first ^easier>}
+
+{<Hit three `RN007` diagnostics, all in the observation file, all the same defect — a `^source` meta-tag carrying the path design-questions/m3-fee-basis.rn. A file path is not a legal name — slashes and dots are outside `tag-name`, and the checker is right to refuse. The fix was to slug each source and put the path in the record header's prose lines. ^fact ^rn-007 ^harder>}
+
+## What the language made easier
+
+{<The immutability constraint that made this design hard is also what made the ANSWER expressible in one sentence: "the greatest `^at` decides". Because a rag occurrence is a written fact at a place in a corpus and inheritance is computed rather than stored, a status that would be a mutable field in any record format becomes a fold over occurrences, and the fold is four lines of prose. I did not have to invent a retraction primitive, a tombstone, or a supersession chain — a later `^unresolved` beats an earlier `^resolved` for free, so reopening cost nothing to design. That is the single strongest thing the language did for me tonight. ^judgment ^confidence[0.85] ^easier ^fold-not-field>}
+
+{<Nested sequences let me put a required SENTENCE — the state that holds while a question is open — inside a rag-carrying record without inventing a prose-valued rag. Scope inheritance attaches it to the question with nothing written twice. This is the one place I used §6.2 as a design tool rather than as a query feature, and it is the cleanest part of the file. ^judgment ^confidence[0.8] ^easier ^nesting>}
+
+{<`^declares(<name>)` and `^structural(<name>)` as the two enforcement classes let me say precisely which of my eleven proposed names the registry could actually check and which need a corpus fold, and the answer was uncomfortable in a useful way: only four of eleven are registry-checkable, because everything interesting about a question is a property of the SEQUENCE and the registry is per-name. Writing the file in this vocabulary forced me to notice that before I claimed enforcement I do not have. ^judgment ^confidence[0.8] ^easier ^forced-honesty>}
+
+## What the language made harder
+
+{<The name grammar quietly punishes every convention a question tracker naturally reaches for. `Q11` cannot be written: `^q11` lexes as `q` carrying scalar 11 and silently eats the occurrence's one modifier slot. `l6` for a triage level has the same defect. `0024-question-triage-bar` cannot be named at all because a name may not begin with a digit. A path cannot be named. An email cannot be named. Every one of these is correct behaviour and every one of them cost me a design decision — the identity scheme, the bar spelling, the ADR reference spelling, the source spelling and the owner spelling were all constrained by the lexer before they were constrained by the problem. And I proved the point on myself while writing this log: the rag `^rn` followed by `007`, meaning the diagnostic code, is `RN004` malformed, because a glued digit run is a modifier and `007` is not a legal integer — leading zeros are outside §3.3 rule 3. Every diagnostic code in this language is unwritable as a bare rag. That is not a complaint; it is the observation that in this language the NAME GRAMMAR is the first design review, and it happens before you have understood the problem. ^judgment ^confidence[0.85] ^harder ^grammar-reviews-first>}
+
+{<Opacity is invisible. I could not tell from the spec whether my fenced worked example would be parsed, and `renown check` passing did not tell me either, because balanced sequences inside a fence would also pass. I had to run `renown strip` and diff by eye. For a file whose entire purpose is to be machine-folded later, "did the tool see this or not" is the question I most needed answered and least easily could. ^judgment ^confidence[0.8] ^harder ^opacity-invisible>}
+
+{<Writing about rags in renown requires backticking every mention, and a missed backtick inside a sequence is either a silent extra tag on that sequence or an `RN007`. I wrote roughly 90 rag mentions in prose in this file. The failure mode of the silent one is the bad one: a vocabulary declaration that accidentally TAGS itself with the names it is defining, corrupting any fold over it. I have no way to check for that other than reading. ^judgment ^confidence[0.75] ^harder ^self-tagging>}
+
+## How I would use renown differently
+
+{<I would run `renown strip` on every document I write, not as a formatting step but as a READING step — it is the only view that shows what a tool will and will not see, and it caught the one thing I could not otherwise verify. It took two seconds and I only thought to do it because the design depended on it. ^judgment ^confidence[0.8] ^practice ^strip-as-read>}
+
+{<I would test the name grammar on my identifiers before I choose them, not after I write the document. Three of my four naming decisions changed after a scratch check. ^judgment ^confidence[0.85] ^practice>}
+
+## Ideas
+
+{<**The standing preamble instructs every agent to write `^source(<file>)`, and a file path is not a legal rag name — slashes and dots are outside `tag-name`, so the instruction as written is unimplementable and I hit `RN007` three times obeying it literally. Amend the preamble to say `^source(<slug>)`, with the paths carried in the record header's prose lines, which is what the existing observation files already do in practice.** ^idea ^prompting-change ^drift[0] ^confidence[0.95] ^salience[0.9] ^well-being[0.8] ^excitement[0.4]>}
+
+{<Alternative: widen the name grammar to admit a quoted path form, so a rag can carry a location — this is a normative change to §3.3 and would break atom opacity. ^alt-1 ^confidence[0.05] ^salience[0.5] ^renown-change ^drift[0.5]>}
+
+{<Alternative: leave the preamble as is and let each agent slug on its own, as they have been — it works, and it produces a different slug convention per agent, which is exactly the schema drift the 2026-09-04 census measured. ^alt-2 ^confidence[0.15] ^salience[0.4]>}
+
+{<**Build `renown unresolved` — the fold verb this file proposes. Exit 0 clean, 1 when any open decision is older than the threshold, 2 on a corpus error. It is the missing half of `ADR-0024`: the bar built a filter on what reaches him and nothing that reports what reached him and stalled, which is how a browser was built past a question that had been open for nineteen days.** ^idea ^stack-change ^drift[0.1] ^confidence[0.85] ^salience[0.95] ^well-being[0.85] ^excitement[0.85]>}
+
+{<Alternative: extend `fleet/src/questions-lint.ts`, which already exists and already reads the question surface, rather than adding a verb to `renown` — cheaper, and it keeps the corpus tool free of a domain vocabulary. ^alt-1 ^confidence[0.5] ^salience[0.7]>}
+
+{<Alternative: no verb; a nightly job that republishes the design-questions viewer with an age column, so the report is where he already looks instead of where a build already runs. ^alt-2 ^confidence[0.3] ^salience[0.6]>}
+
+{<**Give the registry a first-class `bare-only` modifier kind. Reserving the modifier slot on a rag today is spelled `required: false` with an empty `modifierKinds` list, which is an idiom rather than a declaration: it works by two rules failing to overlap, and I had to reason it out from how `vocabulary/memoir.rn` reserves `^will` in the mirror-image way. A named kind would make "this rag is a pure predicate" a thing a declaration SAYS.** ^idea ^stack-change ^drift[0.1] ^confidence[0.7] ^salience[0.5] ^well-being[0.6] ^excitement[0.45]>}
+
+{<Alternative: document the idiom in the registry reference with both spellings side by side — no code, and the next author still reasons it out. ^alt-1 ^confidence[0.4] ^salience[0.45]>}
+
+{<Alternative: leave it; a vocabulary declaration file is where a human reads the intent anyway, and the registry only has to enforce it. ^alt-2 ^confidence[0.2] ^salience[0.3]>}
+
+{<**Add `renown check --show-opaque`, printing the byte ranges the parser treated as opaque or exempt. Whether a fenced example is inert is unverifiable from a passing check, and every vocabulary file, spec and evaluation in this corpus contains fenced renown that must be inert. I proved it with `strip` and a diff, which works and is not a check.** ^idea ^stack-change ^drift[0.05] ^confidence[0.75] ^salience[0.6] ^well-being[0.7] ^excitement[0.55]>}
+
+{<Alternative: a lint that WARNS whenever a fence contains `{<`, on the theory that the author should confirm intent — noisy in exactly the documents that need it most. ^alt-1 ^confidence[0.25] ^salience[0.4]>}
+
+{<Alternative: rely on `renown strip` and write the practice into the agent instructions instead of the tool. ^alt-2 ^confidence[0.35] ^salience[0.5] ^prompting-change ^drift[0]>}
+
+{<**A lint for the self-tagging defect: a word-initial `^` inside a sequence in a document whose own subject is that rag name. I wrote about 90 rag mentions tonight and my only defence against accidentally tagging this file with the vocabulary it defines was reading carefully. Every vocabulary declaration and every language evaluation in the corpus has the same exposure, and the tonight's evaluation already measured 550 word-initial carets outside sequences across 13 files, four of them illegal.** ^idea ^stack-change ^drift[0.05] ^confidence[0.6] ^salience[0.55] ^well-being[0.65] ^excitement[0.5]>}
+
+{<Alternative: a convention, enforced by review, that a document defining a rag never writes that rag unbackticked outside a fence — free, and it is what I did by hand. ^alt-1 ^confidence[0.5] ^salience[0.5] ^prompting-change ^drift[0]>}
+
+{<Alternative: an editor affordance that renders live tags differently from backticked mentions, so the defect is visible while writing rather than after. ^alt-2 ^confidence[0.3] ^salience[0.45]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: 2026-09-07 21:00 EDT, Claude Opus 5, dispatched subagent
+closed: same turn as the work, per the collection discipline
+diagnostics-hit: RN007 x3 in the observation file, all from writing a path into a source meta-tag as the standing preamble literally asks; RN004 x1 in this log, from writing the diagnostic code 007 as a glued modifier
+^agent-log ^close>}

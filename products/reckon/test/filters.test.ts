@@ -254,6 +254,34 @@ describe("the project rag", () => {
   });
 });
 
+describe("a fixed set of ids", () => {
+  /**
+   * {<`ids` is the one restriction meant for a HAND-PICKED batch rather than a
+   * property every matching task shares — see `savedListFacet` in
+   * `src/lists.ts`, the sole caller that ever sets it. ^regression ^saved-lists-are-snapshots>}
+   */
+  test("only a task named in the set matches", () => {
+    const kept = task({ id: "kept" });
+    const dropped = task({ id: "dropped" });
+    const filter = { ...NO_FILTER, ids: ["kept"] };
+    expect(matches(kept, filter)).toBe(true);
+    expect(matches(dropped, filter)).toBe(false);
+  });
+
+  test("`null` means no restriction at all, unlike an empty set", () => {
+    const anyTask = task({ id: "whatever" });
+    expect(matches(anyTask, { ...NO_FILTER, ids: null })).toBe(true);
+    expect(matches(anyTask, { ...NO_FILTER, ids: [] })).toBe(false);
+  });
+
+  test("combines with every other restriction, not just its own", () => {
+    const filter = { ...NO_FILTER, ids: ["one", "two"], project: "deck" };
+    expect(matches(task({ id: "one", project: "deck" }), filter)).toBe(true);
+    // Named in the set, but the project no longer matches.
+    expect(matches(task({ id: "one", project: "kitchen" }), filter)).toBe(false);
+  });
+});
+
 /**
  * §1 — a task inherits the filter it was born in, and the registry is what
  * makes that generalize.

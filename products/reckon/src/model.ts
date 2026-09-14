@@ -90,7 +90,8 @@ export interface Task {
 }
 
 /** `RK005` is the assignment side: a runner that cannot act, or a brief that will not read. */
-export type ReckonCode = "RK001" | "RK002" | "RK003" | "RK004" | "RK005";
+/** `RK006` is the saved-list side: a name that collides, or a document that will not read. */
+export type ReckonCode = "RK001" | "RK002" | "RK003" | "RK004" | "RK005" | "RK006";
 
 export class ReckonError extends Error {
   readonly code: ReckonCode;

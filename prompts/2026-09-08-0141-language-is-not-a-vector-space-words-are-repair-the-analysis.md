@@ -1,0 +1,32 @@
+received: 2026-09-08 ~01:41 EDT (session start; the session's first `date` read 01:43 two tool batches later)
+session: Claude Fable 5.1, Claude Code desktop app, worktree .worktrees/vector-space-repair (branch docs/words-are-vector-spaces)
+context: responds to the Part 2 summary of proposals/scale-meta-rags-and-vector-frames.rn (commit 4312193, which the prompt pastes in full after "the incorrect analysis:"), and by extension to proposals/measurement-theory-already-exists.rn (860afcc), both written by Sonnet 5 sessions the same night
+
+---
+
+create a worktree to do this in: The below analysis fundamentally misunderstands the math behind renown. You must repair this. Renown is based on the idea that language is NOT a vector space. This is a common conceptual misunderstanding in modern ML research. a vector space is a field of vectors closed under vector addition and scalar multiplication. clearly, you can use the vectors for "girl" and "queen" to get "king", etc. but this does not prove that language is a vector space. Language is a discrete set of words, and a vector space by definition must contain infinite vectors, or 0 -- no non-zero finite set can suffice. the reason the operation described above works is because INFORMATION is a vector space, and language is a subset of information -- language refers to the concepts that human beings have chosen to name, which fundamentally refers to what people find interesting. it's similar conceptually to how humans care about visible light primarily -- there are many kinds of radiation/light that we do not value because they are outside our day to day usefulness. However, renown correctly identifies in its spirit that words are vector spaces. if you consider the word "apple", you can add any number of dimensions if each of these dimensions can be treated as a scalar. consider just "apple" at the origin to be some theoretical "base" apple. this could e.g. be the platonic ideal of an apple. you could consider one dimension to be "probability" —> a value of 1 means the particular rag is definitely an apple. a value of "-1" means the null hypothesis is true -- this is definitely not an apple. a dimension could also be "sweet" -- a 1 could mean this apple that has been ragged contains the maximum possible sweetness an apple can have. in fact, any analog property of any real world object can be modeled as a scalar. confidence, probability, value, relevance/salience, quality of epistemic reasoning, etc. are dimensions that can also be added. renown could easily model this as every single rag can be followed by a single value that contains truth value -- a 1 for absolute truth, a -1 for null hypothesis is true, a 0 for uncertain, etc. this allows every value to be seen as a vector space of dimension one. but then, if a rag has rags on top of it that can represent scalar quantities, each such scalar quantity can add a new dimension. this could mean that there are ways to compile a renown file that extract vector spaces and the relevant attributes/dimensions, etc.
+
+the incorrect analysis: a vector-space scale type is a category error
+
+Scale type says which operations on one number preserve meaning. Being a vector space is a property of a family of positions plus an addition law. Asking for scale: vector-space is like asking for a scale type called "database" — right idea, wrong slot. I10 also makes it unrepresentable: one scalar, interval, or finite set per position.
+
+Also: renown already has a vector space, normatively — G16, the free real vector space on tag names. What's missing is one over the numbers, and that's a frame declaration: an ordered list of commensurable dimensions, one scale, one unit, a named origin, componentwise addition. Coordinates stay named siblings per §5.4, so a transposition is a compile error rather than a silently valid wrong vector.
+
+Pushed as hard as humanly possible — 4 of 7 give a genuine 1-dim real vector space:
+
+Scale	Verdict
+interval	yes, as a torsor — no canonical zero, so values aren't a space, but differences are. This is why the mean is legitimate (affine combinations, Σλ=1) and a bare sum is not
+ratio	yes, once 0 is excluded — (ℝ₊,×) with real exponentiation, a 1-dim space via log. With zero it's only a cone
+probability	only via logit — and logit of a probability is log-odds, which the spec already has as a separate scale type
+log-odds	yes, directly — (ℝ,+)
+ordinal, ordered-identifier, nominal-numeric	no — only the free one-hot space on the level set, which throws the numbers away entirely
+
+The sharpest result: every construction that yields a vector space goes through log or logit, and I10 confines stored values to finite decimals (ℤ[1/10]). logit(0.9) = 2.1972… has no finite decimal spelling. The vector structure and the storable values sit on opposite sides of a transcendence gap — I15's interpretation neutrality re-derived from analysis rather than asserted from design. Corollary: open question 7's probability↔log-odds conversion is permanently a display conversion, never a value rewrite.
+
+The structure catalogue is 23 rows in the doc — 14 algebraic, 9 analytical — each with the guarantee it buys. Three worth naming here: Hölder's theorem is what earns the name "interval scale" (every Archimedean totally ordered group embeds in (ℝ,+)); o-minimality of (ℝ,<) is why G5 is O(1) per probe, and it's the decidability boundary any future modifier grammar must stay inside; compactness of [0,1] means argmax over a probability dimension always attains — a guarantee an unbounded log-odds dimension does not have.
+
+Two live defects found while measuring
+pool is not gated against scale. I ran parseRegistryFile on {"scale":"probability","pool":"sum"} and {"scale":"nominal-numeric","pool":"max"} — both ACCEPTED. §5.2's own table forbids both. Third instance of a §5.2 constraint that is normative, cited, and unenforced. Fix is a table beside the existing firing table in packages/renown-index/src/registry.ts.
+log-odds has no declared base. Base change multiplies every value by a positive constant, so under the transformation-group reading log-odds is a ratio scale — and an undeclared base is an undeclared unit. Open question 7 is ill-defined until this exists.
+
+Recommendation order in §9: fix the pool gate, add the base field, ship the header lens with ^undeclared, ship the inline lens, then specify the frame — and check it against the o-minimality boundary before any of it becomes grammar.

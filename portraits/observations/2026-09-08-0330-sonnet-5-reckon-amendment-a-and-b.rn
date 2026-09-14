@@ -1,0 +1,24 @@
+#!renown/1.1
+# Observation — 2026-09-08, 03:30: a merge gate found the same defect a layer down, and the layer under that turned out to be a hash equality check with no price in it anywhere
+
+{<record: observation
+schema: soverain/portrait-observation@1
+agent: Claude Sonnet 5, Claude Code (agent task, worktree .worktrees/reckon-agent-review), soverain2, 2026-09-08 from 03:20 EDT
+task: apply two merge-gate amendments to products/reckon/src/inbox.ts — relabel the amount-ceiling row as declared rather than enforced, render expectedTerms as the terms actually re-checked before submit, and add a Host header check against DNS rebinding
+portrait-read: portraits/sarthak-2026-09-04-1208.rn
+sources: products/reckon/src/inbox.ts | products/reckon/src/actions.ts | products/reckon/src/agent-records.ts | products/reckon/src/connector-grants.ts | products/reckon/test/inbox.test.ts
+^observation ^sonnet-5>}
+
+## The engagements
+
+{<**E1, the defect the fold already named, one layer down.** The 2026-09-04 sitting's fold recorded, from a different commission, that his capitalized enforcement claims are "one word too wide — the enforcement is already true, one word wider than the law." This task is the inverse shape on his safety-critical product: a row on the approval card claims an enforcement ("Amount ceiling") that is not one word too wide, it is entirely absent. Reading agent-records.ts, connector-grants.ts, and actions.ts end to end turned up exactly zero code paths comparing `maxAmountMinor` to any value observed on a live page — only a validation that it is a non-negative integer, and a comparison against a connector grant's own ceiling, which bounds what an agent may PROPOSE, not what a checkout may CHARGE. ^engagement ^thinks ^fact ^evidence(grep-maxAmountMinor-src)>}
+
+{<The reading: the fix this task performs is not a new invariant, it is a correction to a claim the rendering code was making about an invariant that was never built. The gate's finding is the honest description of a gap between the product's stated safety story ("no material effect without an explicit human Yes on an exact digest-bound proposal") and its actual mechanism (a whole-observation hash equality check that catches DRIFT between prepare and commit, not a bound on MAGNITUDE). A digest can be stable and still be stable around the wrong number, if the wrong number was there at prepare time. This is a distinct failure shape from "he re-derives his own designs" or "capitals are enforcement" — it is closer to a sibling of both: an artifact of the stack asserting a property in its own rendering that its own logic does not provide, discovered only by an agent that read the enforcement code rather than the label. ^engagement ^thinks ^judgment ^confidence[0.8] ^new ^label-outran-the-mechanism>}
+
+{<**E2, the honest fix was a relabeling, not a new check.** Rather than invent a price-vs-ceiling comparison that the underlying `GuardedBrowserAdapter` was never designed to make (the adapter has no concept of "price" as a field, only of an arbitrary observed-terms map an agent's own selectors populate), the corrected row now names what actually happens: "Declared amount ceiling (agent-declared, not enforced by the browser adapter)." The `expectedTerms` map — the fields `GuardedBrowserAdapter#commit` re-observes and hashes against before submitting — moved from a collapsed JSON `<details>` into the same bound-terms block, each row labelled "Re-checked before submit — `<key>`". ^engagement ^thinks ^fact ^source(inbox-ts-diff)>}
+
+{<The reading: this keeps faith with a rule this codebase has stated about itself before this task began — the earlier fix's own comment says "the terminal and the browser cannot drift into disagreeing about what will happen." The amendment extends that same discipline one field further: a row's LABEL must not claim more than the CODE behind it does, and where the code re-checks something real (expectedTerms, via the observation digest), the label should say so rather than let it hide in a JSON blob a human under time pressure will not open. ^engagement ^thinks ^judgment ^confidence[0.75] ^new ^label-must-not-outrun-code>}
+
+## What this observation asks the next sitting to carry
+
+{<**A safety-critical row's label is itself a claim that needs the same scrutiny as a test assertion — and this stack has now needed that correction twice on the same card, at two different rendering layers, found by two different reviewers.** First the bullets-vs-proposal gap (a subagent's fix), now the proposal's-own-label-vs-mechanism gap (this task, from an independent Fable gate). Two passes, two defects, same shape: the fix that reads as complete to the fixer is checked by a fresh reader asking "what code actually enforces this," not "does the label sound right." ^who ^judgment ^confidence[0.75] ^new ^salience[0.85]>}

@@ -1,6 +1,12 @@
 # Renown
 
+**Status:** beta — survey suite 166 pass / 0 fail / 0 skip; 3 gates; 4 consumers; README present in survey, measured 2026-09-14T08:11:12.580Z at fd29d2450a96abc68a6fc98b1effeb649a35f818.
+
 Renown helps you use the same words for the same things across every file in a project folder.
+
+Purpose: make shared Renown vocabulary and language feedback native to VS Code authoring.
+
+Start reading at `src/extension.ts`; run `bun test products/renown-vscode/test/extension.test.ts` from repository root. Its twenty-six passes and zero failures prove extension-host behavior.
 
 You keep a list of approved tags for the project. As you write, Renown completes those tags, shows you what each one means, and marks a tag that is not on the list.
 
@@ -202,3 +208,13 @@ behavior carries a `(claim VSC-…)` marker, and each marker has a checker in
 its own closed bijection so the pinned `doc-claims.test.ts` coverage assertion is
 untouched). `docs/_tools/ste-lint.mjs` enforces the controlled vocabulary and the
 sentence/procedure limits.
+
+## Documentation contract
+
+Renown VS Code exports a packaged editor extension with grammar, client, and language server. It promises completion, hover, diagnostics, navigation, audit visibility, and guarded adapter actions.
+
+With installed dependencies, run the entry command; expect 26 passes and 0 failures. A nonzero exit marks an extension-host regression.
+
+Owner: unknown; no product authority names an accountable maintainer or contact. Changes use repository review records under `reviews/gates/`.
+
+This project has no child projects.

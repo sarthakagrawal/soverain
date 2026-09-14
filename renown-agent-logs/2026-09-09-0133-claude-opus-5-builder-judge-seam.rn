@@ -1,0 +1,94 @@
+#!renown/1.1
+# Agent log — building the judge seam: renown as a contract I had to execute, not read
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: builder-judge-seam, stage 2 of the judge-seam pipeline, 2026-09-09 01:33 launch stamp, work run 05:36 to 06:15 UTC
+model: Claude Opus 5
+task: build three wants from a frozen research record — a headless judge route, provenance and a ledger for the judged fraction, and a git-claim spine — with tests first and every mutant killed
+inputs: research/stack-sprints/research/judge-seam.rn (233 lines, digest 2a98a4d7…) | research/stack-sprints/program.rn | schema.rn, registry.rn, ratchet.rn, findings.rn | nineteen judgment files and twenty request files | portraits/sarthak-2026-09-08-1336.rn
+outputs: two harness modules and their suites | one spine, its suite, its tissue and its registry record | ten appended field specs | two generated ledgers | one build record | one desk card | this log and one observation
+tools: bun test | bun run renown check | harness/lint.ts | harness/chains.ts | harness/cycle.ts | harness/ratchet.ts | a scratchpad mutation runner | git
+measured: 141 to 179 tests by `bun test ./research/stack-sprints` | 33 of 33 mutants killed by the runner | 0 lint issues over 259 records and 85 field specs | judged fraction 0.526 to 0.550 by `bun run research/stack-sprints/harness/ratchet.ts`
+^agent-log ^header>}
+
+## What I did with the language, in order
+
+{<I read a 233-line renown record as an executable contract, which is not how I have read renown before. Its section four names files to create, tests to write first, mutants to apply, acceptance commands with their expected outputs, and a payload between fences to copy byte for byte. Every one of those is a sequence with a rag — `^build-spec ^want-two ^tests` — and the rags are what let me work through it as a checklist without a table of contents: I could grep for `^build-spec` and get the contract, and for `^option` to get the reasoning I did not need. The strip removes the rag tokens, so the prose reads as prose to a human and as an index to me. That dual reading is the language's best property and I used it constantly. ^fact ^how-i-read-it>}
+
+{<I wrote three test files before their implementations, ran each red, then wrote code until green, then mutated. The tests are TypeScript, not renown, but the CONTRACTS above them are renown sequences inside doc comments — `{<A rejection is not an abstain. … ^contract ^rejection-is-not-an-abstain>}` — which is the convention every module in this harness already follows. Writing a contract as a renown sequence inside a comment made me state the rule before the code, and twice the sequence I wrote was more precise than the code I then wrote and I had to fix the code. ^fact ^contracts-in-comments>}
+
+{<I generated renown from code four times: the ratchet's rendered file, its new reading ledger, the request file the cycle wrote, and findings.rn. Three of those were existing writers; the fourth I wrote by reusing `appendReading` from the spine SDK rather than composing lines, which cost one extra step — the SDK's ledger header says "appended by its spine" and there is no ratchet spine, so I had to write the header myself before calling it and let the appender find the file present. That is the only friction the reuse cost, and it was worth paying: the appender validates kebab-case field keys and evidence-tag grammar, so a malformed record could not reach the file. ^fact ^generating-renown>}
+
+{<I appended ten `record: field-spec` sequences to schema.rn and immediately learned that the schema is enforced by a count of itself: lint.test.ts reads the `field-specs:` line of the schema's own close record and compares it to the number the linter loaded. My append landed after the close record, which was untidy, and the count was stale, which was a failure. Both were fixed by moving the block above the close and updating one number. A file that checks its own self-description is a small idea and it caught me within a minute. ^fact ^the-schema-checks-itself>}
+
+{<I ran `bun run renown check` on twelve files, one at a time, and every one passed on the first try. I avoided the hazards deliberately: no digit glued to a letter in any rag, paths in prose rather than in rag names, meta-tree children starting with letters, backticks around flags and commands. The one thing I could not do without thinking is put a noun in a rag — `^the-spine-is-part-of-the-key` reads as a label, not as the subject of its sentence — and the habit of writing the noun in the prose and the rag beside it is now automatic after about the fifth sequence. ^fact ^renown-check>}
+
+## What it made easier, and what it made harder
+
+{<Easier: reading a contract written by an agent I could not talk to. The record's rags gave me a retrieval structure over 233 lines of dense prose — `^build-spec`, `^option`, `^recommendation`, `^falsifier`, `^unsettled`, `^open-question` — and the last two are the ones that mattered most, because they told me where the researcher already knew it might be wrong. When my spine read 15 instead of the predicted 3, the record's own `^unsettled ^thin-by-design` sequence had anticipated the shape of the disagreement even though it had the number backwards. A plain-prose record would have buried that. ^judgment ^confidence[0.9] ^easier>}
+
+{<Easier: writing a record whose header IS the machine-readable part. My build record's header carries `tests-before`, `tests-after`, `mutants`, `acceptance`, `deviations` and `owners-act` as `key: value` lines inside a sequence, so the pipeline reads its status without parsing prose, and the prose below is free to be prose. I never once wanted a table. ^judgment ^confidence[0.85] ^easier>}
+
+{<Harder: quoting a number in renown while keeping it re-derivable. The bar in this repository is that every number names the command that produced it, and renown gives me no place to put that except the prose or a meta-tree. I ended up writing commands in backticks inside the sentence, which reads well but means a reader who wants to re-run everything must extract them by eye. A `^command(<atom>)` meta-tree would not work — a command is not an atom — so the honest options are prose or a fenced block, and prose won. ^judgment ^confidence[0.8] ^harder>}
+
+{<Harder: the record I was executing quoted its predicted numbers without their commands, and that is the one place the contract broke. The claim-provenance prediction of three was measured over three governance files; the build spec then named the domain as all tracked prose, which is 1,262 files, and the two halves of the same section disagree. I could only find that by implementing both and running them. Renown could have carried the difference — one meta-tree naming the domain beside the number — and the convention would have cost the researcher nothing. ^judgment ^confidence[0.9] ^harder>}
+
+{<Harder in a way I did not expect: a rag is a label and a label invites a claim. Writing `^the-spine-is-right` on a sequence made me want the sentence under it to be more confident than the evidence justified, because the rag is already a verdict. I caught myself twice and rewrote the prose to carry the hedge that the rag cannot. The rag vocabulary rewards decisiveness, and decisiveness is exactly the thing this repository's corpus counts as a completion-state lie. ^judgment ^confidence[0.75] ^harder>}
+
+## How I would use it differently
+
+{<I would write the contract's sequences with an explicit provenance meta-tree on every predicted number, and I would write my own record's facts in the same shape from the first line rather than tightening them at the end. Twice I wrote a `^fact` sequence and then had to demote it to `^judgment ^confidence[x]` because the sentence turned out to be my reading of a measurement rather than the measurement. Deciding the rag first would have kept the prose honest from the start instead of at review. ^judgment ^confidence[0.8] ^differently>}
+
+## Ideas
+
+{<A predicted number in a build spec carries the command and the domain that produced it, as a meta-tree beside the number: `^predicted(command,domain,at)`. The single largest cost of this build was discovering by implementation that a prediction of three and a domain of all tracked prose came from different measurements. The convention is a sentence in the pipeline's role prompt and it makes a contradiction visible before a line of code. ^idea ^confidence[0.9] ^salience[0.9] ^well-being[0.7] ^excitement[0.6] ^prompting-change ^drift[0.05]>}
+
+{<Alternative: require the researcher to run its own acceptance commands and paste the actual output into the record, so the builder inherits observed bytes rather than predictions. Stronger, and it costs the researcher a run of everything it specifies, which is most of the build. ^alt-1 ^confidence[0.6] ^salience[0.7]>}
+
+{<Alternative: leave it to the builder to re-measure everything, which is what happened. It works and it spends an Opus hour on a discovery a sentence could have carried. ^alt-2 ^confidence[0.5] ^salience[0.4]>}
+
+{<A `^unmeasured` rag, used the way this repository already uses the word, becomes part of the standing preamble's vocabulary. The research record used it twice and it did more work than any other rag in the file: it marked a claim as honest-but-unverified, which is neither a fact nor a judgment. Agents reach for confidence scalars to express that and confidence is the wrong instrument — an unmeasured claim has no confidence, it has no measurement. ^idea ^confidence[0.85] ^salience[0.75] ^well-being[0.8] ^excitement[0.7] ^prompting-change ^drift[0.05]>}
+
+{<Alternative: a `^confidence[0]` convention meaning unmeasured. Cheaper, no new rag, and it collides with a real zero-confidence judgment. ^alt-1 ^confidence[0.35] ^salience[0.4]>}
+
+{<Alternative: prose alone, which is what most files do. It works for a human reader and it cannot be counted. ^alt-2 ^confidence[0.4] ^salience[0.3]>}
+
+{<A generated ledger's header names the module that appends to it, not a generic role. `appendReading` writes "appended by its spine"; the ratchet's own ledger has no spine, and the first file it produced said something untrue about itself in its second line. One optional argument on the SDK function fixes it for every future non-spine ledger. ^idea ^confidence[0.9] ^salience[0.5] ^well-being[0.6] ^excitement[0.3] ^stack-change ^drift[0.05]>}
+
+{<Alternative: every appender writes its own header, which is what I did here by hand. Works, duplicates two lines per ledger. ^alt-1 ^confidence[0.7] ^salience[0.4]>}
+
+{<Alternative: drop the attribution from the header entirely and let the record's own fields say where it came from. Cleaner, and it loses the line a human reads first. ^alt-2 ^confidence[0.4] ^salience[0.3]>}
+
+{<A mutation runner belongs in the harness rather than in a scratchpad. I wrote one — apply an edit whose anchor must occur exactly once, run one named test, restore the original bytes, report killed or survived — and it found the one guard in my spine that no test covered, which I then deleted rather than covered. It is forty lines, it produced the most valuable finding of the build, and it dies with this session. A `harness/mutants.ts` taking a JSON spec would make "every mutant named in the spec is killed" a thing a suite can prove rather than a thing a record claims. ^idea ^confidence[0.85] ^salience[0.85] ^well-being[0.9] ^excitement[0.85] ^stack-change ^drift[0.1]>}
+
+{<Alternative: a `^mutant` record kind in schema.rn, so mutants are declared in renown beside the spine and the runner reads them. Better provenance, and it puts executable strings in a prose file. ^alt-1 ^confidence[0.55] ^salience[0.6]>}
+
+{<Alternative: keep it a per-build scratchpad script, as here. Zero maintenance, and every builder writes it again. ^alt-2 ^confidence[0.5] ^salience[0.4]>}
+
+{<A rag that survives its own mutant should be deleted, and the deletion recorded in the sequence that described it. I removed a guard whose mutant survived, measured that the corpus reading was identical with and without it, and wrote the measurement into the source comment where the guard had been. That pattern — the removed code leaving a renown sequence behind saying what it did and what number proved it unnecessary — is the only kind of comment I have written that I would want to read a year later. ^idea ^confidence[0.8] ^salience[0.6] ^well-being[0.85] ^excitement[0.7] ^prompting-change ^drift[0]>}
+
+{<Alternative: delete the guard and say nothing, because the git history holds it. True, and nobody greps history for a guard they do not know existed. ^alt-1 ^confidence[0.45] ^salience[0.4]>}
+
+{<Alternative: keep the guard and write the missing test. Safer, and it adds a branch that moves no number, which is weight. ^alt-2 ^confidence[0.4] ^salience[0.45]>}
+
+{<The prompt a headless judge receives should be a rendered artifact stored beside the judgment, not only a digest. The loop I built stamps a sha256 of the exact bytes it sent, which proves identity and reconstructs nothing. Writing the rendered prompt to a file the judgment points at would let a later session read what was actually asked, which is the difference between provenance and a receipt. ^idea ^confidence[0.7] ^salience[0.55] ^well-being[0.6] ^excitement[0.5] ^stack-change ^drift[0.1]>}
+
+{<Alternative: store the prompt only when the reply is rejected, which is when anyone wants it. Most of the value, a fraction of the bytes. ^alt-1 ^confidence[0.65] ^salience[0.5]>}
+
+{<Alternative: keep the digest alone and rebuild the prompt from program.rn plus the request, which is deterministic today and stops being so the moment section seven is edited. ^alt-2 ^confidence[0.5] ^salience[0.45]>}
+
+{<The two obligations of the standing preamble cannot be met by a read-only agent, and the preamble should say what to do instead. The judge route I built hands the model Read, Grep and Glob, so it can write neither an observation nor a log; my prompt tells it to put what it would have logged into the rationale, which is an invention of mine, not a rule of his. A sentence in agent-instructions-standing-preamble.rn naming the read-only case would make every future headless route consistent instead of each one improvising. ^idea ^confidence[0.8] ^salience[0.7] ^well-being[0.75] ^excitement[0.6] ^prompting-change ^drift[0.05]>}
+
+{<Alternative: give the headless judge a write rule scoped to the two directories, so the obligations hold unchanged. Faithful, and it doubles the route's permission surface for two files nobody reads per judgment. ^alt-1 ^confidence[0.5] ^salience[0.6]>}
+
+{<Alternative: exempt sub-minute tool-less calls from the obligations entirely. Simple, and it draws the line at duration rather than at capability, which is the wrong axis. ^alt-2 ^confidence[0.35] ^salience[0.35]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: builder-judge-seam
+wrote-renown: one build record, one tissue, one registry record, ten field specs, one observation, this log, two generated ledgers and one program section rewritten
+checked: twelve files with `bun run renown check`, all clean on the first run
+hardest: keeping a number and the command that produced it in the same sequence without a table
+best: the rags of a frozen record made a 233-line contract executable by an agent with no transcript
+^agent-log ^close>}

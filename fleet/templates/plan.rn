@@ -1,0 +1,28 @@
+#!renown/1.1
+# Template — `soverain/plan@1` (the pathological schema)
+
+{<record: record-template
+schema: soverain/record-template@1
+templates: soverain/plan@1
+filename: PLAN_{{SLUG}}_{{DATE}}.rn
+directory: plans/
+derived-from: a fresh scan of 14 real headers under plans/ — no format record or FORMAT.rn covers this schema, and the real corpus is the design note's own named pathological case: schema alone is 100%, `authored` is 93% (13/14) and `governs` is 86% (12/14), and every other field — including `id`, `title`, `status` and `subject` — sits at 29-50% or lower, spread across roughly a dozen distinct field sets
+^record-template ^plan>}
+
+{<This is the one schema the design note calls out by name as needing a judgment call rather than a mechanical majority read, and the judgment is made explicitly here rather than folded quietly into a field list. `authored` and `governs` are the only two fields a strict 60% bar would require, and this template's binding test enforces exactly that floor — nothing more. But a template with only `schema`, `authored` and `governs` would scaffold a plan with no identifying title and no scope statement, which is a worse document than the corpus's own thin majority would suggest, so this template adds `id`, `title`, `status` and `subject` on top of the required floor: each is real (present in the union of fields the corpus actually uses), each is common enough to be a recognizable convention (29-50%) rather than a one-off, and together they are the smallest set that lets a reader open a fresh plan file and know what it is, who wrote it, and what it touches without reading past the header. ^decision ^judgment ^why>}
+
+{<`id` deserves its own note because it is the field most likely to mislead. In the real corpus `id:` is used for at least two unrelated things — a normalized `<slug>-<date>` identifier (`soverain-mesh-20260903`, `svrn-extension-20260821`, matching the plan's own filename minus the `PLAN_` prefix and with the underscore before the date turned into a hyphen) in some files, and a milestone or task code (`R0.1`, `H0`, `C0`, `buy`) in others — and the two conventions are not compatible with each other, let alone with the filename. This template teaches only the first, normalized reading: `id: {{SLUG}}-{{DATE}}`. That value is deliberately NOT `{{ID}}` (the filename without `.rn`, which for this schema is `PLAN_{{SLUG}}_{{DATE}}`) — the real corpus's `id:` line never carries the `PLAN_` prefix even when it otherwise matches, so forcing literal filename equality here would manufacture a convention nothing in the corpus actually uses. `soverain/plan@1` is therefore the one schema in `fleet/test/new.test.ts`'s "id equals filename" group explicitly excluded, by name, with this paragraph as the reason. ^decision ^why ^id-not-filename>}
+
+{<The filename convention itself keeps the corpus's own `PLAN_<slug>_<date>` shape (capitalized prefix, underscore separators) rather than switching to the `{{SLUG}}-{{DATE}}.rn` pattern this tool uses for `portrait` and `review` — a plan is not a plan without that prefix in fourteen-for-fourteen real files, and changing it would break the one convention in this whole pathological schema that every single file actually agrees on. ^decision ^why>}
+
+```renown-template
+{<record: plan
+schema: soverain/plan@1
+id: {{SLUG}}-{{DATE}}
+title: <short noun phrase for what this plan does>
+authored: {{DATE}} ({{MODEL}}), <for whom, and on what commission or ruling>
+status: <DRAFT | proposal | future-development | …>
+subject: <what this plan builds or decides, one or two sentences>
+governs: <the paths, packages or directories this plan's authority covers>
+^plan>}
+```

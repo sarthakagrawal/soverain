@@ -2,7 +2,7 @@
 schema: soverain/design-question@1
 id: a1-hop-attenuation-vs-one-knob
 kind: question
-status: open
+status: ruled
 phase: Phase B — one substrate, two evaluators (ADR-0048), fold design review 2026-09-02
 title: Does the flow's hop attenuation become the one knob?
 question: principles/will.rn (signed 2026-08-31) says the economy has one tunable knob, the half-life r. The shipped evaluator (fleet/src/will/evaluator.ts) also carries a hop attenuation of 1/2 per influence hop and a maximum depth of 4, and the T2.1 fold design (design-questions/one-substrate-fold.rn) must reproduce its numbers exactly (8/17, 5 and 25 on the named fixtures). Should the hop attenuation be identified with r (one knob in fact) and the depth derived from the nilpotency degree (theory review T1), or do both stay as pinned inputs printed beside r?
@@ -11,5 +11,5 @@ options: A — keep 1/2 and 4 as pinned inputs printed beside r; "one knob" read
 recommendation: A now — the fold design prints both as pinned inputs and moves no number, so B stays a one-line change once the first live tide gives data.
 defaultIfUnanswered: A — no number moves; cheapest to reverse because pinned inputs are printed on every tide.
 unblocks: T2.2 (the fused evaluator build) freezing its pinned-input list; any will.rn amendment restating the knob count.
-answer:
+answer: Ruled 2026-09-08 — option C. Sarthak dropped the hop attenuation entirely: decay alone attenuates going forward, and per-tier dissipation comes only from attribution shares below one (theory review T2). The orchestrator's brief additionally ruled that the depth cap goes with it — without a per-hop attenuation, maxDepth was the only thing left of the second knob, so it is removed too rather than kept as an orphaned truncation with nothing left to bound. Both engines (fleet/src/will/evaluator.ts and packages/renown-algebra/src/fold/ledger.ts) drop hopAttenuation and maxDepth from their policies in lockstep. Every fixture with only a direct or bare hop onto a principle is unchanged (8/17 stands); every fixture with one or more work-to-work hops moves, since the 1/2-per-hop factor no longer applies — the migration test derives and checks each new number.
 ^design-question>}

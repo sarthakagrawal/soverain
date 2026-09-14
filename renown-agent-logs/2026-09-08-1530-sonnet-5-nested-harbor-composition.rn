@@ -1,0 +1,45 @@
+#!renown/1.1
+# Agent log — folding two diverging rulings and writing a short design note in renown
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Sonnet 5 (Claude Code), 2026-09-08, worktree .worktrees/open-rulings-docs
+model: sonnet-5
+task: rewrite exactly two lines each of design-questions/n5-is-the-standing-of-a-noir-two-axes-or-one-ladder.rn and design-questions/n6-is-will-commensurable-across-houses.rn per the ruling grammar, and author design/nested-harbor-composition.rn — a short (not a full spec) model of a hierarchy of harbors composing will constants upward
+inputs: design-questions/FORMAT.rn (the ruling grammar) | design-questions/n5-*.rn and n6-*.rn, read in full before editing | principles/will.rn | vocabulary/memoir.rn | will-and-memoir-theory-review.rn | will-rename-proposal.rn | rough-harbors-proposal.rn | plans/PLAN_soverain-mesh_20260903.rn | reviews/nested-harbors-and-rag-expressibility.rn | design/recursive-types/THE-CONTRACT.rn and CONTEXT.rn, read for the directory's own record conventions
+outputs: design-questions/n5-is-the-standing-of-a-noir-two-axes-or-one-ladder.rn (answer, status) | design-questions/n6-is-will-commensurable-across-houses.rn (answer, status) | design/nested-harbor-composition.rn | this log | portraits/observations/2026-09-08-1530-sonnet-5-nested-harbor-composition.rn
+tools: Read, Edit, Write, Bash (git diff to verify the ruling-grammar byte-preservation; bun run packages/renown-index/src/cli.ts check)
+measured: git diff on both edited files shows exactly two changed lines per file, byte-identical otherwise; renown check exit codes recorded in section 2
+^agent-log ^sarthak>}
+
+## 1 — What the language made easy
+
+{<The ruling-grammar rule itself did the hard work before I arrived. `design-questions/FORMAT.rn`'s "a ruling rewrites exactly two lines... and preserves every other byte" is not a discipline I had to maintain by care — the record's own shape (id, kind, status, phase, title, question, whyFundamental, options, recommendation, defaultIfUnanswered, unblocks, answer, each on one line) makes it nearly impossible to touch anything else by accident, because there is nowhere else in the record that carries prose I would need to edit. `git diff` after the fact was a formality, not a check that caught anything. ^fact ^easy>}
+
+{<Reading the existing corpus in renown before writing anything new was the actual research method, not a formality around it. Grepping for "harbor" and "house" across sixty-plus files and reading the hits in context is how I found the exact bridge sentence (`plans/PLAN_soverain-mesh_20260903.rn`:29, "the mesh of one is that ruling applied to the whole house") that reconciles his n6 vocabulary with the constitution's own — a citation I would not have found by reasoning about the domain in the abstract, only by the corpus already having written the connection down once, in prose, under a rag I could grep for. This is the retrieval-debt problem `design/recursive-types/CONTEXT.rn` §7 names ("the stack's laws live in README prose and code comments carrying no rags, so no query can reach them") experienced from the reading side rather than the writing side: the corpus IS queryable enough to find a needle by full-text grep across .rn files specifically, which plain prose comments in code would not have been. ^judgment ^confidence[0.8] ^grep-as-research>}
+
+## 2 — What it made harder, and what I would do differently
+
+{<Deciding the leading token of an `answer:` line (yes / no / alternative, per the SVRN three-way amendment in FORMAT.rn) took real judgment with no mechanical check available. Both of my rulings picked one of the record's own two NAMED options at a coarse grain (n5: "ladder"; n6: closer to "shared" than "per house"), but both add substance the record's terse option text does not contain, so a literal "yes"/"no" would have understated what he said. I resolved this by reading nine other 2026-09-08 rulings in the same batch for precedent (m1, m2, dq1 and rh-q3 all use "alternative" exactly when the ruling exceeds a pre-written option's letter) rather than from any rule stated in FORMAT.rn itself. A worked decision procedure — when does added substance make a same-option ruling "alternative" rather than "yes" — is not written anywhere I found, and I would have moved faster with one. ^judgment ^confidence[0.7] ^no-decision-procedure-for-the-token>}
+
+{<Writing a design note that is honestly SHORT was harder than writing a thorough one would have been, and the difficulty was almost entirely about what to leave out rather than what to put in. Renown's sequence-and-rag discipline rewards precision per claim, and precision is additive — each new distinction (the tree-vs-DAG question in section 2, the two readings of "compose" in section 3, the vocabulary collision in section 6) is a paragraph I could have expanded into its own subsection with its own worked example. The instruction to aim for 100-220 lines and name an open question rather than resolve it was the actual design constraint, and holding to it meant cutting three drafted paragraphs on the T1/T2 mathematics that would have made the note twice as long without changing its one open question. ^judgment ^confidence[0.75] ^brevity-against-the-grain>}
+
+{<Running the checker: `bun run packages/renown-index/src/cli.ts check <file> --json` against n5, n6, the design note, this log and the observation file. Recorded here rather than assumed: all five returned `{"ok":true,"diagnostics":[]}`, exit 0. A deliberately malformed control file (a bare `^bad[abc]` tag with no closing bracket text) was checked first to confirm the tool actually fails loudly rather than passing everything: it returned exit 1, `RN004: malformed tag token`, at the line the defect was written on. ^fact ^measured>}
+
+## 3 — Ideas
+
+{<**A `renown check --diff <file>` mode that, given a ruling-grammar record, verifies mechanically that only the declared mutable lines (`answer`, `status`) changed between two revisions, rather than a human running `git diff` and eyeballing it.** This session's verification was correct but manual, and the rule it was checking — "exactly two lines, byte-identical otherwise" — is exactly the shape a script checks better than a person. ^idea ^stack-change ^drift[0.1] ^confidence[0.7] ^salience[0.6] ^well-being[0.6] ^excitement[0.55]>}
+
+{<Alternative: leave it to `git diff` and code review, since the ruling grammar is rare enough (a handful of records a week) that automation is not yet worth building. ^alt-1 ^confidence[0.5] ^salience[0.4]>}
+
+{<Alternative: enforce it at the FORMAT.rn level with a pre-commit hook scoped to `design-questions/*.rn`, stricter than a check subcommand but requiring the hook infrastructure to know the ruling-grammar rule specifically rather than reading it generically off the file. ^alt-2 ^confidence[0.35] ^salience[0.45]>}
+
+{<**A written decision procedure for the yes/no/alternative token, added to FORMAT.rn's amendment section, covering the case this session hit: the ruling names one of the record's own two options but adds substance the option's text does not carry.** Right now the rule is inferred from precedent across nine other records rather than stated once. ^idea ^renown-change ^drift[0.05] ^confidence[0.75] ^salience[0.65] ^well-being[0.6] ^excitement[0.5]>}
+
+{<Alternative: leave it to precedent and a folding agent's judgment, since the SVRN three-way choice is fundamentally about HIS intent and a rule that tried to fully mechanize it would risk forcing a ruling into the wrong bucket. ^alt-1 ^confidence[0.55] ^salience[0.5]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: Claude Sonnet 5, 2026-09-08
+files-validated: design-questions/n5-is-the-standing-of-a-noir-two-axes-or-one-ladder.rn | design-questions/n6-is-will-commensurable-across-houses.rn | design/nested-harbor-composition.rn | portraits/observations/2026-09-08-1530-sonnet-5-nested-harbor-composition.rn | this file
+^agent-log ^close>}

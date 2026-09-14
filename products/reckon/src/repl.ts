@@ -64,13 +64,12 @@ import {
 import { kindsIn } from "./kinds.js";
 import {
   assignmentRelativePath,
-  hasAssignment,
   newAssignment,
+  readAssignment,
   saveAssignment,
   seedVocabulary,
   unassigned,
 } from "./assign.js";
-import { DEFAULT_RUNNER } from "./runner.js";
 import {
   NOTHING_CHOSEN,
   anyChosen,
@@ -78,6 +77,7 @@ import {
   firstOption,
   imprint,
   menuItems,
+  registerFacet,
   showsWaiting,
   sortOf,
   step,
@@ -87,6 +87,14 @@ import {
   type MenuItem,
 } from "./filters.js";
 import { completionHistory } from "./history.js";
+import {
+  hasSavedList,
+  listAllSavedLists,
+  newSavedList,
+  savedListFacet,
+  saveSavedList,
+  type SavedList,
+} from "./lists.js";
 import { RunQueue, outcomeLines } from "./queue.js";
 import { doneSubject, editSubject, openSubject, ruleSubject, setSubject } from "./subject.js";
 import { NO_FILTER, select, type Filter } from "./query.js";
@@ -326,7 +334,16 @@ export function rowsOf(
  * while it is up — there is nowhere else to be until the question is settled.
  * ^decision ^assign-is-asked-not-chosen>}
  */
-export type Mode = "compose" | "list" | "filter" | "assign";
+/**
+ * {<`naming` is a fifth mode, entered only from `list` by pressing `S` — it is
+ * CHOSEN, the way `filter` is, not asked the way `assign` is. It borrows the
+ * same "lend the composer out as a bare text buffer" trick `assign` already
+ * uses (`^the-ask-borrows-the-composer`), because a name is exactly the kind
+ * of one-line text `assign`'s ask already knows how to collect, and a second,
+ * private text buffer would be the same code again with fewer tests behind
+ * it. ^decision ^naming-borrows-the-composer>}
+ */
+export type Mode = "compose" | "list" | "filter" | "assign" | "naming";
 
 /**
  * The question a new kind asks, once.
@@ -345,6 +362,28 @@ export interface AskView {
   readonly caret: number;
   /** How many kinds are still to be asked about, this one included. */
   readonly left: number;
+}
+
+/** What has been typed for a new saved list's name, while `mode` is `naming`. */
+export interface NamingView {
+  readonly text: string;
+  readonly caret: number;
+  /** How many tasks would be filed under this name. */
+  readonly count: number;
+}
+
+/**
+ * The staged overview: what `A` has collected, said in the fewest words that
+ * still answer "is what's on screen already in there" and "how much is
+ * there, all told". `null` when nothing has been staged this session, so a
+ * person who never presses `A` never sees a line about it.
+ */
+export interface StagedView {
+  /** How many of the tasks currently on screen are already staged. */
+  readonly inView: number;
+  readonly total: number;
+  /** Rags across every staged task, most-common first. */
+  readonly tags: readonly { readonly tag: string; readonly count: number }[];
 }
 
 export interface MenuView {
@@ -385,6 +424,10 @@ export interface Screen {
   readonly headed: boolean;
   /** The new kind being asked about, when the tool is in `assign` mode. */
   readonly asking: AskView | null;
+  /** The name being typed for a new saved list, when the tool is in `naming` mode. */
+  readonly naming: NamingView | null;
+  /** What `A` has collected so far this session — `null` until the first press. */
+  readonly staged: StagedView | null;
 }
 
 const RULE = "─";
@@ -559,6 +602,16 @@ function askLines(ask: AskView, room: number, paint: Paint): readonly string[] {
   ];
 }
 
+/** The two lines `naming` shows in place of the prompt and the rag strip. */
+function namingLines(naming: NamingView, room: number, paint: Paint): readonly string[] {
+  const plural = naming.count === 1 ? "task" : "tasks";
+  const shown = windowAround(naming.text, naming.caret, room);
+  return [
+    `  ${paint.bold(`name this list of ${String(naming.count)} staged ${plural}`)} — enter to save, esc to abandon`,
+    `${paint.bold(paint.cyan("✎"))} ${caretInto(shown.text, shown.caret, paint)}`,
+  ];
+}
+
 /**
  * {<The hint line says what the keys do IN THE MODE YOU ARE IN, and nothing
  * about the other two. A single legend covering all three would be four rows
@@ -570,9 +623,11 @@ function hintFor(screen: Screen): string {
   if (screen.mode === "assign") {
     return "  ⏎ writes the brief and takes a version   ⏎ empty leaves a marker   esc abandons the task";
   }
+  if (screen.mode === "naming") return "  type a name   ⏎ save the staged list   esc abandon";
   if (screen.mode === "filter") return "  ↑↓ move   ⏎/space toggle   esc back to the list";
   if (screen.mode === "list") {
-    return "  ↑↓ move   ⏎ done   e edit   a add-after   d drop   s show   ^f filter   esc type";
+    return "  ↑↓ move   ⏎ done   e edit   a add-after   d drop   s show"
+      + "   ⇧a stage   ⇧s save list   ^f filter   esc type";
   }
   const hint = screen.composer.hint;
   if (hint !== null) return `  ⇥ next rag   ⇧⇥ back   ⏎/esc back to title   ${hint}`;
@@ -645,6 +700,22 @@ export function renderScreen(screen: Screen, width: number, paint: Paint): reado
   ];
   lines.push(paint.dim(`  ${said.join(" · ")}`));
 
+  // {<What `A` has collected reads from the RIGHT edge, on its own line,
+  // because it is an aside about a batch you are building up rather than
+  // another clause of what the current view is narrowed to — the two counts
+  // answer different questions and reading them off the same margin as the
+  // filter summary would blur that. Reckon has no panes to pin a corner
+  // widget to; a right-aligned line is the nearest a single scrolling column
+  // of text can come to one. ^decision ^staged-reads-from-the-right>}
+  if (screen.staged !== null) {
+    const tagged = screen.staged.tags.map((t) => `${t.tag} ${String(t.count)}`).join(" · ");
+    const text = `staged ${String(screen.staged.inView)} of ${String(shownCount)} shown · `
+      + `${String(screen.staged.total)} total`
+      + (tagged === "" ? "" : ` · ${tagged}`);
+    const pad = Math.max(0, columns - visibleWidth(text));
+    lines.push(paint.dim(`${" ".repeat(pad)}${text}`));
+  }
+
   if (screen.message !== null) lines.push(`  ${screen.message}`);
 
   const room = Math.max(1, columns - 2);
@@ -653,6 +724,15 @@ export function renderScreen(screen: Screen, width: number, paint: Paint): reado
   // takes the prompt, and the rag strip has nothing to say until it is settled.
   if (screen.mode === "assign" && screen.asking !== null) {
     lines.push(...askLines(screen.asking, room, paint));
+    lines.push(paint.dim(hintFor(screen)));
+    return lines.map((line) => clip(line, columns));
+  }
+
+  // `naming` diverges the same way `assign` does, but takes only the two
+  // lines compose already spends on the prompt and the rag strip — there is
+  // no third line here, so `build`'s `chrome` does not need to grow for it.
+  if (screen.mode === "naming" && screen.naming !== null) {
+    lines.push(...namingLines(screen.naming, room, paint));
     lines.push(paint.dim(hintFor(screen)));
     return lines.map((line) => clip(line, columns));
   }
@@ -798,6 +878,15 @@ interface SessionState {
    * which is the cheaper of the two mistakes. ^decision ^a-decline-is-not-a-record>}
    */
   declined: Set<string>;
+  /** Task ids `A` has collected this session, from any view — nothing until pressed. */
+  staged: ReadonlySet<string>;
+  /** The name being typed for a new saved list, while `mode` is `naming`. */
+  naming: Naming | null;
+}
+
+/** The name in flight for a new saved list: the composer borrowed as its buffer. */
+interface Naming {
+  readonly buffer: Composer;
 }
 
 /** The ask in flight: the queue of kinds, and the buffer for the first of them. */
@@ -827,6 +916,10 @@ function baseFilter(showDone: boolean): Filter {
  * you for using it. ^invariant ^count-against-the-base>}
  */
 interface Listing {
+  /** Every readable record, whatever the done switch or any filter says — what
+   *  a STAGED task is looked up against, since staging outlives the view it
+   *  happened in. */
+  readonly all: readonly Task[];
   /** Everything the done switch admits, awake or not — what the MENU counts. */
   readonly menuBase: readonly Task[];
   /** The same, minus what the wait filter is holding back — what `of N` counts. */
@@ -857,7 +950,28 @@ function visibleTasks(store: Store, state: SessionState, today: string): Listing
   const menuBase = select(all, baseFilter(state.showDone), sort);
   const base = menuBase.filter(awake);
   const shown = select(base, filterOf(NO_FILTER, state.chosen, today), sort);
-  return { menuBase, base, shown, waits, asleep: menuBase.length - base.length, broken: read.broken };
+  return { all, menuBase, base, shown, waits, asleep: menuBase.length - base.length, broken: read.broken };
+}
+
+/**
+ * What the staged overview line says, or `null` before `A` is first pressed.
+ * The rag tally runs over `all` rather than `shown`, because a task staged
+ * under one filter is still staged after the view moves on to another —
+ * `^count-against-the-base`'s reasoning applies here just as it does to the
+ * menu.
+ */
+function stagedView(staged: ReadonlySet<string>, all: readonly Task[], shown: readonly Task[]): StagedView | null {
+  if (staged.size === 0) return null;
+  const inView = shown.filter((task) => staged.has(task.id)).length;
+  const tally = new Map<string, number>();
+  for (const task of all) {
+    if (!staged.has(task.id)) continue;
+    for (const tag of task.tags) tally.set(tag, (tally.get(tag) ?? 0) + 1);
+  }
+  const tags = [...tally.entries()]
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+    .map(([tag, count]) => ({ tag, count }));
+  return { inView, total: staged.size, tags };
 }
 
 /** Load an existing record back into the composer, rags and all. */
@@ -1193,21 +1307,28 @@ function openTask(store: Store, state: SessionState): Opened {
 }
 
 /**
- * {<Every kind on a task that HAS a brief is dispatched, and the task is saved
+ * {<Every kind, context, and project on a task that HAS a brief is dispatched, and the task is saved
  * and versioned FIRST. The run is a separate thing that happens to a record
  * that already exists — so a crash, a refusal or a model that never answers
  * costs the run and never the task. ^invariant ^the-task-lands-before-the-run>}
  */
-function dispatchFor(store: Store, task: Task, queue: RunQueue): readonly string[] {
-  const kinds = kindsIn(task.title);
-  const briefed = kinds.filter((kind) => hasAssignment(store, "kind", kind));
-  for (const kind of briefed) {
-    queue.enqueue({ runner: DEFAULT_RUNNER, facet: "kind", id: kind, taskId: task.id });
+export function dispatchFor(store: Store, task: Task, queue: RunQueue): readonly string[] {
+  const targets = [
+    ...kindsIn(task.title).map((id) => ({ facet: "kind" as const, id, label: `^${id}` })),
+    ...task.tags.map((id) => ({ facet: "context" as const, id, label: `@${id}` })),
+    ...(task.project === null ? [] : [{ facet: "project" as const, id: task.project, label: `#${task.project}` }]),
+  ];
+  const briefed = targets.flatMap((target) => {
+    const assignment = readAssignment(store, target.facet, target.id);
+    return assignment === null ? [] : [{ ...target, runner: assignment.runner }];
+  });
+  for (const target of briefed) {
+    queue.enqueue({ runner: target.runner, facet: target.facet, id: target.id, taskId: task.id });
   }
   if (briefed.length === 0) return [];
   const depth = queue.depth();
   return [
-    `  ⋯ ${briefed.map((k) => `^${k}`).join(" ")} queued${depth > 1 ? ` — ${String(depth)} in line` : ""}`,
+    `  ⋯ ${briefed.map((target) => target.label).join(" ")} queued${depth > 1 ? ` — ${String(depth)} in line` : ""}`,
   ];
 }
 
@@ -1253,6 +1374,8 @@ export function runRepl(options: ReplOptions): Promise<number> {
     confirm: null,
     asking: null,
     declined: new Set<string>(),
+    staged: new Set<string>(),
+    naming: null,
     queue: null as unknown as RunQueue,
   };
 
@@ -1269,6 +1392,17 @@ export function runRepl(options: ReplOptions): Promise<number> {
   let asleep = new Map<string, Wait>();
   /** Which records were unreadable at the last check — the notice is the difference. */
   let unreadable = new Set<string>();
+
+  /**
+   * {<Saved lists are read once at startup and appended to as `S` writes new
+   * ones, rather than re-read from disk every build — the same posture
+   * `listed`/`items` already take toward everything else `build` needs. The
+   * facet is registered ONCE against this array's reference, so a push here
+   * is all a new list needs to appear in the menu without restarting.
+   * ^decision ^saved-lists-load-once-append-on-save>}
+   */
+  const savedLists: SavedList[] = [...listAllSavedLists(store)];
+  const unregisterSavedFacet = registerFacet(savedListFacet(savedLists));
 
   const write = (text: string): void => {
     stdout.write(text);
@@ -1308,6 +1442,7 @@ export function runRepl(options: ReplOptions): Promise<number> {
     const tasks = visibleTasks(store, state, today);
     listed = tasks.shown;
     items = state.mode === "filter" ? menuItems(tasks.menuBase, state.chosen, today) : [];
+    const staged = stagedView(state.staged, tasks.all, listed);
 
     // A list that shrank under the cursor — a filter toggled, a task dropped —
     // takes the cursor with it rather than leaving it pointing past the end.
@@ -1321,7 +1456,10 @@ export function runRepl(options: ReplOptions): Promise<number> {
     // `||`, not `??`: a terminal that reports 0 rows (a pty with no winsize
     // yet) must fall back the same way one that reports nothing does.
     // The ask draws three lines where the prompt and the strip draw two.
-    const chrome = (state.message === null ? 8 : 9) + (state.mode === "assign" ? 1 : 0);
+    // The staged line, when shown, is one more row than the count line alone.
+    const chrome = (state.message === null ? 8 : 9)
+      + (state.mode === "assign" ? 1 : 0)
+      + (staged === null ? 0 : 1);
     const available = Math.max(1, (stdout.rows || 24) - chrome);
 
     // {<The menu takes at most HALF the room and the list keeps the rest,
@@ -1379,6 +1517,10 @@ export function runRepl(options: ReplOptions): Promise<number> {
               caret: state.asking.buffer.caret,
               left: state.asking.queue.length,
             },
+        naming: state.naming === null
+          ? null
+          : { text: state.naming.buffer.title, caret: state.naming.buffer.caret, count: state.staged.size },
+        staged,
       },
       stdout.columns || 80,
       paint,
@@ -1486,6 +1628,9 @@ export function runRepl(options: ReplOptions): Promise<number> {
     write("reckon: closed. tasks/ holds the records; git holds the history.\n");
     stdin.removeAllListeners("data");
     stdout.removeListener("resize", resized);
+    // `finished` above is what makes this exactly-once, the same guard that
+    // already protects the rest of this function's side effects.
+    unregisterSavedFacet();
     settle(status);
   };
 
@@ -1647,6 +1792,72 @@ export function runRepl(options: ReplOptions): Promise<number> {
     }
   };
 
+  /**
+   * {<Unlike `assign`, `naming` is CHOSEN — see `^naming-borrows-the-composer`
+   * at the `Mode` declaration — so escape costs nothing already written: the
+   * staged set survives it untouched, exactly as it was before `S` was
+   * pressed, and the person is back in `list` free to stage more or try `S`
+   * again. Only a successful save clears it. ^decision ^escape-abandons-only-the-name>}
+   */
+  const namingKey = (key: ReplKey): void => {
+    const naming = state.naming;
+    if (naming === null) { state.mode = "list"; draw(); return; }
+
+    switch (key.kind) {
+      case "escape":
+        state.naming = null;
+        state.mode = "list";
+        state.message = null;
+        draw();
+        return;
+      case "enter": {
+        const typed = naming.buffer.title.trim();
+        if (typed === "") {
+          state.message = paint.red("a saved list needs a name");
+          draw();
+          return;
+        }
+        const name = slugify(typed);
+        if (hasSavedList(store, name)) {
+          state.message = paint.red(`a saved list named \`${name}\` already exists — pick another name`);
+          draw();
+          return;
+        }
+        try {
+          const list = newSavedList(name, [...state.staged], todayIso());
+          const outcome = saveSavedList(store, list);
+          savedLists.push(list);
+          state.staged = new Set();
+          state.naming = null;
+          state.mode = "list";
+          state.message = null;
+          emit([
+            `  saved ${String(list.ids.length)} task${list.ids.length === 1 ? "" : "s"} as \`${name}\``,
+            `  ${versionNote(outcome.version, outcome.note)}`,
+          ]);
+        } catch (thrown) {
+          complain(thrown);
+        }
+        return;
+      }
+      // The naming buffer has no rags to step into and nothing above it to
+      // arrow into — see the identical reasoning on `askKey`, just above.
+      case "tab":
+      case "shift-tab":
+      case "filter":
+      case "up":
+      case "down":
+      case "interrupt":
+      case "eof":
+        return;
+      default:
+        state.naming = { buffer: applyKey(naming.buffer, key) };
+        state.message = null;
+        draw();
+        return;
+    }
+  };
+
   /** The task the list cursor is on, or null when the list is empty. */
   const under = (): Task | null => listed[state.selected - 1] ?? null;
 
@@ -1770,6 +1981,28 @@ export function runRepl(options: ReplOptions): Promise<number> {
       case "a":
         onSelected((t) => runCommand(store, state, `/after ${t.id}`) ?? []);
         return;
+      // {<Shift+a and Shift+s are free — the terminal reports them as the
+      // literal uppercase character, and nothing here reads "A" or "S" until
+      // now — so staging sits right beside the lowercase keys it is a
+      // capitalized cousin of, rather than needing to steal `a`/`s` from
+      // `/after` and `/show`. ^decision ^shift-is-a-second-alphabet>}
+      case "A":
+        onSelected((t) => {
+          state.staged = new Set(state.staged).add(t.id);
+          return [paint.dim(`  staged ${t.id} (${String(state.staged.size)} total)`)];
+        });
+        return;
+      case "S":
+        if (state.staged.size === 0) {
+          state.message = paint.dim("  nothing staged yet — press ⇧a on a task first");
+          draw();
+          return;
+        }
+        state.naming = { buffer: EMPTY };
+        state.mode = "naming";
+        state.message = null;
+        draw();
+        return;
       case "d":
         if (task === null) return;
         // {<A drop asks first, because `d` is one cell away from the arrows
@@ -1877,12 +2110,14 @@ export function runRepl(options: ReplOptions): Promise<number> {
         state.composer = EMPTY;
         state.editing = null;
         state.asking = null;
+        state.naming = null;
         state.message = null;
         draw();
         continue;
       }
 
       if (state.mode === "assign") { askKey(key); continue; }
+      if (state.mode === "naming") { namingKey(key); continue; }
       if (state.mode === "filter") { menuKey(key); continue; }
       if (state.mode === "list") { listKey(key); continue; }
 

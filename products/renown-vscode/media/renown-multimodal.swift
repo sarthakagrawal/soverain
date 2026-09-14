@@ -8,6 +8,8 @@ import Vision
 typealias FeatureFrame = [Double]
 
 private let outputLock = NSLock()
+// {<External dictation owns speech and the microphone. Renown supplies camera signs and native rag edits without transcribing the same utterance twice. ^invariant ^fluid-voice ^dictation>}
+private let externalDictation = CommandLine.arguments.contains("--external-dictation")
 
 private func emit(_ value: [String: Any]) {
     guard JSONSerialization.isValidJSONObject(value),
@@ -77,7 +79,7 @@ private final class MediaWriter {
         video.expectsMediaDataInRealTime = true
         audio.expectsMediaDataInRealTime = true
         if writer.canAdd(video) { writer.add(video) }
-        if writer.canAdd(audio) { writer.add(audio) }
+        if !externalDictation, writer.canAdd(audio) { writer.add(audio) }
     }
 
     func append(_ sample: CMSampleBuffer, mediaType: AVMediaType) {
@@ -96,7 +98,7 @@ private final class MediaWriter {
         guard !finished else { return }
         finished = true
         video.markAsFinished()
-        audio.markAsFinished()
+        if !externalDictation { audio.markAsFinished() }
         guard startedAt != nil else {
             writer.cancelWriting()
             try? FileManager.default.removeItem(at: url)
@@ -127,6 +129,7 @@ private enum TeachingState {
     case idle
     case waiting(rag: String, take: Int)
     case recording(rag: String, take: Int)
+    case processing
 }
 
 private final class RenownMultimodalHelper: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureAudioDataOutputSampleBufferDelegate {
@@ -179,27 +182,29 @@ private final class RenownMultimodalHelper: NSObject, AVCaptureVideoDataOutputSa
         var speechAuthorized = false
         var microphoneAuthorized = false
         var cameraAuthorized = false
-        group.enter()
-        SFSpeechRecognizer.requestAuthorization { status in speechAuthorized = status == .authorized; group.leave() }
-        group.enter()
-        AVCaptureDevice.requestAccess(for: .audio) { microphoneAuthorized = $0; group.leave() }
+        if !externalDictation {
+            group.enter()
+            SFSpeechRecognizer.requestAuthorization { status in speechAuthorized = status == .authorized; group.leave() }
+            group.enter()
+            AVCaptureDevice.requestAccess(for: .audio) { microphoneAuthorized = $0; group.leave() }
+        }
         group.enter()
         AVCaptureDevice.requestAccess(for: .video) { cameraAuthorized = $0; group.leave() }
         group.notify(queue: .main) { [weak self] in
             guard let self else { return }
-            self.speechEnabled = speechAuthorized && microphoneAuthorized && self.speechRecognizer?.supportsOnDeviceRecognition == true
-            if !speechAuthorized || !microphoneAuthorized {
+            self.speechEnabled = !externalDictation && speechAuthorized && microphoneAuthorized && self.speechRecognizer?.supportsOnDeviceRecognition == true
+            if !externalDictation && (!speechAuthorized || !microphoneAuthorized) {
                 emit(["type": "error", "message": "Microphone or speech-recognition permission was not granted; camera recording can still run."])
             }
             guard cameraAuthorized || microphoneAuthorized else {
-                emit(["type": "error", "message": "No camera or microphone permission was granted."])
+                emit(["type": "error", "message": externalDictation ? "Camera permission is required for signs. Fluid Voice remains separate." : "No camera or microphone permission was granted."])
                 fflush(stdout)
                 exit(2)
             }
             guard self.configureCapture(camera: cameraAuthorized, microphone: microphoneAuthorized) else { fflush(stdout); exit(3) }
             self.captureQueue.async { self.captureSession.startRunning() }
             if self.speechEnabled { self.beginSpeechSegment() }
-            emit(["type": "ready", "message": "Camera, local dictation, ASL capture, and snap input are ready."])
+            emit(["type": "ready", "message": externalDictation ? "Sign camera ready. Dictate with Fluid Voice; Renown adds your rags." : "Camera, local dictation, ASL capture, and snap input are ready."])
         }
     }
 
@@ -245,10 +250,10 @@ private final class RenownMultimodalHelper: NSObject, AVCaptureVideoDataOutputSa
             guard let self, self.speechSegment == segment else { return }
             if let result {
                 emit(["type": "speech", "segment": segment, "text": result.bestTranscription.formattedString, "final": result.isFinal])
-                if result.isFinal { DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self.beginSpeechSegment() } }
+                if result.isFinal { DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { if self.speechSegment == segment { self.beginSpeechSegment() } } }
             } else if let error {
                 emit(["type": "status", "message": "Dictation restarted after: \(error.localizedDescription)"])
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { self.beginSpeechSegment() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { if self.speechSegment == segment { self.beginSpeechSegment() } }
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 50) { [weak self] in
@@ -422,7 +427,10 @@ private final class RenownMultimodalHelper: NSObject, AVCaptureVideoDataOutputSa
             case .recording:
                 startTeachingSnap(frame: frame, now: now)
                 finishGesture()
-                teaching = .idle
+                teaching = .processing
+                emit(["type": "teaching-state", "state": "processing", "rag": "", "take": 0, "message": "Checking the recorded sign…"])
+            case .processing:
+                break
             case .idle:
                 if gesture == nil { startGesture(kind: "snap", includePreRoll: true) }
                 gesture?.kind = "snap"
@@ -436,6 +444,7 @@ private final class RenownMultimodalHelper: NSObject, AVCaptureVideoDataOutputSa
 
         if case .recording = teaching { gesture?.frames.append(frame); lastFeatureFrame = frame; return }
         if case .waiting = teaching { lastFeatureFrame = frame; return }
+        if case .processing = teaching { lastFeatureFrame = frame; return }
 
         let distance = lastFeatureFrame.map { frameDistance($0, frame) } ?? 0
         lastFeatureFrame = frame
@@ -567,8 +576,28 @@ private final class RenownMultimodalHelper: NSObject, AVCaptureVideoDataOutputSa
             case "begin-teaching":
                 if let rag = command["rag"] as? String {
                     let take = command["take"] as? Int ?? 1
+                    self.finishGesture()
                     self.teaching = .waiting(rag: rag, take: take)
-                    emit(["type": "teaching-state", "state": "waiting", "rag": rag, "take": take, "message": "Snap once, sign ^\(rag), then snap again."])
+                    emit(["type": "teaching-state", "state": "waiting", "rag": rag, "take": take, "message": "Record a take, sign ^\(rag), then save the take. Snaps also work."])
+                }
+            case "teaching-boundary":
+                // {<Teaching a sign must not depend on first recognizing a snap. The button invokes the same take boundary without emitting a prose delimiter. ^invariant ^sign-teaching>}
+                switch self.teaching {
+                case .waiting(let rag, let take):
+                    guard let frame = self.lastFeatureFrame else {
+                        emit(["type": "error", "message": "Place your hands in the camera view before recording a take."])
+                        return
+                    }
+                    self.startGesture(kind: "teaching", rag: rag, take: take, includePreRoll: false)
+                    guard self.gesture?.kind == "teaching" else { return }
+                    self.gesture?.frames.append(frame)
+                    self.teaching = .recording(rag: rag, take: take)
+                    emit(["type": "teaching-state", "state": "recording", "rag": rag, "take": take, "message": "Recording ^\(rag). Save the take when your sign is complete."])
+                case .recording(let rag, let take):
+                    self.finishGesture()
+                    self.teaching = .processing
+                    emit(["type": "teaching-state", "state": "processing", "rag": rag, "take": take, "message": "Checking the recorded sign…"])
+                case .idle, .processing: break
                 }
             case "cancel-teaching": self.teaching = .idle; self.finishGesture()
             default: break

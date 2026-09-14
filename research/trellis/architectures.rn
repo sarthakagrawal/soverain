@@ -1,0 +1,97 @@
+#!renown/1.1
+# Six architectures for Trellis
+
+{<A6 is now the selected product direction following the user's 2026-09-08 decision. The [working graph studio](studio.html) and [A6 research](a6/research.rn) develop that choice. The comparisons below preserve the earlier divergent exploration. ^decision ^architecture-live-graph-selected ^supersedes>}
+
+{<These families deliberately vary the unit of meaning, execution, and trust. Some can be combined, but they should first be evaluated as coherent alternatives. Effort and performance descriptions below are hypotheses, not benchmark results. The first selection gate is E03 in experiments.rn. ^scope ^alternative ^trellis>}
+
+## A1. Contract overlay on ordinary software
+
+{<People write Renown requirements and contracts beside ordinary TypeScript and Rust code. A compiler binds named code operations to those contracts, emits TypeScript development views, and asks Lean to verify selected models. Rust remains manually authored. Trellis initially behaves as a contract language with tooling, rather than a replacement general-purpose implementation language. ^alternative ^architecture-overlay>}
+
+This offers a short path to use in existing Soverain components and the simplest adoption experiment. It supports incomplete coverage without requiring a new compiler for every algorithm. The main cost is enduring correspondence work between contracts, models, and handwritten code. Users may reasonably ask why it deserves to be called a programming language if the Renown cannot determine execution.
+
+{<Choose A1 if adoption and useful requirement tracing precede novel execution semantics. Reject it as the primary destination if routine changes require authors to restate the same logic in Renown, Lean, and Rust, or if E08 shows no useful reduction in mismatch. Prototype one existing finite query with a contract and source-linked evidence. Related precedent: S07. ^selection-criterion ^reversal>}
+
+## A2. Small semantic core with generated projections
+
+{<Renown elaborates into one versioned, typed Trellis core. A fast restricted checker operates on that core; generated TypeScript declarations power authoring; Lean defines/proves the core's semantics; Rust executes lowered operations and controls effects. Each lowering records which facts are preserved, erased, or replaced by runtime obligations. ^alternative ^architecture-projections>}
+
+This most directly realizes the user's two sets of guarantees while keeping the source unified. The core can initially consist of records, tagged sums, exact integers, finite relations, pure expressions, and a small transition/effect language. General recursion, higher-order effects, distributed state, and arbitrary plugins would be explicit later extensions.
+
+Its major risk is a three-backend compiler project disguised as a simple parser. A shared JSON schema cannot establish semantic agreement. A core that is too small is unhelpful; a core that embeds all of TypeScript inherits its complexity and unsoundness concerns.
+
+{<Prefer A2 as the first comparative research candidate if the finite workflow pilot expresses a real task without escape hatches. Its critical results are a restricted-checker theorem, one lowering correspondence result, and an intelligible unknown/refuted/proved experience. Reject or narrow it if the pilot needs broad host-language escape hatches to do ordinary work. Related foundations: S03, S04, S05. ^recommendation ^selection-criterion ^reversal>}
+
+## A3. Lean executes the semantic core
+
+{<Renown elaborates into Lean definitions or a Lean interpreter for the Trellis core. The same definitions used in proofs perform selected production evaluation. TypeScript supplies the editor and SDK; Rust handles buffers, processes, storage, and admitted external effects. A verified Lean parser is a separable possible extension. ^alternative ^architecture-lean-runtime>}
+
+This can avoid maintaining a separate Rust implementation of pure mathematical operations. It also fits the companion task's planned native engines closely. Universal algorithm proofs can be reused without proof search on each request. Lean execution cost must be measured independently from elaboration and tactic cost.
+
+The costs are native-runtime integration, deployment, allocation behavior, cancellation of expensive computations, and the trusted compiler/FFI boundary. Hard real-time constraints may rule out particular runtime paths. Browser and native experience may need different packaging with explicit parity evidence.
+
+{<Choose A3 for the common kernel and exact graph operations if E02 and E03 show acceptable warm/cold costs and interoperation. Prefer snapshot handles and batched requests before optimizing the evaluator itself. Reject it for a latency-critical operation when measured runtime or boundary overhead exceeds the declared budget after reasonable batching. Sources S01 and S07 establish feasibility precedents, not Trellis latency. ^selection-criterion ^reversal>}
+
+## A4. Fast engines produce checked certificates
+
+{<A TypeScript, Rust, search, or model engine proposes a result and a certificate. A small checker establishes a particular relation between source/snapshot, premises, and result. Lean proves checker soundness; deployment then chooses verified Lean execution or a separately justified checker implementation. The search procedure can change without becoming trusted for acceptance. ^alternative ^architecture-certificates>}
+
+Good targets include a finite query witness, a derivation under declared rules, a permitted rewrite, or a bounded resource calculation. Certificate size and verification time become major engineering variables. An existence witness is often easy; a certificate that no result was omitted may be expensive or require a different representation.
+
+This architecture favors agent experimentation because creative search can remain untrusted. It becomes less attractive when most useful results require global, huge certificates or when the checker contains most of the algorithm's complexity.
+
+{<Choose A4 for Athena derivations and transformations if E04 yields small, independently rejectable witnesses. Compare result certificates with proof-carrying patches and replay traces; they certify different subjects. Reject a proposed certificate format when verification merely reruns an opaque producer or when it does not bind the relevant semantics and input. Related foundation: S16. ^selection-criterion ^reversal>}
+
+## A5. Rust implementation drives Lean proof obligations
+
+{<Renown expresses intent and contracts, TypeScript exposes developer views, and selected Rust implementation modules are translated through Aeneas into Lean models. Trellis's language initially focuses on composing verified Rust operations with explicit resource and effect contracts. Rust source remains the implementation authority for those operations. ^alternative ^architecture-rust-first>}
+
+This keeps operational control close to code and avoids inventing a Rust generator at the start. The proof is closer to implementation than a separately handwritten model, subject to translator and library-model assumptions. It can suit parsers, bounded data structures, exact arithmetic, and pure transition kernels.
+
+The constraint is supported language/library coverage. Unsafe, concurrency, callbacks, and unsupported patterns can create proof barriers precisely where systems control is most valuable. A Verus arm can measure whether an SMT-oriented workflow is easier for a particular module, but it supplies a different trusted boundary and does not automatically fulfill the Lean requirement.
+
+{<Choose A5 when E06 translates the actual pilot with limited abstraction work and manageable proof repair. Reject it as the universal path if ordinary dependencies force substantial unverified modeling. Keep it viable as a high-value library route even if A2 or A3 handles general Trellis execution. Sources S06, S13, S14. ^selection-criterion ^reversal>}
+
+## A6. A live graph and protocol language
+
+{<Renown records are the program: relations, rules, transformations, and effectful protocol transitions. Athena maintains a live derived graph and explanations as events arrive. TypeScript presents structural editing and callable capabilities; Lean supplies rules, invariants, and certificate checking; Rust runs incremental dataflow and mediates effects. ^alternative ^architecture-live-graph>}
+
+This is the most distinctive product direction. A running program could expose an editable requirement graph and a time-indexed explanation of what it is doing. It fits workflow, policy, accounting, and knowledge applications better than arbitrary numerical kernels or games. It treats developer observation as part of the language interface rather than an external debugger.
+
+Challenges include retractions, negation, cycles, temporal order, side-effect scheduling, and graph readability at scale. A graph editor is not necessarily more usable than text. A restricted monotone fragment is tractable; arbitrary nonmonotone rules need a stated semantics and invalidation strategy.
+
+{<Choose A6 if E07 and E10 show that live requirement-to-behavior tracing is valuable for real tasks. Start with finite pure relations and explicit effect nodes; compare a plain Renown document and focused inspector against a full graph canvas. Reject the graph canvas as default if navigation and editing costs dominate. Source S08 motivates computation; S11 motivates evaluating the notation rather than assuming visual superiority. ^selection-criterion ^reversal>}
+
+## Comparison without invented scores
+
+| Family | Main advantage to test | Dominant cost or uncertainty | First experiment |
+| --- | --- | --- | --- |
+| A1 Contract overlay | Early adoption in existing code | Model/implementation drift | E08 |
+| A2 Shared core | Unified source and explicit projections | Compiler and correspondence scope | E03 |
+| A3 Lean runtime | Execute definitions already used by proofs | Runtime/FFI economics | E02 |
+| A4 Certificates | Creative producers with narrow acceptance | Completeness and certificate size | E04 |
+| A5 Rust first | Operational control near the proof target | Translator/subset coverage | E06 |
+| A6 Live graph | Runtime reasoning is visible and editable | Nonmonotonicity and human navigation | E07, E10 |
+
+{<Recommended first combination to investigate: A2 as the authoring/core model, A3 for the companion's pure engine operations, A4 for selected Athena results, and a Rust effect boundary. This does not require simultaneously building all four. Compare a minimal coherent slice against A1 and A5; retain A6 as a distinct domain-specific product hypothesis. ^recommendation ^portfolio>}
+
+## Diagram of the first candidate
+
+```mermaid
+flowchart TD
+    U[User writes Renown] --> P[Canonical parser and source map]
+    P --> E[Explicit interpretation and typed Trellis core]
+    E --> T[TypeScript views and immediate diagnostics]
+    E --> L[Lean definitions and obligations]
+    E --> R[Rust execution plan]
+    L --> Q[Evidence indexed by property and revision]
+    Q --> G[Effect admission for required properties]
+    R --> G
+    G --> X[Controlled execution]
+    X --> A[Athena trace and explanations]
+    A --> U
+    Q --> T
+```
+
+{<The diagram is a proposed responsibility map. An arrow does not establish a verified compiler pass. E03 must inventory the exact correspondence obligation at each arrow; E05 and E12 must challenge admission and trace assumptions. ^constraint ^diagram-scope>}

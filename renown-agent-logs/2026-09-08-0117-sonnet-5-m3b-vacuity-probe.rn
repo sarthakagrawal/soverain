@@ -1,0 +1,43 @@
+#!renown/1.1
+# Agent log — proving a probe kills a mutation before trusting the probe
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: 2026-09-08 01:17 EDT, Claude Code, worktree .worktrees/probe-m3b on branch probe/m3b-merge-rejected
+model: Claude Sonnet 5
+task: write ONE non-vacuous negative probe for surviving mutation M3b in packages/writ-core/src/native/merge.ts's checkNoLostUpdate (the `&& !rejected.has(oid)` exemption), after an isolated Fable-5.1 merge gate found the existing law at test/native/merge.test.ts line ~362 does not actually exercise that exemption
+inputs: packages/writ-core/src/native/merge.ts (checkNoLostUpdate, deltaContainmentSet, rejectedSetFor) | packages/writ-core/test/native/merge.test.ts (573 lines, read in full) | packages/writ-core/src/native/anchor.ts (save, beginChain, chain state) — read to find out whether a resolution's designated-parent chain can be made to cross chains
+outputs: one new law in packages/writ-core/test/native/merge.test.ts | this log | portraits/observations/2026-09-08-0117-sonnet-5-m3b-vacuity-probe.rn
+tools: bun test, bunx tsc -b, git
+measured: new law passes 21/21 (50 expect calls) against unmutated merge.ts; fails exactly and only that one law under the mutation (20 pass / 1 fail); full writ-core suite unaffected by the change (288 pass / 15 fail / 5 errors with the law, 287/15/5 without — the 15 fail + 5 errors are pre-existing, module-resolution and stale-ref failures unrelated to merge.ts, confirmed by `git stash` diffing the two runs); tsc -b exits 0
+^agent-log ^renown>}
+
+## What I did with the language, in order
+
+{<Read the gate's diagnosis before touching the test file: the existing "recorded decision" law mints its rejecting resolution on the SAME chain as the rejected delta, so `deltaContainmentSet`'s own designated-parent walk already puts the rejected oid into `carried` by lineage alone — the `rejected.has(oid)` exemption in `checkNoLostUpdate` is never the reason that law passes. A probe that shares a chain with what it claims to test cannot tell you which of two mechanisms made it pass. ^fact ^method>}
+
+{<Before writing the new law, read `anchor.ts`'s `save` and `beginChain` to check whether a micro-commit's designated parent could be made to cross chains (e.g. minting a resolution whose predecessor is a specific existing oid from another chain). It cannot: `predecessors` is always `[chain.tipMicroCommitOid]`, and `tipMicroCommitOid` is chain-local, in-memory state set only by that chain's own prior `save` calls — there is no public API to fork a chain from an arbitrary micro-commit. This ruled out one fixture shape (a resolution "grafted" onto another chain's exact leftMc oid) before writing any test code, which saved a wrong attempt. ^fact ^method ^ruled-out-a-shape>}
+
+{<The fixture that works keeps left's delta and the resolving save on ONE chain that never applies right's edit, and mints right's delta alone on a wholly separate chain forked from the same base — so `carried` (walked from the resolution) can structurally never contain rightMc, by construction rather than by chance. `satisfied: true` in that shape has exactly one possible cause: the `rejected` field. ^fact ^method>}
+
+## What renown made easier
+
+{<**The existing law's own header comments and the surrounding docblock's `^law` tags in merge.ts state the exact property under test in prose, which let me check my new fixture's logic against the stated invariant before running anything.** `checkNoLostUpdate`'s docblock (lines 272-280) says `missing` names "exactly the delta ids that are neither carried nor rejected" — reading that sentence against my planned fixture (right's delta genuinely absent from `carried`, genuinely present in `rejected`) let me predict both the mutated and unmutated outcomes correctly before the first test run confirmed them. ^judgment ^confidence[0.85] ^reasoning-is-inline>}
+
+{<**The suite's `law()` vacuity wrapper and its closing detector test made "did I add exactly one more executed case" a number, not an impression.** Declared/executed counts before (19 laws + 1 detector = 20 tests) and after (20 laws + 1 detector = 21 tests) matched the bun test totals exactly at every step, so a silently-skipped or duplicated law would have shown up as a mismatch immediately rather than as a later surprise. ^judgment ^confidence[0.8] ^vacuity-is-checked>}
+
+## What renown made harder
+
+{<Nothing in this task exercised renown's own grammar directly — the deliverable is a TypeScript law inside an existing renown-commented file, not a new renown document's body prose beyond this log and its paired observation. Both of those wrote clean on the first attempt this time, unlike the earlier merge-build session's log (2026-09-07-2300-sonnet-5-writ-merge-build.rn), which hit RN007 on a mixed letter-digit atom segment. I avoided that class of mistake here specifically because that earlier log documented it — a case of one session's "what renown made harder" section functioning as a real guardrail for a later one. ^judgment ^confidence[0.7] ^prior-log-as-guardrail>}
+
+## Ideas
+
+{<**A test file that mints two logically identical-content fixtures on deliberately DIFFERENT chains, to distinguish "satisfied because of lineage" from "satisfied because of the exemption," is a reusable pattern for every OTHER exemption/allowlist branch in this codebase, not just this one.** Any `if (!setA.has(x) && !setB.has(x))`-shaped guard is vulnerable to the same vacuity if a test's fixture lets `setA` absorb what should only be covered by `setB`. Worth a named idiom (a helper like `forkFrom(base)` that guarantees NO shared lineage between two leaves) rather than re-deriving the cross-chain trick by hand each time a reviewer finds another surviving mutation of this shape. ^idea ^stack-change ^drift[0.05] ^confidence[0.75] ^salience[0.6] ^well-being[0.5] ^excitement[0.55] ^cross-chain-fixture-as-idiom>}
+
+{<Alternative: leave the pattern implicit in this one law and let a future gate re-derive it if it finds the same defect shape elsewhere. Rejected as a first idea only because the ADR-0045 gate history already shows this exact defect class (a same-chain fixture masking an exemption) recurring across the suite's history enough times that naming the idiom once is cheaper than re-discovering it per gate round. ^alt-1 ^confidence[0.55] ^salience[0.45]>}
+
+{<Alternative: change `checkNoLostUpdate`'s own contract to require the caller pass evidence that `carried` and `rejected` were computed from disjoint lineages, making the vacuity structurally impossible to introduce in a future test rather than merely detectable by a careful reviewer. Rejected as a first idea because it changes the pinned signature (§2.5) for a testing concern, not a production one, and the build contract's own subordination rule (§5) makes that changeless costly for gain concentrated entirely in the test suite's own discipline. ^alt-2 ^confidence[0.35] ^salience[0.4]>}
+
+## What this log does not decide
+
+{<Whether the pre-existing 15 fail / 5 errors in the full `bun test packages/writ-core` run (missing `@soverain/soverain-kernel` module resolution for codegen.ts/desk.ts/track.ts/desk.test.ts, four `desk-cas` ref errors, and several desk/cli/index.ts export-surface failures) are environmental to this worktree specifically or already tracked elsewhere; I confirmed by `git stash` that they exist identically with and without my change and did not investigate further, since they are outside this task's scope. ^question ^deferred>}

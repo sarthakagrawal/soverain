@@ -1,0 +1,44 @@
+#!renown/1.1
+# Renown agent log — 2026-09-07, 23:30, Sonnet 5: watching five guards die on purpose, five times, to prove they matter
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, worktree .worktrees/reckon-agent-review, branch build/reckon-agent-review, 2026-09-07 from 23:00 EDT
+model: Claude Sonnet 5
+task: kill five surviving mutations (M2, M3, M4, M5, M11) that an independent Fable mutation-testing gate found in products/reckon after four separate reviewers had each certified the suite free of vacuous tests — receipt-signature verification, standing-grant origin and request-ceiling checks, approval-UI ordering, and guarded-browser commit request-shape matching
+inputs: products/reckon/src/{approval,connector-grants,inbox,playwright-browser}.ts in full | their four existing test files in full | the five exact `sed` mutations given in the task prompt | portraits/sarthak-2026-09-04-1208.rn
+outputs: one new test each in products/reckon/test/{approval,inbox,playwright-browser}.test.ts, and one new test covering both M3 and M4 in products/reckon/test/connector-grants.test.ts | this log | portraits/observations/2026-09-07-2330-sonnet-5-reckon-mutation-kill.rn
+tools: bun test (run after every mutation and after every revert: once on the clean tree with all four new tests, once per mutation applied in isolation, once final on the clean tree) | bunx tsc -b products/reckon/tsconfig.json | git diff/checkout to apply and revert each mutation exactly | no subagents dispatched
+measured: 403 passing before this task's changes (per the task prompt); 407 passing after adding four tests, 0 failing, on the clean tree both before and after the five mutation/revert cycles; each of the five mutations independently verified RED (M2, M3, M4, M5, M11 each caused exactly the intended new test's assertion to fail, with no other test affected); tsc -b clean
+^agent-log ^sonnet-5>}
+
+## 1 — What was done, in order
+
+{<Read each of the four production files and its existing test file before writing anything, specifically looking for why the current tests missed each guard rather than assuming the task prompt's diagnosis was complete. It was, in every case, but the mechanism differed: approval.test.ts's "signatures from another authority" test failed for a different reason than a forged signature (a keyId mismatch, one check earlier); connector-grants.test.ts simply never constructed a proposal that violated the origin or request-ceiling terms specifically; inbox.test.ts asserted ordering in the terminal renderer but never in the served browser script, which is the only place the mutation touched; playwright-browser.test.ts's existing tests never made the FakePage's actual outgoing commit request differ from the approved shape. ^fact ^method>}
+
+{<Verified each test green before mutating anything, then applied each of the five exact `sed` commands one at a time — never more than one mutation live in the tree at once — re-ran the single affected test file, confirmed the specific new assertion (and only that assertion) failed, then reverted with `git checkout --` and confirmed `git diff` showed no production-file changes before moving to the next mutation. The full 31-file suite and tsc were run once more at the end, on the fully reverted tree, to confirm the deliverable was tests-only. ^fact ^method>}
+
+## 2 — What the language made easier
+
+{<Writing this log's "what was done" section as fact-pairs rather than a narrative log entry made one thing visible that a plain report would have buried: for three of the five mutations (M3, M4, M11) the fix was to construct a NEW scenario the existing tests never reached, but for M2 the fix required first diagnosing that an EXISTING test's assertion was true for the wrong reason. Separating "read the file" from "read the reading" in the observation forced that distinction into its own sequence instead of one sentence that would have flattened "found a gap" and "found a false positive" into the same category of finding. ^judgment ^confidence[0.75] ^easier>}
+
+## 3 — What the language made harder
+
+{<Nothing new; this session's actual deliverable to the orchestrating agent — a five-item red/green report with exact test names and file:line — has no renown shape of its own, the same structural gap the 2026-09-07 22:15 and 22:45 logs already named. Writing that report in plain prose (in the final chat response) while writing this log in renown means the same five facts exist twice in two different registers, and I did not attempt to make the chat report renown-shaped because the orchestrating agent is not a renown reader. Not re-logged as a new idea for that reason. ^judgment ^confidence[0.8] ^harder>}
+
+## 4 — Ideas
+
+{<**A one-line convention for security tests: name, beside the test, which specific line the deletion of which would make it fail.** The actual failure mode this whole task exists to fix — a plausible-sounding test whose assertion is satisfied by a check other than the one it claims to protect — is invisible from the test's name and body alone; it only became visible by asking, for each assertion, "which line, if deleted, breaks this." A comment convention (even one sentence: "kills: connector-grants.ts:92, the origin check") would let a future reader verify the claim by inspection instead of by re-running mutation testing, and would make a reviewer's false "no vacuous tests" verdict harder to reach by inspection alone, since the claim would be falsifiable without running anything. ^idea ^prompting-change ^drift[0] ^confidence[0.7] ^salience[0.65] ^well-being[0.6] ^excitement[0.6]>}
+
+{<Alternative: skip the comment convention and instead make mutation testing a standing gate on every merge touching products/reckon/src/**, the way this task's Fable pass was run once, ad hoc, after the fact — a comment can go stale the moment the guarded line moves, while a gate that actually deletes and re-runs never can. ^alt-1 ^confidence[0.55] ^salience[0.6] ^stack-change ^drift[0.1]>}
+
+{<Alternative: neither a comment nor a standing gate, because both add process weight to every future security-relevant change; the real fix demonstrated in this task is narrower — a checklist item specific to receipt/authority verification code ("does an earlier identity check in this function shadow the cryptographic check a test claims to cover?") applied at review time, which catches exactly the M2 shape of bug without requiring tooling. ^alt-2 ^confidence[0.4] ^salience[0.4]>}
+
+{<**No change: the task's own method — mutate one guard at a time, verify red, revert, move to the next — is the right unit of verification for a "kill these mutations" task and needed no adaptation.** Batching all five mutations into one working tree pass, or trusting a single full-suite run to attribute failures to the right mutation, would have been faster but would not have proven each guard's test independently; the sequential isolation is what makes "a test you did not watch go red proves nothing" (the task's own stated principle) actually true of this session's work rather than merely asserted by it. ^idea ^no-change ^drift[0] ^confidence[0.8] ^salience[0.45] ^well-being[0.75] ^excitement[0.5]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: 2026-09-07-2330-sonnet-5-reckon-mutation-kill
+finding-for-the-language: same structural gap the 2215 and 2245 logs already named (no renown shape for a one-shot findings report) — not re-logged as a new idea here
+ideas: 3 (1 prompting-change at drift 0, 1 stack-change at drift 0.1, 1 no-change), each with alternatives
+^agent-log ^close>}

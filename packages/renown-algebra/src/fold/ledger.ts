@@ -21,7 +21,7 @@
  * {<**Mint placement and edge inertness (§1, A3).** `resolveWork(node)` is
  * `^about(<handle>)` when written, else the node's own handle. A
  * `^mem(outcome)` mints its unit-scaled amount, under its own `^value-kind`,
- * at `resolveWork(node)`, depth zero. An outcome that carries `^about` has
+ * at `resolveWork(node)`. An outcome that carries `^about` has
  * its OWN outgoing `^influence` rags treated as inert (A3's literal scope —
  * "a `^mem(outcome)` carrying `^about(w)` ... its own influence rags are
  * inert"): every corpus outcome that writes `^about` also names that same
@@ -32,20 +32,22 @@
  * exactly as any other node's do — this is what makes a chain of length four
  * have three live edges rather than two. ^decision ^mint ^about ^a3>}
  *
- * {<**Flow, the mem/moir asymmetry (§2, A1).** For every surviving node not
- * excluded by the paragraph above, each outgoing `^influence` edge is walked:
- * onto a `^mem` target, the allocation is `share × hopAttenuation`, raises
- * the source's depth by one, and is dropped once the source depth is at or
- * above `maxDepth`; onto a `^moir` target, the allocation is the bare
- * `share`, raises no depth, and is added at every depth the source holds — a
- * `^moir` never declares its own outgoing edges (no corpus record does), so
- * its accumulator is a flat `ValueVector`, matching the shipped evaluator's
- * `principleComponents`. Processing runs latest-`^at`-first (the reversed
- * carrier): by the time a node is visited, every node that could still
- * propagate into it (declared later) has already been processed, so its
- * accumulator is complete before it propagates onward — `fleet/src/will/
- * evaluator.ts`'s own `orderedWorks` (revision descending) is the same rule
- * under a different name for "later". ^decision ^flow ^a1 ^order>}
+ * {<**Flow, the mem/moir asymmetry (§2, A1) — ruling a1 (option C,
+ * 2026-09-08).** The hop attenuation and the depth cap are gone from the
+ * fold's policy along with the fleet's: decay alone attenuates going forward,
+ * and per-tier dissipation comes only from attribution shares below one. For
+ * every surviving node not excluded by the paragraph above, each outgoing
+ * `^influence` edge is walked and the allocation is the bare `share`, onto
+ * either a `^mem` target or a `^moir` target alike — no depth is raised, none
+ * is tracked, and neither accumulator distinguishes depth from any other:
+ * both `^mem` and `^moir` accumulators are flat `ValueVector`s, matching the
+ * shipped evaluator's now-flat `propagated`/`principleComponents`. Processing
+ * still runs latest-`^at`-first (the reversed carrier): by the time a node is
+ * visited, every node that could still propagate into it (declared later) has
+ * already been processed, so its accumulator is complete before it
+ * propagates onward — `fleet/src/will/evaluator.ts`'s own `orderedWorks`
+ * (revision descending) is the same rule under a different name for "later".
+ * ^decision ^flow ^a1 ^order>}
  *
  * {<**Scalarization (§2, A2).** `will(node) = max(seed, seed + Σ_k weight_k ·
  * cap_k(component_k))`, cap symmetric at `±componentCaps[k]` where a cap is
@@ -137,37 +139,31 @@ export interface LedgerPolicy {
   readonly componentCaps: Readonly<Partial<Record<string, Rational>>>;
   /** Per `^unit`; `"auto"` derives it from the record's own units, `like` -> 0, else -> 1 (`shadowTidePolicy`'s own rule). */
   readonly unitScales: Readonly<Record<string, Rational>> | "auto";
-  /** β — pinned, printed beside r; open-F1 in the design verdict. */
-  readonly hopAttenuation: Rational;
-  /** Pinned, printed beside r. */
-  readonly maxDepth: number;
-  /** open-F2: a like also accumulates potential. Default false — every migration fixture reproduces byte-identically. */
+  /** Ruling a2 (option A, 2026-09-08): a like adds the same potential as a view (r³), converting only at a confirmed outcome; ADR-0036's zero-allocation rule for likes is untouched. `DEFAULT_POLICY` sets this true for new houses — every migration fixture pins it false explicitly to reproduce the fleet's numbers byte for byte. */
   readonly likesFeedPotential: boolean;
-  /** open-F3: unconverted potential carries decayed rather than vanishing. Default false — the migration fixtures predate the amendment. */
+  /** Ruling a3 (option A, 2026-09-08): unconverted potential on a work carries across tide boundaries, decaying at the same rate r as will, and converts additively at the next confirmed outcome on that work — one decay law for both quantities, no second clock. `DEFAULT_POLICY` sets this true for new houses; every migration fixture pins it false explicitly to reproduce the fleet's numbers byte for byte. */
   readonly potentialCarries: boolean;
 }
 
 /**
- * {<`shadowTidePolicy`-equivalent defaults for sourceSeed, β, maxDepth --
- * but `likesFeedPotential` and `potentialCarries` default to TRUE, per
- * `design-questions/a2-likes-feed-potential.rn` and
- * `design-questions/a3-potential-carries-across-tides.rn`'s own
- * `defaultIfUnanswered` lines (both "A", the design's §8 recommendation) and
- * the design's own ruled §8: "true for new houses" -- these are the
- * defaults a NEW house gets. Every historical fixture predates the
+ * {<`shadowTidePolicy`-equivalent defaults for sourceSeed -- but
+ * `likesFeedPotential` and `potentialCarries` default to TRUE. Neither is a
+ * default-if-unanswered any more: ruling a2
+ * (`design-questions/a2-likes-feed-potential.rn`, option A, 2026-09-08) and
+ * ruling a3 (`design-questions/a3-potential-carries-across-tides.rn`, option
+ * A, 2026-09-08) are both the authority now, and true for new houses is what
+ * was RULED for each, not inferred. Every historical fixture predates the
  * 2026-09-02 amendment and must pin BOTH false explicitly to reproduce the
- * fleet's numbers byte for byte (a2's own words: "every migration fixture
- * pins the per-house field likesFeedPotential to false") -- gated by the
- * migration test doing exactly that on every one of its nine `tide()` calls,
- * not by the default. ^decision ^a2 ^a3 ^default-true>}
+ * fleet's numbers byte for byte (a2's own ruled words: "every migration
+ * fixture pins the per-house field likesFeedPotential to false") -- gated by
+ * the migration test doing exactly that on every one of its nine `tide()`
+ * calls, not by the default. ^decision ^a2 ^a3 ^default-true>}
  */
 export const DEFAULT_POLICY: LedgerPolicy = Object.freeze({
   sourceSeed: ZERO,
   signalWeights: SHADOW_SIGNAL_WEIGHTS,
   componentCaps: {},
   unitScales: "auto",
-  hopAttenuation: rational(1, 2),
-  maxDepth: 4,
   likesFeedPotential: true,
   potentialCarries: true,
 });
@@ -505,11 +501,6 @@ export interface LedgerSnapshot {
   readonly nodes: ReadonlyMap<string, NodeEvaluation>;
 }
 
-interface Accumulated {
-  /** `^mem` targets: depth -> kind -> Rational. `^moir` targets: flat, always depth 0. */
-  readonly depths: Map<number, ValueVector>;
-}
-
 function addComponent(vector: ValueVector, kind: string, value: Rational): void {
   vector[kind] = add(vector[kind] ?? ZERO, value);
 }
@@ -611,30 +602,33 @@ function seedMint(fg: FoldGraph, context: GraphContext, policy: LedgerPolicy): M
 }
 
 /**
- * Propagates an arbitrary per-work seed `ValueVector` through the graph — a
- * `^mem` target's hop is attenuated by β and depth-incremented (dropped past
- * `maxDepth`); a `^moir` target's hop is bare and receives every depth the
- * source holds (A1) — and returns the FLATTENED (summed across depth),
- * UNWEIGHTED, UNCAPPED vector at every surviving node. Weighting and capping
- * (A2's scalarization) is the caller's business, done per-kind AFTER this
- * returns — which is what lets `flowPotential` below read its pseudo-kind
- * straight off the flattened vector with neither applied (BLOCK 1: converted
- * potential is kind-less, unweighted, uncapped, and travels the edges like a
- * mint). `evaluateAt` and `flowPotential` are this function's only two
- * callers, seeded from `seedMint` and from a converted-potential map
- * respectively — one traversal shape, two seeds. ^decision ^shared-flow>}
+ * Propagates an arbitrary per-work seed `ValueVector` through the graph —
+ * ruling a1 (option C, 2026-09-08) dropped both the hop attenuation and the
+ * depth cap, so a `^mem` target's hop and a `^moir` target's hop are now the
+ * same bare `share` allocation, and there is no depth left to flatten —
+ * and returns the UNWEIGHTED, UNCAPPED vector at every surviving node.
+ * Weighting and capping (A2's scalarization) is the caller's business, done
+ * per-kind AFTER this returns — which is what lets `flowPotential` below read
+ * its pseudo-kind straight off the returned vector with neither applied
+ * (BLOCK 1: converted potential is kind-less, unweighted, uncapped, and
+ * travels the edges like a mint). `evaluateAt` and `flowPotential` are this
+ * function's only two callers, seeded from `seedMint` and from a
+ * converted-potential map respectively — one traversal shape, two seeds.
+ * ^decision ^shared-flow>}
  */
-function propagate(context: GraphContext, seed: ReadonlyMap<string, ValueVector>, policy: LedgerPolicy): ReadonlyMap<string, ValueVector> {
+function propagate(context: GraphContext, seed: ReadonlyMap<string, ValueVector>): ReadonlyMap<string, ValueVector> {
   const { built, surviving, inert } = context;
 
-  // The accumulator: mem targets keep a depth map; moir targets are flat.
-  const memAcc = new Map<string, Accumulated>();
+  // The accumulator: flat for both mem and moir targets — with no hop
+  // attenuation and no depth cap (ruling a1, option C), a mem target's
+  // accumulator no longer needs to keep depth apart from the moir target's.
+  const memAcc = new Map<string, ValueVector>();
   const moirAcc = new Map<string, ValueVector>();
   for (const handle of surviving) {
     const node = built.nodes.get(handle)!;
     const own = seed.get(handle) ?? {};
     if (node.kind === "moir") moirAcc.set(handle, { ...own });
-    else memAcc.set(handle, { depths: new Map([[0, { ...own }]]) });
+    else memAcc.set(handle, { ...own });
   }
 
   // Reverse-order traversal: latest `^at` first, so a node's own accumulator
@@ -677,27 +671,14 @@ function propagate(context: GraphContext, seed: ReadonlyMap<string, ValueVector>
       if (target === undefined || !surviving.has(target.handle)) continue;
       if (target.kind === "moir") {
         const targetVector = moirAcc.get(target.handle) ?? {};
-        if (sourceMem) for (const vector of sourceMem.depths.values()) addVector(targetVector, vector, edge.share);
+        if (sourceMem) addVector(targetVector, sourceMem, edge.share);
         if (sourceMoir) addVector(targetVector, sourceMoir, edge.share); // a moir declaring onto another moir: same bare rule
         moirAcc.set(target.handle, targetVector);
       } else {
-        const targetAcc = memAcc.get(target.handle) ?? { depths: new Map() };
-        const scale = multiply(edge.share, policy.hopAttenuation);
-        if (sourceMem) {
-          for (const [depth, vector] of sourceMem.depths) {
-            if (depth >= policy.maxDepth) continue;
-            const targetVector = targetAcc.depths.get(depth + 1) ?? {};
-            addVector(targetVector, vector, scale);
-            targetAcc.depths.set(depth + 1, targetVector);
-          }
-        }
-        if (sourceMoir) {
-          // A moir never declares influence in this corpus; kept total for a future record that does, at depth 1.
-          const targetVector = targetAcc.depths.get(1) ?? {};
-          addVector(targetVector, sourceMoir, scale);
-          targetAcc.depths.set(1, targetVector);
-        }
-        memAcc.set(target.handle, targetAcc);
+        const targetVector = memAcc.get(target.handle) ?? {};
+        if (sourceMem) addVector(targetVector, sourceMem, edge.share);
+        if (sourceMoir) addVector(targetVector, sourceMoir, edge.share); // a moir never declares influence in this corpus; kept total for a future record that does
+        memAcc.set(target.handle, targetVector);
       }
     }
   }
@@ -707,7 +688,7 @@ function propagate(context: GraphContext, seed: ReadonlyMap<string, ValueVector>
     const vector: ValueVector = {};
     const mem = memAcc.get(handle);
     const moir = moirAcc.get(handle);
-    if (mem) for (const v of mem.depths.values()) addVector(vector, v, ONE);
+    if (mem) addVector(vector, mem, ONE);
     if (moir) addVector(vector, moir, ONE);
     flat.set(handle, vector);
   }
@@ -717,7 +698,7 @@ function propagate(context: GraphContext, seed: ReadonlyMap<string, ValueVector>
 /** The actual work, given an already-built `FoldGraph` and `GraphContext` — `tide()`'s own call, avoiding a fresh `influenceGraph` rebuild per snapshot; returns just the per-node map, since a bare `LedgerSnapshot`'s `atCutoff` is the caller's to attach. */
 function evaluateAtOn(fg: FoldGraph, context: GraphContext, policy: LedgerPolicy): ReadonlyMap<string, NodeEvaluation> {
   const mint = seedMint(fg, context, policy);
-  const flattened = propagate(context, mint, policy);
+  const flattened = propagate(context, mint);
 
   // Scalarize every surviving node (A2): weighted and capped per kind, here and ONLY here.
   const nodes = new Map<string, NodeEvaluation>();
@@ -752,28 +733,26 @@ export function evaluateAt(graph: RenownGraph, cutoffAt: string, policy: LedgerP
  * directly over the corrected fixture: `attentionMint` and `will` are both
  * 1/4 and 5/4 at the PRINCIPLE `renown-first-search`, not at the work the
  * attention landed on. `POTENTIAL_KIND` is a reserved pseudo-kind that rides
- * through the exact same `propagate` traversal a real mint uses — attenuated
- * by β and depth-incremented over a `^mem` hop, bare and depth-unbounded
- * over a `^moir` hop (A1) — and is read back UNWEIGHTED and UNCAPPED
- * (`evaluateAt`'s scalarization loop never sees it, because `flowPotential`
- * reads `propagate`'s flattened output directly rather than scalarizing).
- * No corpus fixture has an attention-fed work whose principle is reached
- * through an ATTENUATED `^mem` hop rather than a bare `^moir` one — every
- * re-expressed fixture's attention sits one bare hop from its principle — so
- * that specific case (does potential attenuate through a `^mem` hop the same
- * way a component does) is this fold's own consistent extrapolation of A1,
- * pinned by no fixture, not a verified fact. ^decision ^block-1 ^potential
- * -flows ^pinned-by-no-fixture>}
+ * through the exact same `propagate` traversal a real mint uses — since
+ * ruling a1 (option C, 2026-09-08), bare over a `^mem` hop the same as over a
+ * `^moir` hop (A1) — and is read back UNWEIGHTED and UNCAPPED (`evaluateAt`'s
+ * scalarization loop never sees it, because `flowPotential` reads
+ * `propagate`'s output directly rather than scalarizing). The open question
+ * this paragraph used to record — whether potential attenuates through a
+ * `^mem` hop the same way a component does — no fixture pinned, and ruling
+ * a1 has since closed it moot: with the attenuation gone from both engines,
+ * a `^mem` hop and a `^moir` hop carry potential identically. ^decision
+ * ^block-1 ^potential-flows>}
  */
 const POTENTIAL_KIND = "__potential__";
 
-function flowPotential(context: GraphContext, converted: ReadonlyMap<string, Rational>, policy: LedgerPolicy): ReadonlyMap<string, Rational> {
+function flowPotential(context: GraphContext, converted: ReadonlyMap<string, Rational>): ReadonlyMap<string, Rational> {
   const seed = new Map<string, ValueVector>();
   for (const [work, amount] of converted) {
     if (!context.surviving.has(work) || amount.numerator === "0") continue;
     seed.set(work, { [POTENTIAL_KIND]: amount });
   }
-  const flattened = propagate(context, seed, policy);
+  const flattened = propagate(context, seed);
   const result = new Map<string, Rational>();
   for (const [handle, vector] of flattened) {
     const value = vector[POTENTIAL_KIND];
@@ -965,10 +944,11 @@ function componentDelta(full: ValueVector, baseline: ValueVector | undefined): V
  * optional widening past the plan's literal 3-arg signature: the T1.2 corpus
  * mixes fixtures re-expressing `shadowTidePolicy` runs (sourceSeed ZERO) with
  * fixtures re-expressing `fleet/test/will-evaluator.test.ts`'s own local
- * policy (sourceSeed ONE); constraint 4 and 7 both call sourceSeed, β,
- * maxDepth, componentCaps and unitScales "pinned policy inputs of the fold,
- * printed beside the rate" — this is that field, defaulted to the shadow
- * policy so every OTHER call site is unaffected.
+ * policy (sourceSeed ONE); constraint 4 and 7 both called sourceSeed, the
+ * hop attenuation, the depth cap, componentCaps and unitScales "pinned
+ * policy inputs of the fold, printed beside the rate" — the first two of
+ * those are gone as of ruling a1 (option C, 2026-09-08); this is that field,
+ * defaulted to the shadow policy so every OTHER call site is unaffected.
  */
 export function tide(graph: RenownGraph, rate: Rational, atTide: TideCutoff, policyOverrides?: Partial<LedgerPolicy>): TideRecord {
   // AMENDMENT C (third gate pass): ONE `influenceGraph` build and ONE
@@ -1003,7 +983,7 @@ export function tide(graph: RenownGraph, rate: Rational, atTide: TideCutoff, pol
   // corrected) and the one case no fixture confirms (attenuation through a
   // `^mem` hop). Reuses `context` (the SAME one `full` was computed with,
   // both at `atTide.asOf`) rather than building a third one.
-  const potentialFlow = flowPotential(context, converted, policy);
+  const potentialFlow = flowPotential(context, converted);
   const contactSheet = turnContactSheet(fg, prior?.contactSheet ?? [], priorAt, cutoff, rate);
 
   const handles = new Set<string>([...full.nodes.keys(), ...(prior?.nodes.keys() ?? [])]);
@@ -1068,9 +1048,11 @@ export function replay(graph: RenownGraph, rate: Rational, atTide: TideCutoff, p
  * computes — theory §4's fuller list, tier masses, multipliers and the
  * Campbell floor, is not yet built here and is a named gap, not a silent
  * one); `^shadow` marks the whole print, per `will.rn`'s wall precondition,
- * unconditionally — Harkness provable separation has not landed. r, β,
- * maxDepth, `potentialCarries` and `likesFeedPotential` print as pinned
- * inputs (constraint 4, 15) beside the tide's own `^at`. This is a modest,
+ * unconditionally — Harkness provable separation has not landed. r,
+ * `potentialCarries` and `likesFeedPotential` print as pinned inputs
+ * (constraint 4, 15) beside the tide's own `^at` — β and the depth cap no
+ * longer print, since ruling a1 (option C, 2026-09-08) removed both from the
+ * policy. This is a modest,
  * honest subset of constraint 11's full print, not a claim of completeness:
  * `^ordering` is the memoir print's concern (`printMemoir` below), since
  * nothing here has a tie-break of its own to mark. ^decision ^print
@@ -1078,9 +1060,11 @@ export function replay(graph: RenownGraph, rate: Rational, atTide: TideCutoff, p
  */
 export function printTide(record: TideRecord): string {
   // AMENDMENT 1 (second gate pass): sourceSeed, componentCaps and
-  // unitScales print beside rate, beta, maxDepth and the two potential
-  // fields -- every pinned input constraint 4 and 15 name, not a subset of
-  // them. `record.policy.unitScales` is always resolved by this point
+  // unitScales print beside rate and the two potential fields -- every
+  // pinned input constraint 4 and 15 name that ruling a1 (option C,
+  // 2026-09-08) left standing; the hop attenuation and the depth cap no
+  // longer print, having been removed from the policy entirely.
+  // `record.policy.unitScales` is always resolved by this point
   // (`resolvePolicy` runs before a `LedgerPolicy` is stored on a
   // `TideRecord`), never the `"auto"` sentinel `LedgerPolicy` itself allows.
   const componentCaps = Object.entries(record.policy.componentCaps)
@@ -1101,8 +1085,6 @@ export function printTide(record: TideRecord): string {
     `schema: soverain/tide@1`,
     `at[${record.asOf}]`,
     `rate[${format(record.rate)}]`,
-    `beta[${format(record.policy.hopAttenuation)}]`,
-    `maxDepth[${String(record.policy.maxDepth)}]`,
     `potentialCarries[${String(record.policy.potentialCarries)}]`,
     `likesFeedPotential[${String(record.policy.likesFeedPotential)}]`,
     bracketed("sourceSeed", record.policy.sourceSeed),

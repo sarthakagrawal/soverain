@@ -1,0 +1,261 @@
+#!renown/1.1
+# PLAN: renown code-sequences — inline rags, code as sequence, and a faster machinery
+
+{<record: format
+schema: soverain/plan@1
+subject: plans/PLAN_renown-code-sequences_20260912.rn
+authority: Sarthak, prompt of 2026-09-12, prompts/2026-09-12-1308-renown-plan-inline-rags-code-as-sequence.md, quoted below
+status: proposed, unmerged, drafted on docs/inline-rags-and-code-as-sequence
+depends-on: ^inline-rag-notation ^code-as-sequence ^programming-paradigms-1950-present ^memore
+authored: Claude Sonnet 5 (Claude Code), 2026-09-12
+checker: none yet — this plan proposes the checker extension it would itself need to be verified by; see §8
+^format ^plan ^unverified-by-design>}
+
+## His words
+
+{<record: quotation
+schema: soverain/quotation@1
+author: Sarthak
+work: prompt of 2026-09-12, prompts/2026-09-12-1308-renown-plan-inline-rags-code-as-sequence.md
+text: I want to define an inline rag like so: "^rag-name-here[numeric-modifier]:: here you type the rag definition and close with the same caret^" — and I want this to be general, anywhere in renown if you use the "::" notation. I want to be able to switch this out later as the syntax may change.
+^quotation ^verbatim ^quote(sarthak) ^source(prompt-2026-09-12-1308)>}
+
+{<record: quotation
+schema: soverain/quotation@1
+author: Sarthak
+work: prompt of 2026-09-12, prompts/2026-09-12-1308-renown-plan-inline-rags-code-as-sequence.md
+text: this also implies that in development, all code is modified by the comments that cover it, the same way sequences are modified by rags such that the rags explain them and contextualize how the sequences should be thought of and conceived. because of this, lines of code are literally sequences too!
+^quotation ^verbatim ^quote(sarthak) ^source(prompt-2026-09-12-1308)>}
+
+{<record: quotation
+schema: soverain/quotation@1
+author: Sarthak
+work: prompt of 2026-09-12, prompts/2026-09-12-1308-renown-plan-inline-rags-code-as-sequence.md
+text: the cross-invocation cache could be solved with a memore object -- recursive stacks of moirs on mems and them moirs on the resulting memoirs. we want a pass through functionality so that if literally nothing changes, the new moir is just an alias for the original.
+^quotation ^verbatim ^quote(sarthak) ^source(prompt-2026-09-12-1308)>}
+
+{<record: quotation
+schema: soverain/quotation@1
+author: Sarthak
+work: prompt of 2026-09-12, prompts/2026-09-12-1308-renown-plan-inline-rags-code-as-sequence.md
+text: everything that can be done deterministically should be, and if there is a tiny amount of judgement needed to know if the process delivered the result as expected it can be wrapped in a haiku agent that can understand success/failure and call a more powerful model on failure.
+^quotation ^verbatim ^quote(sarthak) ^source(prompt-2026-09-12-1308)>}
+
+{<record: citation
+schema: soverain/citation@1
+id: prompt-2026-09-12-1308
+author: Sarthak
+title: the prompt of 2026-09-12 that commissioned this plan
+published: in this repository, at prompts/2026-09-12-1308-renown-plan-inline-rags-code-as-sequence.md
+identifier: prompts/2026-09-12-1308-renown-plan-inline-rags-code-as-sequence.md
+reached: the file's own bytes, saved verbatim the same turn it was given, per the standing prompts-dataset rule
+^citation>}
+
+## 1. The inline rag notation
+
+{<A code comment already IS a rag with no name and no file — this plan gives it both ^origin(prompt-2026-09-12-1308) ^judgment(confidence[0.9])>}
+
+{<The full grammar, disambiguation rule, and the versioning decision live in ^inline-rag-notation, cited here rather than restated>}
+
+{<Two design choices are load-bearing and stated once here: the bracket after a rag's name is NOT new — it is the existing confidence/salience modifier grammar, now legal on an inline declaration too>}
+
+{<Versioning is NOT a new per-tag number either — it reuses the file's own `#!renown/1.1` pragma, bumped when the concrete `::` syntax changes, exactly as his "switch out later" asked for>}
+
+{<Both choices trade a clean opportunity to invent something new for reusing what renown already has ^judgment(confidence[0.85]) ^why-fifteen>}
+
+## 2. Code as sequence
+
+{<His claim, taken at face value: a line of code is a sequence, and the comment that reaches it is a rag on it ^origin(prompt-2026-09-12-1308)>}
+
+{<The full argument, the writing discipline it implies, and its engagement with prior art live in ^code-as-sequence>}
+
+{<The short version: a rag that cannot be resolved to a file can now be resolved to an inline `::` declaration inside the very comment that carries it — closing DD002 for code without inventing a second law>}
+
+## 3. Where this sits among seventy years of paradigms
+
+{<The full year-by-year comparison, and the chosen philosophy of functional programming, live in ^programming-paradigms-1950-present>}
+
+{<record: judgment
+schema: soverain/judgment@1
+subject: the philosophical anchor
+text: John Hughes's 1990 "Why Functional Programming Matters" names two glues — higher-order functions and laziness — that let a program decompose into small, independently meaningful, recomposable pieces; a rag is proposed here as a third glue, one that composes not values or time but MEANING, letting the justification of a sequence decompose the same way Hughes's glues let its computation decompose
+confidence: 0.85
+^judgment ^why-fifteen ^cites(hughes-1990)>}
+
+## 4. Speedup workstreams
+
+### 4.1 comprehend.ts: concurrency, and what Harkness + Landlock actually buys
+
+{<The defect is software: `spawnSync` per judge call blocks the event loop, so no concurrency is possible regardless of hardware ^fact ^source(prior-review)>}
+
+{<Harkness scopes under native Landlock, on the box, do not fix that line of code — they fix the reason the code was written that way ^judgment(confidence[0.8])>}
+
+{<Today's advisory-only macOS enforcement is why every judge call gets its own throwaway `mkdtemp`: it is a defensive substitute for a kernel guarantee that does not exist there ^fact ^source(comprehend-ts-85-111)>}
+
+{<Native Landlock makes that substitute unnecessary and makes a HIGH concurrency ceiling safe to set, because the kernel — not convention — confines each concurrent judge process to its own two files ^judgment(confidence[0.8])>}
+
+{<record: judgment
+schema: soverain/judgment@1
+subject: extent solved
+text: Harkness plus Landlock solves the SAFETY precondition for concurrency completely — it removes every reason to stay conservative on a shared, advisory-only machine. It solves none of the CODE CHANGE: comprehend.ts's spawnSync-in-a-loop must still become a concurrent dispatch (a worker pool or Promise.all over async spawn) regardless of platform. The two are independent and both required; call it roughly half the practical problem each, joined by an AND, not an OR.
+confidence: 0.85
+^judgment ^harkness-landlock ^comprehend-concurrency>}
+
+{<A second, real gain: the empirical concurrency caps this program discovered by nearly killing a shared machine (3 of 8 cores, "auto" guard scripts) were defensive numbers for a laptop also running everything else; a dedicated Linux box under Landlock earns a concurrency ceiling set from actual capacity, not from a near-death regime ^judgment(confidence[0.75]) ^source(load-guard-ruling)>}
+
+{<record: work-item
+schema: soverain/work-item@1
+id: W1
+title: make comprehend.ts's judge dispatch concurrent
+change: replace the serial spawnSync loop in runs.ts's comprehendCorpusRuns/comprehendCorpus with a bounded concurrent dispatch (async spawn + a worker-pool cap), independent of platform
+depends-on: none — pure software change
+unlocks: W2 (Landlock ceiling is only worth setting once the code can use it)
+^work-item>}
+
+{<record: work-item
+schema: soverain/work-item@1
+id: W2
+title: run the corpus checker under a Harkness scope with native Landlock on the box
+change: move comprehend/check invocations to the Linux box, under a real (not advisory) scope; set the concurrency ceiling from measured capacity instead of the "auto" near-death heuristic
+depends-on: W1
+^work-item>}
+
+### 4.2 The cross-invocation cache: mem, moir, memoir
+
+{<His mechanism, in his own words, governs this section entirely rather than a reinvention of it ^origin(prompt-2026-09-12-1308)>}
+
+{<The full design — the recursive stack, the pass-through alias rule, the versioned record of a no-op call — lives in ^memore>}
+
+{<One boundary this plan draws that his words did not need to: a memoir aliases across ANY caller for a purely deterministic moir (units, check, citations), but a comprehension judge's moir must NOT alias across two DIFFERENT approving scopes ^judgment(confidence[0.85])>}
+
+{<The reason: independence is the approval's entire claim, and an aliased judge result would let a second approver inherit a first approver's unexamined verdict ^judgment(confidence[0.85]) ^loyal-opposition>}
+
+{<Within ONE scope's own repeated calls on unchanged bytes, aliasing is exactly what he asked for and exactly correct ^judgment(confidence[0.85])>}
+
+{<record: work-item
+schema: soverain/work-item@1
+id: W3
+title: build packages/memore-core — mem, moir, memoir, content-addressed, renown-recorded
+change: a new small package implementing his mechanism (see ^memore); wraps dialectic-core's units/check/citations as memoized moirs over file-content-hash mems
+depends-on: none — additive, dialectic-core keeps working unmemoized until wired
+excludes: comprehension judge calls across different approving scopes, per the independence boundary above
+^work-item>}
+
+### 4.3 DAG-aware authoring
+
+{<A rag corpus is a dependency graph, not a list — hegelian-dialectic alone has files that cite one another ^fact ^source(prior-review)>}
+
+{<record: work-item
+schema: soverain/work-item@1
+id: W4
+title: order a builder's own file list by the rag dependency graph
+change: before a build-a/build-b agent starts authoring, compute the DAG of intra-corpus rag references (a level-0 rag citing a sibling file is an edge); dispatch leaf/independent files to parallel sub-builders first, then files that cite them, layer by layer
+depends-on: a DAG-extraction step reusable from dialectic-core's own chain.ts resolution logic
+risk: a rag whose definition genuinely needs to reference a not-yet-written sibling (a real cycle candidate) must fall back to serial — DD003 already forbids true cycles, so this should be rare
+^work-item>}
+
+### 4.4 The gate stays holistic
+
+{<His instruction, unamended: the final isolated gate is not split ^origin(prompt-2026-09-12-1308)>}
+
+{<A gate's value is in seeing the whole corpus at once — the prior review's split proposal is withdrawn, not merely deprioritized ^judgment(confidence[0.9])>}
+
+{<The memore cache still helps the gate: its own mechanical re-verification legs (install, check, units, conformance) can alias against the approver's already-verified bytes, even though its JUDGMENT pass stays one holistic read ^judgment(confidence[0.8])>}
+
+### 4.5 Tiered compute: Haiku referees
+
+{<His instruction: wrap a deterministic result's pass/fail reading in a Haiku agent, escalate only on failure ^origin(prompt-2026-09-12-1308)>}
+
+{<record: definition
+schema: soverain/definition@1
+term: the three-tier ladder
+text: Tier 0 is a deterministic CLI check with no model at all (units, check, citations, tests, tsc). Tier 1 is a Haiku agent that reads Tier 0's exit code and diagnostic text, classifies PASS, FAIL, or AMBIGUOUS, and on FAIL either applies a known mechanical repair or escalates with a short summary — never the raw output. Tier 2 is the role's real judgment-tier agent (Sonnet, Opus, or Fable per the model policy), invoked only when Tier 1 escalates.
+^definition ^tiered-compute>}
+
+{<record: judgment
+schema: soverain/judgment@1
+subject: the elegance he asked to have named
+text: this ladder is not a new idea grafted onto the law — it is the law's own record-versus-prose distinction, redrawn as a compute-tier boundary. A record is mechanical and exempt from judgment; Tier 0/1 is exactly that. Prose demands a zero-context reader's comprehension; Tier 2 is exactly that. The three-tier ladder is the fifteen-unit law, read as an architecture diagram instead of a writing constraint.
+confidence: 0.85
+^judgment ^tiered-compute ^symmetry>}
+
+{<record: work-item
+schema: soverain/work-item@1
+id: W5
+title: extract every role template's mechanical re-verification leg behind a Tier-0/1 pre-pass
+change: role-rag-build/synthesis/approval currently run check/units/comprehend/citations INSIDE the expensive agent's own turn; move the deterministic legs to Tier 0, gate them with a Haiku referee, and only then dispatch the Tier-2 role — which now opens already knowing the candidate is mechanically sound
+depends-on: W3 (so the Tier-0 pass is also cache-aware, not a cold re-parse every time)
+^work-item>}
+
+{<record: work-item
+schema: soverain/work-item@1
+id: W6
+title: a Haiku referee ahead of every nested-orchestrator dispatch
+change: instead of a human noticing a stalled orchestrator, a cheap Haiku watcher polls for a background child's completion and re-renders the RESUME prompt itself — the documented stall pattern (gandhi, berners-lee twice, buterin) is a mechanical wait-and-resume problem, exactly the shape Tier-1 was built for
+depends-on: none — orthogonal to W1-W5
+note: this is the highest-leverage single fix from the prior review; it is included here under his tiering request because it fits the same ladder, not because he named it directly
+^work-item>}
+
+## 5. Phased order
+
+{<record: phase
+schema: soverain/phase@1
+id: P0
+title: land the notation and the semantic model as documents
+work: ^inline-rag-notation, ^code-as-sequence, ^programming-paradigms-1950-present, ^memore — all four are prose/design, no code changes, gated the normal way
+^phase>}
+
+{<record: phase
+schema: soverain/phase@1
+id: P1
+title: dialectic-core adopts renown-profiles-code
+work: the day-or-two plumbing already scoped in the prior review — swap units.ts's hardcoded markdownProfile for hostParserFor(path), widen chain.ts's file-discovery glob, add the naming convention from ^inline-rag-notation for multi-rag-per-file resolution
+depends-on: P0 (needs the notation decided first)
+^phase>}
+
+{<record: phase
+schema: soverain/phase@1
+id: P2
+title: W1 and W3 — concurrency and the cache, independent of each other
+depends-on: none beyond P1 if they touch the same corpus-reading code paths
+^phase>}
+
+{<record: phase
+schema: soverain/phase@1
+id: P3
+title: W2 — the box, Landlock, a real concurrency ceiling
+depends-on: P2 (W1)
+^phase>}
+
+{<record: phase
+schema: soverain/phase@1
+id: P4
+title: W4, W5, W6 — DAG authoring, the tiered ladder, the stall-watcher
+depends-on: P2 (W3) for W5's cache-awareness; otherwise independent of each other
+^phase>}
+
+## 6. Open questions, routed to him
+
+{<record: open-question
+schema: soverain/open-question@1
+id: Q1
+text: should the numeric bracket modifier on an inline rag ever mean something OTHER than the existing confidence/salience grammar — e.g. a per-instance syntax-version override distinct from the file-level pragma? This plan says no; it is his call to overrule.
+^open-question>}
+
+{<record: open-question
+schema: soverain/open-question@1
+id: Q2
+text: should an inline `::` rag be permitted to nest another `::` rag inside its own body before the closing bare caret? This plan disallows it for v1 (ambiguity risk) and keeps nesting on the existing bracket-sequence form. Overrulable.
+^open-question>}
+
+{<record: open-question
+schema: soverain/open-question@1
+id: Q3
+text: system-dialectic-core is blocked on his desk. P1 (dialectic-core adopting profiles-code) would make its original mission — hardening dialectic-core's own TypeScript — literally the same act as writing a rag. Does that change how its blocked card should be resolved?
+^open-question>}
+
+## 7. What this plan cannot yet claim
+
+{<This document is authored as renown but not yet machine-checked against the fifteen-unit law, because the checker it would be checked by is the very thing P1 proposes building ^fact ^judgment(confidence[0.9])>}
+
+{<Once P1 lands, running `dialectic check`/`units` against this plan's own files is the first real test of the extension — dogfooding, exactly as the three rags dogfooded the original law ^judgment(confidence[0.85]) ^origin(rags-were-dogfooding)>}

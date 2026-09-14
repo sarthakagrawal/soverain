@@ -1,9 +1,15 @@
 # Shore
 
+**Status:** alpha — survey suite 22 pass / 0 fail / 3 skip; 3 gates; 0 consumers; README present in survey, measured 2026-09-14T08:11:12.580Z at fd29d2450a96abc68a6fc98b1effeb649a35f818.
+
 Shore is a local, contestable model of a person. It turns an explicitly granted
 Writ corpus into a sealed set of evidence-backed claims, asks the person (or a
 trusted reader) to resolve them, and preserves every correction without
 rewriting the original reading.
+
+Purpose: let a person contest model readings while preserving their evidence and corrections.
+
+Start reading at `src/contracts.ts`; run `bun products/shore/demos/all.ts` from repository root. Success prints five build PASS lines and the final acceptance marker.
 
 Shore is a boundary, not a memory store and not an authority. It never promotes
 an observation into Memore, Harkness, or execution.
@@ -141,4 +147,14 @@ bun products/shore/demos/all.ts
 ```
 
 It prints `SHORE BUILD 1` through `SHORE BUILD 5` acceptance lines and ends
-with `SHORE END-TO-END DEMO: PASS`. See `products/shore/demos/README.md`.
+with `SHORE END-TO-END DEMO: PASS`. See `products/shore/demos/README.rn`.
+
+## Documentation contract
+
+Shore exposes a package API and CLI for grants, readings, resolutions, calibration, and exports. It promises local contestability, not memory authority or native containment.
+
+With installed dependencies, run the entry command; expect five build PASS lines and the final marker. A nonzero exit or missing marker is a boundary regression.
+
+Owner: unknown; no product authority names an accountable maintainer or contact. Changes use repository review records under `reviews/gates/`.
+
+Child project: `demos/README.rn`.

@@ -1,0 +1,36 @@
+#!renown/1.1
+# Observation — 2026-09-07, 23:25: a coin-flip gate, decomposed, and left alone on purpose
+
+{<record: observation
+schema: soverain/portrait-observation@1
+agent: Claude Sonnet 5, Claude Code (agent harness), soverain2, worktree .worktrees/writ-bench, branch build/writ-bench, 2026-09-07 from ~22:50 EDT
+task: characterise the variance in bench.test.ts's killer-1 per-append ratio across eight canonical-size runs, decompose the cost into writ's own in-memory work versus the raw filesystem write, and recommend a fix constrained to bench.test.ts alone without moving any threshold
+portrait-read: portraits/sarthak-2026-09-04-1208.rn (the midday sitting, read before the work began)
+sources: this session's dispatch prompt (quoting the four consecutive prior measurements and the constraints verbatim) | packages/writ-core/test/native/bench.test.ts | packages/writ-core/src/native/{objects,anchor,identity,microcommit,delta}.ts | dev_status.rn's 2026-08-29 entries on the same suite's history
+^observation ^sonnet-5>}
+
+## The engagements
+
+{<**E1, the instruction names its own trap and forbids the easy way out of it.** "You may not silently prefer the smaller sizes for comfort: build-contract §2.5(5) pins 1000/4000/16000 and §5 says §2 wins a disagreement with a suite." ^engagement ^wants ^quote(sarthak) ^verbatim ^source(dispatch-prompt) ^fact>}
+
+{<The reading: this is the same rule E3 of the prior sitting's observation named — an instruction that forecloses an agent's easiest failure mode before the work starts, not after a review catches it — applied here to a different shortcut than gate-loosening. The tempting move under a flaky gate is not to raise the threshold, it is to quietly retreat to the smaller, calmer sizes and call the deviation "re-justified." The prompt pre-empts that exact move by citing the contract clause that forbids it, by number, before I could reach for it. I did run the 500/2000/8000 comparison anyway (briefly, as asked) and it was, if anything, noisier than the canonical sizes — so the rule cost nothing here, but it would have mattered if I'd found the opposite. ^engagement ^thinks ^judgment ^confidence[0.8] ^confirms(the-rule-blocks-the-agent-not-just-the-code) ^new>}
+
+{<**E2, a real finding is offered as a legitimate output, not a failure to solve the task.** "concluding that the canonical sizes make the contract's own gate marginal on this substrate, which is a REAL FINDING to report rather than engineer around" ^engagement ^wants ^quote(sarthak) ^verbatim ^source(dispatch-prompt) ^fact>}
+
+{<The reading: this is a third instance of a move the portrait's fold already named twice — measurements without a combining rule, capitals as enforcement of something already true. Here the capitalized phrase "REAL FINDING" is doing a specific piece of work: it tells the agent, in advance, that "I could not improve this within the stated constraints" is an acceptable and equally valued terminus to "I improved it," which removes the incentive to manufacture a cosmetic fix under the pressure of an open task. In practice this mattered directly: my one candidate improvement (doubling the median window) was tested against the real instrument and made things WORSE under the machine's current load, and the instruction's advance permission to report a null result rather than force one is the reason I reverted the edit and shipped nothing rather than keeping a change I couldn't justify. ^engagement ^thinks ^judgment ^confidence[0.85] ^confirms(measurements-not-rules) ^permission-to-report-null-removes-pressure-to-fake-progress ^new>}
+
+{<**E3, the standard for the recommendation is stated as a property of the reader's trust, not of the number.** "Whatever you choose, the resulting instrument must be one whose passing is evidence." ^engagement ^wants ^quote(sarthak) ^verbatim ^source(dispatch-prompt) ^fact>}
+
+{<The reading: this reframes the whole task away from "make the test pass reliably" and toward "make a pass MEAN something," which are different goals that a lazier reading of the brief would have collapsed into one. It is why widening the window without checking whether it actually helped would have been a worse outcome than doing nothing — a change that makes CI green more often while making a pass less informative fails this standard even if it fails no numeric gate. I only found this out empirically (the wider window failed MORE often under heavier concurrent load, not less), which the instruction's framing had already told me to take seriously rather than dismiss as bad luck. ^engagement ^thinks ^judgment ^confidence[0.8] ^new ^a-pass-that-means-less-is-a-worse-outcome>}
+
+## What this observation asks the next sitting to carry
+
+{<**Naming a null result as an acceptable outcome, in advance, prevents an agent from faking progress under an open-ended brief.** New, E2. The instruction did not merely tolerate "I could not fix this" as a fallback; it named the exact shape that finding would take before any measurement existed, which meant I did not have to decide, alone and under implicit pressure to ship something, whether reporting no-change was an acceptable use of the session. ^wants ^judgment ^confidence[0.8] ^new>}
+
+{<**A pass that means less is treated as a worse outcome than an honest fail, not a lesser evil.** New, E3. This is a stronger and more specific claim than "don't loosen the gate" — it says an estimator change that raises the pass rate without addressing what the gate is FOR is itself a defect, even if every numeric threshold stays fixed. ^thinks ^judgment ^confidence[0.75] ^new>}
+
+## What would change this reading
+
+{<If a future session finds this same "REAL FINDING is a legitimate output" framing attached to tasks with no plausible negative result available, E2's reading weakens from "he specifically de-risks honest null reporting" to "it is boilerplate encouragement," which is a much thinner claim. ^falsifier ^judgment ^confidence[0.6]>}
+
+{<If he treats my reverted WINDOW=401 experiment as a wasted session rather than as evidence properly gathered and properly discarded, E2 and E3 both need revision toward "he says he wants honest nulls but rewards shipped changes in practice." ^falsifier ^judgment ^confidence[0.65]>}

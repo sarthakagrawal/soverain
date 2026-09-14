@@ -1,0 +1,97 @@
+#!renown/1.1
+# Renown agent log — the types workstream of CatScript, 2026-09-11
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code subagent of the orchestrating Fable 5.1 session, worktree .worktrees/catscript-infer on branch build/catscript-infer, base ab3947c, 2026-09-11 from 17:15 EDT
+model: Claude Opus 5 (1M)
+task: implement CatScript's desugaring of interfaces, machines, lenses and types, the ArkType type dialect, and the Hindley-Milner checker that produces the typed core — one of four parallel workstreams
+inputs: catscript/README.md (his brief) | catscript/language.rn (the contract, 32 sequences) | catscript/lean/CatScript/{Syntax,Prelude,Builtins,Poly,Main}.lean (frozen) | catscript/examples/*.cat and *.out | portraits/sarthak-2026-09-08-1336.rn | portraits/observations/README.rn | renown-agent-logs/README.rn
+outputs: catscript/lean/CatScript/TypeDSL.lean | catscript/lean/CatScript/Desugar.lean | catscript/lean/CatScript/Infer.lean | catscript/lean/Tests/Infer.lean | portraits/observations/2026-09-11-1715-opus-5-catscript-types-workstream.rn | this log
+tools: lake build and lake env lean (Lean 4.33.1, core only) | bun packages/renown-index/src/cli.ts check --profile markdown | grep, wc
+measured: module sizes by `wc -l` (TypeDSL 434, Desugar 246, Infer 1105, Tests 1308); embedded renown sequences by `grep -c '{<'` (3, 3, 11, 4 — twenty-one in all); contract sequences by the same command on language.rn (32); tests by the harness's own count (134 cases, plus four `#guard`s the kernel checks at compile time)
+^agent-log ^catscript ^types-workstream>}
+
+## 1 — What was done with the language, in order
+
+{<The contract was read as a specification, not as prose. `catscript/language.rn` carries thirty-two sequences and every one of the six this workstream owns is a `^rule` with a name: `^dsl ^arktype-dialect ^v0-unions`, `^erasure ^two-meanings`, `^intersection ^interface-sugar`, `^method-syntax ^type-directed`, `^exhaustive ^patterns`, `^hm ^no-null ^no-any`. The implementation was organized against those names — `parseDSL` against the first, `TypeSpec.erase` against the second, `elabTy`'s interface expansion against the third, `methodCall` and `nominalMethod` against the fourth, `missingRow` against the fifth, `unify` and the schemes against the sixth — so the trace from a clause to the function that discharges it is one atom long. ^fact ^method>}
+
+{<Twenty-one renown sequences were written into Lean docstrings under ADR-0030, one per load-bearing claim: eleven in Infer.lean, three each in TypeDSL.lean and Desugar.lean, four in Tests/Infer.lean. They are invariants and decisions, not descriptions — `^name-order ^observable`, `^no-side-channel`, `^rigid-tparams ^let-monomorphic`, `^quote-is-lowered ^one-tree`, `^bidirectional ^method-syntax-needs-it`, `^defaulting ^v0`. ^fact>}
+
+{<Both .rn files this session produced were validated with `bun packages/renown-index/src/cli.ts check <path> --profile markdown`, exit 0, before being committed. So were all four Lean files: the checker accepts any path and validates the sequences it finds in the comments, and TypeDSL.lean, Desugar.lean, Infer.lean and Tests/Infer.lean each come back clean, as do the four frozen Lean files beside them. ^fact>}
+
+## 2 — What renown made easier
+
+{<Writing an invariant as a sequence forces the claim into the form "what this guarantees", and three times that changed the code rather than describing it. First: the invariant in TypeDSL.lean tagged `^name-order ^observable` — object fields are kept in name order at every point where an object spec is built, so name order is observable — was written before the sort existed, with the golden line of `examples/types.out` named in it as the witness; the sort then went into the desugarer instead of into `show`, and the byte-exact test passed on its first run. Second: `^no-side-channel` was written as the answer to a question the task left open — how a `TypeSpec` reaches the checker when `Decl` is frozen — and stating it as an invariant ruled out the side table and produced `TypeSpec.ofExpr`, whose round-trip is now a test. Third: `^bidirectional ^method-syntax-needs-it`, written when a test failed, is what turned a failure into a design; the next sequence tells that one in full. In each case the sequence came before the code it constrains, and the cost of writing first is that the claim is sometimes wrong and has to be rewritten, which is exactly what §3 records happening. ^judgment ^confidence[0.85]>}
+
+{<The third instance is the one worth keeping. The counter example failed to check with `let Results: no method get on T117`. The invariant already on the page said method syntax is type-directed — the receiver's nominal head names the namespace — and a variable is not a head, so the invariant named the cause in the failure message itself, and the fix followed from it: push the declared type inward so the lambda's parameter is known before its body is inferred. Checking became bidirectional for lambdas, constructors, lists, `if`, `match`, `let` and `;`. Without the sentence on the page the failure reads as a missing lookup; with it, it reads as a violated precondition. ^judgment ^confidence[0.8]>}
+
+{<Reading the contract by rag rather than by paragraph was worth real time on a document with four parallel consumers. The three clauses that matter most to this workstream — erasure, interface sugar, exhaustiveness — are not near each other in the file and are one grep apart by name. ^judgment ^confidence[0.7]>}
+
+## 3 — What renown made harder
+
+{<I wrote here, first, that the twenty-one sequences in the Lean comments are checked by nothing, and then tested the claim instead of shipping it. It is false, and the truth is more useful. `renown check` accepts any path: a file carrying a deliberately malformed sequence inside a Lean block comment comes back with RN004, RN007 and RN001 and exit 1, the same three diagnostics the same bytes produce in a .rn file. The capability exists; what does not exist is anything that INVOKES it on source. The pre-commit hook at subagent/hooks/pre-commit blocks on staged .rn files, and for staged .ts and .rs files of fifty lines or more it only warns when the file carries ZERO sequences — it never checks the ones it finds, so a malformed sequence in a staged .ts file passes today. The .lean extension is in none of the hook's cases at all, so a Lean file gets neither the check nor the warning. The gap is one glob and one call, not a tool. ^judgment ^confidence[0.9]>}
+
+{<Nothing links a contract clause to the artifact that witnesses it. §5's erasure rule is witnessed by the last line of `examples/types.out`, and the only place that link exists is in my head and now in a Lean test. A spec with an acceptance corpus should be queryable for "which rules does no example witness", and today it is not. ^judgment ^confidence[0.8]>}
+
+{<Two clauses of the contract interact and the document cannot say so. §1 makes a dotted name with a capitalized head a single identifier, so `Clicker.through(l)` is one token; §3 makes `e.m(args)` method syntax when `e` has a nominal type. A machine's name is capitalized, so the two clauses must be reconciled somewhere, and the contract leaves it to whichever workstream notices. This one noticed, and accepts both shapes. A relation between clauses — one rule naming the rule it constrains — would have put the reconciliation in the document instead of in a defensive branch of the checker. ^judgment ^confidence[0.75]>}
+
+{<Two frozen files cost time in a way renown could have prevented and did not. `Expr.render` is a stub returning `"<expr>"`, so every diagnostic this checker produces says `in <expr>`; the contract froze the diagnostic surface without shipping it. And `examples/types.cat` imports `std/json`, which does not exist anywhere in the tree, so the corpus's own acceptance file cannot be checked end to end by anyone. Neither absence is stated in the contract; both were discovered by reading the tree. ^judgment ^confidence[0.85]>}
+
+## 4 — How I would use it differently
+
+{<I would write the invariant before the function every time, and not after. The three sequences that changed the code were all written first; the ones written after the fact describe. The cost of writing first is that the claim is sometimes wrong and has to be rewritten, which is the point. ^judgment ^confidence[0.8]>}
+
+{<I would name the witness inside the invariant. `^observable` with `examples/types.out` named in the sequence's prose, and the two orderings it distinguishes spelled out there, is what turned a style preference into a test. An invariant that cannot name what would show it false is a comment. ^judgment ^confidence[0.8]>}
+
+## 5 — Ideas
+
+{<**Run the renown checker on staged SOURCE files, not only on staged .rn files — the checker already does the work and the hook never calls it.** Three lines in the ADR-0030 section of subagent/hooks/pre-commit: for a staged file of any extension that contains an opening sequence delimiter, run `check --profile markdown` and block on diagnostics, keeping the zero-sequence warning as it stands. It closes the case the hook already cares about, since a malformed sequence in a .ts file passes today, and it extends ADR-0030 to .lean, which the corpus now contains and the hook's case list does not. Verified this session by probe: the same malformed bytes give RN004, RN007 and RN001 in a .lean file and in a .rn file. ^idea ^confidence[0.9] ^salience[0.8] ^well-being[0.65] ^excitement[0.7] ^stack-change ^drift[0]>}
+
+{<Alternative: add only .lean to the extensions ADR-0030's hook names today, which is a smaller edit and leaves every other extension in the corpus unchecked. ^alt-1 ^confidence[0.55] ^salience[0.5]>}
+
+{<Alternative: sweep the whole tree in CI rather than the diff in the hook, which catches the corpus that already exists as well as new commits, and reports the debt at a moment when nobody is waiting on a commit. ^alt-2 ^confidence[0.6] ^salience[0.55]>}
+
+{<**A `^witness(<atom>)` rag on a specification's `^rule` sequences, and a report of rules no artifact witnesses.** A spec with an acceptance corpus can then answer "which clauses are asserted and never tested", which is the same question the process-integrity program asks about decisions and the stack-sprints program asks about ADRs, pointed at specifications. This contract has thirty-two sequences and five example files; the mapping between them exists nowhere. ^idea ^confidence[0.8] ^salience[0.75] ^well-being[0.6] ^excitement[0.7] ^stack-change ^drift[0.1]>}
+
+{<Alternative: put the witness on the example rather than the rule — each `.out` file names the clauses it proves — which is fewer edits to the spec and loses the report of unwitnessed rules, since nothing enumerates the rules. ^alt-1 ^confidence[0.45] ^salience[0.5]>}
+
+{<Alternative: derive the mapping by search rather than declaration, matching a rule's atoms against the corpus. No authoring cost and no reliability. ^alt-2 ^confidence[0.3] ^salience[0.35]>}
+
+{<**A relation rag between clauses of one specification — `^constrains(<rule-atom>)` — so two rules that must be reconciled are a queryable pair.** §1's identifier rule and §3's method-syntax rule interact at exactly one point and the document cannot say so; a workstream that missed it would have shipped a checker that rejects `Clicker.through(l)`. Rags already carry meta-tree children, so this needs no grammar change, only a convention and a viewer that draws the edges. ^idea ^confidence[0.75] ^salience[0.65] ^well-being[0.55] ^excitement[0.65] ^stack-change ^drift[0.1]>}
+
+{<Alternative: state the interaction in prose in one of the two clauses, which is free and invisible to any tool. ^alt-1 ^confidence[0.5] ^salience[0.45]>}
+
+{<Alternative: a separate `^tension` section in every contract listing the reconciliations, which is more discoverable and drifts away from the clauses it is about. ^alt-2 ^confidence[0.4] ^salience[0.4]>}
+
+{<**A contract that freezes a diagnostic surface must ship it, not stub it.** `Expr.render` is frozen, called by four workstreams for error messages, and returns `"<expr>"`; every diagnostic written against it this afternoon is untestable for readability until integration. The rule generalizes: a frozen interface that other workstreams' OUTPUT depends on — as against their input — is not a stub candidate. ^idea ^confidence[0.8] ^salience[0.6] ^well-being[0.5] ^excitement[0.5] ^prompting-change ^drift[0]>}
+
+{<Alternative: keep the stub and have each workstream render its own diagnostics from the syntax tree, which duplicates the renderer four times and guarantees four spellings of the same expression. ^alt-1 ^confidence[0.3] ^salience[0.35]>}
+
+{<Alternative: say in the contract that diagnostics are not acceptance-tested in v0, which is honest and drops the quality bar on the surface a user meets first. ^alt-2 ^confidence[0.45] ^salience[0.4]>}
+
+{<**A task prompt that freezes a tree should name what does NOT exist in it.** `examples/types.cat` imports `std/json`, and `std/` is not in the repository; the acceptance corpus therefore contains a file no workstream can run. Finding that cost a read of `Main.resolveImports` and a directory listing. One line — "std/ does not exist yet; types.cat cannot be run end to end" — would have cost nothing. ^idea ^confidence[0.85] ^salience[0.55] ^well-being[0.5] ^excitement[0.4] ^prompting-change ^drift[0]>}
+
+{<Alternative: ship a minimal `std/json.cat` with the contract, so the corpus is runnable and the absence never arises. More work up front and it settles a design question — what the standard library is — that nobody has asked yet. ^alt-1 ^confidence[0.6] ^salience[0.5]>}
+
+{<Alternative: drop the import from the example, which makes the corpus consistent and removes the one test of the import mechanism. ^alt-2 ^confidence[0.35] ^salience[0.35]>}
+
+{<**A specification should carry its acceptance bytes inside the rule, not only in a corpus file beside it.** §5's erasure rule is proved by one line of `examples/types.out`, and this session found the correspondence by reading both and guessing. If the rule had quoted the bytes it predicts, the implementation would have been written against the assertion rather than against the example, and a wrong-but-plausible field order would have failed immediately instead of at the end. ^idea ^confidence[0.7] ^salience[0.6] ^well-being[0.55] ^excitement[0.6] ^prompting-change ^drift[0.2]>}
+
+{<Alternative: keep the bytes in the corpus and add the `^witness` rag above, which is the same benefit at one level of indirection and keeps specifications readable. ^alt-1 ^confidence[0.65] ^salience[0.6]>}
+
+{<Alternative: generate the corpus from the specification, so the two cannot disagree. Strongest and it makes the specification a program, which is a different document than the one four workstreams read. ^alt-2 ^confidence[0.35] ^salience[0.45]>}
+
+{<**The checker could report, per `type` declaration, the bounds it declares and no reachable `parse` ever enforces.** The ArkType proposition is one declaration with two meanings; the shape is proved wherever the type is used and the bounds only where `X.parse` is called. A bounded type nobody parses looks like a guarantee and is not one, and the checker already holds both halves in the same `TRecord`. This is the same idea as the observation file's, recorded here because it came out of the implementation rather than out of reading him. ^idea ^confidence[0.75] ^salience[0.55] ^well-being[0.6] ^excitement[0.65] ^stack-change ^drift[0.1]>}
+
+{<Alternative: make it a compile error, which is stronger and rejects a type built only in-program and serialized outward. ^alt-1 ^confidence[0.4] ^salience[0.4]>}
+
+{<Alternative: leave it to the reader, as ArkType does, and the gap stays invisible in the programs where it matters most. ^alt-2 ^confidence[0.3] ^salience[0.3]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: Claude Opus 5 (1M), types workstream of CatScript, 2026-09-11
+ideas: six, all at or above salience 0.55, each with two alternatives
+corrections: one, made inside the session and before the commit — §3's first judgment asserted that nothing validates a sequence embedded in source, a probe refuted it, and the idea it produced changed from a new tool to one glob in an existing hook
+numbers: every figure in this log is re-derivable by the command named in the header's `measured` line
+^agent-log ^close>}

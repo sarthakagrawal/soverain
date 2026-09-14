@@ -3,6 +3,20 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { loopbackCapability, loopbackSkipReason } from "../../test-capabilities.ts";
+
+const chromePath = [
+  process.env.DARKSIGHT_CHROME_PATH,
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  "/Applications/Chromium.app/Contents/MacOS/Chromium",
+  "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+].find((candidate): candidate is string => typeof candidate === "string" && existsSync(candidate));
+const browserAvailable = loopbackCapability.available && chromePath !== undefined;
+const browserReason = !loopbackCapability.available
+  ? loopbackSkipReason("Darksight browser story")
+  : "{<Darksight browser story skipped because no supported Chromium executable is installed; set DARKSIGHT_CHROME_PATH and rerun. ^skip ^reason ^browser-capability>}";
+const browserDescribe = describe.skipIf(!browserAvailable);
+if (!browserAvailable) console.log(browserReason);
 
 const temporary: string[] = [];
 const children: Bun.Subprocess[] = [];
@@ -13,15 +27,8 @@ afterEach(() => {
 });
 
 function chromeExecutable(): string {
-  const candidates = [
-    process.env.DARKSIGHT_CHROME_PATH,
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    "/Applications/Chromium.app/Contents/MacOS/Chromium",
-    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-  ];
-  const found = candidates.find((candidate): candidate is string => typeof candidate === "string" && existsSync(candidate));
-  if (found === undefined) throw new Error("A Chromium browser is required for Darksight's parity-critical browser story");
-  return found;
+  if (chromePath === undefined) throw new Error("A Chromium browser is required for Darksight's parity-critical browser story");
+  return chromePath;
 }
 
 async function firstLine(stream: ReadableStream<Uint8Array>): Promise<string> {
@@ -132,7 +139,7 @@ async function renderStory(story: "corpus" | "document" | "authoring" | "definit
  * server-side HTML generation — because a claim about what a browser actually
  * paints cannot be proven any other way. ^browser>}
  */
-describe("Darksight browser boundary", () => {
+browserDescribe("Darksight browser boundary", () => {
   test("opening an .rn-only corpus produces a visible populated workspace", async () => {
     const html = await renderStory("corpus");
     expect(html).toContain('data-workspace-state="corpus-open"');

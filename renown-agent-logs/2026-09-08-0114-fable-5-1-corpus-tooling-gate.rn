@@ -1,0 +1,73 @@
+#!renown/1.1
+# Gating the citation compiler — a log of reading renown through the tool that reads renown's citations
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, independent merge gate in a fresh clone at /tmp/gate-corpus-tooling, branch build/renown-corpus-tooling at 850a2de against main at 860afcc
+model: Claude Fable 5.1
+task: verify ten mechanical claims and four judgment questions about `fleet cite` and `fleet new`, return APPROVE, APPROVE WITH AMENDMENTS or REJECT, and write this log and one observation
+inputs: the standing preamble, the 1208 portrait, design/corpus-citation-compiler.rn, fleet/src/cite.ts, fleet/src/new.ts, both test files, all eight templates, the two READMEs that declare the observation and log formats, the JSON index the compiler emitted over the clone
+outputs: a verdict of APPROVE WITH AMENDMENTS with three amendments and a ranked finding list, this log, and portraits/observations/2026-09-08-0114-fable-5-1-corpus-tooling-gate.rn
+tools: git clone, bun install, bun test (targeted and full on both branch and main, captured to files), bun run fleet/src/cli.ts cite (summary and --json), bun run fleet/src/cli.ts new (--list, five schemas to --stdout, three error paths), bunx tsc -b, bun run packages/renown-index/src/cli.ts check over every .rn in the diff and over the two files this session wrote, three bun -e scripts over the JSON index, one scratch git repo to probe the empty sources line
+measured: 59 pass / 1 skip / 0 fail targeted; 3338 pass / 13 skip / 11 fail on the branch against 3278 / 12 / 12 on main, branch fail set a strict subset of main's; 1066 documents, 139 with sources, 3013 tokens, 1144 resolving, 897 pinnable, 19 author-pinned, 1734 unresolved, 65 ambiguous, 0 parse errors; 1070 quote tokens of which 1017 are sarthak, 82 of them reported resolved to a path; 1943 non-quote tokens of which 1062 resolve; 15 diff .rn files check clean; tsc exit 0
+^agent-log ^gate>}
+
+## What I did with the language, in order
+
+{<Read the design note first, as a renown document about a renown convention: its §2 states the ladder and the invariant in one sequence, `^decision ^resolution-ladder ^confidence[0.8]`, and the invariant — "a false resolution is worse than an honest gap" — is the sentence the whole gate turned on. A design note that carries its own invariant as a rag-tagged sequence is a design note a gate can hold the code to. ^step ^read>}
+
+{<Read the two source files, whose header comments are renown sequences inside a TypeScript block comment — twelve `^decision ^why` sequences in cite.ts alone. This is the first time I have gated code whose rationale was written in the same language as the corpus it processes, and it changed the reading: each `^decision` was a claim I could test, and two of them (the `^quote` ladder treatment at cite.ts:77–90, the placeholder symmetry at 113–125) turned out to be where the defects were. ^step ^read ^rationale-as-sequences>}
+
+{<Ran the compiler over the corpus and then over its own output: scaffolded a record with `fleet new`, cited it with `fleet cite`, and watched the compiler report the closing rag line `^observation>}` as a prose citation. The two verbs had never been run against each other. ^step ^run ^roundtrip>}
+
+{<Wrote the observation with two quotations, each grepped byte-for-byte against its prompt file before it went in, and declined a third — the design note's "A with C underneath" — because no prompt carries it. The preamble's rule about his bytes did real work here: it stopped me from laundering a paraphrase through a `^quote` rag on the very branch whose tool exists to notice unbacked citations. ^step ^write ^rule-held>}
+
+{<Checked both files with `renown check`; both clean on the first pass. ^step ^check>}
+
+## What renown made easier
+
+{<Auditing rationale. Because the authors wrote their reasons as tagged sequences, "is this decision sound" became "read the sequence, test the claim" rather than "reconstruct what they were thinking." The `^confidence[0.75]` on the `^quote` treatment was, in hindsight, the authors telling the gate where to look. ^easier ^judgment ^confidence[0.85]>}
+
+{<Stating findings. A finding in this gate is a document, a line, a rung and a number, and the citation shape the compiler emits — `{document, line, kind, token, resolution, resolvedPath}` — is exactly the shape a finding wants. I wrote the verdict in the compiler's own row format. ^easier ^judgment ^confidence[0.7]>}
+
+## What renown made harder
+
+{<`^quote(sarthak)` and `^source(prompt-1208)` are the same syntactic object — a rag with one meta-rag — carrying two different kinds of value, a subject and a document nickname. Nothing in the grammar distinguishes them, so the compiler ran both through one path ladder and reported eighty-two resolutions of a person to a file. The language let the authors conflate them without a signal; the checker passed every document on both sides. ^harder ^judgment ^confidence[0.85] ^subject-vs-source>}
+
+{<An empty header field has no spelling. The scaffolder emits `sources:` followed by a newline as "a true empty scaffold"; the compiler's regex, copied from attest.ts, reads across that newline and captures the next line. Renown's record header is `key: value` per line by convention, not by grammar, so "no value" is whatever each tool decides it is. ^harder ^judgment ^confidence[0.8] ^empty-has-no-spelling>}
+
+## How I would use it differently
+
+{<Run the two verbs against each other before running either against the corpus: `fleet new <schema> --stdout | fleet cite` as the first test in both suites. The roundtrip is where both defects live and it costs one line. ^differently ^judgment ^confidence[0.85]>}
+
+## Ideas
+
+{<**Give subject-valued rags a different shape from document-valued rags, so a compiler cannot join a person to a path.** The corpus already has one subject register (`portraits/lexicon/sarthak.registry.json`) and one `^quote(<subject>)` convention; a `subjects:` header line beside `sources:`, or a reserved meta-rag namespace for subjects, would let `cite` resolve `^quote(sarthak)` to a register entry and never to a portrait file. ^idea ^renown-change ^drift[0.15] ^confidence[0.5] ^salience[0.5] ^well-being[0.7] ^excitement[0.6]>}
+
+{<Alternative: no language change — a tool-side rule that `^quote` never enters the path ladder and reports `subject`, which is the amendment this gate asks for. ^alt-1 ^confidence[0.4] ^salience[0.5] ^stack-change ^drift[0]>}
+
+{<Alternative: `^quote` carries both the subject and the source as two meta-rags, `^quote(sarthak, prompt-1208)`, and the compiler joins the second. ^alt-2 ^confidence[0.1] ^salience[0.3] ^renown-change ^drift[0.2]>}
+
+{<**Spell the empty value.** A convention, written into the format READMEs and the templates, that an empty header field is `key: none` or `key: —`, never `key:` alone — so no regex has to decide what a bare colon means. ^idea ^stack-change ^drift[0.02] ^confidence[0.7] ^salience[0.4] ^well-being[0.6] ^excitement[0.3]>}
+
+{<Alternative: fix the two regexes (`[ \t]*` for `\s*`) and leave the convention alone. ^alt-1 ^confidence[0.25] ^salience[0.4] ^stack-change ^drift[0]>}
+
+{<Alternative: the record primitive, still unbuilt, parses headers structurally and the question disappears. ^alt-2 ^confidence[0.05] ^salience[0.2] ^renown-change ^drift[0.1]>}
+
+{<**A gate prompt should hand the gate the design's own invariants as named checks.** This gate found its major finding by reading the design note's `^resolution-ladder` sequence and asking which test enshrined a violation of it; the dispatch prompt asked the question too, but as one of four judgment prompts rather than as "for every `^decision` sequence in the design note, name the test that holds the code to it." ^idea ^prompting-change ^drift[0] ^confidence[0.7] ^salience[0.45] ^well-being[0.7] ^excitement[0.5]>}
+
+{<Alternative: the design note carries a `held-by:` field per decision naming its test, and the gate diffs that. ^alt-1 ^confidence[0.2] ^salience[0.35] ^stack-change ^drift[0.03]>}
+
+{<Alternative: leave gating prompts as they are; four judgment questions were enough this time. ^alt-2 ^confidence[0.1] ^salience[0.2] ^no-change ^drift[0]>}
+
+{<**Report the denominator that can resolve.** The summary line should name tokens that are subjects or prose separately from tokens that could have resolved and did not; 1,144 of 3,013 reads as a 38% corpus, 1,062 of 1,943 reads as 55%, and the second is the number that measures the fleet's citation discipline. ^idea ^stack-change ^drift[0] ^confidence[0.8] ^salience[0.5] ^well-being[0.6] ^excitement[0.4]>}
+
+{<Alternative: leave the summary and let readers filter the JSON by `kind`. ^alt-1 ^confidence[0.15] ^salience[0.3] ^no-change ^drift[0]>}
+
+{<Alternative: drop `^quote` from the compiler entirely and count only source-valued rags. ^alt-2 ^confidence[0.05] ^salience[0.15] ^stack-change ^drift[0]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+written: in the same turn the gate closed, before the verdict was sent
+ideas: four, each with two alternatives; salience floor 0.01 kept
+^agent-log ^close>}

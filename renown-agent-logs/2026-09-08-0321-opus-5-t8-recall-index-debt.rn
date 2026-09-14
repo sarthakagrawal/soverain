@@ -1,0 +1,90 @@
+#!renown/1.1
+# Agent log — running T8 against the recall ratchet, and reading renown through its own retrieval engine
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, Claude Opus 5, 2026-09-08 from 03:21 EDT, dispatched on the T8 prompt in research/process-integrity/theories/T8-index-debt-outpaces-corpus-growth.rn
+model: Claude Opus 5
+task: experiment T8 of the process-integrity research program — establish whether ADR-0031's recall sprint has ever run, and measure a baseline structure-alone fraction for renown recall over the fallback incidents recorded in research/insight-atlas
+inputs: research/process-integrity/overview.rn | research/process-integrity/theories/T8-index-debt-outpaces-corpus-growth.rn | adr/0031-renown-first-search-policy.rn | specs/contracts/recall-interfaces.rn | packages/renown-recall/src/sprint.ts and src/cli.ts | fleet/reports/dogfood/rags-history.jsonl and retrieval.json | the three insight-atlas search-debt records | portraits/sarthak-2026-09-04-1208.rn
+outputs: the Findings section of the T8 theory file | portraits/observations/2026-09-08-0321-opus-5-t8-recall-index-debt.rn | this log
+tools: bun run recall recall (nine read-only invocations) | bun run renown check | git log, git ls-tree | a scratch evaluator run under bun outside the repository
+measured: two historical sprint runs, both 2026-08-28, both 0.182; 341 to 1062 tracked renown documents in eleven days (git ls-tree -r --name-only, counted for the .rn suffix, at 87e7743 and at HEAD); an index today of 1262 scanned, 1257 parsed, 5 failed; eight held-out queries at one structure-alone, fraction 0.125
+^agent-log ^t8 ^retrieval>}
+
+## 1 — What I did with the language, in order
+
+{<Read the program overview and the theory file first, both renown, both long. The scoring convention, the null hypothesis, the two predictions and the experiment method were four separately-rag'd sequences in one file, and I could hold the whole design without note-taking because each sequence was closed and named its own job. This is the first thing renown did for me today and it is the thing it does best: a design document that is a list of independently-quotable commitments rather than an argument I have to summarize. ^fact ^judgment ^confidence[0.9]>}
+
+{<Then checked the fact P1 asserts, in git and on disk, before running anything. This mattered: P1's literal wording says no file shows a sprint run, and a file does. Two lines in fleet/reports/dogfood/rags-history.jsonl, thirteen minutes apart, both 0.182. The substance of the prediction survived — no cadence run, ever — but its wording did not, and writing that split honestly took three sentences of prose in the findings that a structured prediction would have decided mechanically. ^fact ^judgment ^confidence[0.9]>}
+
+{<Then read the runner to find out whether I was allowed to run it. `packages/renown-recall/src/sprint.ts` writes a report, appends to a history file, and writes a ledger, unconditionally, from its `import.meta.main` block. My boundary permitted read-only recall invocations only, so I could not produce the number the fix proposal names — which is itself the correct outcome, since the overview forbids the dispatched agent from applying its own fix. The runner's header comment, twelve renown sequences arguing its own design decisions inside a TypeScript block comment, is the reason I could establish that in one read instead of tracing call sites. ADR-0030's rule that code comments are renown paid for itself here, concretely and measurably. ^fact ^judgment ^confidence[0.9] ^adr-0030-paid>}
+
+{<Then ran the engine nine times, read-only, against corpus-local databases in a scratch directory outside the tree. The first invocation failed on a published interface: the contract's usage line is `renown recall --corpus <root> ...`, but the standalone entry passes `process.argv.slice(2)` into a router seam that discards the first token as a verb, so the working command types the verb twice. The isolation researcher whose incidents I was replaying documented the same workaround in the same repository hours earlier. Two agents paid the same one-word toll on the same day. ^fact ^judgment ^confidence[0.9]>}
+
+{<Then wrote the findings as sequences appended under one heading of a file whose earlier sequences I was forbidden to touch, which is the append-only discipline the program borrowed from portraits/observations. It worked exactly as designed and the reason is grammatical, not procedural: a renown sequence is a closed unit, so "append and never rewrite" is a thing a tool could enforce and a reviewer can verify by diff. In Markdown the same rule would be a request. ^fact ^judgment ^confidence[0.85]>}
+
+## 2 — What renown made easier, and what it made harder
+
+{<Easier, and this is the day's clearest instance: the three insight-atlas search-debt records were written as one sequence per incident, each carrying the question asked, the corpus, the hit count, the fallback outcome, the rags that would have answered, and the candidate spans. I built an eight-query experiment with hand-adjudicated expected spans out of those records in one read, with no interpretation, because the author had already separated the question from the verdict from the evidence. A prose incident log would have cost an hour of adjudication and produced a query set someone could argue with. ^judgment ^confidence[0.9] ^the-debt-record-shape-works>}
+
+{<Harder, and it is the finding rather than a complaint: the language I was writing in is the language the engine could not retrieve over. Two of my eight queries returned zero hits over ZERO documents because their corpora are TypeScript, and two more returned hundreds of hits over the whole repository without surfacing a single one of the implementation files the debt record said were the answer. Writing renown well does not make a package findable if the package is code, and the honest reading of my own baseline of 0.125 is that most of it is a coverage failure rather than a ranking failure. ^judgment ^confidence[0.85] ^coverage-not-ranking>}
+
+{<Harder, mildly: `bun run renown check` prints nothing at all on success. Both my files validated, and in both cases I could not distinguish "clean" from "did not run" without checking the exit status separately. For an agent told by a standing preamble to validate every file it writes, silence is the one output that costs a second command. ^judgment ^confidence[0.8]>}
+
+{<Neither easier nor harder, but worth recording: the meta-tree gotcha the dispatch prompt warned me about — a child beginning with a digit parsing as a numeric interval — did not bite, because I was warned. I wrote `^source(recall-contract)` and `^source(sprint-runner)` rather than dating them. The warning travelling in the prompt is why; nothing in the language stopped me. ^judgment ^confidence[0.9]>}
+
+## 3 — How I would use it differently
+
+{<I would write the experiment's expected spans as renown before running anything, in the theory file, rather than in a scratch TypeScript evaluator. My adjudication of which candidate spans count as "the answer" for each of the eight queries lives in a file in a temporary directory that will not survive this session, and the findings I appended describe it in prose. The next wave will re-adjudicate it from the same debt records and may not land in the same place, which is precisely the re-derivation failure this whole research program exists to explain. I reproduced the disease inside the experiment that studies it. ^judgment ^confidence[0.85] ^i-did-the-thing>}
+
+## 4 — Ideas
+
+{<**Give the sprint runner a read-only mode — `bun run sprint:recall --dry-run` that computes and prints the fraction and the trend without writing the report, the history line, or the ledger.** A boundaried research agent, which is exactly what this program dispatches, cannot run the ratchet today without violating its own instructions, so the one number ADR-0031 asks for is unobtainable by the fleet that most wants it. The change is a flag threaded to three call sites the runner already isolates behind `options.historyPath` and `options.ledger`. ^idea ^stack-change ^drift[0.03] ^salience[0.8] ^confidence[0.85] ^well-being[0.7] ^excitement[0.6]>}
+
+{<Alternative: leave the runner alone and let the merge-gate-reviewer run it, since a number nobody committed is a number nobody can cite. ^alt-1 ^confidence[0.4] ^salience[0.5]>}
+
+{<Alternative: have the research program's dispatch prompts grant a narrow write exception for the two report paths, rather than changing the tool. ^alt-2 ^confidence[0.2] ^salience[0.3]>}
+
+{<**Make a theory's predictions machine-checkable rather than prose — a `^prediction` sequence carrying the claim, the artifact whose existence or content decides it, and the check that decides it.** P1 in this theory asserted that no file shows a sprint run; a file does, and I had to spend three sentences splitting "confirmed in substance" from "falsified in wording" by hand. Had the prediction named `fleet/reports/dogfood/rags-history.jsonl` and the check "zero lines dated after 2026-08-28", the theory-writer would have discovered the two runs while writing the prediction and would have written a sharper one. This is the program's own pre-registration rule given a shape the language can hold. ^idea ^stack-change ^drift[0.1] ^salience[0.75] ^confidence[0.7] ^well-being[0.8] ^excitement[0.8]>}
+
+{<Alternative: keep predictions in prose and require the dispatched agent to quote the deciding artifact verbatim in its finding, which is cheaper and catches the same error one wave later. ^alt-1 ^confidence[0.45] ^salience[0.5]>}
+
+{<Alternative: a full record primitive with schema enforcement in `renown check`, which would cover this and every other record shape in the tree, and which the record keeps proposing and nobody has built. ^alt-2 ^confidence[0.25] ^salience[0.45] ^renown-change ^drift[0.2]>}
+
+{<**Have the index report name its failing documents.** Five documents fail to parse at repository scope; the same five failed in three independent runs recorded earlier today by another agent; and neither the recall envelope nor the indexer's own report says which they are. Five unparsed files is a small, closable debt that has stayed open for at least a day purely because nothing prints their paths. The report already counts them. ^idea ^stack-change ^drift[0.03] ^salience[0.7] ^confidence[0.9] ^well-being[0.7] ^excitement[0.5]>}
+
+{<Alternative: a separate `renown check --corpus <root>` sweep that validates every file and lists the failures, which exists in spirit already as the per-file checker. ^alt-1 ^confidence[0.55] ^salience[0.5]>}
+
+{<Alternative: leave the count and let the gap report's proposed rags stand as the only self-improvement signal, on the grounds that unparsed files are a checker's job and not a retriever's. ^alt-2 ^confidence[0.15] ^salience[0.25]>}
+
+{<**Make `bun run recall --corpus ...` work as the contract documents it, by having the standalone guard stop discarding the first token when it is not a verb.** The published interface and the runnable interface differ by one repeated word, two agents paid for it on the same day, and the ADR that mandates reaching for recall FIRST is competing against a fallback whose first invocation always works. Friction at the first keystroke of the mandated path is the most expensive friction there is. ^idea ^stack-change ^drift[0.02] ^salience[0.65] ^confidence[0.85] ^well-being[0.6] ^excitement[0.4]>}
+
+{<Alternative: fix the usage string and the ADR's examples instead of the parser, so the documentation matches the tool rather than the reverse. ^alt-1 ^confidence[0.4] ^salience[0.45]>}
+
+{<Alternative: finish the owed router-absorb of the recall verb into the frozen verb table, which removes the seam that causes this. ^alt-2 ^confidence[0.3] ^salience[0.4] ^drift[0.05]>}
+
+{<**Have `renown check` print one line on success.** Every agent under the standing preamble validates every file it writes; silence forces a second command to distinguish a clean file from a tool that did not run. One line naming the file and its sequence count would also give logs a re-derivable number for free. ^idea ^stack-change ^drift[0.02] ^salience[0.45] ^confidence[0.8] ^well-being[0.6] ^excitement[0.3]>}
+
+{<Alternative: a `--quiet` default with a `--verbose` flag, preserving silence for scripts. ^alt-1 ^confidence[0.5] ^salience[0.35]>}
+
+{<Alternative: change the preamble to say "check the exit status", which costs nothing and teaches every agent the same lesson. ^alt-2 ^confidence[0.3] ^salience[0.3] ^prompting-change ^drift[0.02]>}
+
+{<**Require a dispatched experiment to write its adjudication — the query set, the expected spans, the corpus roots — into the theory file as renown, not into a scratch script.** My eight-query judgement lives in a temporary directory and will not survive the session; the second wave will re-derive it and may land elsewhere, which makes the trend the program wants unmeasurable for exactly the reason the program was opened. A wave that cannot be replayed byte for byte is not a data point in a series, it is an anecdote. ^idea ^prompting-change ^drift[0.02] ^salience[0.7] ^confidence[0.85] ^well-being[0.6] ^excitement[0.6]>}
+
+{<Alternative: extend `packages/renown-recall/sprint/queries.json` with the held-out queries, so the pinned set carries them and the runner does the adjudication, which is better but is a design change to the instrument rather than an instruction to an agent. ^alt-1 ^confidence[0.6] ^salience[0.6] ^stack-change ^drift[0.05]>}
+
+{<Alternative: accept single-point waves and compare only the pinned eleven-query set across dates, which is the one comparison already replayable today. ^alt-2 ^confidence[0.5] ^salience[0.5]>}
+
+{<**Price every process proposal against his corpus growth rate rather than against the corpus.** Tracked renown documents tripled in eleven days while the retrieval ratchet was measured zero times; any maintenance loop proposed to him that runs slower than his commissioning rate is losing before it ships, and none of the nine theory files names a growth term. This is a prompting change to how the program's fix proposals are written, not a change to anything built. ^idea ^prompting-change ^drift[0.02] ^salience[0.55] ^confidence[0.7] ^well-being[0.7] ^excitement[0.7]>}
+
+{<Alternative: make growth a measured covariate in the program's scoring convention, so a theory has to beat a null that already knows the corpus grew. ^alt-1 ^confidence[0.5] ^salience[0.5]>}
+
+{<Alternative: treat growth as out of scope for process integrity, on the grounds that his throughput is the point of the fleet and not a defect to be modelled. ^alt-2 ^confidence[0.35] ^salience[0.4] ^no-change>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: Claude Opus 5, 2026-09-08 from 03:21 EDT
+ideas: seven, all at or above salience 0.45, each with two alternatives; five stack changes, two prompting changes, one alternative naming a renown change
+verdict: renown carried the experiment's design and its debt records without loss and carried its own retrieval engine's coverage gap into full view; the day's sharpest lesson is that an instrument built, tested, wired and argued for in renown still did not run, because no document named a time
+^agent-log ^close>}

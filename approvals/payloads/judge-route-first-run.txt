@@ -1,0 +1,31 @@
+# One act, on your shell, in the judge-seam worktree. Nothing else needs you.
+# It answers ONE open judgment request with a real model call and writes one file.
+
+cd /Users/atlantic-01/dev/soverain2/.worktrees/judge-seam
+# (or the checkout that holds research/stack-sprints/requests/claim-provenance-4aede0bb.rn,
+#  if this worktree has been merged and removed by the time you run it)
+
+# 1. See what it would send, without spawning anything (safe, no model call):
+bun run research/stack-sprints/harness/judge-run.ts --dry-run --limit 1
+
+# 2. Make the call. One request, one model call, up to 15 minutes:
+bun run research/stack-sprints/harness/judge-run.ts --limit 1
+
+# 3. Tell us which of the three things happened:
+#    (a) it printed a judgment path -> the route works; paste the path.
+#    (b) it printed "rejected: <stem> <reason>" -> the model answered but not in the
+#        shape the loop accepts; paste the reason line, and with it the envelope's
+#        num_turns and is_error fields. A headless run in this checkout inherits the
+#        instruction files above it — the global CLAUDE.md and the parent directory's,
+#        which describe another repository — and under dontAsk every tool they tell the
+#        judge to use is denied in silence, so a rejection may be those files and not
+#        the route. Those two fields tell the two apart.
+#    (c) it failed to spawn at all -> paste the error.
+
+# If (c), the two likely causes, in order, and the command that tells them apart:
+command -v claude || echo "claude is not on this shell's PATH"
+# and, for the adapter's own unverified line, which no agent could test here:
+env -i /bin/sh -c 'id -un' || echo "no default PATH under an empty environment"
+
+# If you say nothing, nothing happens: the route stays unverified, the program keeps
+# using hand-dispatched agents as judges, and ratchet.rn keeps reading 11/20 (0.550).

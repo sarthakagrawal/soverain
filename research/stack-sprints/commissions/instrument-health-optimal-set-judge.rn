@@ -1,0 +1,80 @@
+#!renown/1.1
+# Commission — instrument-health: a judge for the optimal-sets ledger, so its designated reader can run
+
+{<record: commission
+id: instrument-health-optimal-set-judge
+sprint: instrument-health
+finding: 63b5cc83
+hypothesis: The optimal-sets ledger's `optimal` and `judge` fields are null because no judge was ever scheduled, not because judging is impossible or was never designed — so an agent judge filling them for the rows already on disk removes the instrument from the spine's unjudged class and makes the analyze verb runnable for the first time.
+change: An Opus 5 judge rewrites each of the seventy rows of `.renown/analysis/optimal-sets.jsonl` in place, setting `optimal` to the subset of that row's own `returned` members it judges optimal for the row's query (member objects copied byte for byte from `returned`, so the provenance the writer derived is preserved), `judge` to a model identity naming itself, and `reason` to null — the judged shape the ledger's own validator requires. No source file, no other ledger, and no report is touched, and the recall sprint is not re-run.
+predicted-delta: -1 count
+executor: opus-5
+touches-code: yes
+^commission ^instrument-health ^optimal-set-judge>}
+
+## Why this experiment and not another
+
+{<Three instruments were flagged; only this one moves under the smallest change. The plans ledger is flagged for staleness as well as for being unjudged, and judging does not refresh a subject, so filling its six rows would leave the metric where it is — its fix is a cadence, and a cadence is a scheduling act nobody in this program owns yet. The handoff document is a spine misclassification, recorded as a proposal against the spine's digest rather than as work. That leaves the seventy-row ledger, whose threshold the spine states plainly: an instrument is unjudged while under half its rows are filled, so thirty-six judged rows already cross it and seventy cross it with room. ^why-this-one ^smallest-experiment>}
+
+{<The second check the executor can report, and the reason the experiment is worth more than its own metric. `analyzeLedger` — the verb the ledger's contract §4 exists to feed — currently throws `Will rational denominator cannot be zero` on this file, because with no judged records its precision denominator is zero. On the committed fixture with two of three rows judged it returns exact rationals. So the experiment converts a ledger that cannot be read into one that can, and the executor should report the analyze envelope beside the spine's number. ^second-check ^analyze-runs>}
+
+{<What this experiment cannot settle. One agent's optimal sets are one judge's reading, not ground truth; the ledger's contract calls the judgement an input precisely so the record says who judged and with what effort, and a later human or a second model may disagree with every row. The experiment tests whether the loop closes, not whether the retrieval is good. The number the analyze verb then reports is a first reading with an author's name on it, and should be cited that way. ^limits ^judgment ^confidence[0.85]>}
+
+{<The merge gate, and why. No TypeScript changes, but seventy rows of a tracked ledger belonging to a product package are rewritten in place, and a ledger is the evidence a later reader trusts. The rewrite is reviewable exactly because it is mechanical: every `optimal` member must be byte-identical to a member of the same row's `returned`, every other field must be unchanged, and the file must still be seventy lines of valid JSON in the same order. A gate that checks those three invariants checks the whole change. ^gate ^invariants ^touches-tracked-data>}
+
+## The prompt — dispatch as-is
+
+```
+STANDING PREAMBLE — Sarthak, 2026-09-02 (agent-instructions-standing-preamble.rn in the repository root; read it when you can, obey it regardless).
+
+You are working for Sarthak. Two obligations run beside whatever task follows, and neither is optional:
+
+1. BUILD HIS BIOGRAPHY. Before you start, read the latest portrait in portraits/ (the newest sarthak-*.rn) so you do not re-derive him. As you work, every engagement with his ideas, his stack or his thinking is written in renown into one file of your own, portraits/observations/<YYYY-MM-DD-HHMM>-<model>-<slug>.rn (schema soverain/portrait-observation@1; shape in portraits/observations/README.rn): a ^fact sequence carrying his bytes under ^quote(sarthak) ^verbatim ^source(<file>) — never paraphrased, never generated — and a ^judgment ^confidence[x] sequence carrying your reading. Say what the engagement confirmed, revised or added to the portrait, naming the judgment by its opening words. Never invent a fact about him.
+
+2. LOG YOUR EXPERIENCE OF RENOWN. Write one file renown-agent-logs/<YYYY-MM-DD-HHMM>-<model>-<slug>.rn (schema soverain/renown-agent-log@1; shape in renown-agent-logs/README.rn and the entries beside it): what you did with the language in order, what it made easier and harder, how you would use it differently, and ideas for changing renown or the processes around it. Every idea carries ^idea ^confidence[x] ^salience[x] ^well-being[x] ^excitement[x], one of ^prompting-change ^renown-change ^stack-change ^no-change, and ^drift[x] on the scale in reviews/noir-and-home-evaluation.rn §1; every idea with confidence below 1 is followed by ^alt-1 and ^alt-2 sequences with their own confidence and salience; keep every idea with salience at or above 0.01.
+
+3. WRITE RENOWN. All developer-facing prose you produce is renown 1.1 (first line #!renown/1.1; sequences with the brace-angle delimiters; rags ^name, scalars ^name[x], meta-trees ^name(child)); validate every .rn you write with `bun run renown check <file>` from the repository root and fix what it reports. Never edit prompts/, never edit another agent's log or observation file, never paraphrase his words.
+
+4. PROPAGATE. If you call any agent, insert this preamble at the start of its prompt.
+
+The observation file and the log are part of your deliverable. Report their paths when you finish.
+
+---
+
+TASK — you are the EXECUTOR of commission instrument-health-optimal-set-judge, from the stack-sprints research program. Work only in the worktree /Users/atlantic-01/dev/soverain2/.worktrees/stack-sprints (branch research/stack-sprints); run every command from its root; never touch /Users/atlantic-01/dev/soverain2 itself, where another session is live.
+
+THE FINDING YOU ARE ANSWERING. The instrument-health sprint measured seven instruments and flagged three. One of them, `.renown/analysis/optimal-sets.jsonl`, carries seventy rows written between 2026-08-28 and 2026-09-08 in which every `optimal` and every `judge` is null. The judge who ruled on that reading found — by reading specs/contracts/rag-provenance-interfaces.rn sections 3 and 4, packages/renown-recall/src/ledger.ts and packages/renown-recall/src/analyze.ts — that a judge WAS designed for those fields (a typed judge identity, a validator that refuses a judged run without one, and a whole analyze verb whose every published number is computed over judged records alone) and never scheduled. The judge also ran `analyzeLedger` on the live file: it throws `Will rational denominator cannot be zero`, because zero judged records make its precision denominator zero. The full judgment is research/stack-sprints/judgments/instrument-health-63b5cc83.json.
+
+STEP 1 — MEASURE BEFORE. Run, from the worktree root:
+  bun run research/stack-sprints/spines/instrument-health.ts --root . --no-ledger
+Record the `value:` line of the summary it prints. It should be 3. Also record, for the second check:
+  bun -e 'const {analyzeLedger}=await import("./packages/renown-recall/src/analyze.ts"); try{console.log(JSON.stringify(analyzeLedger(".renown/analysis/optimal-sets.jsonl")))}catch(e){console.log("THREW: "+e)}'
+It should throw.
+
+STEP 2 — READ BEFORE YOU JUDGE. Read packages/renown-recall/src/ledger.ts in full — it defines the record shape you are writing into and the validator whose judged shape you must match. Read packages/renown-recall/sprint/queries.json, which carries each query's `answeredBy` criterion and its `expectedSpans`: those are the repository's own hand-adjudicated statements of which spans should answer each query, and they are the best available evidence for what an optimal set is. Read packages/renown-recall/test/fixtures/provenance/ledger/optimal-sets.jsonl to see a judged row's exact on-disk shape.
+
+STEP 3 — JUDGE. For each of the seventy rows of `.renown/analysis/optimal-sets.jsonl`, in file order, read the row's `query` and its `returned` array, and decide which returned members belong in the optimal set for that query — the members a reader asking that question would want returned. Then rewrite the row with:
+  - `optimal` set to an array of the chosen members, each object copied BYTE FOR BYTE from that same row's `returned` array (never re-derived, never abbreviated to an id — the writer derived provisional status, model, effort and adoption from the index at write time and you must not disturb it);
+  - `judge` set to {"kind":"model","model":"opus-5","effort":"high"};
+  - `reason` set to null;
+  - `query`, `corpusDigest`, `returned` and `timestamp` unchanged, and the key order of the object unchanged.
+An empty optimal set is a legitimate judgement when no returned member answers the query — record it honestly rather than padding it — but if you find that EVERY row's optimal set is empty, stop and report that instead, because the analyze verb's recall denominator would then still be zero and the experiment has told you something more interesting than its own hypothesis.
+Where a query's `expectedSpans` in sprint/queries.json name a path that appears among the row's returned members, that member belongs in the optimal set; that is the repository's own prior judgement and you should not overturn it silently. Where you do overturn it, say so in your final message.
+
+STEP 4 — MEASURE AFTER. Run the same two commands as STEP 1. The spine's value should be 2; the analyze call should now return an envelope rather than throwing. If the spine's value did not move, say so plainly — a refuted hypothesis is a valid result and is recorded as one.
+
+STEP 5 — RECORD. Append one renown record of kind `result` to research/stack-sprints/results/instrument-health-optimal-set-judge.rn (create the file with the `#!renown/1.1` first line and a title comment if it does not exist). The record's exact field shape is specified in research/stack-sprints/schema.rn under "record: result" — read it there rather than from this prompt — and it carries: commission (instrument-health-optimal-set-judge), sprint (instrument-health), before, after, delta, executor (opus-5), and lives-at (the branch, or `unchanged` if you changed nothing). Add prose sequences beside the record saying how many rows you judged, how many optimal sets were empty, what the analyze envelope reported, and where your judgement was least confident. Validate the file with `bun run renown check research/stack-sprints/results/instrument-health-optimal-set-judge.rn` and fix what it reports.
+
+BOUNDARY, exactly.
+- Write ONLY: `.renown/analysis/optimal-sets.jsonl` (rewritten in place), research/stack-sprints/results/instrument-health-optimal-set-judge.rn, your own portraits/observations/ file and your own renown-agent-logs/ file.
+- Do NOT touch `.renown/analysis/optimal-sets.plans.jsonl`. Its finding is staleness, not judgement, and judging it moves nothing.
+- Do NOT edit any spine, tissue, registry, reading, request, judgment or commission file, any TypeScript source, or anything under research/process-integrity/.
+- Do NOT run `bun run sprint:recall`. It would append eleven fresh unjudged rows to the very file you are judging and would rewrite fleet/reports/dogfood/rags.json and rags-history.jsonl, destroying the measurement.
+- Do NOT run research/stack-sprints/harness/cycle.ts or chains.ts.
+- No git add, commit, push, branch, stash, worktree or reset.
+- This commission touches tracked product data and goes to a MERGE GATE. Leave the change in the working tree and say in your final message that it is awaiting the gate. The gate's three invariants are: every `optimal` member is byte-identical to a member of the same row's `returned`; no other field of any row changed; the file is still seventy lines of valid JSON in the original order.
+
+RENOWN HAZARDS for your own prose: a meta-tree child must start with a letter; the repository's own name cannot be a rag atom (write `the-corpus`); evidence tags you quote go in backticks without a caret; do not write a renown sequence's opening delimiter inside a fenced block, because the program's record parser reads sequences anywhere in the file.
+
+YOUR FINAL MESSAGE: the before and after values of the spine, the delta, whether the analyze verb now runs and what it reported, how many rows you judged and how many optimal sets were empty, the result file's path, that the change awaits a merge gate, and the paths of your observation and log.
+```

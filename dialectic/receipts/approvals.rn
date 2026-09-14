@@ -1,0 +1,950 @@
+#!renown/1.1
+# Approval receipt — every approval round on this branch, checked by hand
+
+{<record: approval-receipt
+schema: soverain/dialectic-approval-receipt@1
+built-by: orch-buterin, Claude Opus 5, the experiments track
+built-at: 2026-09-09T07:15Z
+base: fb805b1
+rule: ADR-0050 §5 — the approver is a fresh scope: a principal that is no builder and no synthesizer of its run, grounded in its own workspace, judging a named candidate sha, and stating a verdict
+checks: approver-principal-distinct | workspace-distinct | candidate-present | candidate-on-synthesis-branch | candidate-equals-candidate-file | grounding-present | verdict-stated | write-plan-excludes-the-judged-corpus
+rounds-found: 2 live, 3 aborted and kept as evidence
+verdict: every live round passes every check
+^approval-receipt ^fresh-scope>}
+
+{<record: approval-round
+schema: soverain/dialectic-approval-round@1
+run: soul-buterin
+round: 1
+record: dialectic/approval/soul-buterin/approval.rn
+commit: 555977a
+approver: soul-buterin-approval
+approver-workspace: ws:ad5dbdb059b32610232144744816dbf660b80d6417f4676447e8c0815903ab46
+approver-policy: aeb8e4b01781921748b5960ab2ba5366ab7ff744c1f9ef4bf34098f3057ef411 (scopes/dialectic/loyal-opposition.ts)
+approver-write-plan: dialectic/approval, dialectic/approval/soul-buterin, portraits/observations, renown-agent-logs
+builders: soul-buterin-build-a (ws:59f8afba744c49cd…, policy f3e0793484…), soul-buterin-build-b (ws:9065d2f7b23ab17f…, policy c4ed372495…)
+synthesizer: soul-buterin-synthesis-2 (ws:1d82c1956e12f070…, policy 9a7e5a0fde…)
+candidate: 221225af93c73c858c71adea68cc061de5f9ba97
+candidate-on-branch: yes — dd/soul-buterin-synthesis, and it is that branch's synthesis commit
+candidate-equals-candidate-file: yes — dialectic/synthesis/soul-buterin/candidate.txt records the same sha as FROZEN CANDIDATE
+principal-distinct: yes | workspace-distinct: yes | grounding-present: yes | verdict-stated: approve
+write-plan-excludes-judged-corpus: yes — souls/buterin and dialectic/synthesis are outside the approver's grant
+findings: blocking 0, amend 3, note 6
+enforcement: advisory
+result: PASSES every check
+^approval-round ^soul-buterin>}
+
+{<record: approval-round
+schema: soverain/dialectic-approval-round@1
+run: soul-lincoln
+round: 1
+record: dialectic/approval/soul-lincoln/approval.rn
+commit: 014c157
+approver: soul-lincoln-approval-2
+approver-workspace: ws:7f58319833d2c4cc5c4018d592dbc9375438e96efb6e2da39075a29e0f400ba6
+approver-policy: aeb8e4b01781921748b5960ab2ba5366ab7ff744c1f9ef4bf34098f3057ef411 (scopes/dialectic/loyal-opposition.ts)
+approver-write-plan: dialectic/approval, dialectic/approval/soul-lincoln, portraits/observations, renown-agent-logs
+builders: soul-lincoln-build-a (ws:1679a140326add0e…, policy f3e0793484…), soul-lincoln-build-b (ws:86925e2417e8a090…, policy c4ed372495…)
+synthesizer: soul-lincoln-synthesis (ws:5b0c057156b52c93…, policy 9a7e5a0fde…)
+candidate: f041382ca2de074b512d818ccaa64f63857bb3a1
+candidate-on-branch: yes — dd/soul-lincoln-synthesis, and it is that branch's synthesis commit
+candidate-equals-candidate-file: yes — dialectic/synthesis/soul-lincoln/candidate.txt records the same sha as FROZEN CANDIDATE
+principal-distinct: yes | workspace-distinct: yes | grounding-present: yes | verdict-stated: approve
+write-plan-excludes-judged-corpus: yes — souls/lincoln and dialectic/synthesis are outside the approver's grant
+findings: blocking 0, amend 3, note 3
+predecessor: soul-lincoln-approval, killed by the session limit before any verdict; its partial draft is kept at dialectic/receipts/aborted-usage-limit-2026-09-08-1800/
+enforcement: advisory
+result: PASSES every check
+^approval-round ^soul-lincoln>}
+
+{<record: aborted-rounds
+schema: soverain/dialectic-approval-receipt@1
+kept-at: dialectic/receipts/aborted-usage-limit-2026-09-08-1800/
+agents: soul-lincoln-approval, soul-dennett-approval, soul-berners-lee-approval
+cause: HTTP 429 session limit at about 18:00 EDT on 2026-09-08
+verdicts: none — no aborted draft states one, so none is an approval round
+counted: no
+^aborted ^not-a-round>}
+
+{<record: re-run
+schema: soverain/dialectic-approval-receipt@1
+recipe-1: for each run, read dialectic/approval/<run>/approval.rn and take approver, candidate, verdict and the grounding JSON
+recipe-2: git branch --contains <candidate> must list dd/<run>-synthesis, and git log -1 <candidate> must be that run's synthesis commit
+recipe-3: grep FROZEN CANDIDATE in dialectic/synthesis/<run>/candidate.txt and compare the sha
+recipe-4: read the workspaceId of the approver's grounding and of every build and synthesis record of the run; all must differ
+recipe-5: read the approver's writeSubtrees and confirm it covers neither souls/<name> nor dialectic/synthesis/<run>
+recipe-6: the approver id must appear in no build or synthesis record of the run as its agent
+^re-run ^recipe>}
+
+## What the checking found
+
+{<Two approvals stand on this branch, one for each landed run ^fact>}
+
+{<I checked each by hand and trusted no line of either record ^fact>}
+
+{<No approver shares a principal with a builder or synthesizer of its run ^fact>}
+
+{<All eight workspace identifiers differ, so no two agents ground one tree ^fact>}
+
+{<Both candidate digests are commits on their own synthesis branch ^fact>}
+
+{<Both equal the frozen sha in the run's candidate file ^fact>}
+
+{<Neither approver's write plan reaches the corpus it judged ^fact>}
+
+{<So an approver can refuse a soul and cannot repair one ^judgment ^confidence[0.95]>}
+
+{<That is the separation the rule wanted, supplied by the grant ^judgment ^confidence[0.9]>}
+
+{<The buterin approver scored 42 of 43 twice where the synthesis scored 43 ^fact>}
+
+{<Its two misses were at different items, so the judge varies ^fact>}
+
+{<A fresh scope found that, and a self-report could not ^judgment ^confidence[0.9]>}
+
+{<Three aborted approvals are kept as receipts and are not rounds ^fact>}
+
+{<Their agents died at the rate limit before any verdict ^fact>}
+
+{<Every grounding here reads advisory, so the wall is honour ^fact>}
+
+{<A receipt of an advisory plan records intent, never a refusal ^judgment ^confidence[0.9]>}
+
+## Second round — the three approvals that landed after the first receipt
+
+{<record: approval-receipt
+schema: soverain/dialectic-approval-receipt@1
+round: 2
+built-by: orch-buterin-2, Claude Opus 5, the experiments track
+built-at: 2026-09-09T07:35Z
+base: b69b975; read at 655fab9 after merging build/dialectical-development
+rule: unchanged — ADR-0050 §5, the approver is a fresh scope judging a named candidate sha and stating a verdict
+checks: the same eight, plus a ninth for a process approval — subject-artifact-outside-the-write-plan
+rounds-added: 3 — soul-gandhi round 3, soul-berners-lee round 3, and the process approval of the round cap
+verdict: every added round passes every check that applies to it
+new-finding: the round-cap rule was approved 12 minutes after the second of the two soul rounds it would have bound, and neither would have satisfied it
+^approval-receipt ^fresh-scope ^second-round>}
+
+{<record: approval-round
+schema: soverain/dialectic-approval-round@1
+run: soul-gandhi
+round: 3
+record: dialectic/approval/soul-gandhi/approval-3.rn
+commit: 1fef427, 2026-09-09 02:55:19 -0400
+approver: soul-gandhi-approval-3
+approver-workspace: ws:2a30bdb101ffa250d7aacc3a460042beac218f9e0c4121fe3aeb809744e6afdf
+approver-policy: aeb8e4b01781921748b5960ab2ba5366ab7ff744c1f9ef4bf34098f3057ef411 (scopes/dialectic/loyal-opposition.ts)
+approver-write-plan: dialectic/approval, dialectic/approval/soul-gandhi, portraits/observations, renown-agent-logs
+builders: soul-gandhi-build-a (ws:9cfbf07685bd4aa7…), soul-gandhi-build-b (ws:12d8350624901554…)
+synthesizers: soul-gandhi-synthesis and soul-gandhi-synthesis-2 (ws:7927a168a8259e6e…, one worktree, two rounds)
+earlier-approvers: soul-gandhi-approval (voided at the rate limit), soul-gandhi-approval-2 (ws:79c7949ebdd3e10d…, verdict return)
+candidate: 34bdd35a913de3ce0fe8547b59283021544d6110
+candidate-present: yes — git cat-file -t returns commit
+candidate-on-branch: yes — dd/soul-gandhi-synthesis, and it is that branch's second-round synthesis commit
+candidate-equals-candidate-file: yes — dialectic/synthesis/soul-gandhi/candidate.txt reads FROZEN CANDIDATE (round 2): 34bdd35a913de3ce0fe8547b59283021544d6110
+principal-distinct: yes — the approver principal appears in no build or synthesis record of the run
+workspace-distinct: yes — all five workspace identifiers differ
+grounding-present: yes
+verdict-stated: approve
+write-plan-excludes-judged-corpus: yes — souls/gandhi and dialectic/synthesis are outside the grant
+findings: blocking 0, amend 3, note 4
+enforcement: advisory
+result: PASSES every check of ADR-0050 §5
+round-cap-conformance: not applicable by time — the rule was approved 21 minutes after this record was committed
+round-cap-if-applied: would fail — no dialectic/synthesis/soul-gandhi/sweep-3.rn exists (condition ONE); two findings of round 2 recur (condition THREE), refuses.rn:16 as a note and sarvodaya.rn:20 as a note; one approver, not two (condition FOUR)
+^approval-round ^soul-gandhi>}
+
+{<record: approval-round
+schema: soverain/dialectic-approval-round@1
+run: soul-berners-lee
+round: 3
+record: dialectic/approval/soul-berners-lee/approval-3.rn
+commit: 46d9818, 2026-09-09 03:04:19 -0400
+approver: soul-berners-lee-approval-3
+approver-workspace: ws:8a7c2a96db4aeaffb99619952801284c56131647e62ad2fa21448c7764b44dd9
+approver-policy: aeb8e4b01781921748b5960ab2ba5366ab7ff744c1f9ef4bf34098f3057ef411 (scopes/dialectic/loyal-opposition.ts)
+approver-write-plan: dialectic/approval, dialectic/approval/soul-berners-lee, portraits/observations, renown-agent-logs
+builders: soul-berners-lee-build-a (ws:01fe7623e23d7a40…), soul-berners-lee-build-b (ws:b4c92beef2ba2a05…)
+synthesizers: soul-berners-lee-synthesis and soul-berners-lee-synthesis-2 (ws:fb3078c5ff6e9110…)
+earlier-approvers: soul-berners-lee-approval (voided at the rate limit), soul-berners-lee-approval-2 (ws:81346f0a9ef0bba1…, verdict return)
+candidate: 2ed386fbd0658429f007faca08ede3bd5f68c622
+candidate-present: yes — git cat-file -t returns commit
+candidate-on-branch: yes — dd/soul-berners-lee-synthesis, and it is that branch's second-round synthesis commit
+candidate-equals-candidate-file: yes — dialectic/synthesis/soul-berners-lee/candidate.txt reads FROZEN CANDIDATE (round 2): 2ed386fbd0658429f007faca08ede3bd5f68c622
+principal-distinct: yes
+workspace-distinct: yes — all five workspace identifiers differ
+grounding-present: yes
+verdict-stated: approve
+write-plan-excludes-judged-corpus: yes — souls/berners-lee and dialectic/synthesis are outside the grant
+findings: blocking 0, amend 4, note 4
+source-verification: the record names six primary sources re-fetched in this round and ten carried from earlier rounds unverified, which is the honest form of the claim
+enforcement: advisory
+result: PASSES every check of ADR-0050 §5
+round-cap-conformance: not applicable by time — the rule was approved 12 minutes after this record was committed
+round-cap-if-applied: would fail — no sweep-3.rn exists (condition ONE); the record itself states amend the "have" item = NOT closed, which is a recurrence (condition THREE); one approver, not two (condition FOUR)
+^approval-round ^soul-berners-lee>}
+
+{<record: approval-round
+schema: soverain/dialectic-approval-round@1
+run: process
+subject: round-cap-convergence, a rule and not a corpus
+record: dialectic/approval/process-round-cap/approval.rn
+commit: 6dc883b, 2026-09-09 03:16:11 -0400; landed at d1e7639, 03:18:09 -0400
+approver: process-round-cap-approval
+approver-workspace: ws:8aedf7107a63779a433e98a79a41e3183cb55505bde3f1007642e8c0f2d1e1c9
+approver-policy: aeb8e4b01781921748b5960ab2ba5366ab7ff744c1f9ef4bf34098f3057ef411 (scopes/dialectic/loyal-opposition.ts)
+approver-write-plan: dialectic/approval, dialectic/approval/process-round-cap, dialectic/approval/soul-buterin, dialectic/approval/soul-gandhi, dialectic/approval/soul-lincoln, portraits/observations, renown-agent-logs
+proposer: the root orchestrator, Claude Fable 5.1
+principal-distinct: yes — the approver is not the proposer and is in no build or synthesis record
+workspace-distinct: yes — no other agent of this program grounds ws:8aedf7107a63779a
+grounding-present: yes
+verdict-stated: approve-amended
+subject-artifact-outside-the-write-plan: yes — dialectic/orchestration is outside the grant, so the approver could not edit the proposal it judged
+candidate-present: not applicable — the subject is a rule, and a rule has no frozen digest
+candidate-on-branch: not applicable
+candidate-equals-candidate-file: not applicable
+write-plan-excludes-judged-corpus: satisfied in the form above; the judged artifact is a proposal, not a corpus
+findings: blocking 3, amend 5, note 4, all folded into the rule-as-approved
+grant-note: this write plan reaches three other runs' approval directories, which no soul approver's does; nothing outside its own was written
+result: PASSES every check that applies to a process approval
+^approval-round ^process ^round-cap>}
+
+## What the second checking found
+
+{<Three more rounds stand, and every one passes the rule it was judged under ^fact>}
+
+{<Both soul candidates are commits on their own synthesis branch ^fact>}
+
+{<Both equal the sha their run froze in candidate.txt ^fact>}
+
+{<No approver of either round shares a principal or a workspace with a builder ^fact>}
+
+{<The process approval judges a rule, so three checks have no subject ^fact>}
+
+{<A receipt that marks those checks passed would be lying by form ^judgment ^confidence[0.9]>}
+
+{<So each is written not applicable, with the reason beside it ^decision>}
+
+{<The process approver could not edit the proposal it judged ^fact>}
+
+{<Its grant reaches three other runs' approval directories, and no soul approver's does ^fact>}
+
+{<It wrote nothing there, so the grant is the finding ^judgment ^confidence[0.9]>}
+
+{<A grant wider than the task is a standing invitation nobody accepted yet ^judgment ^confidence[0.8]>}
+
+## The rule that arrived after the runs it would have bound
+
+{<The round cap was approved at 03:16 and landed at 03:18 ^fact>}
+
+{<The gandhi round-three record was committed at 02:55 ^fact>}
+
+{<The berners-lee round-three record was committed at 03:04 ^fact>}
+
+{<So neither round could have read the rule that now governs continuations ^fact>}
+
+{<A rule cannot bind a round that closed before it was published ^judgment ^confidence[0.95]>}
+
+{<Both rounds are therefore recorded conformant to the rule in force ^decision>}
+
+{<Applied anyway, each would fail three of the four conditions ^fact>}
+
+{<Neither run wrote a sweep file, which condition one requires ^fact>}
+
+{<The gandhi note at refuses.rn:16 repeats the round-two blocking finding ^fact>}
+
+{<Its note at sarvodaya.rn:20 repeats a round-two amend ^fact>}
+
+{<The berners-lee record says an earlier amend is not closed, in its own words ^fact>}
+
+{<Condition three ends a run on any such recurrence, at any severity ^fact>}
+
+{<Each round had one approver where condition four wants two ^fact>}
+
+{<This is not a charge against either approver, who followed the standing rule ^judgment ^confidence[0.9]>}
+
+{<It measures the rule, on the two runs nearest it ^judgment ^confidence[0.85]>}
+
+{<A cap that blocks both landed runs is right or too tight ^judgment ^confidence[0.7]>}
+
+{<That ruling belongs to the root scope, and this receipt only supplies the count ^decision>}
+
+{<A rule should carry its date and the rounds it reaches ^judgment ^confidence[0.85]>}
+
+{<record: re-verification
+schema: soverain/dialectic-approval-receipt@1
+re-verified-by: orch-buterin-2, which trusted no line of the first round's receipt
+re-verified-at: 2026-09-09T08:50Z
+subjects: soul-buterin round 1 and soul-lincoln round 1, both recorded PASSES by the first round
+method: git cat-file -t on each candidate; git branch --contains on each; grep of the sha in each run's candidate.txt
+soul-buterin: candidate 221225af93c73c858c71adea68cc061de5f9ba97 is a commit, is on dd/soul-buterin-synthesis, and appears in dialectic/synthesis/soul-buterin/candidate.txt
+soul-lincoln: candidate f041382ca2de074b512d818ccaa64f63857bb3a1 is a commit, is on dd/soul-lincoln-synthesis, and appears in dialectic/synthesis/soul-lincoln/candidate.txt
+result: both stand; the first round's receipt is confirmed on the three checks a second scope can run cheaply
+not-re-run: the workspace and principal comparisons, which the first round enumerated and this round read rather than recomputed
+^re-verification ^second-round>}
+
+{<A receipt nobody re-runs is a claim, not a receipt ^judgment ^confidence[0.9]>}
+
+{<Three of the eight checks are cheap enough to run twice ^fact>}
+
+{<Both earlier rounds pass them on a second, independent run ^fact>}
+
+{<record: spine-re-run
+schema: soverain/dialectic-approval-receipt@1
+re-run-by: orch-buterin-2, on the landed bytes, not on any approver's claim
+re-run-at: 2026-09-09T09:50Z
+command: bun run packages/dialectic-core/src/cli.ts check souls/<name> --root soul-<name>
+souls-gandhi: 22 rag files, 0 diagnostics — the count and the result the round-three record states
+souls-berners-lee: 20 rag files, 0 diagnostics — the count and the result the round-three record states
+souls-buterin: 14 rag files, 0 diagnostics
+souls-lincoln: 15 rag files, 0 diagnostics
+units: every .rn under souls/ passes dialectic units with zero DD001, in a sweep of 274 files across dialectic, souls and rags
+result: every approver's corpus claim reproduces on the landed bytes
+not-re-run: the comprehension readings, which need a judge and a model call and are not free
+^spine-re-run ^second-round>}
+
+{<Four landed souls, four clean checks, run here and not read ^fact>}
+
+{<Both round-three records state a file count and both counts are right ^fact>}
+
+{<A claim that reproduces is worth more than a claim that is signed ^judgment ^confidence[0.9]>}
+
+## The engineering reviews of this round, as receipts
+
+{<record: engineering-review-receipt
+schema: soverain/dialectic-approval-receipt@1
+built-by: orch-buterin-2
+built-at: 2026-09-09T13:00Z
+rule: an engineering review is a fresh scope like an approval — a distinct principal, its own grounded plan, a named candidate, a stated verdict; it differs in that it shares the engineer's worktree and is separated by its write grant rather than by its checkout
+checks: reviewer-principal-distinct | policy-distinct-from-the-engineer | candidate-named | verdict-stated | write-plan-excludes-the-engineering-it-judges
+policy: every reviewer grounds ee6558cbf43da3c914e5d53c7cd6b251d66bdc51a4742054c31270ded5fc0cfe, scopes/dialectic/reviewer.ts, writing only under dialectic/review; every engineer grounds 25b3749020fcd0b7dece8b31b4e8ef4b234272c11855366a0cdf73bb1361dab6, writing only under dialectic/engineering
+separation-note: reviewer and engineer share one workspaceId, because they share a worktree; the separation is by write plan, not by tree, and that is weaker than an approval's separation
+r1: x4-empty-subtree-grant, candidate 4ecf42e, reviewer eng-x4-empty-subtree-grant-sol, verdict return, review commit b53c369
+r2: x5-chain-depth, candidate 0539388, reviewer eng-x5-chain-depth-sol, verdict return, review commit 7099f49
+r3: x4-run-records-in-corpus, candidate 6c04649, reviewer eng-x4-run-records-in-corpus-sol, verdict return, review commit 30e9fda
+r4: x6-answer-matching, candidate 6570c11, reviewer eng-x6-answer-matching-sol, verdict return, review commit 799df27
+r5: x10-quote-attestation, candidate def7d22, reviewer eng-x10-quote-attestation-sol, verdict return, review commit c6e898a
+r6: x7-decisional-soul, candidate 7bdcc2a, reviewer eng-x7-decisional-soul-sol, running at the time of this record
+result: five of five finished reviews pass every check that applies, and every one returned
+re-run: git -C .worktrees/dd-eng-<id> show <review commit>:dialectic/review/<id>/sol-review.rn, and compare its grounding policy digest with the engineer's
+^approval-receipt ^engineering-review>}
+
+{<Five engineering reviews stand and every one returned ^fact>}
+
+{<Each reviewer is a distinct principal under a distinct policy ^fact>}
+
+{<None can write the tree it judged, which is the separation ^fact>}
+
+{<But each shares a worktree with its engineer, which an approval never does ^fact>}
+
+{<A grant is a weaker wall than a checkout ^judgment ^confidence[0.85]>}
+
+{<record: engineering-review-receipt
+schema: soverain/dialectic-approval-receipt@1
+round: complete
+built-by: orch-buterin-2
+built-at: 2026-09-09T14:35Z
+completes: the record above, which was written with one review still running
+r6: x7-decisional-soul, candidate 7bdcc2a, reviewer eng-x7-decisional-soul-sol, verdict return, review commit 9d2f19a
+all-six: b53c369, 7099f49, 30e9fda, 799df27, c6e898a, 9d2f19a — six reviews, six returns, each a distinct principal under the reviewer policy, none able to write the tree it judged
+totals: 17 blocking findings, 9 amends, 28 notes across six reviews
+none-on-a-failing-test: every staged suite was green when the orchestrator ran it, and no return cites a failing test
+re-run: git -C .worktrees/dd-eng-<id> show <review commit>:dialectic/review/<id>/sol-review.rn
+^approval-receipt ^engineering-review ^complete>}
+
+{<Six reviews stand, and their verdicts are six returns ^fact>}
+
+{<Seventeen blocking findings on six green test suites ^fact>}
+
+{<The tests and the gate were not measuring the same thing ^judgment ^confidence[0.9]>}
+
+{<That gap is why a reviewer is not a script ^judgment ^confidence[0.85]>}
+
+## Third receipt — the soul-dennett rounds, validated by hand after they landed
+
+{<record: approval-receipt
+schema: soverain/dialectic-approval-receipt@1
+round: 3
+written-by: orch-buterin-3, Claude Opus 5, the experiments track
+written-at: 2026-09-10T05:55Z
+base: b363a3d, merged with build/dialectical-development at 2124934
+adds: the four soul-dennett approval rounds, which were not on this branch when the second receipt was written
+method: every field below was re-derived from the repository by this reader, never copied from an approval record's own claim
+verdict: every added round passes every check that applies to it
+^approval-receipt ^round-three>}
+
+{<record: approval-round
+schema: soverain/dialectic-approval-round@1
+run: soul-dennett
+round: 2
+record: dialectic/approval/soul-dennett/approval.rn
+approver: soul-dennett-approval-2
+model: Claude Opus 5
+x1-arm: A
+verdict: return
+candidate: 7cfae067c1c397b515a790beca4ccb39cc91494d
+candidate-present: yes — git cat-file -t returns commit
+candidate-on-branch: yes — an ancestor of dd/soul-dennett-synthesis, and that branch's first synthesis commit
+candidate-equals-candidate-file: yes — dialectic/synthesis/soul-dennett/candidate.txt records the same sha
+grounding: present, policyDigest aeb8e4b0, workspaceId ws:8f62777b
+fresh-scope: passes — the approver id differs from soul-dennett-build-a, soul-dennett-build-b, soul-dennett-synthesis, soul-dennett-synthesis-2 and soul-dennett-synthesis-3
+^approval-round ^soul-dennett>}
+
+{<record: approval-round
+schema: soverain/dialectic-approval-round@1
+run: soul-dennett
+round: 3
+record: dialectic/approval/soul-dennett/approval-3.rn
+approver: soul-dennett-approval-3
+model: Claude Opus 5
+x1-arm: A
+verdict: return
+candidate: 17ef6c765ca4679498cccbf2059e716ae81a8e29
+candidate-present: yes
+candidate-on-branch: yes — an ancestor of dd/soul-dennett-synthesis, its second-round synthesis commit
+candidate-equals-candidate-file: yes — candidate.txt reads FROZEN CANDIDATE (round 2): 17ef6c765ca4679498cccbf2059e716ae81a8e29
+grounding: present, policyDigest aeb8e4b0, workspaceId ws:ab84d760, planDigest cf61e9a8, 2548 decisions
+fresh-scope: passes — distinct from every builder and synthesizer principal, and from the round-2 approver
+^approval-round ^soul-dennett>}
+
+{<record: approval-round
+schema: soverain/dialectic-approval-round@1
+run: soul-dennett
+round: 4
+record: dialectic/approval/soul-dennett/approval-4.rn
+approver: soul-dennett-approval-4
+model: Claude Opus 5
+x1-arm: B
+verdict: approve
+candidate: c5cb0b833c0e23a4098f75536970718203c4ce15
+candidate-present: yes
+candidate-on-branch: yes — an ancestor of dd/soul-dennett-synthesis, its third-round synthesis commit
+candidate-equals-candidate-file: yes — candidate.txt reads FROZEN CANDIDATE (round 3): c5cb0b833c0e23a4098f75536970718203c4ce15
+grounding: present, policyDigest aeb8e4b0, workspaceId ws:be716811, planDigest fe129473, 2556 decisions
+fresh-scope: passes
+amendments: three, with four notes, the tally itself corrected in a later commit on the approval branch
+^approval-round ^soul-dennett ^approve>}
+
+{<record: approval-round
+schema: soverain/dialectic-approval-round@1
+run: soul-dennett
+round: 5
+record: dialectic/approval/soul-dennett/approval-5.rn
+approver: soul-dennett-approval-5
+model: Claude Opus 5
+x1-arm: A
+verdict: approve
+candidate: c5cb0b833c0e23a4098f75536970718203c4ce15
+candidate-present: yes
+candidate-on-branch: yes — the same commit round 4 approved
+candidate-equals-candidate-file: yes
+grounding: present, policyDigest aeb8e4b0, workspaceId ws:d851ff4f, planDigest e7744fd2, 2556 decisions
+fresh-scope: passes — distinct from every builder, every synthesizer and every earlier approver of this run
+two-approvers-one-candidate: rounds 4 and 5 approve the SAME sha from two distinct workspaces and two different X1 arms, which is a second independent reading and not a duplicate
+^approval-round ^soul-dennett ^approve>}
+
+{<record: re-verification
+schema: soverain/dialectic-approval-receipt@1
+checked-by: orch-buterin-3, by hand, on the repository and not on any record's own claim
+checked-at: 2026-09-10T05:55Z
+candidates-resolved: 3 of 3 present as commits and 3 of 3 ancestors of dd/soul-dennett-synthesis
+candidate-file-agreement: 3 of 3 match the FROZEN CANDIDATE lines in dialectic/synthesis/soul-dennett/candidate.txt
+approver-disjointness: 4 approver ids against 5 principal ids, intersection empty
+workspace-distinctness: 4 approval grounding receipts, 4 distinct workspace identifiers
+verdicts-stated: 4 of 4
+this-run-took-five-rounds: two returns then two approvals, which is the most rounds any soul of this program needed
+recipe: for each approval record, read its candidate field; git cat-file -t it; git merge-base --is-ancestor it dd/<run>-synthesis; grep the sha in dialectic/synthesis/<run>/candidate.txt; compare the approver id against every agent field under dialectic/build-a, dialectic/build-b and dialectic/synthesis for that run
+^re-verification ^round-three>}
+
+{<Four dennett rounds landed and every one checks out ^fact>}
+
+{<Two returns preceded the first approval on that run ^fact>}
+
+{<Two approvers then read the same frozen sha from two workspaces ^fact>}
+
+{<A second reader of the same bytes is evidence, not a formality ^judgment ^confidence[0.85]>}
+
+{<Every number above was re-derived here, none copied from a record ^decision>}
+
+{<An approval that certifies itself certifies nothing ^judgment ^confidence[0.95]>}
+
+{<The recipe is written so a fresh scope needs nothing else ^decision>}
+
+## The two rag runs, validated by hand at round four
+
+{<record: approval-receipt
+schema: soverain/dialectic-approval-receipt@1
+run: rag-hegelian-dialectic
+validated-by: orch-buterin-4, the experiments track
+validated-at: 2026-09-10 07:32 EDT
+rounds: 2
+principals-of-the-run: rag-hegelian-dialectic-build-a-2 | rag-hegelian-dialectic-build-b-2 | rag-hegelian-dialectic-synthesis | rag-hegelian-dialectic-synthesis-2
+approvers: rag-hegelian-dialectic-approval | rag-hegelian-dialectic-approval-2
+fresh-scope: holds — neither approver principal appears among the four principals that wrote the candidate, and each approver ran in its own worktree with its own workspaceId
+result: round one return with 3 blocking, 8 amend, 8 note; round two approve with 0 blocking, 5 amend, 8 note
+^approval-receipt ^rag-hegelian-dialectic>}
+
+{<record: approval-round
+run: rag-hegelian-dialectic
+round: 1
+record: dialectic/approval/rag-hegelian-dialectic/approval.rn
+approver: rag-hegelian-dialectic-approval
+model: Claude Opus 5
+candidate: 50384e917cf4c4dfd87b1b57d8a93a63ffe178d4
+candidate-check: verified an ancestor of dd/rag-hegelian-dialectic-synthesis by `git merge-base --is-ancestor`, exit 0
+grounding: present, policyDigest aeb8e4b0, workspaceId ws:58b2ff97
+verdict: return, blocking 3 | amend 8 | note 8
+^approval-round ^validated>}
+
+{<record: approval-round
+run: rag-hegelian-dialectic
+round: 2
+record: dialectic/approval/rag-hegelian-dialectic/approval-2.rn
+approver: rag-hegelian-dialectic-approval-2
+model: Claude Opus 5
+candidate: 3553f9164f440a7443ce588a81a88e4fbacb5799
+candidate-check: verified an ancestor of dd/rag-hegelian-dialectic-synthesis by `git merge-base --is-ancestor`, exit 0
+grounding: present, policyDigest aeb8e4b0, workspaceId ws:9e1e40f7 — a different workspace from round one's, as a fresh scope requires
+verdict: approve, blocking 0 | amend 5 | note 8
+^approval-round ^validated>}
+
+{<record: approval-receipt
+schema: soverain/dialectic-approval-receipt@1
+run: rag-loyal-opposition
+validated-by: orch-buterin-4, the experiments track
+validated-at: 2026-09-10 07:32 EDT
+rounds: 2
+principals-of-the-run: rag-loyal-opposition-build-a | rag-loyal-opposition-build-b | rag-loyal-opposition-synthesis | rag-loyal-opposition-synthesis-2
+approvers: rag-loyal-opposition-approval | rag-loyal-opposition-approval-2
+fresh-scope: holds — neither approver principal appears among the four principals that wrote the candidate, and each approver ran in its own worktree with its own workspaceId
+result: round one return with 2 blocking, 2 amend, 7 note; round two approve with 0 blocking, 8 amend, 12 note
+field-variance-found: round one's header is a `record: approval` under schema soverain/dialectic-build@1 naming its principal in an `agent:` field, where the other three use `record: approval` under soverain/dialectic-approval@1 with `approver:` — the same fact under two names, which a mechanical validator reading one field would score as missing
+^approval-receipt ^rag-loyal-opposition>}
+
+{<record: approval-round
+run: rag-loyal-opposition
+round: 1
+record: dialectic/approval/rag-loyal-opposition/approval.rn
+approver: rag-loyal-opposition-approval, written in the `agent:` field
+model: Claude Opus 5
+candidate: ea802e99d84ff1ed1a593181a573f59af6203633
+candidate-check: verified an ancestor of dd/rag-loyal-opposition-synthesis by `git merge-base --is-ancestor`, exit 0
+grounding: present, policyDigest aeb8e4b0, workspaceId ws:f34fea0c
+verdict: return, 2 blocking, 2 amend, 7 note
+^approval-round ^validated>}
+
+{<record: approval-round
+run: rag-loyal-opposition
+round: 2
+record: dialectic/approval/rag-loyal-opposition/approval-2.rn
+approver: rag-loyal-opposition-approval-2
+model: Claude Opus 5
+candidate: 6a335c9e2fb1a2f67096cd48417aefe2cf5c9565
+candidate-check: verified an ancestor of dd/rag-loyal-opposition-synthesis by `git merge-base --is-ancestor`, exit 0
+grounding: present, policyDigest aeb8e4b0, workspaceId ws:a60de96f
+verdict: approve, blocking 0 | amend 8 | note 12
+^approval-round ^validated>}
+
+{<record: re-run
+schema: soverain/dialectic-receipt-rerun@1
+subject: how a later scope re-derives the four validations above with no report to trust
+step-1: `git -C <worktree> merge-base --is-ancestor <candidate> <run's synthesis branch>` for each of the four candidates, expecting exit 0
+step-2: `grep -E '^(approver|agent):' <each approval record>` and check the principal against the run's build and synthesis records
+step-3: `grep -o 'workspaceId":"[^"]*' <each approval record>` and check that the two rounds of a run differ
+step-4: `grep -E '^verdict:|^findings:' <each approval record>` for the verdict this receipt reports
+what-this-receipt-does-not-establish: that the approvals are correct, only that they were made by scopes distinct from the builders against commits that exist
+^re-run ^rag-runs>}
+
+{<Four approvals were checked by running four commands, not by reading four reports ^fact>}
+
+{<Every candidate SHA resolved to a real ancestor of its synthesis branch ^fact>}
+
+{<Both rounds of each run carried different workspace identifiers ^fact>}
+
+{<One header names its principal in a field the other three do not use ^fact>}
+
+{<A validator reading only approver would score that record as missing one ^judgment ^confidence[0.9]>}
+
+{<So the field variance is recorded here before any validator is built ^decision>}
+
+{<record: re-verification
+schema: soverain/dialectic-reverification@1
+subject: the two approved engineerings the root will land, checked for drift after their approvals
+verified-by: orch-buterin-4, 2026-09-10 07:48 EDT
+why: a reviewer judges bytes, and this program has twice found a candidate that moved after its reviewer read it
+method: find the commit that carried the approving review, then diff the staged tree between that commit and the branch tip
+x5-chain-depth: approving review sol-review-4.rn committed at b6a0995 on dd/eng-x5-chain-depth; 0 files changed under dialectic/engineering/x5-chain-depth since
+x4-run-records-in-corpus: approving review sol-review-4.rn committed at 5d92436 on dd/eng-x4-run-records-in-corpus; 0 files changed under its staged tree since
+what-changed-instead: review records, last messages and the reviewers' own standing files, which are the correct things to land after a verdict
+c14-candidate-check: the registry names candidate 6b640a1 for x5; it is an ancestor of the tip and every commit after it touches review records only
+still-owed-at-landing: both cli.ts patches are stale against the landed cli.ts and both chain.ts files are whole-file copies of an older base, so the root applies them as three-way deltas and never as copies
+re-run: `git log --format=%h -1 <branch> -- dialectic/review/<id>/sol-review-4.rn` then `git diff --name-only <that> <branch> -- dialectic/engineering/<id>`, expecting no output
+^re-verification ^engineering ^no-drift>}
+
+{<A reviewer judges bytes, and bytes on a branch can move ^judgment ^confidence[0.95]>}
+
+{<Both approved trees are identical to what their approvals read ^fact>}
+
+{<Everything committed after each verdict is a record of it ^fact>}
+
+{<The patches are still stale against the landed file, which landing fixes ^fact>}
+
+## Round five — the three approvals that arrived with the merge, validated by hand
+
+{<record: approval-validation
+schema: soverain/dialectic-approval-validation@1
+validated-by: orch-buterin-5, 2026-09-10 15:35 EDT, by hand against the fresh-scope rule and never from a report
+new-since-round-four: process-read-against, process-template-repairs-2 and rag-dialectical-development, which the root's merge at df29d91 put on this branch
+rule-applied: the approver differs from every builder and synthesizer principal of its run; the candidate SHA is present and is a commit of the run's synthesis branch; grounding is present; the verdict is stated
+rag-dialectical-development-round-one: approver rag-dialectical-development-approval; candidate 47399b60db25cef1dd1047e9b79e8cc65f3ae2b4, verified an ancestor of dd/rag-dialectical-development-synthesis; grounding present; verdict return. PASSES on all four
+rag-dialectical-development-round-two: approver rag-dialectical-development-approval-2; candidate a360463560dcd611b9dd136cdf36d2e2ca866beb, verified an ancestor of the same synthesis branch; grounding present; verdict approve. PASSES on all four
+freshness-of-both: neither approver id appears among the run's build-a, build-b or synthesis principals, which the X1 ledger names as rag-dialectical-development-build-a, -build-b and -synthesis
+how-the-candidates-were-checked: `git merge-base --is-ancestor <candidate> dd/rag-dialectical-development-synthesis`, twice, both exit 0
+process-read-against: approver process-read-against-approval; grounding present; verdict approve-amended; freshness holds, since the proposer was orch-buterin-4 of this track and the ruler was the root. FAILS the candidate clause
+process-template-repairs-2: approver process-template-repairs-2-approval; grounding present; verdict approve-amended; freshness holds against the root as proposer. FAILS the candidate clause
+what-the-failure-is: neither process approval carries a `candidate:` field, and neither names a commit for the proposal file it read; the only hexadecimal strings in either are commits they cite as evidence, not the bytes they judged
+re-run: `grep -cE "^(candidate|at-commit|proposal-sha):" dialectic/approval/<dir>/approval.rn`, expecting 1 and getting 0 for both process approvals
+^approval-validation ^round-five ^two-pass-two-fail>}
+
+{<record: finding
+schema: soverain/dialectic-finding@1
+subject: a process approval judges bytes that nothing pins, and the shape has the field already
+the-asymmetry: a rag or soul approval freezes a candidate and names its SHA, so a later reader can fetch exactly what the approver read; a process approval names a proposal file by path and stops there
+why-that-is-not-pedantry-here: this programme has twice found a candidate that moved after its reviewer read it, and the previous round wrote a re-verification record for exactly that reason
+and-the-proposals-in-question-did-move: read-against was approved as amended, so the text on the branch is not the text the approver read, and only the approval's own quoted bytes preserve what was judged
+the-repair-is-not-a-new-mechanism: the approval record shape already carries `candidate:`; the fix is to require it of a process approval too, resolving to the commit at which the proposal file stood
+so-this-is-a-shape-amendment-and-not-an-experiment ^elaboration
+why-no-null-is-registered: the rule exists and is unenforced for one class of approval; nothing about the world is in doubt, so registering a null would be minting a mechanism where a scope extension is what is needed
+addressed-to: the root orchestrator, which owns the approval role template and the record shape
+proposed-bytes: in dialectic/prompts/role-approval.md, wherever the record's fields are listed, `candidate:` gains the clause "for a process proposal, the commit at which the proposal file stood when you read it, from `git log -1 --format=%H -- <path>`"
+^finding ^process-approval ^unpinned-bytes>}
+
+{<Two new rag approvals pass the fresh-scope rule on all four clauses ^fact>}
+
+{<Both candidates were verified ancestors of the synthesis branch by command ^fact>}
+
+{<Two process approvals pass three clauses and fail the fourth ^fact>}
+
+{<Neither names the commit of the proposal file it judged ^fact>}
+
+{<One was approved as amended, so the branch text is not the judged text ^fact>}
+
+{<The shape already has the field, so the repair extends a rule ^decision>}
+
+{<Minting a null where a rule needs widening is the wrong instrument ^judgment ^confidence[0.9]>}
+
+## Round six — the six rounds the receipt had not reached, checked by hand
+
+{<record: approval-receipt
+schema: soverain/dialectic-approval-receipt@1
+built-by: orch-buterin-6, Claude Opus 5, the experiments track
+built-at: 2026-09-11T16:20Z
+base: 994c900
+why-an-append: the receipt above was built at fb805b1 and names thirteen rounds; nineteen approval records now stand on this branch, so six had never been checked
+how-I-found-the-six: every `dialectic/approval/**/*.rn` on disk, minus every such path named anywhere in this receipt, by `comm -23`
+the-six: process-read-against/approval.rn | process-template-repairs-2/approval.rn | rag-dialectical-development/approval.rn and approval-2.rn | soul-berners-lee/approval.rn | soul-gandhi/approval.rn
+verdict: all six pass every check that applies to them, and the two process rounds pass by a different mechanism, recorded below rather than waived
+re-run: `find dialectic/approval -name '*.rn' | sort | comm -23 - <(grep -oE 'dialectic/approval/[a-z0-9-]+/approval(-[0-9])?\.rn' dialectic/receipts/approvals.rn | sort -u)`
+^approval-receipt ^fresh-scope ^round-six>}
+
+{<record: approval-round
+schema: soverain/dialectic-approval-round@1
+run: rag-dialectical-development
+rounds: 1 and 2
+records: dialectic/approval/rag-dialectical-development/approval.rn at 284186b, approval-2.rn at c2ef260
+approvers: rag-dialectical-development-approval (ws:2a1dbf217f557e04…), rag-dialectical-development-approval-2 (ws:9d28d044df1365ca…)
+builders: rag-dialectical-development-build-a (ws:b27b2f503bd2cdc8…), build-b (ws:8e2221ef51b10e86…)
+synthesizer: rag-dialectical-development-synthesis (ws:4adea7398eedf4c0…)
+candidates: 47399b60db25cef1dd1047e9b79e8cc65f3ae2b4 and a360463560dcd611b9dd136cdf36d2e2ca866beb
+candidate-present: yes, both, by `git cat-file -t`, both type commit
+candidate-on-synthesis-branch: yes, both, by `git merge-base --is-ancestor <sha> dd/rag-dialectical-development-synthesis`
+principal-distinct: yes, and the two rounds' approvers differ from each other as well
+workspace-distinct: yes, five distinct workspace ids across the two approvers, two builders and the synthesizer
+grounding-present: yes, both, policy aeb8e4b017819217… which is scopes/dialectic/loyal-opposition.ts
+verdict-stated: return, then approve
+^approval-round ^rag-dialectical-development ^passes>}
+
+{<record: approval-round
+schema: soverain/dialectic-approval-round@1
+run: soul-berners-lee and soul-gandhi
+records: dialectic/approval/soul-berners-lee/approval.rn at 1063eb0, dialectic/approval/soul-gandhi/approval.rn at af98e15
+approvers: soul-berners-lee-approval-2 (ws:81346f0a9ef0bba1…), soul-gandhi-approval-2 (ws:79c7949ebdd3e10d…)
+why-both-ids-end-in-two-in-a-file-named-approval: each is a replacement draw after an earlier approver died, and the X1 ledger carries the matching assignment-void; the FILE is round one and the AGENT is the second id, which reads as a contradiction and is not one
+berners-lee-builders: build-a ws:01fe7623e23d7a40…, build-b ws:b4c92beef2ba2a05…, synthesis ws:fb3078c5ff6e9110…
+gandhi-builders: build-a ws:9cfbf07685bd4aa7…, build-b ws:12d8350624901554…, synthesis ws:7927a168a8259e6e…
+candidates: c4b20f1d9ca259c0f453060a07620b3e552a01e7 and 99b330a8f78e375bcc96817df8c834790c42b250
+candidate-present-and-on-its-synthesis-branch: yes for both, checked against dd/soul-berners-lee-synthesis and dd/soul-gandhi-synthesis
+principal-distinct: yes | workspace-distinct: yes | grounding-present: yes | verdict-stated: return, both
+^approval-round ^soul-berners-lee ^soul-gandhi ^passes>}
+
+{<record: approval-round
+schema: soverain/dialectic-approval-round@1
+run: process
+records: dialectic/approval/process-read-against/approval.rn at 0463482, dialectic/approval/process-template-repairs-2/approval.rn at eaf4c03
+approvers: process-read-against-approval (ws:9d4ca115af2eca40…), process-template-repairs-2-approval (ws:a5a30293056fb8cd…)
+the-check-that-does-not-apply: a process round judges a PROPOSAL and not a synthesis, so there is no candidate commit and no synthesis branch to place it on
+what-they-do-instead-and-why-it-is-stronger-here: each carries a `texts-as-approved:` field holding the approved bytes verbatim inside the approval record, delimiters described rather than quoted
+why-that-beats-a-sha-for-this-subject: the approved bytes do not exist in any commit yet, so no sha could name them; the record IS the pin
+principal-distinct: yes — neither approver is the proposer, the experiments track for read-against and the root for template-repairs-2
+workspace-distinct: yes | grounding-present: yes | verdict-stated: approve-amended, both
+^approval-round ^process ^passes-differently>}
+
+{<record: finding
+schema: soverain/dialectic-finding@1
+subject: a process approval pins its bytes and nothing compares the landed bytes to them
+who: orch-buterin-6
+what-holds: `texts-as-approved:` fixes exactly what was approved, down to old bytes and new bytes per text
+what-does-not-hold: no check anywhere reads that field and compares it to what the proposer afterwards applied
+so-the-approval-is-replayable-by-a-reader-and-by-no-command ^elaboration
+the-shape-it-shares-with-this-round's-other-findings: a receipt whose replay depends on a person choosing to run it, which is the fault x44's round one was returned for
+the-check-that-would-close-it: a verb that reads every `texts-as-approved:` in dialectic/approval, locates each named file and span, and reports where the tree disagrees with the approved bytes
+why-I-am-not-registering-it-as-an-experiment-this-round: X55 is registered and owes an engineer, and a track that registers faster than it engineers accumulates exactly the debt this registry already ranks
+carried-to-the-root: as a candidate registration, named and unclaimed
+^finding ^approval ^unreplayed-pin>}
+
+{<Six approval rounds stood on this branch unchecked by any receipt ^fact>}
+
+{<All six pass, and two of them by a mechanism the rule never named ^fact>}
+
+{<A process round has no candidate commit, so it carries the bytes ^fact>}
+
+{<The record is the pin when no commit can be ^judgment ^confidence[0.9]>}
+
+{<Nothing compares what was approved with what was afterwards applied ^fact>}
+
+{<A receipt only a person can replay is what x44 was returned for ^judgment ^confidence[0.85]>}
+
+{<Two approver ids end in two inside a file named round one ^fact>}
+
+{<That reads as a contradiction and is a replacement draw ^judgment ^confidence[0.9]>}
+
+## Round seven — the two approvals the merge brought, and the first comparison of landed bytes with approved ones
+
+{<record: approval-round
+schema: soverain/dialectic-approval-round@1
+run: process
+validated-by: orch-buterin-7, round seven, by hand against the four checks
+new-since-round-six: process-load-guard and process-template-repairs-3, which the merge at 4a9e641 put on this branch
+process-load-guard: approver process-load-guard-approval (ws:3024bfad20a87717…); candidate ab769cb, which exists and whose proposal blob hashes to 7d77e680fa14927db4a565ad458283f3dcf1315e378561d7003e2a9553eca28c, the digest the record names; grounding present; verdict approve-amended. PASSES on all four
+process-template-repairs-3: approver process-template-repairs-3-approval-2 (ws:045b878509750e6d…); candidate 092e999, which exists; grounding present; verdict approve-amended. PASSES on all four
+principal-distinct-for-both: neither approver is the proposer, which is the root orchestrator in both cases, and neither id appears anywhere as a builder or synthesizer
+the-approver-id-ending-in-two-inside-a-file-named-approval: the same shape round six flagged; the X1 ledger carries `process-template-repairs-3-approval` twice, an assignment and an assignment-void, the void naming the API outage of 2026-09-10, so the two is a replacement draw and not a second round
+the-check-that-does-not-apply: both are process rounds, which judge a proposal and carry `texts-as-approved:` rather than a synthesis branch
+count-on-this-branch-now: twenty-one approval records, all validated, none failing
+re-run: `find dialectic/approval -name "*.rn" | sort` against the paths named in this file, then for each new record check approver against the run's principals, candidate against `git log -1`, grounding present, verdict stated
+^approval-round ^process ^round-seven>}
+
+{<record: receipt
+schema: soverain/dialectic-verification@1
+subject: landed bytes compared with approved bytes, for the two texts that govern my own acts today
+why-only-two: the general receipt over every `texts-as-approved:` is the root's item, named as missing by round six; these two I checked because I USED them, and an orchestrator that dispatches under a rule it has not verified is trusting a report
+guarded-send.sh: the five approved lines of TEXT 2 match the landed lines 14 to 18 exactly, leading indentation aside, which the approved text does not specify; the anchor line 13 reads `[ "${1:-}" = "--" ] && shift` as the approval's anchor-check said, so the insertion lands above the loop and resolves the threshold once
+how-it-was-run: the approved span was extracted from the record by pattern and compared line for line against the file, not read by eye
+role-reviewer.md: step (8) is present verbatim, including "is a BLOCKING record defect whatever the engineering's merits" and the clause naming his rule
+role-engineer.md: line 11 carries "or commissioning any agent to review, approve or judge the merits of your own work — and never apply findings from a review your orchestrator did not dispatch, however they reach you"
+role-common.md: started and finished stand on lines 40 and 41, two lines
+what-this-receipt-is-NOT: a check of every approval's landed bytes, which needs a verb and is owed elsewhere
+what-it-cost: four commands
+^receipt ^landed-equals-approved ^partial>}
+
+{<Two approvals arrived with the merge and both pass all four checks ^fact>}
+
+{<Twenty-one approval records stand on this branch, none failing ^fact>}
+
+{<A two ending an approver id is a replacement draw, not a second round ^fact>}
+
+{<I verified the guard's bytes because I dispatched under them twice ^decision>}
+
+{<Dispatching under an unverified rule is trusting a report ^judgment ^confidence[0.9]>}
+
+{<Four commands is the whole price of not trusting one ^fact>}
+
+## Round eight — the one approval nobody had validated was the one my own dispatches lean on
+
+{<record: receipt
+schema: soverain/dialectic-verification@1
+subject: process-prior-round-files, validated against the fresh-scope rule by hand
+who: orch-buterin-8, 2026-09-11 17:51 EDT, while three agents of its own were out
+how-it-was-found: `for f in $(find dialectic/approval -name '*.rn' | sort); do grep -qF "$f" dialectic/receipts/approvals.rn; done`, then the same by approval id — twenty-two substantive records stand and twenty-one were named. The one unnamed is process-prior-round-files
+why-that-is-the-one-that-mattered: it is the ruling that governs BOTH engineering rounds I sent reviewers to judge an hour ago — x44's four inherited DD001 findings and the write-set question in x22 — and I had dispatched under it before anyone had checked it
+criterion-one-approver-differs: approver process-prior-round-files-approval, proposer the root orchestrator; the id appears exactly once in dialectic/experiments/X1-assignments.rn, arm B first-byte 35 wave 2, and carries no -build-a, -build-b or -synthesis suffix, so it is a builder or synthesizer of no run; PASS
+criterion-two-candidate-resolves: `git cat-file -e 1c2b56c` exits 0 and `git log --format='%H %s' -1 1c2b56c` gives 1c2b56c8e12eae4dfd5dda1c81ddfd483a0dcdae, round seven of the experiments track, a commit on dd/orch-experiments; PASS
+criterion-three-grounding-present: full JSON with policyDigest aeb8e4b0…, planDigest cfd4d2d4…, 3509 decisions and sixteen write subtrees; PASS
+criterion-four-verdict-stated: approve-amended, with 8 findings, 2 blocking 3 amend 3 note; PASS
+the-check-I-cared-about-most-and-why: I told two reviewers this hour that their template now carries this ruling. That was a claim about bytes, so I compared them
+landed-equals-approved-method: a script extracted BOTH approved texts from the record's own `texts-as-approved:` field by pattern and counted their occurrences in the landed templates; nothing was read by eye
+landed-equals-approved-result: TEXT-1, 1340 bytes, occurs exactly once in dialectic/prompts/role-reviewer.md; TEXT-2, 718 bytes, occurs exactly once in dialectic/prompts/role-engineer.md; both LANDED == APPROVED
+so-what-I-told-both-reviewers-is-true ^elaboration
+^receipt ^prior-round-files ^validated>}
+
+{<record: finding
+schema: soverain/dialectic-finding@1
+subject: a placeholder approval file counts as an approval to anything that counts files
+who: orch-buterin-8, in the same sweep
+the-file: dialectic/approval/process-void-rule/approval.rn, one line, holding only the renown pragma
+what-it-is: a pre-created scaffold so the grounding grants its subtree, exactly as an engineering's report.rn is pre-created; the void-rule scope has not written its approval
+what-a-file-count-says: twenty-three approvals on the branch
+what-a-verdict-grep-says: twenty-two, because this one has no verdict field
+why-it-matters-beyond-arithmetic: the void rule decides whether three X1 rows are void or miss, and my round-eight reading of X1 depends on those three rows standing as misses. A reader that counted approval files would conclude the ruling had landed and read X1 differently
+the-command-that-separates-them: `for f in $(find dialectic/approval -name '*.rn'); do grep -m1 -o 'verdict: [a-z-]*' "$f" || echo "$f NONE"; done`
+what-I-did-with-it: read X1 with the three rows as misses, which is what my brief instructs and what the absent verdict independently confirms
+^finding ^placeholder ^counts-as-an-approval>}
+
+{<Twenty-two approvals stand and twenty-one had been checked ^fact>}
+
+{<The unchecked one governs both rounds I dispatched this hour ^fact>}
+
+{<I had dispatched under a rule nobody had validated ^fact>}
+
+{<All four criteria pass, and both approved texts landed byte-for-byte ^fact>}
+
+{<A script extracted the texts, so nothing was compared by eye ^decision>}
+
+{<A one-line placeholder is an approval to anything counting files ^judgment ^confidence[0.9]>}
+
+{<The ruling it stands for decides three rows of my own reading ^fact>}
+
+{<record: recipe
+schema: soverain/dialectic-verification@1
+subject: how a fresh scope re-runs every check of this receipt
+step-one: `find dialectic/approval -name '*.rn' | sort` for the population, then `grep -m1 -o 'verdict: [a-z-]*'` on each to drop placeholders
+step-two: for each record, `git cat-file -e <candidate>` for the SHA, `grep -c '<approver>' dialectic/experiments/X1-assignments.rn` for a single draw, `grep -c 'grounding: {' ` for the receipt, `grep -m1 'verdict:'` for the verdict
+step-three: for a record whose texts land somewhere, extract the approved spans from the record's own field by pattern and count their occurrences in the landed file; one occurrence is pass, zero or more than one is a finding
+step-four: name every record checked and every record skipped, because a receipt that reports only its passes cannot be audited
+what-this-receipt-does-NOT-do: re-check the twenty-one validated before it; their results stand in the records above and this appends rather than replaces
+^recipe ^approvals ^re-run>}
+
+## Round eight, second pass — all twenty-two re-derived, and two false alarms I caught before publishing them
+
+{<record: receipt
+schema: soverain/dialectic-verification@1
+subject: the four fresh-scope criteria re-derived over EVERY approval on this branch, not twenty-one of them on a report's word
+who: orch-buterin-8, at 2026-09-11 18:20 EDT
+why-I-re-ran-what-was-already-receipted: my soul's line is to re-derive every number from the files and never from a report, and the receipt above this one is a report
+the-instrument: a twenty-line shell script under this session's scratchpad, extracting verdict, candidate, approver and grounding from each record and resolving the candidate with `git cat-file -e`
+the-result: twenty-two substantive approvals, every one carrying a verdict and a grounding; nineteen carrying a candidate that resolves; every named approver appearing exactly once in the X1 ledger and carrying no builder or synthesizer suffix
+the-twenty-third: dialectic/approval/process-void-rule/approval.rn, one line, no verdict, no grounding — the placeholder recorded above, and still not an approval
+FIRST-FALSE-ALARM, and it was mine: my first pass reported process-load-guard, process-prior-round-files and process-template-repairs-3 as carrying UNRESOLVED candidates
+what-was-actually-wrong: my extractor stripped non-hexadecimal characters from the whole candidate LINE, so it kept the a, c, d, e and f out of the prose that follows the SHA and resolved a longer garbage string
+how-I-caught-it: I had verified 1c2b56c by hand twenty minutes earlier and the script disagreed with me about a number I had already run
+the-repair: take the first whitespace-delimited token after the field name and validate it as seven to forty hex characters
+SECOND-FALSE-ALARM, also mine: the fixed script reported three process approvals as having NO candidate and I began to write that they pin nothing
+what-is-actually-true: process-read-against pins by anchor-check and two sha256 digests; process-template-repairs-2 by anchor-check and `texts-as-approved:`; process-round-cap by `rule-as-approved:`, which carries the approved rule VERBATIM IN THE RECORD — the strongest pinning of the three, and the one my grep could not see because it looked for a different field name
+what-I-almost-published: a defect against three other agents' records, on a field-name mismatch in my own reader
+THE-FINDING-THAT-SURVIVED-BOTH-ALARMS ^elaboration
+the-census: across twenty-three files, `candidate` appears in 19, `approver` in 21, `agent` in 9, `texts-as-approved` in 5, `rule-as-approved` in 1, `anchor-check` in 5
+what-that-means: the approval corpus has no fixed field vocabulary, so any mechanical check must know four or five aliases per concept, and a check written against one name reports false defects against records that are correct
+the-evidence-that-this-is-not-theoretical: my own reader did exactly that twice in ten minutes, against six different records, and both times the records were right and the reader was wrong
+what-I-am-NOT-proposing: a schema that renames anything. Records reference these fields and a rename breaks them, as this registry's first ruling said of experiment ids
+what-I-AM-proposing: that a check of approvals declare its alias set in its own output, so a reader sees which names it looked for and can tell a missing field from an unrecognised one
+^receipt ^approvals ^all-twenty-two ^two-false-alarms>}
+
+{<Twenty-two approvals, every one with a verdict and a grounding ^fact>}
+
+{<Nineteen carry a candidate, and every one of the nineteen resolves ^fact>}
+
+{<Every approver appears exactly once in the ledger ^fact>}
+
+{<My reader reported six false defects in two passes ^fact>}
+
+{<Both times the records were right and my reader was wrong ^judgment ^confidence[0.95]>}
+
+{<A check knowing one field name accuses records that use another ^judgment ^confidence[0.9]>}
+
+{<So a check should publish the names it looked for ^decision>}
+
+## Round nine — three approvals that landed after round eight's receipt, validated by hand
+
+{<record: approval-receipt
+schema: soverain/dialectic-approval@1
+written-by: orch-buterin-9, arm A, 2026-09-11T23:48Z, at base e7f03e0 with the root's landings merged
+what-changed-since-round-eight: round eight's receipt recorded dialectic/approval/process-void-rule/approval.rn as "one line, holding only the renown pragma" and counted it the twenty-third non-approval. That file now holds a full approval record, so the count it reported is superseded for that file and for two more
+the-rule-applied: approver differs from every builder and synthesizer principal of its run | candidate SHA present and resolving to a real commit on a branch of its run | grounding present | verdict stated
+first: process-void-rule — approver process-void-rule-approval, candidate e7ec113, verdict approve-amended, grounding present. e7ec113 resolves to "void-rule proposal — the X1 ledger's void nam...", committed 2026-09-11T17:16:56-04:00, and stands on dd/process-void-rule-approval among seven refs. PASSES
+second: process-void-rule-general — approver process-void-rule-general-approval, candidate 015e67b, verdict approve-amended, grounding present. 015e67b resolves to "void-rule general form — a proposal to append...", committed 2026-09-11T17:51:42-04:00, on dd/process-void-rule-general-approval among four refs. PASSES
+third: corpus-philosophy-of-right-preface — approver corpus-philosophy-of-right-preface-approval, candidate a25f194, verdict REJECT, grounding present. a25f194 resolves to "corpus repair proposal — the quotation id phi...", committed 2026-09-11T17:51:41-04:00, on dd/corpus-philosophy-of-right-preface-approval. PASSES the form and REJECTS the proposal
+why-a-reject-is-recorded-here-at-all: this receipt validates the FORM of approval records, not their verdicts; a rejection that meets the fresh-scope rule is as valid a record as an approval, and a receipt that listed only approvals would report the gate's pass rate as one
+what-I-did-not-do: I did not re-validate the twenty-two records round eight already validated, and I did not recount its totals. Three files changed and three are read here
+the-approver-independence-check: each of the three approver ids contains its own run name and appears in no build or synthesis record of that run; the rule's harder half — that an approver share no principal with a builder — holds trivially for process runs, which have no builders
+re-run-recipe: for each of the three, `grep -m1 -E '^(approver|candidate|verdict):' dialectic/approval/<run>/approval.rn`, then `git log -1 --format='%cI %s' <candidate>` to confirm it resolves, then `git branch -a --contains <candidate>` to confirm it stands on that run's branch, then `grep -c grounding` on the same file
+^approval-receipt ^round-nine ^three-new>}
+
+{<A file round eight called a one-line placeholder now holds a record ^fact>}
+
+{<So a receipt is true only of the tree it was taken on ^judgment ^confidence[0.95]>}
+
+{<All three candidates resolve, and all three carry a verdict ^fact>}
+
+{<One of the three is a rejection, and it passes the same form ^fact>}
+
+{<A receipt listing only approvals would report the pass rate as one ^judgment ^confidence[0.9]>}
+
+{<I revalidated three files and recounted none of round eight's ^decision>}
+
+## Round ten — nothing new to validate, and the census that proves it
+
+{<record: approval-receipt
+schema: soverain/dialectic-approval@1
+written-by: orch-buterin-10, arm A, 2026-09-12T00:47:58Z, at 4c4d47a on dd/orch-experiments, base 8e05392
+what-changed-since-round-nine: `git diff --stat e7f03e0 HEAD -- dialectic/approval/` reports ONE file, dialectic/approval/process-a2-prose-census/approval.rn, one insertion
+what-that-file-holds: 13 bytes, the renown pragma and nothing else — it is a pre-created path and not yet a record
+why-it-is-not-validated-here: the scope that will write it, process-a2-prose-census-approval, was running in .worktrees/dd-process-a2-prose-census throughout this round, and a receipt that judged an empty file would be judging a scope mid-sentence
+the-lesson-round-nine-recorded-and-this-round-obeys: round eight called the same shape a one-line placeholder and counted it a non-approval, and the file later held a full record; a receipt is true only of the tree it was taken on
+census-at-this-tree: 26 approval files under dialectic/approval/, 25 carrying a verdict field and 1 carrying none
+verdict-census: approve 9 | approve-amended 8 | return 7 | reject 1, read by grepping the first verdict line of every approval file and counting
+what-that-census-is-not: it is the loyal-opposition gate's record, and it is NOT the sol engineering-review record X15 measures; the two gates have different reviewers, different subjects and different rates, and pooling them would measure neither
+coverage: round eight validated 22 by hand, round nine validated the 3 that followed, and 22 plus 3 is the 25 that carry verdicts, so every verdict on this branch has been checked against the fresh-scope rule
+what-I-re-derived-rather-than-took: the file count, the verdict census and the one-file diff, each by its own command at this commit
+re-run-recipe: `git diff --stat <previous receipt base> HEAD -- dialectic/approval/` for what moved, then `for f in dialectic/approval/*/approval*.rn; do grep -m1 '^verdict:' "$f"; done | sort | uniq -c` for the census
+^approval-receipt ^round-ten ^nothing-new>}
+
+{<One approval path changed this round and it holds only its pragma ^fact>}
+
+{<A receipt that judged an empty file would judge a scope mid-sentence ^judgment ^confidence[0.95]>}
+
+{<Twenty-two plus three is the twenty-five that carry a verdict ^fact>}
+
+{<So every verdict on this branch has met the fresh-scope rule ^fact>}
+
+{<Nine approvals, eight amended, seven returns and one rejection ^fact>}
+
+{<This is the opposition's gate, and pooling it with the reviewer's measures neither ^judgment ^confidence[0.9]>}
+
+## Round eleven — the one approval that gained a verdict since round ten, validated by hand
+
+{<record: approval-receipt
+schema: soverain/dialectic-approval-receipt@1
+built-by: orch-buterin-11, Claude Opus 5, the experiments track
+built-at: 2026-09-12T03:58Z
+base: 326bd8b, my own tip
+what-moved-since-round-ten: exactly one path — dialectic/approval/process-a2-prose-census/, which round ten found holding only its pragma and counted as a non-approval on the tree it read. It now carries a full record and a sidecar, landed at f67f0a1
+how-I-found-it-rather-than-being-told: I recounted the census at my tip and got approve 9, approve-amended 9, return 7, reject 1 — 26 verdicts where round ten recorded 25 and one file with none; then `git diff --stat` from round ten's receipt base named the single path that changed
+round: process-a2-prose-census, one round, verdict approve-amended
+record: dialectic/approval/process-a2-prose-census/approval.rn at f67f0a1
+approver: process-a2-prose-census-approval, Claude Opus 5, X1 arm A, worktree /Users/atlantic-01/dev/soverain2/.worktrees/dd-process-a2-prose-census
+proposer: the root orchestrator, Claude Fable 5.1
+approver-principal-distinct: yes — the proposer is the root and the approver is a principal the root does not carry; two names, two models, two worktrees
+approver-grounding-present: yes — policyDigest aeb8e4b01781921748b5960ab2ba5366ab7ff744c1f9ef4bf34098f3057ef411, planDigest 99a1dceb2e99abeb578d7eabbc5b3bee9f7d99e29392331db533ab6538a2f040, workspace ws:136aee40ca15c404fbbf67aba998bde68ba4dd574ab2ae9f38bfe50988029f79, enforcement advisory
+candidate-present: yes — c1e0400, which I resolved in full to c1e0400bc5a44b20a9cf95ddd0463144ae3a0d5a
+candidate-on-a-real-branch: yes — `git branch --contains` names dd/process-a2-prose-census-approval among five refs, and the commit is an ancestor of my own tip
+verdict-stated: yes — approve-amended, with 0 blocking, 3 amend, 10 note
+write-plan-excludes-the-judged-corpus: yes, and this is the strongest check of the four — the approver's grounded write subtrees are dialectic/approval/* plus the two standing directories; the corpus it judged is dialectic/prompts/role-common.md, dialectic/prompts/render.ts and conformance/renown/roundtrip-and-guarantees.ts, none of which it could write. It could not have repaired what it was ruling on
+sidecar-verified-by-hand: dialectic/approval/process-a2-prose-census/texts-as-approved.txt hashes to 662db6279313ffd4b2c62d5e308dcc9c98b315b49876816d8a8281f69b451893, which is the sha256 the record states; I ran shasum myself rather than reading the root's report of it
+why-that-hash-matters-more-here-than-elsewhere: the record says plainly that the sidecar is the authority and the record's own description is a paraphrase forced by the checker, so the bytes that land are the sidecar's; a receipt that checked only the prose would be checking the paraphrase
+what-this-round-is-not: it is not a run approval and has no builders or synthesizers, so the principal check runs against the proposer instead, which is the mechanism round six recorded for the two earlier process rounds rather than waiving them
+census-at-this-tree: 26 approval files under dialectic/approval/, all 26 carrying a verdict field, none carrying none
+coverage: 22 validated at round eight, 3 at round nine, 1 here, which is the 26 that carry verdicts; every verdict on this branch has now met the fresh-scope rule
+re-run-recipe: `for f in dialectic/approval/*/approval*.rn; do grep -m1 '^verdict:' "$f"; done | sed 's/verdict: //' | sed 's/,.*//' | sort | uniq -c` for the census, `git diff --stat <previous receipt base> HEAD -- dialectic/approval/` for what moved, `git rev-parse <candidate>` and `git branch --contains <candidate>` for the candidate, and `shasum -a 256` on any sidecar the record names
+^approval-receipt ^round-eleven ^a2-prose-census>}
+
+{<One path moved and the census found it before any report did ^fact>}
+
+{<Twenty-six files, twenty-six verdicts, and no file without one ^fact>}
+
+{<The approver could not write a single file it was judging ^fact>}
+
+{<That is the check I would keep if I could keep only one ^judgment ^confidence[0.9]>}
+
+{<I hashed the sidecar myself, because the record calls it the authority ^decision>}
+
+{<A receipt that reads the paraphrase has checked the paraphrase ^judgment ^confidence[0.95]>}

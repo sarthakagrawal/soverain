@@ -1,0 +1,171 @@
+#!renown/1.1
+# Wholenest Sovereign Mesh frozen candidate audit — revision 1
+
+{<Outcome: changes required. This frozen candidate has four high findings, two medium findings, a failing required build check, and incomplete required verification. No passing audit receipt is issued. Repairs require a new freeze, digest-bound evidence, and independent review of the changed bytes. ^decision ^audit ^failed ^protected-change>}
+
+{<Auditor: codex-agent:/root/mesh_audit. Implementer: codex-agent:/root. The auditor received the frozen scope and requirements in a fresh agent context and independently inspected code and reproduced findings. The implementing agent supplied the build-health execution log; the auditor inspected its contents and verified its digest. Observed at 2026-09-11T03:08:57Z. ^owner ^audit-independence ^evidence>}
+
+{<Candidate root: /Users/atlantic-01/dev/soverain2/.worktrees/protected-wholenest-sovereign-mesh-20260910. Manifest: fleet/protected-changes/wholenest-sovereign-mesh-20260910/manifest.json. Base commit: 4148c637b44f8a7693869ec5c0520033cefecb2a. Candidate digest: b4dd82d542333fb47e07e38b431a33ee76cfa9674e073b1ccb56c680cb7136ea. Canonical manifest digest: 32c90df710329c04c724345eb8553c6c531daf9205d1dcb059ce2c614dcdd649. Frozen patch SHA-256: 0f7c847df3c0d2bcce542fc517a81864f27de3a20df654b5b77f221003fccd11. Proposal SHA-256: 83cd3d7786599fd8ff5104695f136c44066eea7e36dc9cc35071725d397a86a8. ^candidate ^exact-scope ^evidence>}
+
+## Structural checks
+
+{<All 90 payload entries are unique, resolve within the candidate, and match their recorded bytes, file modes, and add/modify operations against the pinned base. HEAD equals the pinned base. The whole unignored change set is exactly the 90 payload paths plus the manifest. Recomputed canonical candidate and manifest digests match. Every frozen patch path belongs to the payload, all 90 old Git blob identities match the pinned base, and all 90 new Git blob identities match the observed payload bytes. Required gate IDs are allowlisted. These checks establish byte identity and scope, not product correctness or human approval. ^structural-check ^evidence ^exact-scope>}
+
+{<The five prepared Wholenest consumer files and seven additional integration files still match their review-ledger SHA-256 values. The external consumer HEAD is c6223ad5a662f06f8b4057a74e9c4e4b57f33120, matching the ledger. External Wholenest was inspected statically only; no external project code, build, test, installation, or mutation was performed by this audit. The seven observed integration files are digest-pinned observations in the support ledger, not additional frozen payload files. ^consumer-verification ^evidence ^implementation-boundary>}
+
+{<The candidate source pins for will, b-and-w-thinking, both applicable AGENTS.md files, the Wholenest vision, the earlier mesh plan, sovereign-exchange, the nested-harbor review, personas-as-lenses, and canonical rational.ts match. The three Chromatic research inputs are absent from this isolated candidate because they are pre-existing untracked research; their original source-tree files remain present and match the declared digests. No research file was copied or altered. ^provenance ^evidence ^preservation>}
+
+## F01 — High: ancestor revocation stops at the first harbor
+
+{<Location: packages/trust-core/src/mesh-node.ts:174 and :222–229. Requirement: R05, R06, R11. Local revocation queues only direct peers. Receiving a valid revocation records it locally but neither propagates the affected descendant grants nor queues a verifiable ancestor revocation for downstream recipients. In a legitimate nested topology, a reader continues receiving a fresh broker-authorized hosted read after the owner has revoked the ancestor and delivery to the first harbor has succeeded. This is a demonstrated authorization failure, not merely the impossibility of recalling an already downloaded copy. ^finding ^high ^revocation ^requirement-five ^requirement-six ^requirement-eleven>}
+
+{<Reproduction: create owner, harbor, and reader MeshNodes with fixed time 2026-09-10T12:00:00.000Z and memory-only storage. Owner accepts only harbor; harbor accepts owner and reader; reader accepts owner and harbor. Owner issues a hosted read/query/entrust grant to harbor, with one remaining delegation level. Harbor issues a narrower hosted read/query grant to reader using the normal parent-countersign transport. Reader accepts the minimal ancestor proof bundle. Call owner.revoke(rootDigest, transport), then reader.readAccepted(resourceAddress, transport). The initial and subsequent source are identical. Observed state: owner root revoked=true; harbor root revoked=true; reader root revoked=false; owner pending revocations=0; harbor pending revocations=0; delivered revocation destinations=[harbor]. All nodes were online. The existing mesh-flow.test.ts nested test creates a fully connected peer graph and therefore misses this case. ^reproduction ^evidence ^sparse-topology>}
+
+{<Required repair: carry revocation through the actual delegation graph with authenticated authority at every hop and durable delivery state. Test a sparse owner-to-two-harbors-to-reader graph; do not require the owner to accept every descendant as a direct peer. Simply re-signing the original ancestor digest as an arbitrary later harbor is insufficient because the receiver currently permits only the ancestor issuer, recipient, or resource owner to revoke that digest. ^recommendation ^revocation>}
+
+## F02 — High: interrupted revocation cannot recover through the native flow
+
+{<Location: packages/trust-core/src/mesh-node.ts:169–181; packages/trust-core/src/native-service.ts:203 and :295–306. Requirement: R05, R11. If the first revocation delivery fails, flushRevocations retains its queue but NativeMeshService never calls it again during startup, normal service operation, relay reconnection, or peer acceptance. The only native call path is the initial revoke operation. Retrying that operation fails because verifyEntrustment rejects the already-revoked local grant before the pending queue is flushed. A brief transport outage therefore leaves the reader's hosted grant usable after connectivity returns. ^finding ^high ^revocation-retry ^requirement-five ^requirement-eleven>}
+
+{<Reproduction: use two mutually accepted nodes and a hosted read grant. Call owner.revoke(digest, offlineTransport), where exchange throws OFFLINE. Switch to a working transport and call owner.revoke(digest, workingTransport) again. Observed: pending queue=1; retry error=TrustError: TRUST_GRANT_REVOKED_OR_CYCLIC; reader.readAccepted still returns the hosted source. Static Renown-plus-ripgrep call-site inspection found no retry caller beyond revoke itself. The public MeshNode.flushRevocations method can be manually invoked by embedding code, but the native browser has no such invocation or user operation. ^reproduction ^evidence ^native-flow>}
+
+{<Required repair: retry persisted pending revocations after reconnection and restart, make repeated revocation requests safe, and expose meaningful undelivered status until recipients have acknowledged the relevant revocation. Keep the queue intact until authenticated acknowledgement. ^recommendation ^revocation-retry>}
+
+## F03 — High: asynchronous lens or hue loading bypasses the final grant check
+
+{<Location: packages/trust-core/src/native-service.ts:164 and :168–174. Requirement: R04, R06, R11. A remote document is authorized by readAccepted, then resolving its selected lens or hue can await another remote exchange. Background mesh reception can revoke the document during that await. The final remote reply is returned directly at line 174, with source, presentation, and inspection data, without checking the original document grant again. The local-only release branch does not protect remote replies. ^finding ^high ^release-boundary ^requirement-four ^requirement-six ^requirement-eleven>}
+
+{<The reproduction below was executed through Bun stdin from the frozen candidate. It uses no project-file writes, network listener, external consumer execution, or persistent profile. The owner supplies a hosted document and an owner-query lens. The transport delivers and acknowledges the document revocation before returning the lens response. Observed: revokedBeforeLensReply=true; grantMarkedRevoked=true; the ongoing resolve returns source and evidence presentation; the next resolve fails with TRUST_UNAVAILABLE. Native relay reception runs independently of the host's sequential browser request loop, so this boundary is relevant even though browser request frames are sequential. ^reproduction ^evidence ^async-authorization>}
+
+```typescript
+import { createIdentity } from "./packages/trust-core/src/identity.ts";
+import { createEncryptionIdentity } from "./packages/trust-core/src/sealed-message.ts";
+import { MeshNode } from "./packages/trust-core/src/mesh-node.ts";
+import { NativeMeshService } from "./packages/trust-core/src/native-service.ts";
+import { DEFAULT_READING_HUE } from "./packages/chromatic/src/reading.ts";
+import { OWNER_DISCLOSURE } from "./packages/trust-core/src/projection.ts";
+import { entrustmentDigest } from "./packages/trust-core/src/grants.ts";
+import { resourceKey } from "./packages/trust-core/src/address.ts";
+import { authorLens } from "./packages/trust-core/src/lens.ts";
+
+const now = "2026-09-10T12:00:00.000Z";
+const owner = new MeshNode(createIdentity(), await createEncryptionIdentity(),
+  { save: async () => {} }, () => now, () => {});
+let reader, rootDigest, revokeDuringNextRead = false;
+let revokedBeforeLensReply = false;
+const transport = {
+  exchange: async (peer, message) => {
+    if (peer.house === owner.identity.house) {
+      const result = await owner.receive(message);
+      if (revokeDuringNextRead) {
+        revokeDuringNextRead = false;
+        await owner.revoke(rootDigest, transport);
+        revokedBeforeLensReply = true;
+      }
+      return result;
+    }
+    return reader.receive(message);
+  },
+};
+reader = await NativeMeshService.create({ state: null, key: new Uint8Array(32),
+  disks: async () => [], hueSource: DEFAULT_READING_HUE, clock: () => now, transport });
+try {
+  const readerCard = JSON.parse((await reader.handle({ method: "invitation",
+    endpoint: "https://reader.example/" })).exported);
+  await owner.acceptPeer(readerCard);
+  await reader.handle({ method: "accept-peer",
+    invitation: JSON.stringify(owner.card("https://owner.example/")) });
+  const doc = { houseId: owner.identity.house, kind: "documents", id: "race-doc" };
+  const shared = await owner.entrust({ recipient: readerCard.house, mode: "hosted",
+    resource: doc, source: "{<A bounded edition ^evidence>}",
+    disclosure: OWNER_DISCLOSURE, now, expiresAt: "2026-09-12T00:00:00.000Z",
+    operations: ["mesh.read"], remainingDepth: 0 });
+  rootDigest = entrustmentDigest(shared);
+  await reader.handle({ method: "accept-grant", grant: JSON.stringify(shared) });
+  const lensResource = { houseId: owner.identity.house, kind: "lenses", id: "delayed-lens" };
+  const lens = await owner.entrust({ recipient: readerCard.house, mode: "owner-query",
+    resource: lensResource, source: authorLens({ id: "delayed-lens", name: "Evidence",
+      include: ["evidence"], exclude: [], order: "relevance", evaluatorHouse: null,
+      hue: "evidence" }), disclosure: OWNER_DISCLOSURE, now,
+    expiresAt: "2026-09-12T00:00:00.000Z", operations: ["mesh.read"], remainingDepth: 0 });
+  await reader.handle({ method: "accept-grant", grant: JSON.stringify(lens) });
+  const address = resourceKey(doc) + "?lens=" + encodeURIComponent(resourceKey(lensResource));
+  revokeDuringNextRead = true;
+  const first = await reader.handle({ method: "resolve", address });
+  let later = null;
+  try { await reader.handle({ method: "resolve", address }); }
+  catch (error) { later = String(error); }
+  console.log(JSON.stringify({ revokedBeforeLensReply,
+    sourceReturnedAfterRevocation: first.resource?.source,
+    presentationReturned: first.resource?.presentation.hue.id,
+    nextReadError: later,
+    grantMarkedRevoked: (await reader.handle({ method: "mesh" })).grants
+      .find(grant => grant.digest === rootDigest)?.revoked }, null, 2));
+} finally { await reader.close(); }
+```
+
+{<Required repair: pin the grant and edition used for the document, lens, and hue, and recheck those bindings before rendering/inspection and the final release after every asynchronous dependency. A replacement grant or resource revision must not authorize an already-prepared representation implicitly. Add equivalent expiry and selected-hue regressions. ^recommendation ^release-boundary>}
+
+## F04 — Medium: concurrent disk exclusion returns excluded catalog metadata
+
+{<Location: packages/trust-core/src/native-service.ts:108, :117, :131–133, and :314–317. Requirement: R02, R06, R11. The library captures its visible document set before awaiting a selected remote lens. If a disk exclusion completes during that await, the response still returns the captured file metadata. Its final local release constructs a fresh permission for the stale payload instead of checking current disk visibility. ^finding ^medium ^disk-visibility ^requirement-two ^requirement-six ^requirement-eleven>}
+
+{<Reproduction: scan one real temporary Renown file on an authorized disk with ID disk. Select an owner-query remote lens. During that lens transport response, complete native.handle(settings, excludedDisks=[disk]); then resume the original library request. Observed: the reply's own settings contain excludedDisks=[disk], but library.total=1 and items contains the excluded file's title, folder, tags, stable ID and edition; the next library request returns total=0. The temporary fixture was removed. This demonstrates an API-level concurrency defect. Actual browser reachability through simultaneous UI settings requests is not claimed because runNativeMeshHost currently serializes browser frames. ^reproduction ^evidence ^verification-limit>}
+
+{<Required repair: bind visible-catalog authorization to a revision and recheck it after asynchronous lens/hue work, including local document reads and authored-link metadata. Avoid returning any data from a disk whose current policy excludes it. ^recommendation ^disk-visibility>}
+
+## F05 — High: a clean Trust package build cannot resolve its own public types
+
+{<Location: fleet/src/will/mesh.ts:6; packages/trust-core/tsconfig.json:3–14; conformance/build-health.test.ts:103–107. Requirement: R09, R11. The Trust declaration build reaches the Will adapter, which imports MeshWillAdapter and MeshWillEvaluation from the public @soverain/trust-core export. That export points to declarations the same build has not produced yet, and the package compiler configuration supplies no source self-binding. A clean build fails before the native runtime's required public export can be produced. ^finding ^high ^build-health ^requirement-nine ^requirement-eleven>}
+
+{<Evidence: the implementer executed the frozen candidate's conformance/build-health.test.ts. The auditor read fleet/.local/verification/build-health.json and build-health.log and independently verified log SHA-256 0d3f8c7772255af6e4d1b3d68e08f8cd1cdfc8461f45c067d68b9d2f55590d97. Result: 12 pass, 1 fail, 17 assertions, exit 1. The failing package build reports TS2307 at fleet/src/will/mesh.ts:6 and dependent TS7006 errors. The root TypeScript reference build, standalone renown-vscode check and existing Node public-export checks passed within that run. The receipt records payloadUnchanged=true for this candidate digest. This is supplied execution evidence inspected by the auditor, not an independently rerun broad test. ^evidence ^build-health ^verification-provenance>}
+
+{<Required repair: make the canonical package's own declaration build resolve its public types without depending on a prior dist output, and prove it on an empty-output candidate. Keep the native consumer on the canonical public exports. ^recommendation ^canonical-package-resolution>}
+
+## F06 — Medium: existing canonical Will evaluator principals cannot be selected
+
+{<Location: packages/trust-core/src/lens.ts:36; packages/trust-core/src/will-view.ts:26; fleet/type-change-candidates/staging/sovereign-mesh/consumers/wholenest/products/nested/packages/browser-shell/client/src/MeshBrowser.tsx:154. Requirement: R07, R09. Canonical Will evaluatorPrincipal is not restricted to a network house's h-SHA identity; the frozen canonical example uses primary-superuser. The adapter correctly replays such a house, but lens parsing, public Will-view parsing and the browser input pattern reject it as TRUST_HOUSE_INVALID. No explicit mapping between existing canonical principals and network-house IDs is provided. ^finding ^medium ^will-evaluator-identity ^requirement-seven ^requirement-nine>}
+
+{<Reproduction: construct an in-memory canonical WillStore; runTide with evaluatorPrincipal=primary-superuser, syntheticPrincipleRef(renown-first-search), shadowTidePolicy, rational(1,2) and a fixed asOf; call createMeshWillAdapter(store).project with a valid Trust document address and that principal. The adapter returns evaluatorHouse=primary-superuser. authorLens with order=will and that evaluatorHouse throws TRUST_HOUSE_INVALID; parseMeshWillEvaluation of the adapter-produced view throws the same error. No external ledger was opened. ^reproduction ^evidence ^canonical-will>}
+
+{<Required repair: preserve the canonical evaluator identity, or introduce and validate an explicit association without silently renaming or pooling ledgers. Test the existing canonical example principal through import, lens selection, ordering, and public release. ^recommendation ^will-evaluator-identity>}
+
+## Requirement dispositions
+
+{<R01: incomplete verification. Default local map, folder/list view, shared library state and persisted settings are present in NativeMeshService and MeshBrowser. Native Gecko home, new-tab, history, keyboard behavior and actual 10000-document UI behavior were not executed by this audit. The known clean package build failure prevents a delivery claim. ^disposition ^requirement-one ^incomplete>}
+
+{<R02: changes required for F04; native cloud-provider and removable-volume coverage remain incomplete. LocalCatalog checks authorization, network/device boundaries, symlinks, file size, UTF-8, unsupported grammar and change-during-read; hidden directories are traversed. Encrypted catalog storage and macOS dataless metadata checks exist. A metadata probe or static check is not full cloud-provider verification. ^disposition ^requirement-two ^incomplete>}
+
+{<R03: static implementation present; native verification incomplete. The parser separates opaque identities from paths and names, retains revision/lens/hue/view/passage, rejects ambiguous traversal and unknown fields, and local trust-navigation branches precede keyword lookup. The external TrustProtocol uses a null principal and inert content. No actual Gecko origin-isolation, navigation, reload, history or new-tab pass is asserted. ^disposition ^requirement-three ^incomplete>}
+
+{<R04: changes required for F03. Documents, collections, lenses, hues, grant-scope records and Will views have routes and source inspectors. Saved lens parsing/authorship and bounded Chromatic parsing are canonical additions; projection removes denied source before deriving ordinary nested provenance. The selected-resource release boundary remains wrong across asynchronous dependencies. ^disposition ^requirement-four ^incomplete>}
+
+{<R05: changes required for F01 and F02. Hosted snapshots, owner-query custody, expiry, default zero onward depth, audience-bound signed grants, narrowing, parent countersigns, encrypted relay messages, transport-key generations and encrypted root recovery export are implemented. The frozen revision does not provide reliable nested revocation. Offline root/device-signing separation and recovery import are explicitly declared limitations rather than completed capabilities. ^disposition ^requirement-five ^incomplete>}
+
+{<R06: changes required for F01, F03 and F04. The canonical Harkness mesh surface rejects fabricated grounded-scope objects, binds exact payload digests, checks current policy/chain state and requires a synchronous audit append for its release path. That strong primitive does not cover every final native representation. Mesh broker enforcement remains advisory at the OS boundary and is not described here as an OS sandbox. ^disposition ^requirement-six ^incomplete>}
+
+{<R07: changes required for F06. The adapter invokes canonical replayTide and rational comparison, replays local order inputs, separates selected houses, binds published views to editions and leaves missing or insufficient evaluations outside measured ordering. The tide.ts change is a read-method type seam rather than an evaluator formula change. Existing canonical principal compatibility is incomplete. ^disposition ^requirement-seven ^incomplete>}
+
+{<R08: architecture inspected, end-to-end verification incomplete. Public gateways receive only the separate released-artifact store, validate canonical projections and normalized lens attachments, create a separate index, escape HTML and restrict content policy, and serve only released source/provenance. Native publication preparation chooses explicit owned lens attachments and the default owned hue definition; remote selected lenses/hues are not automatically attached. No separate imported-lens publication bypass was demonstrated. Durable withdrawal, anonymous alternatives, actual HTTPS/native interaction and the required public-isolation regression set still require gate evidence. ^disposition ^requirement-eight ^incomplete>}
+
+{<R09: changes required for F05 and F06. The public package additions and external consumer resolver avoid consumer-local canonical-source replicas. All five prepared consumer files and seven recorded integration inputs match their pinned bytes. A clean Trust package build fails, and the Fleet Linux consumer build has no passing receipt for this candidate. ^disposition ^requirement-nine ^incomplete>}
+
+{<R10: frozen-scope structural checks pass, but approval and completion remain incomplete. The candidate is isolated and exact-byte frozen; the auditor is distinct from the implementer. This report is outside the frozen payload. No protected audit/evidence/approval file or Git state was modified by the auditor, and no pass or human signature is fabricated. ^disposition ^requirement-ten ^incomplete ^protected-change>}
+
+{<R11: incomplete and failing. Focused in-memory or temporary-fixture probes independently demonstrate F01–F04 and F06. The required build-health result fails as recorded in F05. No passing digest-bound evidence was available for writ-contract, shore-linux, renown-targeted, full-bun, fleet-protected, fleet-stack, or impacted-consumers-linux. The TypeScript reference subtest passed inside build-health, but a complete required-gate receipt set is absent. The implementer reported finding a reachable Linux host; host discovery is not a native-browser or Fleet compatibility pass. ^disposition ^requirement-eleven ^incomplete ^verification-boundary>}
+
+{<R12: preservation and explicit evidence provenance were followed in this audit. Existing source work, candidate bytes, consumer bytes and Git state were left intact. The original Chromatic research pins match. This Renown report records findings, limits, source influences and retrieval debt; no narrow probe is promoted to whole-product verification. Product completion is not established. ^disposition ^requirement-twelve ^evidence ^preservation>}
+
+## Retrieval debt database
+
+{<Asked: locate the frozen mesh requirements, disclosure authority, entrustment, native protocol, consumer verification, revocation, metadata tags and Will evaluator assertions. Initial renown recall/query invocations failed because the standalone renown command was not on PATH. The root package wrapper then reached an older default index: disclosure returned one older DECISIONS.rn hit; entrustment, native-protocol, consumer-verification, meta-rag and will-evaluator returned zero over 1286 documents with five failures. A later default-index open failed at its open-time pragmas. Manifest-directed reads and ripgrep supplied the actual frozen implementation. The default index was not used thereafter. ^retrieval-debt ^evidence ^tool-discovery>}
+
+{<Correction during this audit: the canonical CLI was invoked by absolute Bun path, and packages/trust-core was indexed with code profiles into the distinct OS temporary database /private/tmp/wholenest-mesh-audit-20260910-718592.sqlite. All 44 files parsed, zero failed. The local-read-authority query located native-service.ts:313 and the public-store query located public-store.ts:8. These exact rag hits improved claim retrieval, while call-site analysis and focused execution were still required to test the claims. ^retrieval-evidence ^code-profile ^corpus-identity>}
+
+{<Debt to close: make candidate corpus selection and absolute CLI invocation explicit for independent audits; index the requirement plan, proposal and contract as well as source comments. Useful rags missing from the decisive implementation spans are revocation-propagation at mesh-node.ts:174 and :222–229, revocation-retry at mesh-node.ts:169–181 and native-service.ts:295–306, async-release at native-service.ts:168–174, current-disk-policy at native-service.ts:108–133, canonical-evaluator-identity at lens.ts:36 and will-view.ts:26, and clean-package-build at trust-core/tsconfig.json:3–14. Existing local-read-authority and public-store rags describe intended invariants; they do not encode evidence that the counterexample paths satisfy them. This report records both what structure answered and why fallback analysis was necessary. ^retrieval-debt ^recommendation ^queryability>}
+
+## Material influences
+
+{<The direct audit assignment, the candidate requirement plan R01–R12, the proposal, the interface contract, root AGENTS.md at SHA-256 9556028165dcd2e0f65795786b94733086460d7a92e2844468fff62a7f9f6795, and the frozen source bytes governed this review. The relation is evaluated: the audit tests the promised boundaries without changing implementation or authority. Other material inputs are the supplied build-health log, the digest-pinned external consumer source, and the independently observed probe outputs. No external web source or unreviewed security claim is used as evidence. ^influence-declaration ^provenance ^audit>}
+
+{<The design principle will, ratified 2026-08-31, source SHA-256 8ef57adfb8b73cb33cd160c7d940bf404315a8425d5da716fb3c5522ba2b0a3e, informs the R07 evaluation through lens-house, tide, mints, flows and influence-declaration clauses: values remain canonical, exact, per-evaluator and non-authoritative. The relation is evaluated and clarified by F06; no evaluator or ledger was changed. The principle b&w-thinking, machine handle b-and-w-thinking, def-v4, SHA-256 2ff39e613c6ca89dd6575f64e4203a612d93fc67b0ba3fbc56b8cb1261099827, informs the static presentation review through scope, fact-parity, persisted-config, accessibility, influence-honesty and derived-non-authority. Browser accessibility and visual parity remain unverified. The applicable Will directory policy, SHA-256 cebe3ec79a9ef86ad82ccdd47ba8a89ce09057d452a8849c5a9056585c39f4e7, also requires this explicit declaration. ^influence ^principle-reference ^will ^b-and-w-thinking ^incomplete>}

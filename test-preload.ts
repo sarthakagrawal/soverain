@@ -27,6 +27,48 @@
  * on the invocation.
  */
 import { createRequire } from "node:module";
+import { relative, resolve, sep } from "node:path";
+
+const candidateStage = resolve(import.meta.dir, "fleet/type-change-candidates/staging");
+const candidateRelative = relative(candidateStage, resolve(process.cwd()));
+const runningInsideCandidate = candidateRelative === "" || (!candidateRelative.startsWith(`..${sep}`) && candidateRelative !== "..");
+const standaloneTrust = resolve(import.meta.dir, "packages/trust-core");
+const standaloneTrustRelative = relative(standaloneTrust, resolve(process.cwd()));
+const runningInsideStandaloneTrust = standaloneTrustRelative === "" || (!standaloneTrustRelative.startsWith(`..${sep}`) && standaloneTrustRelative !== "..");
+
+/** {<The root suite reads canonical tree tests only. Candidate tests remain runnable from inside their staged candidate, while an enclosing run substitutes one explicit skip before candidate imports or build assumptions can execute. ^contract ^root-suite ^candidate-boundary>} */
+if (!runningInsideCandidate) {
+  Bun.plugin({
+    name: "root-suite-candidate-boundary",
+    setup(build) {
+      build.onLoad({ filter: /fleet\/type-change-candidates\/staging\/.*(?:\.test\.|_test\.|\.spec\.|_spec_)/ }, (args) => {
+        const path = relative(candidateStage, args.path);
+        const reason = `{<Staged candidate test ${path} is outside the root suite; run it from inside its candidate root. ^skip ^reason ^candidate-boundary>}`;
+        return {
+          contents: `import { test } from "bun:test"; console.log(${JSON.stringify(reason)}); test.skip(${JSON.stringify(reason)}, () => {});`,
+          loader: args.path.endsWith(".mjs") ? "js" : "ts",
+        };
+      });
+    },
+  });
+}
+
+/** {<Standalone Trust source is present for protected candidate verification, but its package manifest, dependency lock, and public exports remain staged. Root discovery substitutes visible skips; the dedicated verifier still runs the prepared candidate. ^contract ^root-suite ^candidate-boundary>} */
+if (!runningInsideStandaloneTrust) {
+  Bun.plugin({
+    name: "root-suite-standalone-trust-boundary",
+    setup(build) {
+      build.onLoad({ filter: /packages\/trust-core\/test\/.*\.test\./ }, (args) => {
+        const path = relative(standaloneTrust, args.path);
+        const reason = `{<Standalone Trust test ${path} is candidate verification, not an activated root package; run bun packages/trust-core/test/verify-standalone.ts. ^skip ^reason ^candidate-boundary>}`;
+        return {
+          contents: `import { test } from "bun:test"; console.log(${JSON.stringify(reason)}); test.skip(${JSON.stringify(reason)}, () => {});`,
+          loader: args.path.endsWith(".mjs") ? "js" : "ts",
+        };
+      });
+    },
+  });
+}
 
 const KEPT = new Set(["GIT_EXEC_PATH"]);
 

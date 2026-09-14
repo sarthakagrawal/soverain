@@ -1,0 +1,260 @@
+#!renown/1.1
+# Critique — the design-exploration vocabulary and the proposal written in it
+
+## Status
+
+{<A critique, commissioned 2026-09-07 by Sarthak, of work an EARLIER Opus 5 session did: `proposals/renown-native-development.rn` and the eight rag declarations under `vocabulary/design-exploration/`. This session did not write any of it, does not defend it, and read it under an advisory harkness scope that admits the artifacts and excludes the reasoning that produced them. Section 12 states exactly what was read and whether the scope held. ^status ^critique ^advisory-scope>}
+
+{<This review is NOT written in the vocabulary it critiques. Writing findings as `^claim` and `^because` sequences would require choosing between two incompatible attachment rules the eight files give (finding 2) and would make the review's own shape an argument in the dispute. It is written in the house style the corpus already uses — `^fact`, `^judgment ^confidence[x]`, `^defect`, `^disagreement` — and every rag name it discusses is in backticks so that a document about a vocabulary does not silently become a document written in it. ^method ^mention-not-use>}
+
+{<A DEFECT is something wrong: a rule one file states and another breaks, a claim about the grammar or the registry that the shipped code refutes, or a conformance failure countable in the proposal. A DISAGREEMENT is a choice this session would have made differently and cannot show to be wrong. They are separated because a critique that reports both as one thing is a mood. Section 11 says what is good, at length, because the eight files contain several ideas this session tried to break and could not. ^method ^defect-versus-disagreement>}
+
+{<Every number below names the command that produced it and the tree it was produced against: soverain2 `main` at `113d298`, working tree carrying six uncommitted entries, 2026-09-07. The proposal was parsed with the shipped parser (`bun run renown ast proposals/renown-native-development.rn --json`) rather than by reading, so the occurrence counts are the index's and not this session's. ^method ^re-derivable>}
+
+---
+
+## 1 — DEFECT. The four-depth reading claim is false, and it fails structurally rather than by degree
+
+{<The document's central promise, in its own words: "Read only `^claim` and you have the proposal in one page. Add `^because` and you have the argument. Add `^evidence` and you can check it. Add `^origin` and you know whose idea each part is." That is the deliverable. It was tested. ^fact ^the-promise ^source(proposal-line-13)>}
+
+{<**The proposal contains zero nested sequences.** `bun run renown ast proposals/renown-native-development.rn --json` returns 69 text sequences and not one of them has a parent other than the virtual document root. Every layer rag — `^because`, `^origin`, `^evidence`, `^cost`, `^falsifier` — is written at level 0 on the SAME sequence as the claim it qualifies. ^fact ^measured ^zero-nesting ^confidence[0.95]>}
+
+{<The consequence is arithmetic and it is fatal to the promise. Selecting `^claim` alone returns 36 sequences and 2,217 words. Adding `^because` to the selector adds TWO sequences and 181 words. Adding `^evidence` adds ONE sequence and 79 words. Adding `^origin` adds six sequences and 353 words — all four of Sarthak's verbatim quotes and two others. The remaining four rags together add 21 sequences and 713 words. The document's whole annotated body is 3,543 words, so **the claim layer is 63 per cent of the document and the reasoning layer adds five per cent.** ^fact ^measured ^the-layers-are-vacuous ^confidence[0.95]>}
+
+{<Why: if a `^because` sits on the same sequence as its `^claim`, the reasoning is not a layer that can be turned off. It is inside the claim's prose, where turning off the rag changes nothing about what a reader sees. The four depths are not four projections of one document; they are one projection plus a set of appendices. The layer that genuinely adds something is the one the promise does not mention — the alternatives and the open questions, 713 words in 21 free-standing sequences. ^judgment ^confidence[0.9] ^not-four-depths>}
+
+{<And "the proposal in one page" is not true of 2,217 words at any type size. That is roughly five pages. The sentence overstates by a factor a reader can check in one command, which makes it the least defensible sentence in the document. ^judgment ^confidence[0.9] ^one-page>}
+
+{<The fix is the one two of the eight files already specify and the document did not follow: nest each layer sequence inside the claim sequence it belongs to, as `claim.rn` requires ("a `^because`, `^origin`, `^evidence`, `^instead`, `^cost`, `^falsifier` or `^unresolved` sequence is written inside the `^claim` sequence it belongs to") and `because.rn` requires ("it may not be written at top level with no supported sequence containing it"). The alternative fix is to withdraw the depth claim and describe the vocabulary honestly as eight tags on flat sequences, which is a smaller and more truthful document. ^judgment ^confidence[0.85] ^the-fix>}
+
+{<One thing this finding does NOT say. The vocabulary could support four depths; nothing in the language prevents it, and `because.rn` section 5 works out exactly how scope search would answer. The defect is that the document offered as the demonstration does not do it, and nobody ran the projection before the document was published. `claim.rn` says so itself, in its own first idea: "Nothing about the eight rags should be ratified before somebody has read a real proposal at zero saturation." ^judgment ^confidence[0.9] ^the-vocabulary-is-not-at-fault-here>}
+
+---
+
+## 2 — DEFECT. Three of the eight files give three different, incompatible answers to how a layer attaches to a claim
+
+{<This is the vocabulary's single most important structural decision and the eight files do not share one. Quoted from each side. ^fact ^the-collision>}
+
+{<`claim.rn`, section "The other seven": "The seven other rags attach to a claim by NESTING: a `^because`, `^origin`, `^evidence`, `^instead`, `^cost`, `^falsifier` or `^unresolved` sequence is written inside the `^claim` sequence it belongs to." And, in the same file: a layer sequence "with no `claim` in its inherited multiset is an ORPHAN LAYER — a layer of nothing. It is the only condition in this vocabulary that should fail rather than lint." ^fact ^claim-file-says-nesting>}
+
+{<`instead.rn`, section 3: "DECIDED. An alternative binds by an explicit backward pointer: the `^instead` sequence names the claim's handle... Why not CONTAINMENT — the alternative as a sequence nested inside the claim's. It is checkable, and it is wrong for a reason the specification states outright." Its worked design puts every alternative at top level as a SIBLING. ^fact ^instead-file-says-pointer>}
+
+{<Put those two together and a document cannot satisfy both. Every `^instead` written the way `instead.rn` decides is, by `claim.rn`'s definition, an orphan layer — the one condition `claim.rn` says must FAIL. The two files are not disagreeing about emphasis; one file's mandatory shape is the other file's hard error. ^judgment ^confidence[0.95] ^mutually-unsatisfiable>}
+
+{<`unresolved.rn` supplies the third answer, and it is the one that shows the question was never settled at all. Its first idea, at confidence 0.7, PROPOSES the nesting: "Make the eight design-exploration rags a nested `^claim` sequence rather than eight sibling rags, so `^unresolved` inherits its claim by scope" — with "eight siblings in one flat sequence" as its `^alt-1` at confidence 0.4. So one file treats nesting as decided and load-bearing, one treats it as decided and wrong, and one treats it as an open proposal. ^fact ^unresolved-file-treats-it-as-open ^confidence[0.9]>}
+
+{<A fourth disagreement rides on the same fault line, at lower stakes. `claim.rn` says an orphan layer "should fail rather than lint"; `because.rn` section 9 says of the same condition that "a because with no claim above it is an argument for nothing and lints". Fail against lint, on the vocabulary's one hard rule. ^fact ^fail-versus-lint>}
+
+{<Measured in the proposal: **30 of its 69 sequences are orphan layers** — 12 `^instead`, 10 `^unresolved`, 4 `^origin` (the quote sequences), 2 `^because`, 1 `^evidence`, 1 `^falsifier`, plus three `^cost` occurrences riding on them. Forty-three per cent of the document is, under one of its own eight declarations, a hard failure. ^fact ^measured ^thirty-orphans ^confidence[0.95]>}
+
+{<What would fix it, and it is one ruling rather than eight edits: decide whether the surface is a flat list of claims with pointer-attached layers or a forest of nested ones, and rewrite the three files that assume the other answer. `instead.rn`'s argument against containment is the strongest of the three — a nested alternative's `^confidence[0.3]` inherits upward into the claim's full multiset under section 4.3, so rejecting an option changes what the claim asserts under scope search, which is genuinely backwards — and if that argument wins, `claim.rn`'s orphan-layer rule has to be withdrawn and its nesting paragraph rewritten. The mixed answer, nesting for the six that assert nothing about the claim and pointers for `^instead`, is coherent and nobody wrote it down. ^judgment ^confidence[0.8] ^one-ruling-not-eight-edits>}
+
+---
+
+## 3 — DEFECT. Not one `^origin` in the proposal is well-formed, and the rag it breaks is the one the proposal was written to fix
+
+{<`origin.rn` states the coverage rule as an absolute: "A sequence carrying `^origin` must also carry `^searched(<id>)` naming a coverage record, and both the origin record and the coverage record must carry `^reach(<name>)` from a closed set. An origin claim without a resolvable coverage is a **violation**, not a lint and not a weaker claim that renders in a lighter grey." ^fact ^the-rule>}
+
+{<In the proposal: 14 occurrences of `^origin`, ZERO of `^searched`, ZERO of `^reach`, zero `record: origin` blocks and zero `record: coverage` blocks. Every one of the fourteen is `origin.rn`'s RNO01, origin without coverage. Counted from the parser's occurrence list. ^fact ^measured ^fourteen-uncovered ^confidence[0.95]>}
+
+{<That is worse than a conformance miss because of which claim it lands on. The proposal's own `rnd-007` IS the coverage rule — "An origin claim is well-formed only if it declares the corpus it searched" — and the document that states it makes fourteen origin claims that declare no corpus. A vocabulary demonstrated by a document that breaks its load-bearing rule fourteen times has demonstrated the opposite of what was intended. ^judgment ^confidence[0.9] ^the-document-refutes-its-own-headline>}
+
+{<A second, independent defect in the same rag: the meta-tree slot carries the wrong thing. `origin.rn` defines the citation form as "`^origin(<id>)` on a claim citing one" where the id "must resolve to a record of the matching schema" — RNO02 if it does not. The proposal writes `^origin(sarthak)`, eleven times: the ORIGINATOR's name, which in `origin.rn`'s design is a FIELD INSIDE the record, never the meta-tree. It also writes `^origin(portraits-readme)` and `^origin(this-document)`, which are neither ids nor originators but topics. Three readings of one spelling in one document, none of them the declared one. ^fact ^three-readings ^confidence[0.9]>}
+
+{<The fix is small and worth doing before anything else in this design ships, because `origin.rn` is right that the window is now: one `record: coverage` block per corpus searched — this document would need two or three — and `^origin(<id>) ^searched(<id>) ^reach(<name>)` on each claim. `origin.rn`'s own worked example is the template and it parses. ^judgment ^confidence[0.85] ^the-fix>}
+
+---
+
+## 4 — DEFECT. `claim.rn`'s registry declaration cannot be written, and its stated model is the opposite of the file it cites
+
+{<`claim.rn`, section "The modifier": "`^claim` takes NO MODIFIER. In registry terms, exactly as `vocabulary/memoir.rn` declares `^at`: no dimension is referenced, so the domain, the scale and the integrality are vacant and the vacancy is the declaration rather than an omission." ^fact ^the-declaration>}
+
+{<That registry file does not load. Verified this session: a `renown/registry@2` layer containing `"tags": {"claim": {"required": false, "modifierKinds": []}}` and no `dimension` field, placed at a corpus root, makes `bun run renown index <root> --json` return `{"ok": false, ...}` with `RX008`, "invalid registry file: tags.claim.dimension must be a string (was missing)". The field is required by the ArkType schema at `packages/renown-index/src/registry.ts` line 188. **The declaration `claim.rn` writes is unwritable.** ^fact ^measured ^rx-008 ^confidence[0.95]>}
+
+{<`because.rn` gets it right, in the same vocabulary, on the same night: "Declared on a dimension `no-modifier`... inert by construction and present only because `TagDeclaration.dimension` in `packages/renown-index/src/registry.ts` is a required field." One file describes the constraint the other file's declaration violates. ^fact ^the-sibling-has-it-right>}
+
+{<And the memoir analogy is backwards in both of its parts. `vocabulary/memoir.rn` declares `^at` ON a dimension, `epoch-second`, interval scale, integers only, at least zero — and declares it `required: true`, so a bare `^at` is a violation. `claim.rn` wants no dimension and `required` false, so a bare occurrence is the only legal spelling. The two declarations agree on nothing except the phrase "exactly as". The file `claim.rn` should have cited for its shape is memoir's reservation of `^will`, which it cites correctly two sentences later. ^fact ^the-analogy-is-backwards ^confidence[0.9]>}
+
+---
+
+## 5 — DEFECT. The eight declarations cannot compose, with each other or with a registry this tree already generates
+
+{<Eight files, written in parallel, invented SIX names for the same inert carrier dimension: `no-modifier` (`because.rn`, `falsifier.rn`), `evidence-nil` (`evidence.rn`), `no-value` (`instead.rn`), `origin-claim` (`origin.rn`), `unmeasured` (`cost.rn`), and none at all (`claim.rn`). Six spellings of one idea is what parallel authorship costs, and it is exactly the "one concept named twice" defect the corpus indicts elsewhere. ^fact ^six-carrier-dimensions ^confidence[0.9]>}
+
+{<That would be cosmetic if the names never met. They do. `portraits/lexicon/sarthak.registry.json` is in this tree, generated by `fleet lexicon`, and its 194 tags include `"claim": {"dimension": "claim"}` and `"evidence": {"dimension": "evidence"}` — two of the eight rag names, already declared, on dimensions named after themselves. `evidence.rn` proposes `evidence` on `evidence-nil`. ^fact ^already-declared ^confidence[0.9]>}
+
+{<`mergeTag` in `packages/renown-index/src/registry.ts` reads, at the dimension check: `if (a.dimension !== b.dimension)` push `issue("RX006", path, "the tag names two dimensions, ...")`. Section 4.6 forbids resolving a layer conflict by precedence, so the merged environment is INVALID and the corpus refuses to build. **The design-exploration layer as written cannot be in force at the same time as the lexicon registry the portrait pipeline produces.** ^fact ^rx-006-on-merge ^confidence[0.85]>}
+
+{<Stated fairly: `portraits/lexicon/sarthak.registry.json` is not on the root load path today — `loadRegistryEnvironment` reads only `<corpusRoot>/renown-registry.json` and the user data directory's `registry.json` — so the clash is latent rather than firing. It becomes live the moment anyone does what the portrait plan already proposes, which is to use his lexicon as the seed registry. A latent RX006 in a vocabulary nobody has declared yet is cheap to fix and expensive to discover later. ^judgment ^confidence[0.8] ^latent-not-firing>}
+
+{<The fix `cost.rn` already named and nobody executed: one registry layer for the whole vocabulary at one path, with one carrier dimension. `cost.rn` files it under what it does not decide — "Whether the eight rags share one registry layer or take one file each, and where that layer lives... a layer that only some of the eight are declared in is a conjunctive-merge question the whole vocabulary should answer once." It is the right question and it is the one thing the orchestration of eight blind authors could not answer. ^judgment ^confidence[0.85] ^one-layer-one-dimension>}
+
+---
+
+## 6 — DEFECT. `instead.rn` states a rule about the shipped merge that the shipped merge does not have
+
+{<`instead.rn`, section 6: "Scoped to this corpus: `portraits/lexicon/sarthak.registry.json` already declares both names as probability for the portrait corpus, and a conjunctive merge takes the more restrictive, which is this one." ^fact ^the-claim>}
+
+{<The merge does not take the more restrictive. It refuses. On the tag record, differing dimension names raise RX006 — and `instead.rn` proposes `confidence` and `salience` on a dimension named `credence` while the shipped file declares them on `confidence` and `salience`. On the dimension record, `mergeDimension` raises RX006 when `a.encoding !== b.encoding`; `instead.rn` declares `encoding: unit` and the shipped dimension declares no encoding. Two independent RX006s from one sentence. ^fact ^measured ^refuses-rather-than-narrows ^confidence[0.85]>}
+
+{<Only the DOMAIN intersects — `mergeDimension` returns `{...a, domain: intersectDomains(a.domain, b.domain)}` — and only once every other field already agrees. The generalisation from "domains intersect" to "a conjunctive merge takes the more restrictive" is the error, and `because.rn` states the correct rule in the same vocabulary: layer merge "raises RX006 — an INVALID ENVIRONMENT, never a precedence choice". ^fact ^the-sibling-has-it-right ^confidence[0.9]>}
+
+{<A smaller collision on the same names, worth recording because it will bite whoever writes the layer: `instead.rn` declares `^salience` on the interval open at zero and closed at one, and `unresolved.rn` declares `^salience[x]` as "a probability on the closed unit interval". Two files of one vocabulary, two domains for one name. Under a shared dimension the merge intersects them and the open bound wins silently; under two dimension names it is a third RX006. ^fact ^two-domains-for-salience ^confidence[0.85]>}
+
+---
+
+## 7 — DEFECT. The proposal's evidence carries no kind and no fields, one measurement is stale, and the other cannot be re-run
+
+{<`evidence.rn` requires two things of every evidence sequence: a kind from a closed set of five — `measurement`, `citation`, `commit`, `quotation`, `external` — and four labelled fields, `act:`, `state:`, `expect:`, `taken:`, of which it says "Three obligations, never fewer. A sequence that satisfies two of the three is not weak evidence. It is not evidence." ^fact ^the-rule>}
+
+{<The proposal writes eight `^evidence` occurrences. NONE carries a kind from the set: seven carry a topic atom in the meta-tree — `sigil-scan`, `caret-outside`, `invariant-i-13`, `darksight-readme`, `darksight-demand`, `wholenest-questions`, `vocabulary-directory` — and one is bare. Zero carry `act:`, `state:`, `expect:` or `taken:`. Every one of the eight is `evidence.rn`'s `uncheckable`. ^fact ^measured ^eight-for-eight ^confidence[0.95]>}
+
+{<**One of the two measurements is already stale, and a sibling file measured the drift the same night.** The proposal's `rnd-017` publishes "550 word-initial carets in this corpus sit outside any sequence" in 13 files. Run this session at `113d298`: `bun run scripts/caret-outside.ts .` returns "word-initial carets OUTSIDE any sequence: 560 (in 16 files)". `evidence.rn` section 7.1 found the same drift hours earlier and wrote the sentence that indicts the proposal: "A reader quoting 550 today quotes a false number from a document that gives no sign of having aged." The proposal quotes 550, gives no `state:`, and was written after the file that measured it. ^fact ^measured ^five-fifty-is-stale ^confidence[0.95]>}
+
+{<**The other measurement cannot be reproduced at all for the half of the corpus that matters.** `rnd-015` claims the caret-caret digraph "occurs zero times in 2,411 documents and 21.1 MB of prose across this repository and an external corpus" and names one command: "`bun run scripts/sigil-scan.ts ./node_modules` reproduces it." Run this session, that command succeeds and reports 1,464 files and 6,162,363 prose bytes with `^^` at zero — the EXTERNAL corpus, 6.2 of the 21.1 MB. The repository half needs `bun run scripts/sigil-scan.ts .`, which dies: `ENOENT: no such file or directory, stat 'products/reckon/node_modules/@soverain/writ-core/node_modules/@soverain/version-core'`, a dangling symlink the script's `SKIP` set does not cover. **The named command reproduces less than a third of the claim it is offered for, and the rest is a DANGLE in `evidence.rn`'s own taxonomy.** ^fact ^measured ^sigil-scan-dangles ^confidence[0.9]>}
+
+{<A smaller overstatement in the same claim: `rnd-017` says of the 550 carets that "4 are illegal and would fail loudly". Under rule 9 a caret outside a sequence is literal prose and nothing fails; the four are illegal only under the file-root repair the same sequence is arguing for. The script's own output states the condition — "would be a hard error" — and the proposal drops it. ^fact ^conditional-stated-as-unconditional ^confidence[0.85]>}
+
+---
+
+## 8 — DEFECT. Every `^falsifier` and every `^unresolved` in the proposal fails its file's mandatory shape
+
+{<`falsifier.rn` makes four parts mandatory — the observation, an agent who is not the author, a window, and the refuting result — and specifies the window as a meta-tree: "`^falsifier(by[1798675200])` is well-formed" or "`^falsifier(when(first-harbor-indexed))`", with check F1 "every `^falsifier` occurrence carries exactly one of `^by` or `^when` — never both, never neither" and F2 "every sequence carrying `^falsifier` or `^no-falsifier` carries a `^handle`, without which it can never be settled". ^fact ^the-rule>}
+
+{<The proposal's five falsifiers put a descriptive atom in the window slot: `^falsifier(first-adversarial-claim)`, `^falsifier(a-settlement-design-that-does-both)`, `^falsifier(rerun-after-mention-form)`, `^falsifier(one-week-annotation-volume)`, `^falsifier(a-second-misattribution-after-adoption)`. Five for five fail F1. Four of the five sit on a claim sequence whose prose is the claim and not the test, so the observation, the agent and the refuting result are absent as well. Only the fifth — the one-week annotation-volume test at line 354 — actually states an observation and a threshold, and it is the one that carries no handle. ^fact ^measured ^five-for-five ^confidence[0.9]>}
+
+{<`unresolved.rn` is stricter still and the proposal fails it three ways per occurrence. `^owner(<principal>)` is "REQUIRED on every `^unresolved`... an `^unresolved` with no `^owner` is a corpus error, not a warning"; `^at[<epoch>]` is required "because an undated question cannot be aged"; a nested `^default` sequence is required. The proposal's ten `^unresolved` sequences carry `^house(soverain)` and `^ask(<slug>)` and nothing else: zero `^owner`, zero `^at`, zero `^default`. Under the verb `unresolved.rn` specifies, this document exits 2 — corpus error, not stale. ^fact ^measured ^ten-for-ten ^confidence[0.9]>}
+
+{<And it writes `^his-call` where `^owner(sarthak)` is specified, five times. `unresolved.rn` forbids precisely this: "A vocabulary that carried both an owner and a level would let them disagree, and a question whose level says 'agent' and whose owner says 'Sarthak' is a question nobody picks up. The triage bar IS the value of `^owner`." A second name for one fact, minted in the document written to demonstrate the file that forbids it. ^fact ^his-call-versus-owner ^confidence[0.9]>}
+
+{<This one matters more than a conformance count, because section 8 of the proposal is six open questions and section 6 argues that unowned, undated open questions are how a Gecko browser got built past a recommendation. The document files six questions in the shape it just finished diagnosing as the failure. ^judgment ^confidence[0.85] ^it-repeats-the-incident>}
+
+---
+
+## 9 — DEFECT. Claim closure fails in ways that make the surface projection say the wrong thing
+
+{<This is not a style objection. `claim.rn` names claim closure the load-bearing rule and MONOTONE LEGIBILITY the property it secures: "Adding a layer to a document must add information and must never be required to repair the layer beneath it." It forbids a claim opening with "`It`, `This`, `That`, `They`, `Therefore`, `So`, `But`, `Instead`, `The second` or any other word whose referent is the sentence before it". ^fact ^the-rule>}
+
+{<The claim layer was extracted and read. Three claims land on the wrong antecedent at depth zero, and each does so because the sequence that WAS their antecedent carries a different rag and disappears. ^fact ^method ^extracted-and-read>}
+
+{<`rnd-021` opens "**This is a materially different and better claim than the one criticised three hours earlier**". `This` is on the forbidden list, and its antecedent is the verbatim Sarthak quote at line 242, which carries `^quote` and `^origin` and is not a claim. At depth zero `rnd-021` follows `rnd-020`, about withheld answers being reported as withheld — so the surface reader is told the withheld-answer invariant is a better version of a fee argument. ^fact ^rnd-021-misreads ^confidence[0.9]>}
+
+{<`rnd-030` opens "**Accepted, and it resolves the ordering question this session raised three hours ago.**" What is accepted is the quote at line 364, which vanishes at depth zero. The claim then reads as accepting `rnd-029`, about annotation as feedback. ^fact ^rnd-030-misreads ^confidence[0.9]>}
+
+{<`rnd-023` opens "**And it creates one tension nobody has named: taxing commerce requires observing commerce.**" At full depth `it` is the fee of `rnd-021`; at depth zero `rnd-023` follows `rnd-022`, so `it` reads as the per-lens Will display. Three claims, three wrong antecedents, all produced by the projection the document promises. `rnd-005`, `rnd-026` and `rnd-034` have the same shape more mildly. ^fact ^rnd-023-misreads ^confidence[0.9]>}
+
+{<The structural cause is worth naming because it generalises beyond this document: **the vocabulary puts Sarthak's verbatim quotes on `^origin` and `^quote` sequences, so the four sentences the whole proposal is answering are invisible at the depth the whole design is for.** A surface reader gets the answers and not the questions. Whatever else is decided, the quote a claim responds to belongs inside that claim's sequence or on the claim itself. ^judgment ^confidence[0.85] ^the-quotes-vanish>}
+
+---
+
+## 10 — Smaller defects, each verified
+
+{<**Two alternatives point at the wrong claim.** Line 192, "Alternative to a new sigil: require the sequence and let the editor insert the delimiters on paste", carries `^instead(rnd-017(cheaper))` — but `rnd-017` is the mention-form claim and the sigil claim is `rnd-015`. Line 197, "Alternative: no manifest rags at all", carries `^instead(rnd-017(rival))` — the manifest-rag claim is `rnd-012`. `instead.rn`'s check A1 passes on both, because the handle resolves; the check nobody specified is that it resolves to the claim the prose is about. That gap is worth one sentence in `instead.rn`. ^defect ^mis-pointed-alternatives ^confidence[0.85]>}
+
+{<**`instead.rn`'s arity rule fires on four of five eligible claims.** A2 requires at least two inbound `^instead` edges on every claim below confidence 1. Claims carrying a confidence: `rnd-019` (0.85), `rnd-022` (0.8), `rnd-023` (0.8), `rnd-025` (0.8), `rnd-028` (0.8). Only `rnd-023` has alternatives. Conversely, five of the six claims that DO carry alternatives carry no confidence at all, so the trigger condition and the practice are entirely disconnected in the demonstration document. `falsifier.rn`'s F5 — a falsifier or a `^no-falsifier` on every claim below confidence 1 — fires on all five; `^no-falsifier` appears nowhere in the proposal. ^defect ^measured ^a-two-and-f-five ^confidence[0.9]>}
+
+{<**`cost.rn` licenses arithmetic its own declaration forbids.** It declares `^cost` on dimension `unmeasured`, scale `nominal-numeric`, and says plainly: "An ordinal is not a number, and here it is not even an ordinal scale. `s < m < l` is an order asserted by this document and by nothing the tooling reads." It then writes "What IS licensed, by §5.2's ordinal row: equality, ordering, thresholds — and from those, the count in each bucket and the maximum", and repeats it in its record block. Section 5.2's `nominal-numeric` row licenses equality and finite-set membership and lists ordering under "not licensed by the scale alone". The maximum over a nominal scale is not a licensed operation. This is the undeclared-scale defect `cost.rn` convicts `^drift` of, committed three paragraphs later. ^defect ^cost-file-self-refutes ^confidence[0.85]>}
+
+{<**`evidence.rn`'s hex arithmetic is wrong.** "A hex sha begins with a letter roughly seven times in sixteen." Six of the sixteen hex symbols are letters. The conclusion survives — most shas fail loudly and the rest parse as an atom carrying a scalar, which this session re-verified: `^ce29921` yields occurrence `ce` with modifier `{kind: scalar, value: "29921"}` and `^8ffb232` yields `RN003 malformed tag token` — but the ratio is 6/16, in the file whose entire subject is numbers a stranger can re-derive. ^defect ^six-not-seven ^confidence[0.95]>}
+
+{<**Three files state the 1.0 lowercase-only name rule as current.** `evidence.rn` section 6: "a name is lowercase letters and hyphen- or underscore-delimited segments". `renown-spec-1.1.md` section 2 admits uppercase exactly where lowercase is admitted, and these documents declare `#!renown/1.1`. Verified: `^Sarthak` parses as one atom. Nothing load-bearing turns on it — a sha still cannot begin with a digit — but three files describe a grammar their own header does not use. ^defect ^stale-grammar-citation ^confidence[0.9]>}
+
+{<**`cost.rn` cites the wrong section for a real rule.** "positional tuples are refused pending observed demand (§12.7, open question 10)". Section 12.7 is a rationale section titled "Why v0.9 refuses positional tuples"; open question 10 is in section 14, "Tuple evidence". Both exist and both say what `cost.rn` says; the citation conflates two. ^defect ^citation ^confidence[0.9]>}
+
+{<**The meta-tree slot means six different things across the eight files, and nothing coordinates them.** A closed kind set in `because.rn` and `evidence.rn`; a closed size set in `cost.rn`; a window in `falsifier.rn`; an unbounded record id in `origin.rn`; a target with a nested relation in `instead.rn`; forbidden outright in `claim.rn`. A writer reaching for `^origin(x)` has no way to know from the vocabulary whether `x` is a kind, an id or a topic. The proposal shows the consequence directly: it puts topics in `^evidence(...)` and `^falsifier(...)` and a person in `^origin(...)`. ^defect ^meta-tree-is-overloaded ^confidence[0.85]>}
+
+{<**`^handle` is given four different scopes.** `vocabulary/memoir.rn`: "a handle is unique within a house". `instead.rn` check A1: resolves "in the same document". `unresolved.rn`: the pair `(house, ask)` is the global identity. `claim.rn` withdraws authored identifiers entirely and proposes deriving a claim's identity from its bytes. The proposal writes `^handle(rnd-NNN)` with no `^house` on any claim, and its own naming sequence files the cross-document collision with another proposal's `p-` series as unresolved. The vocabulary has four answers to "how do I cite one claim from another document" and ships none of them. `unresolved.rn`'s `(house, ask)` is the only one that actually works and the other three do not adopt it. ^defect ^four-scopes-for-handle ^confidence[0.85]>}
+
+{<**A projector is the deliverable and it is unspecified, in two incompatible descriptions.** The proposal says "The projection is a query, not a rewrite." `claim.rn` says the surface is "a QUERY RESULT and not a paragraph" and, three sections later, that a reader command is "roughly a filter over the stripper that already exists (§7.1)" — while also relying on headings surviving. Section 6.1 written search returns matching sequences and no headings; section 7.1's core strip returns the whole document with tag tokens removed. Those are two different artifacts and neither is the document this session assembled by hand. Nothing in the corpus performs the operation the four-depth claim describes. ^defect ^the-projector-is-unspecified ^confidence[0.85]>}
+
+---
+
+## 11 — What is good, said plainly and at length
+
+{<A critique that finds everything wrong is worthless, and several things in these files survived a deliberate attempt to break them. ^method ^what-survives>}
+
+{<**`because.rn` section 3 is the best single idea in the eight files.** Three `^because` sequences written as siblings inside a claim are three independent supports and the claim survives losing any one; three written nested are a chain and it survives losing none. Prose expresses that difference so weakly that readers routinely credit an argument with a robustness it does not have, and containment expresses it exactly. The two derived quantities that fall out — chain depth is fragility, sibling breadth is redundancy — are read off the forest and exist in no prose document. This session checked the mechanism against sections 4.3, 6.2 and G3 and could not fault it. ^judgment ^confidence[0.9] ^chain-versus-heap>}
+
+{<**`because.rn` section 10's acyclicity finding is a genuine theorem and a genuine saving.** "No because chain is circular" needs no check in the nesting form, because I5 makes parent edges acyclic and I4 makes spans laminar, so a chain written by containment cannot close on itself. Circularity re-enters only where a `precedent` step names another claim, and the narrow check — the precedent citation graph over claims is acyclic — is the only cycle check the vocabulary needs. Verified against sections 10.1 and 10.2 of the specification. ^judgment ^confidence[0.9] ^acyclicity-is-free>}
+
+{<**`origin.rn` correctly diagnoses the failure it was written for.** Separating authorship of a text, first recording in a corpus, and origination of an idea, and then ruling that "an originator is never inferred from a witness" except inside a corpus closed under authorship, is the right analysis and it is stated at the right level. The reach ordering — `document < corpus < repository < world`, with "a claim may never reach further than its coverage" — is cheap, checkable, and would have caught the harbor misattribution before any search was re-run. And the honest ceiling is in the right place: "`fleet origin` can refute an origin claim; it can never confirm one." ^judgment ^confidence[0.9] ^origin-diagnoses-correctly>}
+
+{<**`evidence.rn`'s third obligation is the most useful sentence in the eight files.** Requiring a stated expected result — "evidence that cannot come out wrong is decoration" — is what makes staleness detectable, and its section 7.1 re-ran the corpus's best specimen and found four numbers had moved. That is real work, honestly reported, and it is the reason finding 7 above could be written at all. Its section 7.3 observation that freshness is usually free — a commit that has not moved cannot have drifted, so one `git diff --name-only` decides most of a document — is the difference between a check that fits in a hook and one that does not. ^judgment ^confidence[0.9] ^expect-is-the-hinge>}
+
+{<**`falsifier.rn` section 4 solves a problem this session expected to be unsolvable.** Some claims genuinely cannot be falsified, forbidding them relocates them into unannotated prose where nothing checks them, and a bare escape rag is a checkbox. The ruling — permit them, require `^no-falsifier` carrying a reason from four kinds, and note that while the claim is unfalsifiable the KIND is arguable — moves falsifiability up one level to where it survives. "Where a claim cannot be exposed, expose the reason" is a real move and this session could not break it. ^judgment ^confidence[0.85] ^one-level-up>}
+
+{<**`unresolved.rn` is the best-engineered file of the eight.** Status as a fold over `(house, ask)` groups ordered by `^at`, with ties resolving to OPEN because the failure direction was chosen rather than defaulted; reopening free because a later `^unresolved` simply wins; the partial-corpus case answered by naming the horizon rather than pretending to global truth; and co-location as an explicit cache that loses to the fold. It is the only file that solves cross-document identity, and the pair `(house, ask)` is the answer the other seven should have adopted. ^judgment ^confidence[0.9] ^the-fold-is-right>}
+
+{<**`cost.rn`'s reconciliation with `^drift` is a real finding about a real ambiguity that predates this vocabulary.** Drift is a distance in the artifact and governs admissibility; cost is a forecast about a builder and governs scheduling; they correlate strongly and diverge in two named places, and the high-drift low-cost cell is the dangerous one. Seventy-nine `^cost` occurrences existed in this tree with no document anywhere saying what an `s` is; this file says, with three openable anchors apiece. ^judgment ^confidence[0.85] ^cost-drift-reconciliation>}
+
+{<**`claim.rn`'s refusal of a required `^because` is right and is the kind of judgment most vocabularies get wrong.** "An author obliged to fill a field fills it, and a fabricated reason is indistinguishable at the surface from a real one while being far more expensive to detect than an absence is. A required field is filled; it is not thereby true." The substitute — count unsupported claims at the document level, never fail on one — is the correct instrument. ^judgment ^confidence[0.85] ^a-required-field-is-filled>}
+
+{<**The proposal itself is stronger than its annotation.** Section 1's reframing — in an economy that distributes by Will the origin edge is the edge value flows along, so provenance is not metadata about the work but its title deed — is the argument that makes an invariant worth building rather than a lint worth writing, and this session had not seen it stated that way. Section 4's identification of the tension between taxing commerce and not observing it, with the declared-commerce resolution ("you do not surveil commerce; you make declared commerce worth more than undeclared commerce"), is the sharpest thing in the document and it was volunteered against the author's own position. ^judgment ^confidence[0.85] ^the-proposal-has-two-real-ideas>}
+
+{<**And the proposal does not commit the defect it names.** `rnd-017` argues the mention form is blocking because a document describing rags counts itself. The proposal describes eight rags and backticks every mention: the parser returns exactly 36 `^claim` occurrences against 36 `^handle` occurrences, one per claim, with no phantoms from the how-to-read paragraph or from section 7. It practises what it asks for. `rnd-012`'s claim that the manifest-rag change needs no type change also checks out: `renown-types-1.0.md` section 1 says a rag's `value` "is the rag lexeme", so nothing in the triple asserts invisibility. ^fact ^measured ^it-practises-what-it-asks ^confidence[0.9]>}
+
+---
+
+## 12 — Is the rag set right, and is a ninth needed
+
+{<`^cost` is the weakest of the eight and this session would cut it. `evidence.rn` rules that "a cost is a FORECAST and forecasts are unevidencable by construction", `cost.rn` agrees, and what remains is a three-valued author's guess about a builder whose identity the sequence usually does not name — `cost.rn` concedes that too: "A cost sequence that does not know who would build the thing is guessing." A forecast with no bearer, no evidence and a nominal scale is a claim about the future, which the vocabulary already has a rag for. Cutting it would also remove the one file that had to reconcile an existing convention rather than declare a new one. ^disagreement ^cut-cost ^confidence[0.6]>}
+
+{<The ninth rag the set actually needs is already declared and unused: `^no-falsifier`, from `falsifier.rn`, with its four kinds. Without it, `falsifier.rn`'s binding rule cannot be satisfied by the corpus's hardest claims and F5 lights up every judgment in every portrait. It is not a ninth in spirit — it is the other half of the seventh — but it must be counted, declared and used, and the proposal uses it zero times. ^judgment ^confidence[0.8] ^the-ninth-is-no-falsifier>}
+
+{<A genuine gap with no rag: the ASSUMPTION. `instead.rn`'s `conditional` relation is defined as "the option that becomes correct if a NAMED assumption is false" and requires the assumption be named in the sequence — but nothing carries an assumption, nothing lets two claims share one, and nothing lets a falsifier fire against one. `instead.rn` calls the falsifier/conditional pairing "the one pairing across the eight rags that is mechanically checkable" and it is checkable only if the assumption has somewhere to live. That is the strongest case for a ninth name. ^judgment ^confidence[0.7] ^the-missing-assumption>}
+
+{<`^origin` and `^evidence` overlap by `origin.rn`'s own account — "an origin claim needs evidence of its own, and that evidence is the witness" — and `origin.rn` proposes making that literal, so the witness fields compile to the same reference an `^evidence` rag compiles to. That is right and it means the two rags are one rag and a kind, not two layers. Nobody drew the conclusion. ^disagreement ^origin-is-an-evidence-kind ^confidence[0.55]>}
+
+---
+
+## 13 — Where a hostile reader breaks the proposal, independently of the vocabulary
+
+{<**"Darksight is two thirds of it already" is the load-bearing scheduling claim and it is supported by an inventory, not a comparison.** `rnd-024` lists 22 commands, 10 settings and 6 language features; `rnd-025` then concedes that the editor genre and the conversation genre "share every primitive and almost no screen" and prices the gap at `^cost(m)` regardless. Two thirds of the parts is not two thirds of the product, and the sequence that says so is the one that also says the gap is "one product decision, not a rewrite". A hostile reader stops there, and the document gives them nothing to answer with. ^judgment ^confidence[0.8] ^two-thirds-of-what>}
+
+{<**The rescue of the fee is narrower than his sentence.** He wrote: "But if users choose to engage in for-profit commerce, regardless of organization structure (for-profit, non-profit, etc.), we take a 15% cut." ^quote(sarthak) ^verbatim ^source(prompt-2030) ^fact>}
+
+{<`rnd-021` reads that as a transaction fee on exchanges the network carries, which is coherent and defensible. But "regardless of organization structure" is a clause about the PARTICIPANT and not about the transaction, and it reads more naturally as a cut on commercial activity conducted by network members however they are constituted. The narrower reading is a materially smaller business, and the version consistent with the privacy model is filed as an `^instead` at confidence 0.6 rather than argued as the reading his sentence needs. The document has resolved an ambiguity in his words in its own favour and has not said that it did. ^judgment ^confidence[0.75] ^the-fee-reading-is-chosen-not-argued>}
+
+{<**`rnd-019` is the document's most confident unevidenced claim.** It asserts a query budget is necessary on the strength of "the reconstruction result that the whole differential-privacy literature exists to address", at confidence 0.85, with no `^evidence` and no falsifier. Those results are about aggregate statistical queries over a database of records; a harbor answering rag-scope queries over a corpus is not obviously in scope, and the reduction is exactly the step a reader would want shown. It may well be right. It is asserted. ^judgment ^confidence[0.8] ^the-reconstruction-argument-is-asserted>}
+
+{<**Section 8 instantiates the failure section 6 diagnoses.** `rnd-031` says a deferral's cost should be visible rather than silent and points at two questions that sat `Unanswered` for nineteen days while a browser was built past them. Section 8 then files six questions with a house and a slug and no owner, no date and no default — the exact shape `unresolved.rn` was written to make impossible. `rnd-035` proposes the aging report that would catch it. Proposing the alarm is not the same as setting it. ^judgment ^confidence[0.85] ^it-files-its-own-questions-badly>}
+
+{<What would make the proposal materially stronger, in one sentence each and none of them expensive: date and own the six questions; state the fee reading as a reading and put his sentence's ambiguity in section 8; give `rnd-019` either a citation or a `^no-falsifier(unbuilt)`; replace the Darksight inventory with a list of the screens the conversation surface needs and which of them exist; and put each of his four quotes inside the claim that answers it, so the surface reader gets the question with the answer. ^judgment ^confidence[0.8] ^five-cheap-repairs>}
+
+---
+
+## 14 — DISAGREEMENT, kept separate
+
+{<**Eight blind parallel authors was the wrong process for an artifact whose value is coherence, and the evidence is in which parts came out wrong.** Every individual file is strong; the four decisions that had to be shared — attachment, the meta-tree convention, the carrier dimension, the identity scheme — are the four that came out inconsistent, and they came out inconsistent in exactly the way independent excellent authors produce. A short shared contract written first, or one file written first and the others written against it, would have cost one dispatch and saved four contradictions. This is a disagreement and not a defect because the parallel dispatch was Sarthak's own instruction. ^disagreement ^confidence[0.8] ^parallel-authorship-cost-coherence>}
+
+{<**Forbidding a meta-tree on `^claim` while five siblings put their semantics in one is an asymmetry this session would not have chosen.** `claim.rn`'s argument is sound — a layer inside a meta-tree is a layer no saturation control reaches — but the same argument applies to `^because(judgment)` and `^evidence(measurement)`, so the depth control cannot distinguish reasoning kinds either. A reader gets all the reasoning or none, never "just the judgment steps", which `because.rn` calls "the single most valuable thing this vocabulary produces". The kinds are reachable by reverse inspection and not by the saturation dial, and no file says so. ^disagreement ^confidence[0.7] ^the-dial-cannot-see-kinds>}
+
+{<**The vocabulary is expensive in a way none of the files price honestly.** Written to conform, one claim of this proposal would carry a `^handle`, a nested `^because` with a kind, a nested `^evidence` with four labelled fields, an `^origin` citing a record citing a coverage record, a `^cost`, a `^falsifier` with a window and its own handle, and two `^instead` sequences each with their own cost and confidence. `origin.rn` calls its share of that "the BibTeX bargain, and the reason BibTeX won". BibTeX won for citations, which are a closed and mechanical genre. Whether it wins for a design proposal is the real open question of this whole design and no file asks it. ^disagreement ^confidence[0.75] ^the-bibtex-bargain-is-assumed>}
+
+---
+
+## 15 — Scope
+
+{<Read, and nothing else: `proposals/renown-native-development.rn`; the eight declarations `claim.rn`, `because.rn`, `origin.rn`, `evidence.rn`, `instead.rn`, `cost.rn`, `falsifier.rn`, `unresolved.rn` under `vocabulary/design-exploration/`; `specs/normative/renown-spec-1.0.md` and `renown-spec-1.1.md`; `vocabulary/memoir.rn`; `portraits/sarthak-2026-09-03-0423.rn`; `portraits/observations/README.rn`; `renown-agent-logs/README.rn`. ^scope ^files-read>}
+
+{<Also read, and declared here because the scope grants commands rather than files and the line is worth drawing explicitly: `packages/renown-index/src/registry.ts` (for findings 4, 5 and 6 — the ArkType tag schema, `mergeTag` and `mergeDimension`), `portraits/lexicon/sarthak.registry.json` and `products/reckon/renown-registry.json` (existing declarations of `claim`, `evidence`, `confidence`, `salience`), `specs/normative/renown-types-1.0.md` section 1 (the sequence triple), `scripts/sigil-scan.ts` (its `SKIP` set, to locate the crash), and `portraits/lexicon/README.rn` (whether the lexicon registry is a loaded layer). None of these is reasoning about the work under review; all are the shipped code and shipped data that the files under review make assertions about, and no assertion above rests on a file the scope excludes. ^scope ^also-read ^declared>}
+
+{<Run: `bun run renown check` and `renown ast` over the proposal and over eight scratch documents testing grammar claims; `bun run renown index` over a scratch corpus root with a two-line registry layer; `bun run scripts/caret-outside.ts .`; `bun run scripts/sigil-scan.ts ./node_modules` and `bun run scripts/sigil-scan.ts .`; `git rev-parse` and `git status`. ^scope ^commands-run>}
+
+{<NOT read, and the scope held: `vocabulary/design-exploration/README.rn`; every `renown-agent-logs/` and `portraits/observations/` entry dated 2026-09-07; `reviews/manifest-rags-evaluation.rn`; `reviews/nested-harbors-and-rag-expressibility.rn`; `renown-replaces-html-proposal.rn`; every file under `prompts/`. Directory listings showed some of these names and no content of any was opened. Where a finding above needed a number from one of the two evaluations, it was taken from the vocabulary files' own quotation of it or re-derived by running the script, never by reading the source. ^scope ^not-read ^held>}
+
+{<One consequence of the scope a reader should weigh: the two evaluations this vocabulary was built to annotate were not read, so nothing above judges whether the eight rags are the right eight FOR THAT MATERIAL. Section 12's answer is drawn from the eight files' own accounts of what they could not carry. ^scope ^limit ^flagged>}
+
+---
+
+{<record: review
+schema: soverain/review@1
+id: design-exploration-critique
+subject: proposals/renown-native-development.rn and the eight declarations under vocabulary/design-exploration/
+verdict: the vocabulary is individually strong and collectively incoherent on its four shared decisions; the proposal does not conform to it and the four-depth reading it promises does not hold as built
+severity-order: the four depths are vacuous | three files give three attachment rules | fourteen uncovered origin claims | claim.rn's registry declaration is unwritable | six carrier dimensions and a latent RX006 | instead.rn misstates the merge | evidence is kindless, one number stale, one command dangling | falsifier and unresolved fail their mandatory shapes | claim closure misdirects three claims at depth zero
+measured-at: soverain2 main 113d298, working tree carrying six uncommitted entries, 2026-09-07
+tools: renown ast, renown check, renown index, scripts/caret-outside.ts, scripts/sigil-scan.ts
+scope: advisory harkness — the artifacts in full, the reasoning that produced them excluded; section 15 declares what was read outside the named file list and why
+author: Claude Opus 5 (Claude Code), 2026-09-07, a session that did not write the work it critiques
+^review ^close>}

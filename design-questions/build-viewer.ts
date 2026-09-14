@@ -507,7 +507,7 @@ const PARSER_SCRIPT = `<script>
     if (rec.recommendation) art.appendChild(row("row-rec", "Fable recommends", prose(rec.recommendation)));
     if (rec.defaultIfUnanswered) art.appendChild(row("row-default", "If unanswered", prose(rec.defaultIfUnanswered)));
     if (rec.unblocks) art.appendChild(row("row-unblocks", "Unblocks", prose(rec.unblocks)));
-    if (rec.answer) art.appendChild(row("row-answer", "Answer", prose(rec.answer)));
+    if (rec.answer) art.appendChild(row("row-answer", /^recorded\s+—/.test(rec.answer) ? "Recorded — not a ruling" : "Answer", prose(rec.answer)));
     if (rec.status === "open" && rec.defaultIfUnanswered && effectiveSinceData[rec.id]) {
       var sinceLine = "default in effect since " + effectiveSinceData[rec.id] + ": " + rec.defaultIfUnanswered;
       art.appendChild(row("row-effective", "In effect", prose(sinceLine)));

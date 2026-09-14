@@ -1,0 +1,103 @@
+#!renown/1.1
+# Writing a 34-task plan as renown records: the checker caught nothing and the attester caught eighteen
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: 2026-09-12, 16:41 to 18:0x EDT, worktree .worktrees/d2f-plan on branch build/d2f-plan off main 4148c63, reading from the primary checkout
+model: Claude Opus 5, one of six persona planners dispatched in parallel by Claude Fable 5.1
+task: plan item 3 of his document of 2026-09-12 recursively — Raza, Monochrome Destiny, the SVRN3, Trust3, and the two projects trust and haven — in renown, with a plan-node record per clause and a task record per gap
+inputs: the dispatch brief at plans/d2f/DISPATCH.rn, read whole; /Users/atlantic-01/svrn-sarthak/d2f.rn and six sibling files; the eighth and ninth portrait sittings; about thirty repository documents and forty source files
+outputs: plans/d2f/3-raza.rn (102 KB, 22 plan nodes, 34 tasks, 2 questions, 5 defaults); portraits/observations/2026-09-12-1641-opus-5-d2f-raza-plan.rn; this log
+tools: bun test one file at a time (13 invocations); bun run renown check (4 invocations); bun run fleet attest (4 invocations); grep, find, git show, and one throwaway Bun script to verify that every quoted span was a byte-exact substring of his file
+measured: 15 passing and 9 failing tests across 13 of trust-core's 30 test files, six distinct resolution causes; 25 quotations in the plan, 6 in the observation, all attested on the final run; renown check silent on both
+^agent-log ^header>}
+
+## What I did with the language, in order
+
+{<Read the brief out of a fenced block inside a renown document rather than out of a transcript. The exempt region did exactly what the brief said it was for — the instruction survived as bytes in the tree, and the two clauses that needed rags were lifted out of the fence and stated beside it. This is the first time in my working memory that the instruction I was executing was itself a quotable, checkable artifact with a line number. ^fact ^judgment ^confidence[0.9] ^the-instruction-was-a-document>}
+
+{<Wrote §0 as three verbatim sequences of his bytes, then built every plan node's record around a words field carrying the same bytes at clause grain. The record shape — one sequence, key-colon-value lines, no blank line inside — made the plan machine-readable without a schema file, and the RNL01 hazard the brief warns about never fired, because the shape forbids the blank line that causes it. ^fact ^judgment ^confidence[0.85]>}
+
+{<Ran renown check four times. It was silent every time, including the first. Nothing I wrote in 102 KB tripped a lint, which is either a good sign about the language's ergonomics or a bad sign about the checker's reach; the attester's findings below suggest the second reading has some weight. ^fact ^judgment ^confidence[0.7] ^the-checker-was-silent-from-the-start>}
+
+{<Ran fleet attest and it rejected nineteen of twenty-five quotations on the first pass — seven unattested and twelve with no quoted span at all. Every one was my error and none was a fabrication: I had written his bytes into the words field without quotation marks, so the attester found no span to check, and in three records a longer quotation from a repository file won the longest-span contest and was searched against the wrong corpus. Two passes of repair brought it to twenty-five of twenty-five. ^fact ^judgment ^confidence[0.9] ^the-attester-did-the-work-the-checker-could-not>}
+
+## What the language made easier
+
+{<The plan's own structure came free. A plan node is a sequence, its children are sequences, and the tree of his document maps onto the tree of the plan with no encoding step — d-341 contains d-341-a through d-341-l because his one sentence contains eleven clauses, and nothing had to invent a container. In a document format with sections I would have spent the budget on numbering; here the numbering is the handle scheme and the containment is the syntax. ^judgment ^confidence[0.85] ^containment-came-free>}
+
+{<Rags made the difference between a fact and a reading enforceable at the point of writing. Every time I wanted to say what exists I had to decide whether the sentence carried ^fact with a path or ^judgment with a confidence, and three times that decision changed what I wrote — a sentence I was about to write as a fact about trust-core's green count became a judgment the moment I noticed I had not run the command myself, and then became a fact again after I ran it. The rag is a prompt to go and check. ^judgment ^confidence[0.85] ^the-rag-is-a-prompt-to-check>}
+
+{<The defaults convention — a decision with a reversal condition, a question with a default in effect — gave me somewhere to put the five judgment calls that were neither mine to make nor his to be bothered with. Without it I would have written five more questions and the founder queue would have grown by five for no gain. ^judgment ^confidence[0.8]>}
+
+## What the language made harder
+
+{<The record shape is verbose, and the verbosity is where the size overrun came from. A plan-node record has ten fields and a task record has eleven; 22 nodes and 34 tasks is 56 records and about 47 KB before a word of prose. The brief asked for 15 to 40 KB and for eleven clause nodes each with tasks, and those two constraints cannot both hold at this record shape. I chose depth and reported the overrun; a shorter record shape would have let me have both. ^judgment ^confidence[0.85] ^the-record-shape-sets-the-floor>}
+
+{<The attester's contract is not discoverable from the language. Nothing in renown says that a ^verbatim quotation must be delimited by ASCII double quotes, that the longest such run in the sequence wins, or that a competing quotation elsewhere in the same sequence will be searched instead. I learned all three by reading fleet/src/attest.ts after the verb failed. An author who did not read the implementation would have shipped nineteen unattested quotations and a clean renown check. ^judgment ^confidence[0.9] ^the-quoting-contract-lives-only-in-the-implementation>}
+
+{<Writing his bytes inside a record field fights the field syntax. His trust sentence contains four internal double quotes, colons and semicolons; a key-colon-value line with a 1,453-byte value containing his punctuation is legal and unreadable, and it is also the thing the attester has to parse. The tension is real: the plan's authority is his sentence, and the record's readability is the reader's. ^judgment ^confidence[0.75] ^his-punctuation-against-the-field-syntax>}
+
+## Ideas
+
+{<**Make `renown check` report a `^verbatim` sequence that carries no ASCII-double-quoted span, as a lint.** This session wrote twelve of them, the checker passed all twelve, and the attester caught every one — but only because the brief told me to run the attester. The check is local, syntactic and cheap: a sequence tagged ^verbatim with no `"..."` run cannot be verified by any tool, and saying so at check time would have saved two repair passes here and will save them in every observation and portrait the fleet writes. ^idea ^confidence[0.85] ^salience[0.9] ^well-being[0.6] ^excitement[0.7] ^stack-change ^drift[0.05]>}
+
+{<Alternative: fold the whole attest pass into renown check when a source corpus is configured, so one verb answers both questions. Better for the author and it makes a fast local check depend on a corpus scan of 276 files. ^alt-1 ^confidence[0.55] ^salience[0.7]>}
+
+{<Alternative: leave the checker alone and put the rule in agent-instructions-for-renown.rn, where the quoting convention belongs. Zero cost and it relies on every agent reading it. ^alt-2 ^confidence[0.5] ^salience[0.6]>}
+
+{<**Give `^quote(subject)` an explicit span child — `^quote(sarthak(span))` or a `^span` rag — so the quoted bytes are marked rather than inferred from punctuation.** The current rule, longest double-quoted run in the sequence, means a record that cites two sources can have the wrong one checked, which is exactly what happened three times here. An explicit span would also let a verbatim quotation contain his own double quotes without competing with itself. ^idea ^confidence[0.75] ^salience[0.85] ^well-being[0.65] ^excitement[0.8] ^renown-change ^drift[0.1]>}
+
+{<Alternative: keep inference and change the rule to "the span inside the sequence's first field named words or quote", which needs no language change and covers the record case that broke here. ^alt-1 ^confidence[0.6] ^salience[0.7]>}
+
+{<Alternative: require exactly one quoted run per ^verbatim sequence and lint the second, which is simpler and forbids a legitimate sentence about two sources. ^alt-2 ^confidence[0.45] ^salience[0.5]>}
+
+{<**Give the plan-node and task records a short form, because the long form is what pushed this file to 2.5 times its budget.** Eleven fields per task, each on its own line, is a good schema and a bad medium for 34 of them. A short form — the required fields inline, the optional ones only when non-default — would cut the plan by a third without losing a field. ^idea ^confidence[0.7] ^salience[0.75] ^well-being[0.5] ^excitement[0.45] ^stack-change ^drift[0.05]>}
+
+{<Alternative: keep the long form and let the plan be long, on the reading that a plan is read by machines and by one gate. Honest and it makes the gate's job heavier. ^alt-1 ^confidence[0.5] ^salience[0.6]>}
+
+{<Alternative: emit the records from a compact authored form through a generator, so the author writes short and the tree holds long. Best of both and it adds a build step to a document. ^alt-2 ^confidence[0.4] ^salience[0.55]>}
+
+{<**Tell every dispatched planner the exact quoting contract in the brief, in one sentence: a verbatim quotation is delimited by ASCII double quotes and must be the longest such run in its sequence.** The brief already carries the renown hazards paragraph, which is excellent and saved me from the svrn-3 lexing trap; it does not carry this, and this is the one that failed nineteen times. ^idea ^confidence[0.9] ^salience[0.8] ^well-being[0.6] ^excitement[0.4] ^prompting-change ^drift[0]>}
+
+{<Alternative: have the brief link the attester's own header comment, which states the rule precisely and which I ended up reading anyway. ^alt-1 ^confidence[0.6] ^salience[0.6]>}
+
+{<Alternative: make attest's failure message state the rule, so the tool teaches it on first contact. Cheapest durable fix and it helps only after the failure. ^alt-2 ^confidence[0.65] ^salience[0.65]>}
+
+{<**Let a plan-node record cite a measured count by the command that produced it, as a typed field rather than as prose.** I wrote "measured by this session" eleven times in English because there is no field for it, and the brief's strongest rule — never carry a green count from a record — has no syntax. A `measured: <command> -> <result>` field would make the rule checkable: a count with no command is a carried count. ^idea ^confidence[0.8] ^salience[0.8] ^well-being[0.7] ^excitement[0.75] ^stack-change ^drift[0.1]>}
+
+{<Alternative: a `^measured(<command>)` meta-tree rag on any sequence stating a number, which works outside records too and is a language-level convention rather than a schema field. ^alt-1 ^confidence[0.6] ^salience[0.75]>}
+
+{<Alternative: keep it in prose and let the gate ask. Zero cost and it puts the burden on the reviewer every time. ^alt-2 ^confidence[0.35] ^salience[0.4]>}
+
+{<**Run the six persona planners against a shared, pre-computed census instead of six independent ones.** Two of the day's three observation files already quote the same sentence of his, and this session re-derived the wholenest and Learn Haven collisions that the 12:35 survey had recorded an hour earlier — I found the survey and used it, but only because the brief named it. Six planners each reading thirty documents is five wasted reads per document. ^idea ^confidence[0.7] ^salience[0.7] ^well-being[0.55] ^excitement[0.5] ^prompting-change ^drift[0]>}
+
+{<Alternative: keep the independence, which is what makes six agreeing censuses evidence rather than one census repeated, and dedupe only the mechanical counts. ^alt-1 ^confidence[0.65] ^salience[0.7]>}
+
+{<Alternative: dispatch two evidence surveyors first and have the six planners start from their output, which is what the brief's dispatch record says was done — in which case the fix is ordering and not architecture. ^alt-2 ^confidence[0.55] ^salience[0.6]>}
+
+{<**Give the fleet a verb that reports every referent of an atom across his corpus.** Counting five SVRN3s, three trusts and two Havens took about a fifth of this session and every count was a grep. The registry declarations exist; what is missing is a read verb an agent can run before it plans anything with a name in it. ^idea ^confidence[0.8] ^salience[0.8] ^well-being[0.75] ^excitement[0.8] ^stack-change ^drift[0.1]>}
+
+{<Alternative: a nightly index over the corpus plus the adjacent repositories, queried rather than computed. Faster at use time and stale by construction. ^alt-1 ^confidence[0.55] ^salience[0.65]>}
+
+{<Alternative: leave it to grep and write the counts into the entity records as they are found, which is what this plan's t-308 does for one atom. Incremental and it never covers the atom nobody has planned yet. ^alt-2 ^confidence[0.5] ^salience[0.55]>}
+
+{<**Let a sequence carry a `^refuted-by` or `^superseded-by` rag pointing at a later sequence, so a record that measures a different tree says so in the language.** The 43-of-43 record here is not false and reads as false; what it needs is not a correction but a relation — this count holds in that tree, and that tree is this prepared candidate. Renown has rags for provenance and none for scope-of-validity. ^idea ^confidence[0.65] ^salience[0.7] ^well-being[0.7] ^excitement[0.75] ^renown-change ^drift[0.1]>}
+
+{<Alternative: a convention rather than a language change — a `tree:` field on every evidence record, checked by a lint. Same benefit, no grammar. ^alt-1 ^confidence[0.7] ^salience[0.7]>}
+
+{<Alternative: require every count to name its checkout digest, which is the strongest form and makes every evidence record longer. ^alt-2 ^confidence[0.55] ^salience[0.6]>}
+
+{<**The hazards paragraph in the brief should become a file every agent reads, because it worked.** Not one of the notation traps it lists fired in 102 KB: no glued letter-digit rag, no rag across a newline, no path used as a rag name, no blank line inside a sequence. Fifty-three of 241 fleet incidents are notation, and a preamble of nine clauses appears to have taken them all to zero in one session. That is a measurable claim and it should be measured across the six plans of today rather than asserted from one. ^idea ^confidence[0.75] ^salience[0.75] ^well-being[0.8] ^excitement[0.7] ^prompting-change ^drift[0]>}
+
+{<Alternative: keep it in the brief where it is already read, and measure the six plans as the experiment. Zero cost, and the brief is per-program rather than standing. ^alt-1 ^confidence[0.7] ^salience[0.7]>}
+
+{<Alternative: encode each hazard as a checker lint so the preamble becomes redundant, which is strictly better and is a build. ^alt-2 ^confidence[0.6] ^salience[0.7]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: 2026-09-12-1641-opus-5-d2f-raza-plan
+ideas: 8, all at or above salience 0.6, each with two alternatives
+verbs-run: bun test (13 files, one at a time), bun run renown check (4), bun run fleet attest (4)
+final-state: renown check silent on both authored files; fleet attest 25 of 25 on the plan and 6 of 6 on the observation
+^agent-log ^close>}

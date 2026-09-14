@@ -1,0 +1,40 @@
+#!renown/1.1
+# ADR-0056: A licensing carve-out for one commercial distribution — the harkness client may consume a named subset
+
+## Status
+
+Proposed (Sarthak's ruling in session 2026-09-12, on a finding raised to him before any client code was written). Ratification is his, and so is the AGENTS.md edit this record proposes — AGENTS.md is outside the agent change route and requires his direct approval, so this ADR carries the exact paragraph rather than applying it.
+
+## Context
+
+{<Two of his rulings collide with a standing clause, and the collision was surfaced rather than assumed away. He ruled that the engine stays in soverain2 private forever and that the thin harkness client gets its own repository immediately, with the boundary enforced by repository permissions rather than by discipline. ^context ^fact ^the-rulings>}
+
+{<The clause, verbatim from `AGENTS.md:75`: "Consumers must not fork, vendor, publish, pin, submodule, copy, or independently version Soverain source or compiled packages." A public client repository must do at least one of those seven things to exist. ^context ^fact ^the-clause>}
+
+{<`AGENTS.md:76` narrows it further: consumers must resolve public package exports from the fleet-provided `SOVERAIN2_ROOT`, and deep imports into `src/**`, imports from `products/**`, and consumer-local replicas of canonical Soverain types are prohibited. A client on a customer's laptop has no `SOVERAIN2_ROOT` and cannot have one. ^context ^fact ^the-clause>}
+
+{<He was offered three readings and chose the narrowest that keeps the clause meaningful: amend it with a carve-out naming one commercial distribution, rather than writing the client from scratch with zero Soverain imports, and rather than reading the clause as not binding its author. ^context ^fact ^his-choice>}
+
+{<The alternative he declined is worth recording because it may return. A client that imports nothing and speaks only the wire protocol leaves the clause untouched, since a schema is not source — but it re-implements worktree handling, scope enforcement and renown validation, and a consumer-local replica of a canonical type is exactly what `AGENTS.md:76` prohibits, so the zero-import reading does not cleanly escape the clause either. ^context ^judgment(confidence[0.75]) ^declined-alternative>}
+
+## Decision
+
+**1 — One carve-out, named, for one distribution.** {<The clause is amended to permit a single commercial distribution: the harkness client. No other consumer gains any right, and the carve-out is not a general exception for Sarthak's own products — it names this product and this client. ^decision ^one-carve-out>}
+
+**2 — The shippable subset is an allowlist, not a boundary.** {<Only packages named in the allowlist may be published, versioned and consumed outside `SOVERAIN2_ROOT`. The allowlist at ratification is exactly two entries: `@soverain/harkness-protocol`, the wire contract, which must ship because the client validates against it; and `@soverain/harkness-core`, the scope algebra and grounding types, which must ship because the client confines locally and cannot ask a server for permission to write a file. Adding an entry is an amendment to this record, not a judgment call at build time. ^decision ^allowlist>}
+
+**3 — Three packages are named as never shippable.** {<`packages/harkness-conductor`, `packages/dialectic-core` and the `dialectic/` corpus are the engine, and shipping any of them would ship the thing the secrecy ruling exists to protect. A release script that can see them is a defect; the client repository must not be able to resolve them at all. ^decision ^never-shippable>}
+
+**4 — Published means versioned and receipted.** {<A shipped package carries a version, a digest, and a compatibility receipt naming the canonical activation candidate it was built from, which is the discipline `AGENTS.md:77` already requires of compiled Soverain code in an application artifact. The client's dependency on an allowlisted package is a pin to a receipted version; the client is not a dependency authority and cannot select a stack revision. ^decision ^receipted>}
+
+**5 — The exact paragraph for AGENTS.md.** {<Sarthak appends, as a fourth bullet under the canonical-authority list: "One exception, by ADR-0056: the harkness commercial client may publish, version and consume the packages named in that record's allowlist, under license, from outside `SOVERAIN2_ROOT`. The allowlist is closed and is amended only by amending ADR-0056. No other consumer inherits this exception, and the engine packages named non-shippable in that record may never be published." ^decision ^the-paragraph ^his-edit>}
+
+## Consequences
+
+{<The clause becomes enforceable again rather than quietly false. Before this record, the first line of client code would have violated a standing rule with no record saying so, and a later reader could not have told whether the rule was abandoned or merely broken. ^consequence>}
+
+{<A release script now has a checkable job. The allowlist is two names, the never-shippable list is three, and a conformance sweep can assert that no client-repository import resolves outside the allowlist — which is the mechanical form of the boundary he asked to be enforced by permissions rather than by discipline. ^consequence ^checkable>}
+
+{<`@soverain/harkness-core` leaving the repository means its public surface becomes a published contract with an outside consumer, which raises the cost of changing it. That cost is already real and rising: `packages/trust-core`, nineteen modules with twenty test files and zero tracked files, imports grounding symbols from the untracked `packages/harkness-core/src/mesh-resource.ts`, so the sovereign-mesh stream is mid-change on the same surface. The two streams must not change it in the same week. ^consequence ^hazard>}
+
+{<A patent consideration is created and is his to weigh with counsel: the client repository is public by design, and the method this program means to claim must not be described in it. The client may show what it does and must not explain how the schedule decides. ^consequence ^patent ^his-call>}

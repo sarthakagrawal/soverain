@@ -3,9 +3,8 @@
  * `@soverain/renown-index` — the unified `renown` front door (dev CLI).
  *
  * Contract: specs/contracts/r1-interfaces.rn §2.1 — the frozen seventeen-verb
- * table-driven router, written once for the program. After R1 no wave edits
- * this file again; every later capability arrives through the seams pinned
- * here:
+ * base table and its additive optional-verb seam. Every later capability
+ * arrives through the seams pinned here:
  *
  *   - `check`, `strip`, `index`, `query` are native (this file), byte-pinned
  *     to m1/m2 for every invocation that uses no R1-new flag, no new
@@ -39,7 +38,7 @@
  * stdout/stderr, `process.exitCode`) and is deliberately NOT re-exported from
  * `index.ts` (§2.5, m2-interfaces).
  */
-import { readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { parseArgs } from "node:util";
 
 import {
@@ -97,12 +96,15 @@ const PKG_EMBED = "@soverain/renown-embed";
 const PKG_LSP = "@soverain/renown-lsp";
 const PKG_MCP = "@soverain/renown-mcp";
 const PKG_PROFILES_CODE = "@soverain/renown-profiles-code";
+const PKG_RECALL = "@soverain/renown-recall";
 const PKG_SELF = "@soverain/renown-index";
+const SOURCE_RECALL = new URL("../../renown-recall/src/cli.ts", import.meta.url).href;
 
 type VerbEntry =
   | { readonly dispatch: "native" }
   | { readonly dispatch: "in-package"; readonly specifier: string }
-  | { readonly dispatch: "future"; readonly pkg: string };
+  | { readonly dispatch: "future"; readonly pkg: string }
+  | { readonly dispatch: "optional"; readonly pkg: string; readonly source: string };
 
 /** §2.1's table, complete at birth: renown-spec §13.1 verbs + m1/m2 legacy. */
 const VERB_TABLE: Readonly<Record<string, VerbEntry>> = {
@@ -115,6 +117,7 @@ const VERB_TABLE: Readonly<Record<string, VerbEntry>> = {
   ast: { dispatch: "in-package", specifier: "./ast.js" },
   adopt: { dispatch: "in-package", specifier: "./adopt.js" },
   export: { dispatch: "in-package", specifier: "./export.js" },
+  recall: { dispatch: "optional", pkg: PKG_RECALL, source: SOURCE_RECALL },
   algebra: { dispatch: "future", pkg: PKG_ALGEBRA },
   entities: { dispatch: "future", pkg: PKG_IDENTITY },
   judge: { dispatch: "future", pkg: PKG_IDENTITY },
@@ -129,7 +132,7 @@ const VERB_TABLE: Readonly<Record<string, VerbEntry>> = {
 const NATIVE_USAGE = [
   "usage:",
   "  renown capabilities [--json]",
-  "  renown check <file> [--profile <markdown|text|ts-js|python|rust|shell>] [--json]",
+  "  renown check <file> [--profile <markdown|text|ts-js|python|rust|shell>] [--json] [--summary]",
   "  renown strip <file> [--profile <markdown|text|ts-js|python|rust|shell>] [--json]",
   "  renown index <root> [--db <path>] [--profiles code] [--json]",
   "  renown query (--written <sel> | --scope <sel-or-path/> | --inspect <ref>) [--reverse]",
@@ -258,6 +261,44 @@ async function dispatchFuture(verb: string, pkg: string, rest: readonly string[]
   return runCli([verb, ...rest], process.env);
 }
 
+/**
+ * {<An optional workspace verb first resolves its bare package name through
+ * the hoisted linker, then falls back to its source-checkout entry. The
+ * fallback keeps a fresh source worktree runnable before the optional package
+ * has its own publishable manifest; both paths expose the same `runCli` seam.
+ * ^decision ^optional-verb ^dynamic-import ^source-fallback>}
+ */
+async function dispatchOptional(
+  verb: string,
+  pkg: string,
+  source: string,
+  rest: readonly string[],
+): Promise<number> {
+  const mod = (await loadModule(pkg)) ?? (await loadModule(source));
+  if (mod === undefined) {
+    return reportNotInstalled(`renown ${verb}: not yet installed (provided by ${pkg})`);
+  }
+  const runCli = mod["runCli"] as (argv: readonly string[], env: NodeJS.ProcessEnv) => Promise<number>;
+  return runCli([verb, ...optionalVerbArguments(verb, rest)], process.env);
+}
+
+/**
+ * {<The new unified recall route owns its implicit database inside the Git
+ * repository containing the corpus. An explicit `--db` remains authoritative,
+ * and the pre-existing standalone recall entry remains unchanged. ^decision
+ * ^repository-local-index ^compatibility>}
+ */
+function optionalVerbArguments(verb: string, rest: readonly string[]): readonly string[] {
+  if (verb !== "recall" || rest[0] === "analyze") return rest;
+  if (rest.some((arg) => arg === "--db" || arg.startsWith("--db="))) return rest;
+  const corpusFlag = rest.findIndex((arg) => arg === "--corpus");
+  const corpusEquals = rest.find((arg) => arg.startsWith("--corpus="));
+  const corpus = corpusFlag === -1 ? corpusEquals?.slice("--corpus=".length) : rest[corpusFlag + 1];
+  const localRoot = repositoryRoot(corpus ?? process.cwd());
+  if (localRoot === null) return rest;
+  return [...rest, "--db", `${localRoot}/.soverain-dev/renown/index.db`];
+}
+
 // ─── check | strip: m1-interfaces §1.7, byte for byte, plus §2.1.3 ─────────
 
 /** One human line per diagnostic; `null` spans (RN101) print without a line. */
@@ -288,12 +329,14 @@ function unknownProfileDiagnostic(file: string): RenownDiagnostic {
  * never see the difference.
  */
 interface DocParser {
+  readonly profileName: string;
   readonly parse: (source: string, documentId: DocumentId) => ParseOutcome;
   readonly strip: (source: string, documentId: DocumentId) => StripOutcome;
 }
 
 function nativeParser(profile: HostProfile): DocParser {
   return {
+    profileName: profile.name,
     parse: (source, documentId) => parseDocument(source, { documentId, profile }),
     strip: (source, documentId) => stripDocument(source, { documentId, profile }),
   };
@@ -313,6 +356,7 @@ async function attemptProfilesCodeAuto(file: string): Promise<DocParser | undefi
     profile: unknown,
   ) => StripOutcome;
   return {
+    profileName: parser.profileName,
     parse: (source, documentId) => parser.parse(source, documentId),
     strip: (source, documentId) => stripHostDocument(source, documentId, codeProfileByName(parser.profileName)),
   };
@@ -335,6 +379,7 @@ async function attemptProfilesCodeExplicit(name: "ts-js" | "python" | "rust" | "
   ) => StripOutcome;
   const codeProfile = codeProfileByName(name);
   return {
+    profileName: name,
     parse: (source, documentId) => parseHostDocument(source, documentId, codeProfile),
     strip: (source, documentId) => stripHostDocument(source, documentId, codeProfile),
   };
@@ -379,7 +424,7 @@ async function resolve(file: string, requested: string | undefined): Promise<Res
   return { ok: false, reason: "diagnostics", diagnostics: [unknownProfileDiagnostic(file)] };
 }
 
-function runCheck(file: string, resolution: Resolution, json: boolean): number {
+function runCheck(file: string, resolution: Resolution, json: boolean, summary: boolean): number {
   if (!resolution.ok) {
     if (resolution.reason === "not-installed") return reportNotInstalled(resolution.message);
     if (json) emitJsonLine({ ok: false, diagnostics: resolution.diagnostics });
@@ -406,8 +451,22 @@ function runCheck(file: string, resolution: Resolution, json: boolean): number {
   }
 
   const ok = violations.length === 0;
-  if (json) emitJsonLine({ ok, diagnostics: outcome.lints });
-  else reportDiagnostics(file, outcome.lints);
+  reportDiagnostics(file, outcome.warnings ?? []);
+  const proseSequenceIds = new Set(outcome.graph.sequences.keys());
+  for (const ragId of outcome.graph.ragIds) proseSequenceIds.delete(ragId);
+  for (const [id, record] of outcome.graph.sequences) {
+    if (record.virtualKind !== null) proseSequenceIds.delete(id);
+  }
+  const sequenceCount = proseSequenceIds.size;
+  const summaryRecord = { file, sequences: sequenceCount, profile: resolution.parser.profileName };
+  if (json) {
+    emitJsonLine(summary ? { ok, diagnostics: outcome.lints, summary: summaryRecord } : { ok, diagnostics: outcome.lints });
+  } else {
+    reportDiagnostics(file, outcome.lints);
+    if (summary && ok) {
+      process.stdout.write(`${file}: ok; ${sequenceCount} sequences; profile ${resolution.parser.profileName}\n`);
+    }
+  }
   return ok ? EXIT_OK : EXIT_DIAGNOSTICS;
 }
 
@@ -440,6 +499,7 @@ async function runDocumentVerb(
   operands: readonly string[],
   requested: string | undefined,
   json: boolean,
+  summary: boolean,
 ): Promise<number> {
   const [file, ...extra] = operands;
   if (file === undefined) return fail(`${verb} needs a <file> operand`);
@@ -456,7 +516,7 @@ async function runDocumentVerb(
     return EXIT_USAGE;
   }
 
-  return verb === "check" ? runCheck(file, resolution, json) : runStrip(file, resolution, json);
+  return verb === "check" ? runCheck(file, resolution, json, summary) : runStrip(file, resolution, json);
 }
 
 // ─── The index database ──────────────────────────────────────────────────────
@@ -464,6 +524,27 @@ async function runDocumentVerb(
 /** §1.4 resolution unless `--db` names a file outright. */
 function indexOptions(db: string | undefined): OpenIndexOptions {
   return db === undefined ? { env: process.env } : { db, env: process.env };
+}
+
+/**
+ * {<A default query owns state only when its starting path belongs to a Git
+ * worktree. The nearest `.git` file or directory names that repository; a
+ * non-repository invocation retains the pre-existing data-home resolution.
+ * ^decision ^repository-local-index ^compatibility>}
+ */
+function repositoryRoot(start: string): string | null {
+  let current: string;
+  try {
+    current = realpathSync(start);
+  } catch {
+    return null;
+  }
+  for (;;) {
+    if (existsSync(`${current}/.git`)) return current;
+    const parent = parentOf(current);
+    if (parent === current) return null;
+    current = parent;
+  }
 }
 
 /**
@@ -953,14 +1034,34 @@ function runQuery(operands: readonly string[], flags: QueryFlags): number {
   if (kinds.length > 1) return fail("query takes exactly one of --written, --scope, --inspect, or --family");
   if (flags.reverse && requested.kind !== "inspect") return fail("--reverse applies to --inspect");
 
+  // {<Only an implicit root opts into repository-local bootstrap. An explicit
+  // `--root` remains a selector against the established database and keeps its
+  // pre-bootstrap stdout, exit code, and file effects. ^invariant ^compatibility ^why>}
+  const localRoot =
+    flags.db === undefined && flags.root === undefined ? repositoryRoot(process.cwd()) : null;
+  const localDb = localRoot === null ? undefined : `${localRoot}/.soverain-dev/renown/index.db`;
+  const database = flags.db ?? localDb;
+  const databaseExisted = database === undefined || existsSync(database);
+
   let handle: IndexHandle;
   try {
-    handle = openIndex(indexOptions(flags.db));
+    handle = openIndex(indexOptions(database));
   } catch (error) {
     return reportThrown(error);
   }
 
   try {
+    if (localRoot !== null) {
+      const indexed = indexCorpus(handle, flags.root ?? localRoot, process.env);
+      if (!indexed.ok) return reportIssues(indexed.errors, json);
+      const report = indexed.report;
+      const changed = report.parsed > 0 || report.failed > 0 || report.removed > 0;
+      if (!databaseExisted || changed) {
+        const action = databaseExisted ? "refreshed" : "built";
+        process.stderr.write(`renown query: ${action} repository index at ${database}\n`);
+      }
+    }
+
     const root = resolveRoot(handle, flags.root);
     if (!root.ok) return reportIssues(root.errors, json);
 
@@ -1019,6 +1120,7 @@ async function delegateQueryIdentity(argvAfterVerb: readonly string[]): Promise<
 interface Values {
   readonly profile?: string | undefined;
   readonly json?: boolean | undefined;
+  readonly summary?: boolean | undefined;
   readonly db?: string | undefined;
   readonly root?: string | undefined;
   readonly written?: string | undefined;
@@ -1049,6 +1151,7 @@ async function runNative(
       options: {
         profile: { type: "string" },
         json: { type: "boolean" },
+        summary: { type: "boolean" },
         db: { type: "string" },
         root: { type: "string" },
         written: { type: "string" },
@@ -1078,6 +1181,8 @@ async function runNative(
   }
 
   const json = values.json === true;
+  const summary = values.summary === true;
+  if (summary && verb !== "check") return fail("--summary is only valid with check");
 
   switch (verb) {
     case "capabilities": {
@@ -1095,7 +1200,7 @@ async function runNative(
 
     case "check":
     case "strip":
-      return runDocumentVerb(verb, positionals, values.profile, json);
+      return runDocumentVerb(verb, positionals, values.profile, json, summary);
 
     case "index":
       return runIndex(positionals, values.db, json, values.profiles);
@@ -1140,6 +1245,8 @@ async function main(argv: readonly string[]): Promise<number> {
       return dispatchInPackage(verb, entry.specifier, rest);
     case "future":
       return dispatchFuture(verb, entry.pkg, rest);
+    case "optional":
+      return dispatchOptional(verb, entry.pkg, entry.source, rest);
   }
 }
 

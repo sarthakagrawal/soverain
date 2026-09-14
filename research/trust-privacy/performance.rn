@@ -1,0 +1,20 @@
+#!renown/1.1
+# A bandwidth budget is not a latency guarantee
+
+{<The planning sample comprised three local documents: raw Renown sizes 2648, 7189, and 2131 bytes; projection JSON sizes 31931, 42120, and 18328 bytes. Gzip sizes were 1297, 3215, and 1056 bytes for source and 3023, 4904, and 2107 bytes for projections. These were measurements of those exact examples on Bun 1.3.10, not wire captures. They exclude signing, grants, encryption, framing, routing, and connection costs. ^measurement ^evidence ^baseline>}
+
+{<The broader harness measures source and projection encoding plus a test-only signed and HPKE-sealed projection envelope through Trust's existing candidate exports. That envelope is not a complete production exchange: it omits application grant chains, request/response protocol work, HTTP/TLS/Tor framing, padding, retries, queueing, and actual rendering. Random test keys never leave the measurement process. ^constraint ^measurement-method ^encryption>}
+
+{<The raw minimal-source and gzip-source columns describe content bodies for a proposed future codec. They do not describe an interoperable new Trust message. Compressed projection is also a candidate encoding, not a claim that current mesh transport compresses it. Cached and delta sizes in the calculator are scenarios, separate from these measurements. ^assumption ^structural-transfer ^wire-boundary>}
+
+{<For an illustrative serial operation, total time in milliseconds is setup + sequential round trips × RTT + 8 × wire bytes / throughput in decimal Mbps / 1000 + crypto + parse + render + synchronization wait. Operations can overlap in a real implementation, and queueing or congestion can add time. The model therefore explains sensitivities; it is not a Tor simulator or a service-level forecast. ^contract ^cost-model ^assumption>}
+
+{<Wire bytes in the calculator are the selected body plus explicit envelope/framing overhead and attachments, optionally rounded up to a selected padding bucket. Existing measured sealed-envelope rows already include their local signature and HPKE envelope, so an additional overhead input must cover only remaining layers. Blank inputs mean unknown and keep total time unmeasured. Zero is an explicit assumption, never a replacement for missing evidence. ^contract ^units ^uncertainty>}
+
+{<The calculator's illustrative network examples are arbitrary sensitivity scenarios, not measurements of Tor, broadband, or mobile networks. Low/high scenarios are conditional bounds under the entered values, not statistical confidence intervals. It remains possible for actual waits to exceed them. ^constraint ^estimate ^uncertainty>}
+
+{<A complete authorized cache hit can eliminate document transfer and network setup for a local read, provided the chosen custody and freshness policy allows it. An online status check, owner query, or new action can restore the network dependency. Warm connections reduce repeated setup only within the isolation policy. A 1–256-byte control delta says nothing about initial documents, attachments, state reconciliation, or revocation checks. ^finding ^cache ^cromag ^tor>}
+
+{<Local warm timings use repeated runs with a discarded warm-up; first-call timings are separately labeled. The sample is purposive, not representative of all Renown corpora or devices. Repeated trials in one process are correlated. Report p50 and p95 of the observed samples with sample count and environment, not population confidence or universal performance guarantees. ^constraint ^benchmark-method ^uncertainty>}
+
+{<No network or participant result is manufactured. Unknown user experience costs include consent comprehension, waiting tolerance, profile/persona mistakes, recovery success, screen-reader behavior, and website breakage. The experiment register specifies how to learn them. ^constraint ^experience ^honesty>}

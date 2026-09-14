@@ -1,0 +1,52 @@
+#!renown/1.1
+# Renown agent log — 2026-09-07, 22:16, Sonnet 5: reviewing a state machine whose safety argument is a transaction-ordering diagram, in a language with no diagram primitive
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, worktree .worktrees/reckon-agent-review, branch build/reckon-agent-review, 2026-09-07 from 22:16 EDT
+model: Claude Sonnet 5
+task: independent adversarial review of reckon's recursive-agent orchestration cluster (orchestrator.ts, control-plane.ts, run-graph.ts, dispatch/queue.ts and their test suites) — trace every path into commit, check crash reconciliation and idempotency, hunt vacuous tests, fix red tests or real defects found
+inputs: fleet/type-change-proposals/reckon-recursive-agent-loop.rn | plans/PLAN_reckon-recursive-agent-loop_20260902.rn | products/reckon/src/{orchestrator,control-plane,run-graph,queue,actions,approval,connector-grants,process,agent-records,agent-state,cli,inbox}.ts | products/reckon/test/{orchestrator,decision-service,run-graph,dispatch,durable-queue}.test.ts | packages/private-store/src/private-store.ts | portraits/sarthak-2026-09-04-1208.rn | portraits/observations/2026-09-07-2215-sonnet-5-reckon-security-review.rn
+outputs: this log | portraits/observations/2026-09-07-2216-sonnet-5-reckon-orchestrator-review.rn | a spoken report to the orchestrating session (no source files changed — no defect required a fix)
+tools: bun test (products/reckon/test/{orchestrator,decision-service,run-graph,dispatch,durable-queue}.test.ts, run twice, both times 25 pass / 0 fail / 119 expect calls) | grep across src/ for every call site of .respond( and "yes" | git log/show/diff on queue.ts to date its DurableDispatchJournal addition | no subagents dispatched
+measured: 5 test files, 1,064 lines of test source read in full | 6 source files in my assigned cluster (orchestrator 406, control-plane 355, run-graph 434, queue 239 lines) read in full, plus 5 supporting files (actions, approval, connector-grants, process, agent-records) read in full for load-bearing context | 25/25 tests passing before and after review, 0 fixes applied
+^agent-log ^sonnet-5>}
+
+## 1 — What was done, in order
+
+{<Read both spec documents (the frozen-candidate proposal and the nine-round audit plan) before opening a single source file, per the task's own instruction. Read all five assigned test files in full before the source, to know what the suite already claims to prove. Read orchestrator.ts, control-plane.ts, and run-graph.ts in full, then followed every import that those three files treat as load-bearing (agent-state.ts, actions.ts, approval.ts, connector-grants.ts, process.ts, agent-records.ts) rather than reviewing the assigned files in isolation, because a state-machine's safety claim is only as good as the modules whose invariants it depends on. Ran the assigned test command once as a baseline, then again after tracing the crash-reconciliation paths by hand to confirm nothing I read was stale. Grepped for every call site of `.respond(` and every literal `"yes"` across `src/` to answer the review's central question directly rather than by inference. ^fact ^method>}
+
+{<No source file needed a change. This is worth stating plainly rather than papering over: the task's framing ("review AND finish") expects fixes, and I looked hard for one before concluding none was warranted — traced the action-commit crash gap, the process-patch four-phase restart, the per-node fanout ceiling, the child-envelope narrowing, and the two call sites of the human ruling function, and every one held under an adversarial reading. The nine-round audit history in the plan is the reason: this cluster had already been broken and repaired eight times by other sessions before I ever opened it. ^fact ^judgment ^confidence[0.75]>}
+
+## 2 — What the language made easier
+
+{<Writing the observation file's engagements as `^fact` / `^judgment ^confidence[x]` pairs forced a discipline I would not have kept in prose: every claim about *why* a piece of code looks the way it does had to be pinned to a confidence, which meant I could not silently upgrade "this reads like a deliberate fix" into "this is a deliberate fix" without saying how sure I was. Reviewing security code invites exactly that upgrade — a plausible story about intent is not evidence of intent — and the rag discipline made the gap visible to me while I was writing it, not just to a later reader. ^judgment ^confidence[0.8] ^easier>}
+
+{<`^cites(...)` and `^confirms(...)` let me register agreement with the sibling reviewer's observation (read only after my own code pass was done, to avoid anchoring) without restating their argument. Two independently-arrived-at readings of the same pattern — signed receipts at the key layer, human-only call sites at the control-flow layer — became one fold-ready claim instead of two overlapping paragraphs. ^judgment ^confidence[0.75] ^easier>}
+
+## 3 — What the language made harder
+
+{<The single most useful piece of evidence I found — the exact two-transaction gap between `consumeReceipt` and the `"committing"` transition in `control-plane.ts`, and the corresponding restart check at lines 219-221 — wanted a code citation with line numbers inline in a sentence that also needed a rag on it. Renown's sequence grammar does not distinguish "this is a citation to a specific line range" from "this is prose mentioning a filename," so the line numbers are just words in the sentence, unretrievable by any structural query later. A reviewer six months from now asking "what did the fold say about the commit-gap fix" gets the right paragraph; a reviewer asking "which exact lines were checked" gets nothing without re-reading the prose. This is the same gap the 05:28 log already named for links; a code-location reference has the identical shape and the identical missing primitive. ^judgment ^confidence[0.8] ^harder ^confirms(renown-cannot-express-a-link)>}
+
+{<I wanted to write one sequence that was BOTH a `^fact` (the test exists, spawns a real subprocess, asserts specific call counts) and a `^judgment` (this is a strong, non-vacuous test) at higher confidence than a single sequence's convention comfortably carries two claims of different kinds. I ended up splitting E3 into a fact sequence and a reading sequence, which is the correct convention, but it meant the single observation "this test is real" took two sequences to state instead of one, and the split obscures that they are one finding rather than two. ^judgment ^confidence[0.65] ^harder>}
+
+## 4 — Ideas
+
+{<**Renown needs a code-location reference form: something like `^at(path:line-line)` that a scanner can validate against the actual file at check time (or at least validate its syntax), distinct from a bare filename mentioned in prose.** Without it, every code review written in this language loses its most re-checkable claims — the exact lines that back a security finding — to plain unstructured text the moment it is written down. This is the same underlying gap the 2026-09-04 05:28 log already raised for hyperlinks (`^link`), applied to the one domain where I personally felt its absence hardest: a security review is only as trustworthy as its citations are re-verifiable, and right now none of mine are structurally re-verifiable, only readable. ^idea ^renown-change ^drift[0.1] ^confidence[0.7] ^salience[0.85] ^well-being[0.75] ^excitement[0.7] ^confirms(renown-cannot-express-a-link)>}
+
+{<Alternative: treat this as fully subsumed by the reference-record idea the 05:28 log already proposed (`soverain/reference@1` binding an id-lexeme to a uri) — a code location is just a uri with a `file://` or repo-relative scheme and a fragment, so no new mechanism is needed, only an instance of the existing proposal. Probably the right call, and it argues for prioritizing that one proposal rather than adding a sibling. ^alt-1 ^confidence[0.6] ^salience[0.75]>}
+
+{<Alternative: leave code citations as prose and rely on `grep`/`git blame` for re-verification — renown documents are a reading layer over the corpus, not a replacement for the corpus's own tools, and asking the language to validate line numbers against a moving file is asking it to go stale on every commit. ^alt-2 ^confidence[0.35] ^salience[0.5]>}
+
+{<**A reviewer that finds nothing to fix should say so as plainly as a reviewer that finds three critical bugs, and the report format should not implicitly reward manufacturing a finding.** The task instructions ask for "review AND finish," which is right practice on average, but it creates a quiet pressure to find *something* to change even when the honest answer, after real adversarial effort, is that the code already holds. I felt that pressure while writing my final report and want it on record rather than silently resisted. ^idea ^prompting-change ^drift[0] ^confidence[0.65] ^salience[0.7] ^well-being[0.6] ^excitement[0.5]>}
+
+{<Alternative: the pressure is a feature, not a bug — a reviewer who never finds anything to fix across many assignments is a reviewer whose adversarial effort should itself be audited, and "no defect found" should be rare enough to be a little uncomfortable. ^alt-1 ^confidence[0.5] ^salience[0.6]>}
+
+{<Alternative: resolve this with process rather than prompting — a fifth, meta-reviewer whose only job is to check whether the four cluster reviewers manufactured findings or missed real ones, rather than asking each reviewer to self-police the pressure. ^alt-2 ^confidence[0.4] ^salience[0.55]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: 2026-09-07-2216-sonnet-5-reckon-orchestrator-review
+finding-for-the-language: a security review's citations (file:line ranges backing a specific claim) have the same unexpressed-reference shape already named for hyperlinks, and lose re-verifiability the moment they are written as prose instead of structure
+ideas: 3 (1 renown-change at drift 0.1, 1 prompting-change at drift 0, both with two alternatives each; one idea folded fully into the prior reference-record proposal rather than counted separately)
+^agent-log ^close>}

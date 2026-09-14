@@ -1,0 +1,165 @@
+# Reckon recursive agent loop
+
+{<Reckon owns a restartable SQLite run graph whose plaintext projection is
+limited to opaque identifiers, states, times, and digests; all semantically
+private records are authenticated encrypted envelopes. ^decision ^agent-loop
+^durable-queue ^private-store>}
+
+{<Run, root, parent, and card identifiers are one-way projected before SQLite
+storage. Card and child labels supplied by a model are retained only in
+encrypted inputs; the host allocates fresh opaque identities before any
+durable write. ^constraint ^opaque-identifier ^privacy>}
+
+{<An agent may dispatch a narrower child, search public sources, query
+pseudonymized private facts, observe a browser, read a calendar, or draft an
+action. It cannot commit an external effect. ^decision ^agent-loop
+^disclosure-manifest>}
+
+{<Each child narrows goal, source scope, tools, deadline, and budget. A root
+defaults to depth three, four children per parent, twelve children total, and
+thirty elapsed minutes. ^constraint ^recursion-budget>}
+
+{<A child goal is a nonempty path below its parent goal; its source and tool
+sets are strict subsets, its deadline is earlier, and each token and elapsed
+budget is smaller. A high-risk card is valid only when an independently run
+child critique names the exact proposal digest and all of its attributed
+evidence and unknowns appear on the card. ^constraint ^recursion-budget
+^critic>}
+
+{<The bin-only `reckon agent` command resolves a local task, stores only an
+encrypted binding from that task to opaque run identifiers, and invokes the
+recursive orchestrator. The cloud-safe goal and opaque envelope are disclosed;
+the task title and body are not. ^decision ^recursive-authority ^privacy>}
+
+{<Every private or calendar tool result is validated as a minimized record,
+enumerated and digest-bound in the node disclosure manifest before the cloud
+turn begins, and checked again at tool return. A changed record requires a new
+manifest and turn. ^constraint ^disclosure-manifest ^privacy>}
+
+{<The pinned Codex App Server process and thread config disable shell, unified
+execution, multi-agent, apps, hooks, web search, configured MCP servers, and
+capability roots. Experimental API opt-in is limited to Reckon's closed-schema
+dynamic tools. ^constraint ^agent-runtime ^least-authority>}
+
+{<The host meters the ephemeral thread's protocol-reported total token usage,
+interrupts an over-ceiling turn, and rejects any completed turn without a
+measured usage notification. Only a successful permitted dynamic tool or an
+explicit connector-exhaustion result counts toward a root missing-access
+finding. ^constraint ^token-metering ^permitted-tool-attempt
+^recursive-authority ^least-authority>}
+
+{<A decision card carries one to three bullets of at most fifteen English
+word-like tokens each and binds the exact proposal and evidence digests.
+^decision ^decision-card>}
+
+{<An approval receipt is signed, expiring, single-use, and bound to the card,
+proposal, connector scopes, effect ceiling, and idempotency key. ^decision
+^approval-receipt>}
+
+{<The Ed25519 signing key is imported into the same process that runs the
+agent loop, not held apart by a separate human-controlled service
+(`verifyOnly` false in control-plane.ts). A receipt signature is therefore
+tamper-evidence on persisted bytes, not a separation of authority between
+agent and human. The actual human boundary is the process boundary plus the
+pinned Codex runtime's disabled shell and tool surface; the day a runtime
+with shell access is substituted, that boundary collapses while every
+"signed" sentence above stays true. ^constraint ^approval-receipt
+^key-custody ^human-boundary>}
+
+{<Every action adapter separates prepare, receipt-authorized commit, and effect
+verification. Changed terms make the proposal stale; an ambiguous effect is
+uncertain and is never retried automatically. ^decision ^action-adapter>}
+
+{<A browser cleanup or encrypted-profile persistence failure after any
+approved material request is an uncertain effect and reaches a terminal
+durable state without automatic retry. ^constraint ^post-effect-cleanup
+^guarded-browser ^durability>}
+
+{<Before an approved material request, the controller encrypts a receipt and
+proposal commit journal. If the process restarts while that request may be in
+flight, it reaches terminal uncertainty without invoking commit again. Once an
+exact submitted result is encrypted, restart may repeat only read-only effect
+verification and can complete only from verified evidence. ^constraint
+^action-crash-reconciliation ^post-effect-cleanup ^guarded-browser
+^durability ^idempotency>}
+
+{<The guarded browser gives agents observation only. A human Yes authorizes a
+canonical same-origin recipe with bounded request shapes; drift stops before
+submission. ^constraint ^guarded-browser>}
+
+{<Observation is method-gated, not effect-gated: only a non-GET/HEAD/OPTIONS
+request aborts, so a same-origin GET proceeds under the persisted
+authenticated browser profile. A side-effectful GET — an unsubscribe link, an
+email-style confirm link, a state-changing query endpoint — is a material
+effect the receipt boundary never sees during "observation only." Request
+interception also has no visibility into WebSocket traffic at all, on
+observation or on commit, regardless of method; that is a residual limit,
+not something the request-shape guard can close. ^constraint ^guarded-browser
+^residual-limit>}
+
+{<A browser recipe reconstructed from approved payload bytes must rebind its
+identity, origin, selectors, request shapes, observation digest, and effect
+ceiling to both the proposal and consumed receipt before browser access.
+^constraint ^guarded-browser ^human-boundary>}
+
+{<A live adapter can accept Yes only while an encrypted standing per-decision
+ceiling covers its exact adapter version, scopes, origins, request ceiling,
+amount ceiling, currency, and proposal lifetime. That ceiling bounds each
+individual proposal, not a running total across proposals: a "5 requests /
+£100" grant permits unlimited proposals each within those bounds, so the
+human Yes on each individual proposal is the actual budget, not the grant
+itself. Revocation is explicit and does not weaken the per-effect Yes
+boundary. ^constraint ^connector-grant ^human-boundary>}
+
+{<Process instructions compose in current-feedback, task, project, context,
+kind, then global precedence. An unresolved same-level conflict becomes a
+separate process decision. ^decision ^process-precedence>}
+
+{<The encrypted process index is selected locally from the task, project,
+context, every title-derived work kind, the action risk class, and global
+scopes. Only the composed instruction projection is added to the cloud prompt,
+and its source and content digests are enumerated in the disclosure manifest.
+^constraint ^process-precedence ^privacy>}
+
+{<Feedback checks runtime readiness before it can rule a card, is read back
+from its encrypted run event, and restarts the same node with a fresh thread
+and disclosure-bound checkpoint policy. A runtime interruption leaves that
+event retryable from the superseded or researching state. ^decision
+^process-learning ^durability>}
+
+{<A process conflict records its card and instruction identity in encrypted
+local state. Feedback on that exact card becomes only a current-task override;
+Yes verifies the exact standing-process patch and continues the underlying
+work on a new durable node with any pending task Feedback intact. ^decision
+^process-learning ^durability ^privacy>}
+
+{<Task-local conflict overrides remain encrypted and keyed by instruction
+identity across chained process cards and later task Feedback. Resolving a
+process conflict does not overwrite the task Feedback that led to it and never
+silently edits a standing process. ^decision ^process-learning ^privacy>}
+
+{<A finished agent turn atomically persists its encrypted checkpoint,
+normalized outcome, and optional card. Post-process work uses a node identity
+derived from the completed source and exact patch digest; retry returns a
+durable outcome or resumes that node without replaying the process effect.
+^decision ^durability ^approval-receipt>}
+
+{<A child goal must add a non-whitespace path segment below its parent goal.
+^constraint ^recursion-budget>}
+
+{<A reusable lesson is an exact process patch inside its own decision card.
+Yes applies that patch through a single-use receipt; No discards it; Feedback
+supersedes it for further agent work. ^decision ^process-learning
+^human-boundary>}
+
+{<Every process patch binds the digest of the standing process bytes reviewed
+on its card. Yes holds one exclusive process-record lock while it rechecks that
+digest, rules, consumes, and applies; changed standing bytes require a new
+decision. ^constraint ^process-base-binding ^process-learning ^human-boundary>}
+
+{<A process lock is acquired from an atomic owner record and recovered only
+after its owner PID is verified absent. Before process mutation, the run graph
+encrypts the receipt identity, deterministic application time, and target
+digest; restart reconciles approved, committing, and verifying-effect phases
+without replaying an applied patch. ^constraint ^stale-lock-recovery
+^process-crash-reconciliation ^durability ^privacy>}

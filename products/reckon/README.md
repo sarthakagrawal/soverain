@@ -1,9 +1,15 @@
 # reckon
 
+**Status:** beta — survey suite 431 pass / 0 fail / 10 skip; 2 gates; 0 consumers; README present in survey, measured 2026-09-14T08:11:12.580Z at fd29d2450a96abc68a6fc98b1effeb649a35f818.
+
 A to-do tool, and a place for the decisions you owe yourself, built as a strict
 consumer of the Soverain stack. Reckon adds no primitive: a task is a renown
 document, a change is a Writ version, and every query you can ask of a renown
 corpus you can ask of your task list.
+
+Purpose: turn private commitments and owed decisions into queryable, versioned Renown work.
+
+Start reading at `src/model.ts`; run `bun test products/reckon/test/model.test.ts` from repository root. Its nineteen passes and zero failures prove task-model behavior.
 
 ```bash
 bun run reckon add "Pay September rent" --due 2026-09-01 --prio 0.9 --tag home
@@ -241,6 +247,8 @@ a keystroke after you typed it.
 | `a` | open a new task that waits for this one |
 | `d` | drop it — asks first; the removal is a Writ version like any other |
 | `s` | show the whole record |
+| `⇧a` | stage it — add it to the batch `⇧s` will name and save |
+| `⇧s` | name and save whatever is staged, as a new filter |
 | `Ctrl-F` | the filters |
 | `Esc` | back to typing |
 
@@ -294,6 +302,33 @@ So the loop is: `Ctrl-F`, narrow to what you care about, `Esc`, then `↑`/`↓`
       due date only
       priority only
 ```
+
+### Staging a batch, and saving it as a filter
+
+The facets above narrow the whole list at once. Sometimes what you want is
+smaller and more particular: a handful of tasks, picked one at a time, that
+happen to matter together — a grocery run, a triage pass — regardless of what
+filter is active when you find each one.
+
+`⇧a` on any task, in any view, adds it to that session's staged batch — it
+does not matter whether the list is filtered or not, or whether the filters
+change between one `⇧a` and the next. Once something is staged, a line above
+the prompt says so:
+
+```
+                                     staged 2 of 6 shown · 5 total · home 3 · errands 2
+```
+
+The first count is how many of the tasks **on screen right now** are already
+staged; the second is the **session total**, across every view visited; the
+rag tally is summed over the whole staged batch, not just what is on screen.
+
+`⇧s` names the batch and files it away — a new `saved` option in the filter
+menu (`Ctrl-F`) that narrows to exactly those tasks, from now on, in every
+future session. It is a **snapshot of the ids**, not a rule: editing tags on
+those tasks later, or other tasks acquiring the same tags, does not change
+what the saved list matches. Saving clears the staged batch; a name already in
+use is refused rather than overwritten.
 
 Sort lives in the same menu, because "which of these do I see" and "in what
 order" are one question asked twice. The default buckets by **due date** and
@@ -600,3 +635,13 @@ Working, tested (86 tests), typechecks clean. Not yet wired into the fleet or
 the merge gate. `reckon` writes into `tasks/` under `--root` (default: the
 current directory) and takes a Writ version per save; in a directory that is not
 a Writ library it still saves, and says so rather than pretending it has history.
+
+## Documentation contract
+
+Reckon exports a private CLI and REPL for task records, decisions, and agent-loop controls. It adds no primitive and exposes no public library API.
+
+With installed dependencies, run the entry command; expect 19 passes and 0 failures. A nonzero exit marks a task-model regression.
+
+Owner: unknown; no product authority names an accountable maintainer or contact. Changes use repository review records under `reviews/gates/`.
+
+This project has no child projects.

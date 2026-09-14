@@ -1,0 +1,152 @@
+#!renown/1.1
+# CatScript — the design record: what he asked for, the object that answers it, what was built in one shot, and the price of everything left
+
+{<record: design
+schema: soverain/design@1
+id: catscript-design-v0
+subject: CatScript, the language commissioned by catscript/README.md on 2026-09-11 — its philosophy in his words, its core construct, the six reference points and how each is met, the architecture of the compiler, the acceptance corpus, and the honest scope of the first shot
+author: Claude Fable 5.1 (Claude Code, worktree .worktrees/catscript), 2026-09-11, from 16:38 EDT
+status: BUILT and gated twice on 2026-09-11 — BLOCK at b00b676 (reviews/gates/2026-09-11-catscript.rn), APPROVE-WITH-FINDINGS at ac5479a after the repairs (reviews/gates/2026-09-11-catscript-pass-2.rn), the second pass's amendment taken in the commit after it; DRAFT until his ruling on ADR-0054
+sources: catscript/README.md | catscript/catscript_proposal.md | catscript/cromag_cromagic.md | catscript/mathematical_proof_sketch.md | catscript/language.rn | catscript/mathematics.rn | catscript/lean/CatScript/Poly.lean | README.md §Hue, §Quickstart, §Auteur | research/chromatic/language.rn | adr/0054-catscript-a-language-whose-core-is-the-lens.rn
+^design ^catscript ^record>}
+
+## 0 — In his words
+
+{<"I believe that type theory is an extraordinarily powerful language because it allows us to enforce types upon systems." ^quote(sarthak) ^verbatim ^source(catscript-readme)>}
+
+{<"However, category theory is far more powerful." ^quote(sarthak) ^verbatim ^source(catscript-readme)>}
+
+{<"But if we applied category theory to building human-computer interaction interfaces, we would be able to conceive of what people actually need from the computer as a structure we're building, and the code can be built on top of that. Modern machine learning makes this easier as well." ^quote(sarthak) ^verbatim ^source(catscript-readme)>}
+
+{<"This name also has the beauty of fulfilling the promise of creative sovereignty. The idea being is that when you make something, you should be able to have expression over how it's used, but also that when someone receives something built with a casket, they have creative sovereignty over how they consume the thing." ^quote(sarthak) ^verbatim ^source(catscript-readme)>}
+
+{<"The files in this folder are wrong in many places, the technical issues are numerous, but the underlying philosophy they try to express is extraordinarily beautiful, profound, and will be extremely easy and simple to build when the math is understood." ^quote(sarthak) ^verbatim ^source(catscript-readme)>}
+
+## 1 — The object
+
+{<The structure that a producer builds and a consumer receives, with both sovereignties inside it, is the polynomial lens. An interface is what a system can present and what a consumer can do from each presentation; a machine is a system reading out into an interface and updating from it; a lens is a morphism between interfaces, forward on presentation and backward on intent; and consumption is composition. The producer's machine does not name the consumer's interface; the consumer's lens does not name the producer's state. Sovereignty over how a thing is used and sovereignty over how it is consumed are the two halves of one morphism, and the theorem that says so is the definitional unfolding of composition (`Poly.lean`: `readout_through`, `update_through`, `run_through`). ^thesis ^the-object ^judgment ^confidence[0.9]>}
+
+{<The same object is what a strictly positive `data` declaration denotes: a polynomial whose fixpoint is the type (`listToW_toList`, `toList_listToW` for lists). The polynomial's extension is a functor in its recursive hole (`map_id`, `map_comp`); that is the functoriality of the base functor, not Haskell's `Functor` in the element type, which the language does not derive and Lean does not state — the gate of 2026-09-11 found the earlier sentence here claimed otherwise. One object, three readings; `mathematics.rn` walks his sketch through them. ^thesis ^one-object ^judgment ^confidence[0.85] ^corrected-by-the-gate>}
+
+## 2 — The six reference points, and how each is met
+
+{<**TypeScript's feel.** Surface syntax of `fn`, `let`, `=>`, blocks, `match`, records `{ a: 1 }`, method syntax `xs.map(f)` resolved by type to the prelude's `List.map`, annotated parameters under the `noImplicitAny` discipline, inferred returns, newlines as separators. The examples read as TypeScript with algebraic data and without mutation. ^reference-point ^typescript ^met>}
+
+{<**ArkType's types.** A `type` declaration is one text with a static shape and a runtime validator: `type Person = { name: "string >= 1", age: "0 <= integer <= 150", role: "'admin' | 'member'", tags: "string[]" }` gives `Person` the checker's record and `Person.parse : Value → Result<Person, TypeError>`, `Person.spec`, `Person.toValue`, derived by the compiler; `&` composes; the validator's messages are ArkType's shape, `age must be <= 150 (was 200)`. The whole of ArkType is not here — morphs, scopes, generics over specs, cyclic types are v1 — and `language.rn` §5 says exactly which dialect is. ^reference-point ^arktype ^met-in-part>}
+
+{<**Haskell's category theory.** Met in part. The lens core — interfaces, machines, lenses — is a category whose laws Poly.lean proves, and `Lens` and `Machine` are the prelude's data types with those laws proved for the definitions the prelude writes; the base functor of a strictly positive `data` is a polynomial and its fixpoint is the type (List, as a W-type). Not shown: a Functor abstraction, a derived `map` in the element type, or type classes — all v1 — and `Lens` and `Machine` are not containers in their contravariant parameters. ^reference-point ^haskell-category ^met-in-part ^gap-named>}
+
+{<**Haskell's type safety.** Hindley–Milner with algebraic data, exhaustive `match`, no `null`, no `any`, no coercion, no exception, `Option` and `Result` for every partial operation, parametric top-level functions. Purity is NOT claimed: `print` and `fail` are unrestricted effects, and the IO type is the first item of the price list below. ^reference-point ^haskell-safety ^met-except-effects>}
+
+{<**Julia's homoiconicity and hygiene.** `Expr` is a prelude data type in bijection with the compiler's tree; `quote { … }` and `$` build it; `macro` is a function on it, evaluated by the compiler; hygiene marks every template identifier with the expansion's mark, resolves marked references to marked binders or to globals and never to a caller's local, and leaves argument syntax to the call site — Julia's rule with Racket's treatment of arguments; `escape` opts out; `catscript expand` shows the result. ^reference-point ^julia ^met>}
+
+{<**Lean 4 as the forge, Rust as the artifact, no dependency between them.** The compiler is Lean with no dependency beyond core Lean; the mathematics is Lean with no Mathlib; the output is one `.rs` with no crates. A CatScript program needs `rustc` and nothing else. ^reference-point ^lean-rust ^met>}
+
+## 3 — The compiler
+
+```
+source.cat ──lexer──▶ tokens ──parser──▶ Program (Expr, the one tree)
+    │                                        │
+    │ std/*.cat imported and spliced          ▼
+    │                                   expandProgram   (macros run in the evaluator; hygiene marks)
+    │                                        ▼
+    │                                   desugarProgram  (interface → data; machine/lens → val; type → spec/parse/toValue)
+    │                                        ▼
+    │                                   checkProgram    (Hindley–Milner; exhaustiveness; method resolution) ──▶ TProgram
+    │                                        │
+    │                          ┌─────────────┴─────────────┐
+    ▼                          ▼                           ▼
+catscript run            emitProgram → out.rs         catscript check / expand / ast
+(evaluator: the           (rustc --edition 2021; no crates)
+ reference semantics)
+```
+
+{<Four workstreams and the orchestrating session's own, one frozen contract. The syntax tree (`Syntax.lean`), the prelude in CatScript (`Prelude.lean`), the builtin table (`Builtins.lean`), the number format (`Number.lean`), the mathematics (`Poly.lean`) and the specification (`language.rn`) were written and frozen before four Opus 5 workstreams — parser, evaluator and macros, types, Rust — were dispatched in parallel into four worktrees, each testing against the same corpus. The prelude, the JSON reader and the renown reader are CatScript programs, so the compiler eats its own ecosystem before it eats anyone else's. ^architecture ^decision ^frozen-contract ^self-hosting-library>}
+
+{<The evaluator is the semantics and the Rust output is tested against it: `catscript/test/examples.test.ts` runs every example both ways and demands identical bytes, and `catscript/test/renown-parity.test.ts` holds the renown reader to `renown ast --json`. Nothing is claimed about the compiler that a test does not show; nothing is claimed about the mathematics that Lean does not check. ^architecture ^decision ^two-oracles>}
+
+## 4 — The runtime half: metaprogramming through renown
+
+{<A rag is a tree of atoms with scalars; a consumer's profile is a sequence of rags; `std/renown` reads it; a program builds a lens from it. `examples/profile.cat` reads `{<Sarthak, on the phone ^budget3 ^lens(visual)>}` and `{<a screen reader ^budget1 ^lens(audio)>}` and gives each consumer the machine composed with the lens their rags chose. Cromag and chromatic are named in his brief as proposed systems; the runtime half is built against the one member of the ecosystem that exists, renown, with the reader as the seam the others would attach to. Chromatic's hue — a named view with a focus over roles — is a lens by another name, and writing it as one is the first item after the price list. ^design ^runtime ^renown ^judgment ^confidence[0.8]>}
+
+## 5 — The price list: what v0 does not do, and what each costs
+
+{<**An effect type.** `print` and `fail` are the only effects and they are unrestricted. Adding `IO<T>` with `main : IO<unit>` and a `do`-shaped block makes Haskell's purity a property of the checker; the emitter is unchanged because Rust does not care. ^idea ^stack-change ^drift[0.1] ^salience[0.8] ^confidence[0.8] ^well-being[0.8] ^excitement[0.7] ^cost(m)>}
+
+{<Alternative: keep effects unrestricted and add an effect LINT that names every impure function — the TypeScript answer, cheap, and it does not make purity a type. ^alt-1 ^confidence[0.5] ^salience[0.6]>}
+
+{<Alternative: algebraic effects with handlers — the most expressive, and the largest change to the evaluator and the emitter. ^alt-2 ^confidence[0.3] ^salience[0.5]>}
+
+{<**Dependent interfaces.** Directions that vary by position, as `Poly.lean` already states; per-position direction enums in Rust and a total `step` the checker proves. ^idea ^stack-change ^drift[0.2] ^salience[0.85] ^confidence[0.75] ^well-being[0.85] ^excitement[0.9] ^cost(l)>}
+
+{<Alternative: `Option<Dir>` from `onDir` — totality becomes a runtime check. ^alt-1 ^confidence[0.5] ^salience[0.6]>}
+
+{<Alternative: traits with associated types per position — idiomatic Rust, the largest emitter. ^alt-2 ^confidence[0.3] ^salience[0.5]>}
+
+{<**A Functor abstraction and a derived `map` for strictly positive `data`, with the data-to-polynomial correspondence drawn by the checker rather than by hand.** What the first gate found unshown: the compiler would compute each `data`'s polynomial (positions and directions) from its declaration, derive `map` in the element type from it, and the Lean file would state the functoriality of the family `α ↦ shape α` that `map_id`/`map_comp` do not. This is the item that would let the reference point "as well as Haskell" be marked met. ^idea ^stack-change ^drift[0.2] ^salience[0.75] ^confidence[0.7] ^well-being[0.75] ^excitement[0.8] ^cost(l)>}
+
+{<Alternative: derive `map` syntactically per `data` in the emitter and the evaluator without the polynomial — Haskell's `DeriveFunctor`, cheap, and it leaves the correspondence unstated. ^alt-1 ^confidence[0.55] ^salience[0.6]>}
+
+{<Alternative: leave `map` to the prelude's `List.map` and hand-written functions per type — what v0 does; honest and unprincipled. ^alt-2 ^confidence[0.4] ^salience[0.4]>}
+
+{<**The rest of ArkType.** Morphs (`|>` with validation), scopes, generic specs, unions of records with discriminants, cyclic types. Each is a spec constructor plus a decode rule. ^idea ^stack-change ^drift[0.1] ^salience[0.7] ^confidence[0.8] ^well-being[0.75] ^excitement[0.6] ^cost(m)>}
+
+{<Alternative: stop at the v0 dialect and let a `Value` field carry anything richer — honest, and it moves the shape out of the type. ^alt-1 ^confidence[0.4] ^salience[0.5]>}
+
+{<Alternative: compile ArkType's own definitions, by running its TypeScript parser at build time — a dependency the brief would not accept. ^alt-2 ^confidence[0.2] ^salience[0.3]>}
+
+{<**An affine-usage analysis in the emitter.** v0 clones at every use of a non-`Copy` value; a last-use analysis moves instead, and the Rust reads as Rust. ^idea ^stack-change ^drift[0.05] ^salience[0.6] ^confidence[0.85] ^well-being[0.7] ^excitement[0.5] ^cost(m)>}
+
+{<Alternative: `Rc` everything and clone pointers — cheaper clones, less readable Rust. ^alt-1 ^confidence[0.5] ^salience[0.5]>}
+
+{<Alternative: leave it; the programs this language is for are interface-sized, not data-sized. ^alt-2 ^confidence[0.35] ^salience[0.4]>}
+
+{<**Verify the prelude's lens functions against Poly.lean by reflection.** The one place where the philosophy is executable code; a Lean proof that the CatScript definitions denote `MonoLens.comp` and `MonoMachine.through` would make `run_through` a theorem about the shipped prelude. ^idea ^stack-change ^drift[0.2] ^salience[0.6] ^confidence[0.6] ^well-being[0.7] ^excitement[0.75] ^cost(m)>}
+
+{<Alternative: a differential test that runs the Lean definitions and the CatScript ones on the same trajectories — the same claim, tested rather than proved. ^alt-1 ^confidence[0.7] ^salience[0.65]>}
+
+{<Alternative: nothing; the definitions are ten lines each and a reader can compare them. ^alt-2 ^confidence[0.4] ^salience[0.3]>}
+
+{<**Chromatic's hues as lenses.** `lens thesis: Document -> Reading { … }` for each of Read, Thesis, Connections, Evidence; the first consumer of the language outside its own examples. ^idea ^stack-change ^drift[0.1] ^salience[0.7] ^confidence[0.65] ^well-being[0.8] ^excitement[0.85] ^cost(m)>}
+
+{<Alternative: a CatScript backend that emits chromatic's `.hue` grammar — a target, not a rewrite. ^alt-1 ^confidence[0.4] ^salience[0.5]>}
+
+{<Alternative: wait for chromatic to be a package — demand-pull. ^alt-2 ^confidence[0.45] ^salience[0.4]>}
+
+## 6 — How to run it
+
+```
+export ELAN_HOME=<elan home>; export PATH=$ELAN_HOME/bin:$PATH     # Lean 4.33.1 via elan
+cd catscript/lean && lake build                                    # builds .lake/build/bin/catscript
+cd .. && CATSCRIPT_STD=std lean/.lake/build/bin/catscript run examples/counter.cat
+lean/.lake/build/bin/catscript build examples/counter.cat -o /tmp/counter.rs --std std
+rustc --edition 2021 -O /tmp/counter.rs -o /tmp/counter && /tmp/counter
+bun test catscript/test                                            # the differential and parity tests
+```
+
+## 7 — What landed
+
+{<Branch `build/catscript` off main 4148c63: the skeleton, proofs, contract and corpus (3c8f18a), the number formatter (8e35725), structured builtins (ab3947c), the standard library, tests, mathematics, ADR and ninth sitting (6f68664), then the four workstream merges and their integration (16893b8, a8f83a8, b00b676). Four Opus 5 workstreams ran in parallel for roughly forty minutes each (their branch tips are 35 to 48 minutes after dispatch) and returned with test suites and with defects in the frozen contract, all repaired at integration. ^status ^fact ^landed>}
+
+| what | measure | command |
+|---|---|---|
+| Poly.lean | 22 theorems, 0 `sorry`, no imports | `lake build`; `grep -c sorry CatScript/*.lean` |
+| parser | 202 `#guard` + 4 IO blocks | `lake env lean Tests/Parser.lean` |
+| evaluator and macros | 199 checks | `lake env lean Tests/Eval.lean` |
+| checker and desugaring | 134 checks + 4 guards | `lake env lean Tests/Infer.lean` |
+| Rust emitter | 9 cases, each a `rustc` run | `lake env lean Tests/Rust.lean` |
+| seven examples, both backends | 37 bun tests: 28 example checks, 7 parity, 2 toolchain | `bun test catscript/test` |
+| renown reader parity | 3 fixtures against `renown ast --json`, interpreted and compiled | the same |
+
+{<Every example — hello, shapes, macros, counter, types, profile, and corners (added on the gate's finding A-3) — prints the bytes in its `.out` through `catscript run` and through `catscript build` → `rustc --edition 2021 -O` → execute; the two backends were written by different processes from the same tree and prelude, which is what makes the agreement evidence about the design rather than about either backend. `catscript expand examples/macros.cat` shows `let t#1 = false; if t#1 { t#1 } else { t }` and `helper#5(4)` beside `helper(4)`: hygiene in both directions, visible. `examples/profile.cat` reads a consumer's rags at run time and composes the machine with the lens they chose, through a reader written in CatScript and compiled to Rust. ^status ^fact ^the-receipt>}
+
+{<Fourteen defects were found in the frozen contract and the toolchain's use of it, none in the mathematics: two Lean file-layout errors, one string-API break, a builtin table that would have coupled the checker to the parser, a reserved word used as a field name in the prelude, a path joined twice, capitalized machine names that parsed as constructors, an unstable sort in the prelude found independently by two workstreams, a hygiene rule the corpus refuted, a desugaring seam left open in the command line, two builtin corners left to two readers, a wrong boxing rule in a dispatch, and four Lean name clashes at merge. Each is repaired in the branch and named in the ninth sitting and in `portraits/fable-2026-09-11.rn`. ^status ^fact ^defects[14] ^none-in-the-mathematics>}
+
+{<Not landed, by name: everything in §5's price list; `self::` on every global call in the emitted Rust (correct, noisy); clone at every use; ASCII-only `toUpper`, `toLower` and `trim`; interval and set modifiers in the renown reader carry no value; `catscript expand` output with marks does not re-parse, by design; `String.codeAt` out of range as `-1` and `min`/`max` propagating `NaN` were chosen by the orchestrating session without a recorded argument and are open to his ruling. The gate's verdict is recorded in `reviews/gates/2026-09-11-catscript.rn` when it lands. ^status ^fact ^not-landed ^honest>}
+
+{<record: design-close
+schema: soverain/design@1
+id: catscript-design-v0
+binds: adr/0054-catscript-a-language-whose-core-is-the-lens.rn (Proposed)
+tests: catscript/test/examples.test.ts | catscript/test/renown-parity.test.ts | catscript/lean/Tests/*.lean
+^design ^close>}

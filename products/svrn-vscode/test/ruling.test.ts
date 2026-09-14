@@ -51,12 +51,23 @@ describe("rulings", () => {
     const second = rule(first.text, "yes");
     expect(!second.ok && second.diagnostic.class).toBe("not-open");
   });
-  test("arbitrary surrounding documents preserve every other byte", () => {
+  test("backtick-wrapped ruling remains inert", () => {
+    const result = recordsFromText("`" + RECORD + "`", "decision.rn");
+    expect(result.diagnostics).toEqual([]);
+    expect(result.records).toEqual([]);
+  });
+  test("recognized ruling amid arbitrary surrounding bytes preserves every other byte", () => {
     fc.assert(fc.property(fc.string(), fc.string(), (before, after) => {
       const text = `${before}${RECORD}${after}`;
-      const result = rule(text, "no", "No.");
-      return result.ok && result.text.startsWith(before) && result.text.endsWith(after);
-    }), { numRuns: 40 });
+      const startByte = Buffer.byteLength(before);
+      const record = recordsFromText(text, "decision.rn").records.find((entry) =>
+        entry.startByte === startByte && entry.source === RECORD
+      );
+      fc.pre(record !== undefined);
+      const result = applyRuling({ text, record, verdict: "no", words: "No.", decider: "Sarthak", date: "2026-08-21" });
+      const ruled = RECORD.replace(/^status: open$/m, "status: answered").replace(/^answer:.*$/m, "answer: no — (Sarthak, 2026-08-21) No.");
+      return result.ok && result.text === `${before}${ruled}${after}`;
+    }), { numRuns: 40, seed: 1548827243 });
   });
   test("ruled document reparses with one status flipped", () => {
     const result = rule(RECORD, "yes", "Yes.");

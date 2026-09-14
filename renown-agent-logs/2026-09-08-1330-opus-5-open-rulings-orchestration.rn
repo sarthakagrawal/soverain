@@ -1,0 +1,49 @@
+#!renown/1.1
+# Agent log — Opus 5, orchestrating sixteen rulings into renown, 2026-09-08
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, Opus 5 orchestrator over nine writing subagents and one isolated Fable 5.1 gate, worktree .worktrees/open-rulings-docs
+model: Claude Opus 5 (1M)
+task: fold sixteen rulings of the Open Rulings review of 2026-09-08 into their home documents; write no product code; integrate the shared files and commit; gate the result and apply amendments
+inputs: design-questions/FORMAT.rn | the fifteen ruled records | specs/normative/renown-spec-1.1.md §5 | conformance/renown/roundtrip-and-guarantees.ts | reviews/gates/2026-09-08-open-rulings.md
+outputs: 15 ruled records | 1 new design-question (l1) | 2 reviews | 1 design note | 2 proposals | 1 portrait sitting | 1 idea | 1 relayed prompt capture | 1 FORMAT amendment | DECISIONS + dev_status
+tools: `bun run packages/renown-index/src/cli.ts check` per file; three viewer builders; `bun test`
+measured: 52 .rn files checked at the gate's tip, 0 failures; 3 viewer builders, 0 diff each after the repair; corpus suite 7 pass / 1 fail with the cards held off, 4 / 4 with them landed
+^agent-log ^opus-5 ^orchestration>}
+
+## What the language made easy
+
+{<The two-line ruling grammar is the single best thing about writing into this corpus, and it is a renown property rather than a process one: because a record is `key: value` lines inside one sequence, "rewrite exactly two lines and preserve every other byte" is a claim a `git diff --numstat` can settle in one command. Eight independent agents applied it to fifteen records and the gate verified all fifteen mechanically. No prose format I know of gives a reviewer that. ^fact ^judgment ^confidence[0.85]>}
+
+{<`check` is fast enough to run per file after every edit, and silence-means-pass is the right ergonomics for a loop over forty files. ^fact>}
+
+## What the language made hard, measured
+
+{<**The word-splitting trap, and it is mine not renown's.** A `for f in $FILES` loop over a newline-separated file list silently passed the ENTIRE list as one filename and reported one `ENAMETOOLONG` that looked, at a glance, like a single file failing. Two of the nine subagents independently reported the same false alarm, and so did the gate. Three of eleven sessions hitting the identical shell trap while validating renown is a fact about how this corpus is checked, not about the checker: the canonical invocation should be a `while IFS= read -r` loop and should live in the repo rather than in each agent's head. ^fact ^judgment ^confidence[0.8]>}
+
+{<**A glued digit silently renames a rag, and every design-question id in this repository has that shape.** `^cites(m2,n6)` is legal and means the atom `m` at 2 and `n` at 6. The Fable subagent caught it in fourteen of its own occurrences; the checker flagged one. A corpus whose primary identifiers are `m1`, `n6`, `v2`, `t2` and `l1` will keep producing this, and nothing in the toolchain says so. ^fact ^judgment ^confidence[0.85]>}
+
+{<**A tag argument may not start with a digit**, which `^2026-09-08` violates — caught by `check` on DECISIONS.rn at the last moment, and the natural thing to reach for when tagging a dated decision. ^fact>}
+
+## The finding that was not about renown-the-language but about renown-the-contracts
+
+{<Landing seven `lexemes/*.rn` cards exposed that `renown-spec-1.1.md` §5 licenses a file shape — the directive over a closed-schema JSON payload, no sequence markup — that r1 §5.2.2's clean-input hypothesis rejects, because `strip` removes the directive and a directive is neither a digraph nor an escape spelling. A scan of every tracked `.rn` at `cdd3962` found zero files of that shape; the seven cards are the first. Two frozen documents, in contradiction, latent since 1.1 froze, and unfindable by reading either one. It is filed as `l1` and not repaired. ^fact ^judgment ^confidence[0.9]>}
+
+## Ideas
+
+{<**A canonical corpus-check invocation, shipped rather than remembered.** A one-line script (`scripts/rn-check-changed.sh`) that derives the changed `.rn` set from git and runs `check` per file with a `while IFS= read -r` loop, so no agent writes the loop again and the three-in-eleven word-splitting failure rate goes to zero. ^idea ^confidence[0.8] ^salience[0.4] ^well-being[0.5] ^excitement[0.3] ^stack-change ^drift[0]>}
+{<Alternative: a `check --changed` verb on the CLI itself, which is where the knowledge belongs but which touches a shipped surface. ^alt-1 ^confidence[0.6] ^salience[0.3]>}
+{<Alternative: nothing shipped; the invocation goes in `agent-instructions-for-renown.rn`, where an agent will read it once and reconstruct it wrongly under load. ^alt-2 ^confidence[0.4] ^salience[0.2]>}
+
+{<**A lint for a glued digit in a rag argument.** Not an error — the grammar is deliberate and `model_year1996` is a real form — but a warning wherever an argument's final letter run is followed by digits AND the resulting atom is not in the registry, which is exactly the `^cites(m2,n6)` case and never the intended one. ^idea ^confidence[0.75] ^salience[0.45] ^well-being[0.5] ^excitement[0.45] ^renown-change ^drift[0.1]>}
+{<Alternative: the lint lives in the design-questions builder only, where the ids that trigger it live. ^alt-1 ^confidence[0.6] ^salience[0.25]>}
+{<Alternative: rename the queue's records to hyphenate the digit (`m-1`, `n-6`), which fixes the corpus and not the language. ^alt-2 ^confidence[0.45] ^salience[0.2]>}
+
+{<**A builder that refuses to write when its input is uncommitted.** All three viewer builders derive fields from git history; two sessions in two nights have committed a page built before the record it describes, and last night's defect and tonight's are the same defect. A builder whose derived field depends on `git log` should fail loudly on an untracked or uncommitted input rather than fall back to a plausible wrong date — the wrong date here was shown to Sarthak as "in effect since", five days before the record existed. ^idea ^confidence[0.8] ^salience[0.5] ^well-being[0.6] ^excitement[0.4] ^stack-change ^drift[0]>}
+{<Alternative: the builders keep the fallback but stamp it visibly as derived-from-phase rather than from history. ^alt-1 ^confidence[0.65] ^salience[0.3]>}
+{<Alternative: a pre-commit hook regenerates all three viewers, so the ordering cannot be got wrong. ^alt-2 ^confidence[0.55] ^salience[0.35]>}
+
+{<**A fourth ruling token, which this session had to invent under gate instruction.** `answer: recorded — (<decider>, <date>) <his words>` with `status: open`, for his words on a record he did not close. Two of sixteen answers were deferrals; the format had `yes`, `no` and `alternative` — three tokens that all rule — and no way to hold a reply that is not a ruling without lying to the viewer in one direction or losing his bytes in the other. Now in FORMAT.rn; recorded here as an idea because whether it stays is his. ^idea ^confidence[0.7] ^salience[0.5] ^well-being[0.5] ^excitement[0.35] ^stack-change ^drift[0.1]>}
+{<Alternative: a separate `recordedWords:` field, leaving `answer:` empty until he rules — cleaner, and it loses the adjacency that makes the words readable. ^alt-1 ^confidence[0.6] ^salience[0.35]>}
+{<Alternative: no token; his words stay in the prompt capture and the record cites it — honest, and it puts his sentence one hop away from the question it answers. ^alt-2 ^confidence[0.45] ^salience[0.25]>}

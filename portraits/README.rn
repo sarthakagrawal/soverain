@@ -1,151 +1,167 @@
 #!renown/1.1
-# portraits/ — The Biographer: the viewer, and how it is built
+# portraits
 
-{<This directory holds portraits (`soverain/portrait@1`, see `FORMAT.rn`) and
-the fourth surface that reads them: `viewer.html`, a single-file Artifact
-that embeds every portrait and every derived reading and renders both, with
-no server and no build step at read time. `viewer.html` is generated, never
-hand-edited — see "Regenerating" below. ^fact ^purpose>}
+{<Portraits is the authoritative portrait corpus, its derived readings, and deterministic local viewer. ^definition ^project-readme>}
+
+{<It preserves sourced readings while exposing comparisons without reclassifying derived prose as subject testimony. ^purpose>}
+
+{<Status: beta — {<survey suite: 14 pass / 0 fail / 0 skip; gates: 15; consumers: 9; README present.>} measured 2026-09-14T08:11:12.580Z at fd29d2450a96abc68a6fc98b1effeb649a35f818. ^maturity ^status-line>}
+
+{<Start with `FORMAT.rn`; prove the viewer with `bun test portraits`. ^entry>}
+
+{<Portrait records remain authoritative; generated viewer bytes expose portraits and marked derivations. ^contract>}
+
+{<The proving command must report zero failures and deterministic viewer builds. ^how-to-verify>}
+
+{<The standing biography process owns this corpus through `../agent-instructions-standing-preamble.rn`. ^owner>}
+
+{<No child project is registered beneath this project. ^index>}
+
+{<{<This directory holds portraits (`soverain/portrait@1`, see `FORMAT.rn`) and
+the fourth >}{<surface that reads them: `viewer.html`, a single-file Artifact
+that embeds >}{<every portrait and every derived reading and renders both, with
+>}{<no server and no build step at read time. `viewer.html` >}{<is generated, never
+hand-edited — see "Regenerating" below.>} ^fact ^purpose>}
 
 ## Regenerating
 
-{<`bun run portraits/build-viewer.ts` regenerates `viewer.html` from an
-inline template carried inside that script. It embeds, verbatim, every file
-matching `portraits/*.rn` whose header declares `schema:
-soverain/portrait@1` (a portrait), and every file matching
+{<{<`bun run portraits/build-viewer.ts` regenerates `viewer.html` from an
+inline template carried >}{<inside that script. It embeds, verbatim, every file
+matching `portraits/*.rn` >}{<whose header declares `schema:
+soverain/portrait@1` (a portrait), and every file >}{<matching
 `portraits/derived/*.rn` unconditionally (Track E's directory — always a
-derived reading), each as a `<script type="text/renown" data-file="…"
-data-kind="portrait|derived">` block, embedded byte for byte, immediately
-before the parser script. Run it again whenever a portrait is added,
-corrected, or a derived reading lands; the result is deterministic — the
-same inputs give byte-identical output every time (`portraits/build-viewer.
-test.ts` asserts this by building twice into temp paths). ^fact ^build>}
+derived reading), >}{<each as a `<script type="text/renown" data-file="…"
+data-kind="portrait|derived">` block, embedded byte >}{<for byte, immediately
+before the parser script. Run it again >}{<whenever a portrait is added,
+corrected, or a derived reading >}{<lands; the result is deterministic — the
+same inputs give byte-identical >}{<output every time (`portraits/build-viewer.
+test.ts` asserts this by building twice >}{<into temp paths).>} ^fact ^build>}
 
-{<Why a schema sniff and not a filename rule: `portraits/FORMAT.rn` lives in
-this same directory and is not a portrait — it is the format's own spec, and
-it *quotes* `schema: soverain/portrait@1` inside a fenced code example of
-what a portrait header looks like. A naive scan finds that string and would
-wrongly embed FORMAT.rn as if it were a reading. The build strips fenced
-code blocks before scanning, so only a file's own real header counts, and
-the exclusion holds for any future non-portrait file dropped into this
-directory (`portraits/wants.rn`, Track E's want-lexicon, is excluded the
-same mechanical way — its header schema is `soverain/want@1`) without
-anyone maintaining a denylist. ^decision ^why>}
+{<{<Why a schema sniff and not a filename rule: `portraits/FORMAT.rn` >}{<lives in
+this same directory and is not a portrait — >}{<it is the format's own spec, and
+it *quotes* >}{<`schema: soverain/portrait@1` inside a fenced code example of
+what a portrait >}{<header looks like. A naive scan finds that string and >}{<would
+wrongly embed FORMAT.rn as if it were a reading. >}{<The build strips fenced
+code blocks before scanning, so only >}{<a file's own real header counts, and
+the exclusion holds >}{<for any future non-portrait file dropped into this
+directory (`portraits/wants.rn`, >}{<Track E's want-lexicon, is excluded the
+same mechanical way — its >}{<header schema is `soverain/want@1`) without
+anyone maintaining a denylist.>} ^decision ^why>}
 
 ## The five requirements this build satisfies
 
-{<**Three controls.** Hue chooses the lens: All, or one of the eight
-FORMAT.rn movements (method, who, thinks, wants, ideas, better, falsifiers,
+{<{<{<**Three controls.** Hue chooses the lens: All, or one of >}{<the eight
+FORMAT.rn movements (method, who, thinks, wants, ideas, better, >}{<falsifiers,
 strays). Saturation is the fact→judgment→stray depth: "Facts only" shows
-facts and verbatim quotes alone (turned all the way down, per FORMAT.rn's
-own description of the control); "Facts + judgments" adds judgments;
-"Everything" adds strays. Value is the minimum confidence a judgment must
-carry to stay visible — labelled, visibly and not only as a tooltip,
-"confidence now, will when the ledger is walled" (Value's own control-note
-text), because a want's true weight is meant to become a will-tide reading
-(see `portraits/derived/wants-tide-*.rn`) once Arc's ledger exists; until
-then it is the analyst's stated confidence. Facts, verbatim quotes and
-strays are never gated by Value — only a shown judgment's confidence is
-compared against it. ^fact ^controls>}
+>}{<facts and verbatim quotes alone (turned all the way down, >}{<per FORMAT.rn's
+own description of the control); "Facts + judgments" adds >}{<judgments;
+"Everything" adds strays. Value is the minimum confidence a >}{<judgment must
+carry to stay visible — labelled, visibly and not >}{<only as a tooltip,
+"confidence now, will when the ledger >}{<is walled" (Value's own control-note
+text), because a want's true >}{<weight is meant to become a will-tide reading
+(see `portraits/derived/wants-tide-*.rn`) >}>}{<{<once Arc's ledger exists; until
+then it is the analyst's >}{<stated confidence. Facts, verbatim quotes and
+strays are never gated >}{<by Value — only a shown judgment's confidence is
+compared against >}{<it.>}>} ^fact ^controls>}
 
-{<**Two registers, identical facts.** Light is literary: rags hidden by
-default (a "Rags" toggle reveals them), a wide serif measure, strays kept at
-full weight as part of the read. Dark is technical: rags rendered as chips
-by default, a narrower dense monospace measure, and — new in this build —
-sequences within a run (a heading's worth of consecutive facts/quotes/
-judgments) are sorted facts-first then judgments by confidence descending,
-the same order Track B's `fleet registers --register technical` compiles
-into a static print, applied live and recomputed from stable per-element
-data on every theme change so toggling stays idempotent; strays stay
-present but dimmed to three-fifths opacity rather than hidden. Both
-registers read the identical parsed sequences — nothing is added, dropped,
-or reworded between them. ^fact ^registers>}
+{<{<**Two registers, identical facts.** Light is literary: rags hidden by
+>}{<default (a "Rags" toggle reveals them), a wide serif measure, >}{<strays kept at
+full weight as part of the read. >}{<Dark is technical: rags rendered as chips
+by default, a >}{<narrower dense monospace measure, and — new in this build —
+sequences >}{<within a run (a heading's worth of consecutive facts/quotes/
+judgments) >}{<are sorted facts-first then judgments by confidence descending,
+the same >}{<order Track B's `fleet registers --register technical` compiles
+into a >}{<static print, applied live and recomputed from stable per-element
+data >}{<on every theme change so toggling stays idempotent; strays stay
+>}{<present but dimmed to three-fifths opacity rather than hidden. Both
+>}{<registers read the identical parsed sequences — nothing is added, dropped,
+>}{<or reworded between them.>} ^fact ^registers>}
 
-{<**The header.** The masthead states date, kind, author and status for a
-portrait (`record: portrait`'s own fields — FORMAT.rn's header carries no
-separate `date:` key, so it is derived from the `id` suffix,
-`<subject>-<YYYY-MM-DD>`, or failing that from a date named in `author:`),
-and facts / judgments / verbatim quotes / ideas as four counts (a fifth,
-strays, rides along since the format already tracks it and dropping it
-would throw away information the format promises — "the census" FORMAT.rn
-calls it). A quote counts as "verbatim" only under `^verbatim`; a
-`^recorded` quote folds into "facts", since FORMAT.rn treats every quote as
-a fact by construction and reserves "verbatim" for the byte-for-byte
-guarantee specifically. A derived reading's header is a different shape
-entirely (the plan's `print:`/`provenance:`/`from:`/`by:` convention, not
-`record: portrait`) — the masthead recognises both, falling back to the
-filename where a derived reading has no `subject:` of its own to show,
-rather than leaving the identity strip blank. ^fact ^header>}
+{<{<{<**The header.** The masthead states date, kind, author and status >}{<for a
+portrait (`record: portrait`'s own fields — FORMAT.rn's header carries >}{<no
+separate `date:` key, so it is derived from the >}{<`id` suffix,
+`<subject>-<YYYY-MM-DD>`, or failing that from a date named >}{<in `author:`),
+and facts / judgments / verbatim quotes / ideas as four >}{<counts (a fifth,
+strays, rides along since the format already >}{<tracks it and dropping it
+would throw away information the >}{<format promises — "the census" FORMAT.rn
+calls it). A quote counts >}{<as "verbatim" only under `^verbatim`; a
+`^recorded` quote folds into >}{<"facts", since FORMAT.rn treats every quote as
+a fact by >}>}{<{<construction and reserves "verbatim" for the byte-for-byte
+guarantee specifically. A >}{<derived reading's header is a different shape
+entirely (the plan's >}{<`print:`/`provenance:`/`from:`/`by:` convention, not
+`record: portrait`) — the masthead recognises both, falling >}{<back to the
+filename where a derived reading has no >}{<`subject:` of its own to show,
+rather than leaving the >}{<identity strip blank.>}>} ^fact ^header>}
 
-{<**Every reading selectable, and a diff view.** The switcher lists every
-embedded document, derived ones prefixed "derived ·"; picking one loads it
-in full, including a scratch document opened locally via "Open .rn…" or
-drag-and-drop. The "Diff" toggle compares any two embedded readings:
-sequences are matched between them by the pair (their rag set, their
-text's first 48 characters, lightly normalised) — the plan's own words are
-"matched by the sequence's text prefix and rags" — and reported as added,
-removed, or changed (both sides shown), with a count of how many matched
-unchanged. A record or print header is excluded from this comparison; it
-describes the file, not a claim in it. When both readings carry a table
-whose header names a "want" column (the portrait's §3, and — found by the
-same rule regardless of its own heading text, which says "will" or "hand
-ranking" rather than "want" — Track E's `wants-tide-*.rn` tables), a
-wants-rank diff is added beneath: each want's rank in both readings, its
-direction, and its size. This was cross-checked against
+{<{<{<**Every reading selectable, and a diff view.** The switcher lists >}{<every
+embedded document, derived ones prefixed "derived ·"; picking one loads >}{<it
+in full, including a scratch document opened locally via >}{<"Open .rn…" or
+drag-and-drop. The "Diff" toggle compares any two >}{<embedded readings:
+sequences are matched between them by the pair >}{<(their rag set, their
+text's first 48 characters, lightly normalised) — >}{<the plan's own words are
+"matched by the sequence's text >}{<prefix and rags" — and reported as added,
+removed, or changed >}{<(both sides shown), with a count of how many matched
+>}{<unchanged. A record or print header is excluded from this >}>}{<{<comparison; it
+describes the file, not a claim in it. >}{<When both readings carry a table
+whose header names a >}{<"want" column (the portrait's §3, and — found by the
+same >}{<rule regardless of its own heading text, which says "will" >}{<or "hand
+ranking" rather than "want" — Track E's `wants-tide-*.rn` tables), >}{<a
+wants-rank diff is added beneath: each want's rank in >}{<both readings, its
+direction, and its size. This was cross-checked >}{<against
 `portraits/derived/wants-tide-2026-09-02.rn`'s own prose finding
-("disagree on 9 of 11 wants…") and reproduces every rank and every delta
-in it exactly. ^fact ^diff>}
+("disagree on 9 of 11 >}{<wants…") and reproduces every rank and every delta
+in it >}{<exactly.>}>} ^fact ^diff>}
 
-{<**Derived readings, under a badge, never as the subject's words.** A
+{<{<**Derived readings, under a badge, never as the subject's words.** >}{<A
 document embedded from `portraits/derived/` carries `data-kind="derived"`;
-the viewer shows an explicit "Derived" badge in the masthead whenever such a
-reading is loaded, and prefixes it in the switcher and in the diff
-selectors, so a reader is never left to mistake a mechanically re-derived
-tide or memoir for the portrait's own prose. Nothing about a derived
-reading's content is presented as though the subject wrote it — it is
-always one reading among several, one click away from the portrait it
-reads. ^fact ^derived-badge>}
+the viewer shows >}{<an explicit "Derived" badge in the masthead whenever such a
+>}{<reading is loaded, and prefixes it in the switcher and >}{<in the diff
+selectors, so a reader is never left >}{<to mistake a mechanically re-derived
+tide or memoir for the >}{<portrait's own prose. Nothing about a derived
+reading's content is >}{<presented as though the subject wrote it — it is
+always >}{<one reading among several, one click away from the portrait >}{<it
+reads.>} ^fact ^derived-badge>}
 
 ## Fixed while carrying the design forward
 
-{<The prototype `viewer.html` this build extends had eight stray NUL bytes,
-invisible in a text editor, sitting where the code-masking placeholder's
+{<{<The prototype `viewer.html` this build extends had eight stray NUL >}{<bytes,
+invisible in a text editor, sitting where the code-masking >}{<placeholder's
 literal spaces belong (in `maskCode`/`unmaskCode` and `renderInline`'s
-matching regexes). Four lines were consequently unterminated as JavaScript
-— `return "` with nothing after it before the next line closed the block —
-so any inline `` `code span` `` or fenced code block in an embedded portrait
-was very likely rendering as broken placeholder text rather than styled
-code, in the version of this file previously committed. This build
-regenerates those four lines with plain spaces; see
-`fleet/reports/one-shot/c.rn` for the byte offsets found. ^fact
+matching regexes). >}{<Four lines were consequently unterminated as JavaScript
+— `return "` with nothing >}{<after it before the next line closed the block —
+so >}{<any inline `` `code span` `` or fenced code block in an >}{<embedded portrait
+was very likely rendering as broken placeholder text >}{<rather than styled
+code, in the version of this file >}{<previously committed. This build
+regenerates those four lines with plain >}{<spaces; see
+`fleet/reports/one-shot/c.rn` for the byte offsets found.>} ^fact
 ^regression-fix>}
 
 ## Sub-L6 decisions recorded here, per the plan's rule
 
-{<A portrait is identified by schema (`soverain/portrait@1`), never by
-filename or directory position — see "Regenerating" above; this is the one
-decision with real consequences for what silently would or would not
-appear in the switcher. ^decision>}
+{<{<A portrait is identified by schema (`soverain/portrait@1`), never by
+filename >}{<or directory position — see "Regenerating" above; this is the one
+>}{<decision with real consequences for what silently would or would >}{<not
+appear in the switcher.>} ^decision>}
 
-{<Value's required label ("confidence now, will when the ledger is walled")
-is rendered as small, always-visible italic text beside the slider, not
-only as a hover title — a slider's tooltip is not reachable on touch, and
-the brief's word "labelled" reads as a visible label to me, not a
-discoverable one. ^decision>}
+{<{<Value's required label ("confidence now, will when the ledger is >}{<walled")
+is rendered as small, always-visible italic text beside the >}{<slider, not
+only as a hover title — a slider's tooltip >}{<is not reachable on touch, and
+the brief's word "labelled" >}{<reads as a visible label to me, not a
+discoverable >}{<one.>} ^decision>}
 
-{<The masthead's four required counts (facts, judgments, verbatim quotes,
-ideas) keep strays as an unrequested fifth cell rather than dropping it;
-FORMAT.rn calls strays "the census" and the format already computes the
-count for filtering, so hiding it would cost a reader information for no
-stated reason. ^decision>}
+{<{<The masthead's four required counts (facts, judgments, verbatim quotes,
+ideas) >}{<keep strays as an unrequested fifth cell rather than dropping >}{<it;
+FORMAT.rn calls strays "the census" and the format already >}{<computes the
+count for filtering, so hiding it would cost >}{<a reader information for no
+stated reason.>} ^decision>}
 
-{<Confidence-sorting for the technical register was not asked for as an
-interactive, live-reorderable behaviour by name, but Track B's own spec for
-the *static* technical print names the exact order ("facts first then the
-judgments sorted by confidence descending"); reading "the two registers" as
-one behaviour, applied live rather than only at a separate compile step, is
-the more literal fulfilment of "dark = technical" as a viewer requirement
-rather than a print-only one. ^decision>}
+{<{<Confidence-sorting for the technical register was not asked for as >}{<an
+interactive, live-reorderable behaviour by name, but Track B's own >}{<spec for
+the *static* technical print names the exact order >}{<("facts first then the
+judgments sorted by confidence descending"); reading >}{<"the two registers" as
+one behaviour, applied live rather than >}{<only at a separate compile step, is
+the more literal >}{<fulfilment of "dark = technical" as a viewer requirement
+rather than >}{<a print-only one.>} ^decision>}
 
 {<record: format
 schema: soverain/format@1

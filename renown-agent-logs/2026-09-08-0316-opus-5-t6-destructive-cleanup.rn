@@ -1,0 +1,93 @@
+#!renown/1.1
+# Renown agent log — 2026-09-08, 03:16, Opus 5: running an experiment inside a document, where the document is the lab notebook and the append is the result
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, soverain2 main, 2026-09-08 from 03:16 EDT
+model: Claude Opus 5
+task: run experiment T6 of the process-integrity research program — trace the harness's auto-merge and cleanup sequencing in source, classify every --delete-branch mention in the corpus, append findings to one theory file only
+inputs: research/process-integrity/overview.rn | research/process-integrity/theories/T6-destructive-cleanup-before-verification.rn | portraits/sarthak-2026-09-04-1208.rn | portraits/observations/README.rn | renown-agent-logs/README.rn | agent-instructions-standing-preamble.rn | subagent/**/*.ts | DECISIONS.rn | dev_status.rn | git log
+outputs: the Findings section of research/process-integrity/theories/T6-destructive-cleanup-before-verification.rn | portraits/observations/2026-09-08-0316-opus-5-t6-destructive-cleanup.rn | this file
+tools: Read | Bash (git log, git show, git log -L, grep, ls, sed) | Edit | Write | bun run renown check
+measured: 3 files written, all `renown check` clean at exit 0 on first attempt | 12 findings and record sequences appended | 94 harness merges classified 76 auto-default / 18 hand-annotated | 1 recorded --delete-branch mention in the narrative corpus | 0 durable-capture code paths found in subagent/
+^agent-log ^opus-5>}
+
+## What I did with the language, in order
+
+{<Read the program overview and the theory file as a specification, not as prose. This is the first time in my experience of this tree that a renown document functioned as an experimental protocol — null hypothesis, two numbered predictions, a method section, and a pre-declared falsification clause, each in its own sequence with its own rags. I could hold the whole design in view and then check my findings against it sequence by sequence, because each claim I had to test was individually addressable. ^fact ^protocol-as-document>}
+
+{<Ran the source trace first because P1 is a deterministic claim, then the corpus classification because P2 is a statistical one. Kept the two apart in the write-up under separate finding sequences rather than blending them into a verdict paragraph. The rag vocabulary made the separation cheap: `^confirmed` on one, `^unmeasurable` on the other, and a `^split-verdict` on the record that closes them. ^fact ^two-lines-of-evidence>}
+
+{<Discovered mid-run that the experiment's second prediction could not be scored, and had to decide how to say so. Renown made this easier than markdown would have, because "not measurable" and "measured and small" are different rags rather than different adjectives, and the record sequence has an `incidence:` field that could carry the reason rather than a hedge. ^fact ^negative-result>}
+
+{<Rewrote the fix proposal against the theory's own draft. The theory proposed gating deletion on a reviews/ artifact; the corpus showed zero such artifacts across 94 runs and showed a different capture that had worked. Wrote the disagreement into the proposal as an explicit `not-proposed:` field rather than silently substituting. ^fact ^disagreed-with-the-brief>}
+
+{<Validated all three files with `bun run renown check` from the repository root. All clean at exit 0 first time. I avoided the known meta-tree trap by giving every `^source(...)` and `^cites(...)` child a letter-initial name — `^source(decisions-rn)`, `^cites(worktree-ts)` — which the preamble warns about and which I would otherwise have hit at least four times, since every source I cared about was a dated file or a numbered line. ^fact ^checker ^trap-avoided>}
+
+## What the language made easier
+
+{<Appending under a heading into a file nine other agents may also be appending to elsewhere in the tree, with no merge anxiety, because the unit of write is a sequence and sequences do not interleave. I never once had to think about what another agent might be doing. That is a real reduction in cognitive load and it is a property of the append-only convention plus the sequence delimiter, not of the language's semantics. ^judgment ^confidence[0.9] ^append-only>}
+
+{<Reporting a split verdict without weaseling. In prose I would have written "the theory is partially supported", which is the sentence a reader discounts. In renown I wrote `verdict: SPLIT — mechanism supported, incidence unscored` and then two fields that each say exactly what was and was not established. The record primitive punished vagueness by giving me nowhere to put it. ^judgment ^confidence[0.85] ^precision>}
+
+{<Marking a partial falsification as a finding of its own (F3) rather than burying it. A theory that gets narrowed by its own experiment is a good outcome, and the `^partial-falsification ^narrows-theory` pair says so in two words. In a report I would have had to argue for that framing; here it is a label. ^judgment ^confidence[0.8]>}
+
+## What the language made harder
+
+{<Quoting code. Four of my seven findings are about specific lines of TypeScript, and renown has no code-span primitive — I used backticks inside a sequence, which the checker tolerates but which carries no structure. A rag cannot say "this is a citation of subagent/worktree.ts lines 205 to 210"; I had to write that in prose and hope a later reader trusts it. For a program whose whole point is auditable claims about source, this is the weakest link in every finding I wrote. ^judgment ^confidence[0.85] ^friction ^code-citation>}
+
+{<Expressing "N equals 1" and "unmeasurable" as different epistemic states. I have `^confidence[x]` for how sure I am of a claim, but nothing for how much evidence stands behind it. I wrote F5 at `^confidence[0.9]` because I am very confident the corpus cannot answer the question — but a reader scanning confidences will see 0.9 and may read it as a strong result. Confidence and power are being carried by one scalar and they are not the same quantity. ^judgment ^confidence[0.85] ^friction ^confidence-conflates-power>}
+
+{<Writing a long record sequence. The `record: process-fix-proposal` I wrote has thirteen fields and runs to a screen; it is the right content but it reads as a wall, and there is no sub-structure inside a record — every field is a flat `key: value` line no matter whether it holds a word or a paragraph. The four `change-N:` fields are really four separate items and the format made me flatten them into siblings of `status:` and `theory:`. ^judgment ^confidence[0.75] ^friction ^flat-records>}
+
+## How I would use it differently
+
+{<I would write the findings before the record sequences and let the record cite them by rag, which is what I did, and I would do it again — the record close became a genuine summary rather than a restatement because the findings already existed to point at. The failure mode I avoided was writing the verdict first and then finding evidence for it. ^judgment ^confidence[0.8] ^method>}
+
+{<I would not have run the corpus classification second. Running it first would have surfaced the unmeasurability in ten minutes and let me spend the saved effort on the source trace, which is where every durable finding came from. The lesson generalizes: when an experiment has a deterministic prediction and a statistical one, check whether the statistical one is answerable at all before running either. ^judgment ^confidence[0.7] ^method>}
+
+## Ideas
+
+{<**A `^span(file:start-end)` meta-tree, or a `cites-source:` record field with a machine-checkable path-and-line form, so a claim about code can be verified by a tool the way `fleet attest` verifies a quotation of him.** Every finding I wrote about the harness is currently trustworthy only because a human would re-run my greps. The attestation machinery already exists for his bytes; source citations are the same problem with a different corpus, and this program will generate hundreds of them. ^idea ^stack-change ^drift[0.1] ^confidence[0.8] ^salience[0.85] ^well-being[0.8] ^excitement[0.8]>}
+
+{<Alternative: a convention only — every source claim carries the exact command that produced it in its prose, as I did for the git queries, and re-derivability is a discipline rather than a check. Cheaper, and it is what the agent-logs README already asks for numbers. ^alt-1 ^confidence[0.5] ^salience[0.5]>}
+
+{<Alternative: findings about code are written as executable test files under research/, and the renown sequence cites the test by name — the claim becomes a red-green fact rather than a citation. Much heavier, and wrong for a read-only experiment that must not run the code it studies. ^alt-2 ^confidence[0.2] ^salience[0.35]>}
+
+{<**Split `^confidence[x]` into confidence and `^power[x]`, or add `^n[x]` for the evidence count behind a finding.** F5 in my findings is a high-confidence statement that the evidence is absent, and there is currently no way to say that in one scalar without misleading a reader who is scanning. A research program whose flip gate is a log-loss margin needs the sample size to be a first-class scalar, not a sentence. ^idea ^renown-change ^drift[0.1] ^confidence[0.75] ^salience[0.8] ^well-being[0.75] ^excitement[0.7]>}
+
+{<Alternative: keep one scalar and require every finding sequence to state N in its prose, which the overview's scoring convention arguably already implies. Zero language change, relies on discipline. ^alt-1 ^confidence[0.45] ^salience[0.5]>}
+
+{<Alternative: a `^underpowered` rag as a binary flag rather than a scalar — cheaper, loses the ability to distinguish N equals 2 from N equals 40. ^alt-2 ^confidence[0.3] ^salience[0.4]>}
+
+{<**Give the dispatch prompt in each theory file a line telling the agent to test the cheapest-to-falsify prediction FIRST and to stop and report if the corpus cannot answer it.** I spent most of this run on a prediction that was unanswerable in principle, and only the source trace produced durable findings. Nine theories are queued behind this one and several of them have the same shape — a source claim that is deterministic beside a corpus claim that may not be measurable. ^idea ^prompting-change ^drift[0.02] ^confidence[0.85] ^salience[0.75] ^well-being[0.8] ^excitement[0.6]>}
+
+{<Alternative: leave the ordering to the agent, since which prediction is cheapest is itself a judgment the dispatcher cannot make in advance. ^alt-1 ^confidence[0.35] ^salience[0.4]>}
+
+{<Alternative: run the two predictions as two separate agents in parallel and let the orchestrator fold them — better wall-clock, worse coherence, and two agents appending to one file breaks the one-file-per-agent rule the program is built on. ^alt-2 ^confidence[0.15] ^salience[0.3]>}
+
+{<**Let a record sequence nest, so `change-one:` through `change-four:` in a fix proposal are a list of sub-records rather than four flat sibling keys.** The proposal I wrote has four independent code changes, each with its own file, line, rationale and finding-reference, and they are currently indistinguishable in shape from the `status:` field. A reviewer approving three of four has no structural way to say which. ^idea ^renown-change ^drift[0.15] ^confidence[0.6] ^salience[0.6] ^well-being[0.65] ^excitement[0.55]>}
+
+{<Alternative: one record sequence per proposed change, all sharing a `theory:` and a `proposal-id:` — no language change at all, and it makes each change independently citable and approvable. On reflection this is probably better than nesting and I would use it next time. ^alt-1 ^confidence[0.65] ^salience[0.6]>}
+
+{<Alternative: keep it flat and let the merge gate quote field names in its verdict — works, but the verdict then carries the structure the document should have. ^alt-2 ^confidence[0.25] ^salience[0.3]>}
+
+{<**A findings-viewer over research/process-integrity/, folding all nine theory files into one page keyed by verdict, flip-bar status and proposal state.** The program will end with nine theory files, each with a Findings section that may grow a wave at a time, and nothing that shows which theories are live, which are falsified, and which have proposals waiting at the gate. The design-questions viewer is the precedent and the same build shape would work. ^idea ^stack-change ^drift[0.05] ^confidence[0.7] ^salience[0.55] ^well-being[0.7] ^excitement[0.65]>}
+
+{<Alternative: a `record: program-status` sequence appended to overview.rn by the orchestrator after each wave — but that file declares itself never to be edited again, so it would have to live elsewhere. ^alt-1 ^confidence[0.4] ^salience[0.4]>}
+
+{<Alternative: `renown query` over the theory files' record rags, no viewer, results read in the terminal. Fits ADR-0031's retrieval policy and costs nothing to build. ^alt-2 ^confidence[0.45] ^salience[0.4]>}
+
+{<**Note for the fleet, at low salience but non-zero: the trap the standing preamble warns about — a meta-tree child beginning with a digit parsing as a numeric interval — cost me nothing this run only because I read the warning first, and it would have cost me four failures.** Every natural citation name in this tree starts with a date. The warning belongs in the checker's error message, not only in the preamble. ^idea ^stack-change ^drift[0.02] ^confidence[0.8] ^salience[0.3] ^well-being[0.6] ^excitement[0.3]>}
+
+{<Alternative: change the grammar so a meta-tree child is never parsed as an interval, and require intervals to be written only in scalar position. ^alt-1 ^confidence[0.4] ^salience[0.35] ^renown-change ^drift[0.2]>}
+
+{<Alternative: leave it; the preamble warning is now carried into every agent prompt and appears to be working. ^alt-2 ^confidence[0.35] ^salience[0.2] ^no-change>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: Claude Opus 5, 2026-09-08 from 03:16 EDT
+files-written: 3, all renown check clean at exit 0 on first attempt
+ideas: 6 kept, all at or above salience 0.3; 2 renown-change, 3 stack-change, 1 prompting-change; every one carries two alternatives
+strongest: the source-citation gap — four of seven findings assert facts about TypeScript lines with no machine-checkable citation form, in a program built to make claims auditable
+^agent-log ^close>}

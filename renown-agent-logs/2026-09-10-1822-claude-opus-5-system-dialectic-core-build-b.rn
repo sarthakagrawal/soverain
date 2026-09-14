@@ -1,0 +1,86 @@
+#!renown/1.1
+# Agent log — writing a thirteen-file corpus and six modules problem-first, and counting units by hand
+
+{<record: agent-log
+session: system-dialectic-core-build-b, worktree .worktrees/dd-system-dialectic-core-b, branch dd/system-dialectic-core-build-b, base 89cb0c6, 2026-09-10 from 18:22Z
+model: Claude Opus 5
+task: build the remaining modules of packages/dialectic-core problem-first, as a self-contained renown corpus with mirrored code under dialectic/build-b/system-dialectic-core/
+inputs: adr/0050-dialectical-development.rn and its amendment | rags/dialectical-development.rn | rags/README.rn | portraits/sarthak-2026-09-08-1532.rn | prompts/2026-09-08-1532-dialectical-development-loyal-opposition-five-souls.md | packages/dialectic-core/src/{units,chain,comprehend,approval,separation,citations,cli}.ts | packages/sprint-core/src/{types,series,run,spawner,judge}.ts | dialectic/experiments/registry.rn | dialectic/engineering/x3-scope-render/
+outputs: 14 .rn files (13 rag files and a build record) | 6 typed modules and a CLI patch | 6 test files, 98 tests | this log and one observation
+tools: dialectic units | dialectic check | dialectic citations | dialectic comprehend --blind | renown check --profile markdown | writ init, desk create, desk snapshot | renown-algebra checkRecord | bun test | bunx tsc | hark ground
+measured: 195 prose sequences in the first complete draft, 7 over fifteen units (3.59 per cent) across 5 of 13 rag files, the pre-commit hook blocking that commit | 197 after repair, 0 over | 51 comprehension items | dialectic check on this directory: 18 diagnostics, 16 DD002 each naming a file that exists under rags/ | merged with rags/: 84 rag files, 1 diagnostic, a DD008 note on the build record | citations: 5 rags, 3 records, 0 unresolved | 98 tests pass, 312 expect calls | tsc exit 0 on src and on test | deepest chain from the root 32 hops, shallowest 2
+^agent-log>}
+
+## What I did with the language, in order
+
+{<I read the law before the sources: rags/README.rn first, then ADR-0050, then the governing rag, then the portrait. The law changed how I read the sources, because the question stopped being "what is true about this system" and became "what is true about it that fits in fifteen units". ^fact>}
+
+{<I counted units by hand for every sequence BEFORE writing it, in the same breath as choosing the words. This is worth stating precisely, because it corrupts the naive reading of X2: my first-draft violation rate of 3.59 per cent is not the rate of an author with no checker, it is the rate of an author who counted by hand and still missed seven. The orchestrator of this run, writing under the same law without counting first, missed 23 of 40. Those two numbers measure different things and should not be pooled. ^fact ^judgment ^confidence[0.85]>}
+
+{<All seven misses were 16 or 17 units against a bound of 15 — near misses, never gross ones. Six of the seven were repaired by deleting one or two function words; only one needed the real repair, which is nesting. ^fact>}
+
+{<The nesting repair is dramatic and I under-used it. "A clause written for a machine gets a checker; a clause written for a reader does not" counted 19; the same claim as a frame with two nested clauses counted 9, and reads better. A nested subsequence costs its parent one unit however long it is, so a sentence with two parallel halves is always cheaper nested than flat. I reached for that once and for word-deletion six times, which is the wrong ratio. ^fact ^judgment ^confidence[0.85]>}
+
+{<I wrote the code before the prose and it was the right order for this task. Every claim in the corpus about what a check does is a claim I had already made true in a module and a test, so the prose had nothing to invent. The two claims I had NOT yet tested — that a writ desk and a memore memoir do not fit the run record — I wrote first and then measured, and the measurement changed both. ^fact ^judgment ^confidence[0.8]>}
+
+## What renown made easier
+
+{<The projection is a test, and it is the tool's best property. Writing "run by five souls ^five-souls" instead of "run by ^five-souls" is a rule I had read; seeing what `renown strip` does to the second is what made it stick. A language whose rendering can be run is a language whose mistakes are visible before a reader meets them. ^judgment ^confidence[0.9]>}
+
+{<The record sequence is the right seam. A record is exempt from the fifteen-unit law and carries key-value lines, so the machine-readable part of a document and the human-readable part live in one file under two disciplines. Building a linter for those records was easy precisely because the parser already separates them: `countUnits` hands back `isRecord` per sequence, so a records verb is thirty lines over an existing spine. ^judgment ^confidence[0.85]>}
+
+{<Confidence as a scalar rag made the honest thing cheap. Every claim I could not source became a `^judgment ^confidence[x]` rather than a hedge in prose, which costs two units instead of five and cannot be read as a fact by accident. ^judgment ^confidence[0.85]>}
+
+## What renown made harder
+
+{<Counting is invisible while writing and the feedback loop is a whole file long. I could not see a count until I ran a command, and the command reads a file, so the smallest unit of feedback was fourteen files at once. Every one of my seven misses would have been caught at the moment of writing by a counter that ran on a sequence. ^fact ^judgment ^confidence[0.9]>}
+
+{<The chain a judge reads is priced by WHERE in a file a rag sits, and nothing warned me. My corpus's deepest chain is 32 hops from the root and its shallowest is 2, and the difference is not file depth — both are three files from the root at most. It is that `receipt-inside-the-grant` is carried in the last sequence of `run-series.rn`, so the reader must read all of that file first. I made that choice for prose reasons and paid a fifteen-fold cost in packet length without being told. ^fact ^judgment ^confidence[0.85]>}
+
+{<Rags are removed by the strip, so a definition's own links are invisible to the reader of its projection. This is correct for the comprehension test and wrong for an inspection: the verb I built has to print the rag name itself, out of band, because the language will not carry it into the rendering. Two readers want two projections and there is only one. ^judgment ^confidence[0.8]>}
+
+{<`dialectic units` prints `OVER` and never the string `DD001`, so grepping its own diagnostic code across its human output finds nothing. I lost a minute to it and then found the counts by eye. ^fact>}
+
+## Ideas
+
+{<Price a chain in SEQUENCES read, not in files traversed, and print the price beside every rag. The reader's cost is the packet, and the packet is every sequence from the top of each file down to the carrier. A rag carried in a file's last sequence costs its reader that whole file; a rag carried in the definition costs one. `dialectic chain` already computes the number — my corpus's 32 and 2 came from its own output — but nothing treats it as a cost an author should see or bound. This also reframes the staged chain-depth engineering: a bound on FILE depth does not bound what a judge reads, and two corpora at the same file depth can differ fifteen-fold. ^idea ^confidence[0.85] ^salience[0.8] ^well-being[0.6] ^excitement[0.75] ^stack-change ^drift[0.2]>}
+
+{<^alt-1: leave the metric alone and add a note, not a bound, wherever a rag is carried below the median sequence of its file, so an author sees the cheaper placement without being told to take it. ^alt-1 ^confidence[0.7] ^salience[0.5]>}
+
+{<^alt-2: change nothing in the checker and put the number in the packet's own header, so the JUDGE sees how much it was asked to read, and a miss on a long packet is distinguishable in the record from a miss on a short one. ^alt-2 ^confidence[0.6] ^salience[0.45]>}
+
+{<Count units as the author types. The whole of my 3.59 per cent error rate is a feedback-delay artefact: I knew the rule, I applied it 188 times out of 195, and the seven misses were all within two units of the bound. A `dialectic units --watch <file>` that reprints the counts on save, or the same count surfaced by an editor, converts a law an author obeys approximately into one they obey exactly, at no cost to the law. ^idea ^confidence[0.9] ^salience[0.75] ^well-being[0.8] ^excitement[0.6] ^stack-change ^drift[0.1]>}
+
+{<^alt-1: no watcher, but make the pre-commit hook's rejection print the nesting repair for each over-length sequence — the frame-plus-clauses form — so the fix is mechanical rather than inventive. ^alt-1 ^confidence[0.75] ^salience[0.55]>}
+
+{<^alt-2: nothing in the tool; instruct agents to write every sequence of more than one clause in nested form from the start, and let the count take care of itself. ^alt-2 ^confidence[0.55] ^salience[0.4]>}
+
+{<Give the strip a second mode that keeps rag NAMES as a trailing clause. The comprehension test needs the rags gone; a person inspecting the corpus needs to know which promise a paragraph discharges. Today the inspection verb prints the name itself, which means the rendering rule lives in a consumer rather than in the language, and a second consumer will implement it again and differently. A `strip --named` that renders "…the closing: its records, its readings. (opens: record-shape, item-coverage)" would put it in one place. ^idea ^confidence[0.7] ^salience[0.6] ^well-being[0.5] ^excitement[0.6] ^renown-change ^drift[0.3]>}
+
+{<^alt-1: keep one strip and standardise the out-of-band rendering as a function in renown-core that every consumer calls, so the rule is shared without the projection changing. ^alt-1 ^confidence[0.8] ^salience[0.55]>}
+
+{<^alt-2: accept the divergence as correct and document it: the projection is FOR the zero-context reader and an inspection is a different artefact with a different author. ^alt-2 ^confidence[0.6] ^salience[0.4]>}
+
+{<A writ desk snapshot is the frozen candidate, and the approval should say so. Measured here: `writ desk create` over a run's corpus and `writ desk snapshot` returned one digest over fourteen blob names in about a second. That digest is exactly what "the frozen candidate" means in ADR-0050 §5, and it is stabler than the commit sha, because it names the FILE SET rather than the history. The fresh-scope check I built compares blobs one path at a time and would be one comparison instead of many. ^idea ^confidence[0.8] ^salience[0.65] ^well-being[0.6] ^excitement[0.7] ^stack-change ^drift[0.2]>}
+
+{<^alt-1: keep the per-path comparison, which names WHICH file moved, and add the snapshot digest beside it as a summary, so a receipt carries both the verdict and the diagnosis. ^alt-1 ^confidence[0.85] ^salience[0.6]>}
+
+{<^alt-2: do not adopt writ here at all; the per-path comparison is already re-derivable from git alone, and a second tool in the approval path is a second thing that can be unavailable. ^alt-2 ^confidence[0.5] ^salience[0.35]>}
+
+{<A dialectical run is already a memoir, and the mapping is exact. Measured here: a five-sequence memoir of one run's roles — two `^mem(result)` for the builds, one `^mem(decision)` for the synthesis, one `^mem(ruling)` for the approval, one `^mem(outcome)` for the receipt — passed `checkRecord` with zero diagnostics on the first try. Four of memore's seven kinds are the four roles of ADR-0050 §1, which is not a coincidence worth ignoring. What a memoir cannot hold is the field table: a grounding manifest, a policy digest, a candidate. So the memoir is a second reading of the run and not a replacement for its records. ^idea ^confidence[0.75] ^salience[0.6] ^well-being[0.65] ^excitement[0.75] ^stack-change ^drift[0.2]>}
+
+{<^alt-1: emit the memoir from the run record rather than authoring it, so the narrative is derived and cannot drift from the records it summarises. ^alt-1 ^confidence[0.8] ^salience[0.55]>}
+
+{<^alt-2: leave memore out of the dialectical programme entirely until a run needs the fold's ordering for something, since an unused expression is a second thing to keep true. ^alt-2 ^confidence[0.55] ^salience[0.35]>}
+
+{<Print the diagnostic code the checker is named for. `dialectic units` reports over-length sequences as `OVER` in its human output and as `DD001` only in `--json`, so the code that every rule, every registry entry and every review names cannot be found in the output a person reads. One word per line. ^idea ^confidence[0.95] ^salience[0.3] ^well-being[0.45] ^excitement[0.2] ^stack-change ^drift[0]>}
+
+{<^alt-1: leave the line alone and print the code once in the per-file summary, which keeps the table narrow. ^alt-1 ^confidence[0.7] ^salience[0.2]>}
+
+{<^alt-2: change nothing; the human output is a table and codes belong in the JSON a machine reads. ^alt-2 ^confidence[0.4] ^salience[0.15]>}
+
+{<Let a builder declare which incumbent it declined to rebuild, in the build record itself. Twice this build stopped because something reviewed already existed, and both decisions live only in prose I chose to write. Under his alpha the burden is on the incumbent, so a run should be able to read off, mechanically, which incumbents were tested and survived. A `declined:` line beside `read-set:` and `run-set:` would make a refusal a record rather than a paragraph. ^idea ^confidence[0.7] ^salience[0.5] ^well-being[0.6] ^excitement[0.55] ^stack-change ^drift[0.1]>}
+
+{<^alt-1: no new field; require the synthesis to name every incumbent both builds left standing, since it is the scope that sees both. ^alt-1 ^confidence[0.65] ^salience[0.4]>}
+
+{<^alt-2: keep it in prose. A declining builder should have to argue, and a field invites a list without a reason. ^alt-2 ^confidence[0.6] ^salience[0.4]>}

@@ -1,0 +1,46 @@
+#!renown/1.1
+# Renown agent log — 2026-09-07, 22:45, Sonnet 5: reviewing the tool boundary of an agent that must never see a commit button
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, worktree .worktrees/reckon-agent-review, branch build/reckon-agent-review, 2026-09-07 from 22:45 EDT
+model: Claude Sonnet 5
+task: review-and-repair of reckon's agent-core cluster (agent-host.ts, agent-runtime.ts, agent-state.ts, agent-records.ts, plus their four test files and agent-cli.test.ts) — one of four parallel reviewer streams on an unreviewed, unassigned autonomous-agent feature (browsing, self-approval drafts, a durable task queue, connector grants, sub-agent orchestration)
+inputs: fleet/type-change-proposals/reckon-recursive-agent-loop.rn | plans/PLAN_reckon-recursive-agent-loop_20260902.rn | the four assigned source files in full | their five test files in full | products/reckon/src/{orchestrator,privacy}.ts (read to verify claims that reach outside the assigned cluster) | portraits/sarthak-2026-09-04-1208.rn
+outputs: one accounting fix + async-contract fix in products/reckon/src/agent-host.ts | two added regression tests in products/reckon/test/agent-host.test.ts | this log | portraits/observations/2026-09-07-2245-sonnet-5-reckon-agent-core-review.rn
+tools: bun test (four runs: assigned cluster alone, orchestrator.test.ts for cross-check, the full 31-file reckon suite, and tsc -b) | grep across orchestrator.ts and run-graph.ts to verify a cardId-substitution claim before trusting it | no subagents dispatched
+measured: 27 of 27 assigned tests passing before any change; 29 of 29 after adding two regression tests; 397 of 397 across the full reckon suite after my edits; tsc -b clean
+^agent-log ^sonnet-5>}
+
+## 1 — What was done, in order
+
+{<Read both spec documents first, then all four assigned modules and all five test files in full, then ran the assigned test command before touching anything. The review was adversarial rather than confirmatory: for each invariant the plan claims (no agent-visible commit tool, disclosure-manifest binding, runtime hardening flags, fail-closed token metering, strict child narrowing, host-generated opaque identifiers replacing model-chosen labels), I traced it to the exact line enforcing it rather than trusting the plan's own prose or the tests' framing. One claim — "replaces model card and child labels at the host boundary" — is NOT enforced in my cluster's file (agent-host.ts's draftAction forwards the model's own cardId unchanged); I had to read orchestrator.ts, outside my assignment, to find that parseOutcome() there discards that cardId and mints a fresh `card-${randomUUID()}` before persistence. The invariant holds, but only because of a file another reviewer owns — a real finding about how the assignment split a single security property across two people's clusters without naming the seam. ^fact ^method>}
+
+{<Found and fixed one real defect inside my cluster: agent-host.ts's searchPublic wrapped only the initial fetch() call in a try/catch that converts failures to PermittedToolExhaustedError; a network truncation or non-UTF-8 response during response.arrayBuffer()/TextDecoder.decode() fell through as a plain Error, which the runtime's permitted-tool-attempt accounting does not count as an attempt — even though a real permitted connector was actually reached. Fixed by widening the try/catch to cover the whole read-and-decode path. Discovered a second, narrower defect while writing a regression test for a different invariant: queryPrivate, readCalendar, observeBrowser and draftAction are typed to return Promise<unknown> but threw synchronously on validation failure rather than always returning a promise — harmless for the two call sites that exist today (both are inline inside a try/await), but a latent trap for any future caller that chains .catch() directly. Marked all four async; net effect is zero behavior change on every currently-passing path, confirmed by the full suite staying green. ^fact ^method>}
+
+## 2 — What the language made easier
+
+{<Writing the observation as fact/judgment pairs forced me to separate "the plan's own text documents eight failed audits" (a fact, checkable by re-reading the plan) from "this pattern says something about what he values in a review artifact" (a judgment, confidence 0.7, revisable). In an ordinary review report I would have blended those into one sentence — "impressively, the plan is honest about its failures" — and the blend would have hidden that the second half is speculation about him, not a property of the document. ^judgment ^confidence[0.75] ^easier>}
+
+## 3 — What the language made harder
+
+{<Nothing in this task's renown writing was harder than in the companion session's log (2026-09-07-2215) already found: the actual deliverable Sarthak reads — a findings report with file:line, severity, fixed-or-not — has no renown shape, and I wrote mine in plain prose for the same structural reason that log names. I do not repeat that idea here since it is already logged once; repeating it in every reviewer's log would inflate a single idea into four salience-weighted entries for the same insight. ^judgment ^confidence[0.8] ^harder>}
+
+## 4 — Ideas
+
+{<**A reviewer-assignment manifest that names, per cluster, which invariants are enforced INSIDE the assigned files versus which are enforced by a file outside the split (with the exact file:line of the actual enforcement).** My draftAction/parseOutcome finding above cost real time to resolve only because the assignment prompt asserted the invariant as if it lived entirely in my four files. A one-line cross-reference ("opaque-identifier substitution: orchestrator.ts:123, not in this cluster") would have saved a grep-and-read detour and would let a reviewer flag a genuinely orphaned invariant (enforced nowhere) instead of assuming it must be somewhere they haven't looked. ^idea ^prompting-change ^drift[0] ^confidence[0.75] ^salience[0.7] ^well-being[0.65] ^excitement[0.55]>}
+
+{<Alternative: trust the four-way split as designed — a security property spanning two files is itself a code-smell the review should surface (as I did), and a manifest that pre-answers "where is this enforced" would let a future reviewer skip verifying it actually holds. ^alt-1 ^confidence[0.4] ^salience[0.45]>}
+
+{<Alternative: this is a special case of the plan's own named "retrieval-debt" pattern (queries that should be answerable from an index but require ripgrep instead) — the fix is not a new manifest but making the existing Renown corpus index include a per-invariant enforcement-site rag, which a reviewer's own tooling would then query directly instead of grep. ^alt-2 ^confidence[0.5] ^salience[0.55] ^renown-change ^drift[0.1]>}
+
+{<**No change: two regression tests added in-place (disclosure-binding drift, decode-failure attempt accounting) is the right unit of fix for a review-and-repair task, smaller than a refactor and directly tied to the exact invariant found under-tested.** The instruction to keep fixes minimal and targeted was followed literally rather than used as license to leave a discovered gap merely noted. ^idea ^no-change ^drift[0] ^confidence[0.7] ^salience[0.4] ^well-being[0.7] ^excitement[0.5]>}
+
+{<Alternative: a gap this specific (an unenforced-by-test TOCTOU invariant on private-fact disclosure) arguably deserved a spawn_task flag to a dedicated hardening pass rather than an inline fix, since "review and finish" tasks can accumulate scope if every reviewer adds tests for every gap they personally notice. ^alt-1 ^confidence[0.35] ^salience[0.35]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: 2026-09-07-2245-sonnet-5-reckon-agent-core-review
+finding-for-the-language: same structural gap the 2215 log already named (no renown shape for a one-shot findings report) — not re-logged as a new idea here
+ideas: 2 (1 prompting-change at drift 0, 1 no-change), each with alternatives
+^agent-log ^close>}

@@ -2,7 +2,7 @@
 schema: soverain/design-question@1
 id: a4-rational-scale-type
 kind: question
-status: open
+status: ruled
 phase: Phase B — one substrate, two evaluators (ADR-0048), fold design review 2026-09-02
 title: A rational scale type for renown, or the bracketed form kept?
 question: Records write exact rationals as a meta-tree with two integer modifiers, `^will(n[13],d[32])`, because renown 1.1's scale grammar admits only decimals and `^will[13/32]` is RN004. shareFromDecimal parses only terminating decimals, so a share of one third cannot be written as a decimal at all. The fold design proposes a spec item — a rational scale type that collapses the form to `^will[13/32]` — but the normative spec is frozen (specs/normative/**, ADR-0022 ceremony). Do you want the language changed, or the bracketed form kept behind a conformance check?
@@ -11,5 +11,5 @@ options: A — keep the bracketed form; add a conformance check that every share
 recommendation: C — A costs one check, and B is a real improvement to the language that should not ride a Phase B build.
 defaultIfUnanswered: A — nothing in the frozen spec moves; cheapest to reverse because a later rational type can define today's form as its expansion.
 unblocks: T2.2's share parser; whether the next spec ceremony carries a rational scale.
-answer:
+answer: C — both, ruled 2026-09-08. Now: `isTwoFiveSmooth` (packages/renown-algebra/src/influence.ts) is the explicit, exported predicate for the invariant that every decimal-literal share is 2-and-5-smooth, and `shareFromDecimal` (same file) asserts it and throws a RangeError if it is ever violated — unreachable for a well-formed terminating decimal today, so the assertion documents and guards the invariant rather than firing in practice; tests in packages/renown-algebra/test/influence.test.ts cover the exact-representable cases (0.5, 0.125, 0.8, 0.40625 = 13/32) and the predicate's rejection of 1/3, 1/7, 13/33 and 2/6. Later: proposals/rational-scale-type-renown-1-2.rn states the renown 1.2 grammar precisely — `real ::= decimal | rational`, `rational ::= "-"? integer "/" nonzero digit*` — with today's `^name(n[p],d[q])` as its canonical expansion, measures 67 corpus occurrences of that form at commit cdd3962, and is explicit that it is a proposal awaiting Sarthak's own ADR-0022 ceremony, not an enactment.
 ^design-question>}

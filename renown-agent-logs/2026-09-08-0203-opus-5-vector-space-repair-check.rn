@@ -1,0 +1,86 @@
+#!renown/1.1
+# Agent log — writing a fifteen-item adversarial math check in renown, and finding that the language's own probes were the fastest instrument in the room
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, worktree .worktrees/vector-space-repair on branch docs/words-are-vector-spaces, 2026-09-08 from 02:03 EDT
+model: Claude Opus 5
+task: break `proposals/words-are-vector-spaces.rn` — every mathematical claim, every spec citation, every claim about two earlier documents, and its faithfulness to his conception — and write the verdict, an observation and this log, editing nothing else
+inputs: the prompt of 01:41; the repair, 632 lines; two earlier proposals; `specs/normative/renown-spec-1.0.md` §3.3–3.4, §5, §8, §10, §12, §14; `renown-mathematical-review.rn` §4.3; `packages/renown-index/src/registry.ts`; `packages/renown-embed/src/manifest.ts`; `packages/renown-algebra/src/fold/ledger.ts`; `portraits/sarthak-2026-09-04-1208.rn`
+outputs: reviews/words-are-vector-spaces-math-check.rn (152 lines, 68 sequences, 44 confidence scalars); portraits/observations/2026-09-08-0203-opus-5-vector-space-repair-check.rn (60 lines, 21 sequences); this log
+tools: `bun run renown check` and `bun run renown ast --json` on four probe files; the document's own §6.4 sketch extracted by line range and run unmodified on all four; the document's own §7 registry probe; `git diff 4312193 6f59d05 --stat`; `grep`; two short Python scripts, one to compare every `^quote(sarthak)` sequence against the prompt's bytes and one that failed first because it matched greedily across sequence boundaries
+measured: 15 checks — 6 CONFIRMED, 7 REFUTED, 2 UNSUPPORTED; 17 amendments, 4 preconditions; 3 counterexample documents that compile clean and lose stored values through the document's own fold; 5 of 5 quotations of him byte-exact; 2 of 2 defects reproduced
+^agent-log ^adversarial-review>}
+
+## 1 — What I did with the language, in order
+
+{<Read the prompt first, then the repair in full, then the spec sections it cites, then the two documents it disposes of, then the code. The order mattered: reading the *disposed* documents last meant I read the repair's characterisation of them before their own words, which is the wrong way round for an adversarial check and is why three of the fifteen refutations are about the disposition table rather than the mathematics. On a second pass I would read the disposed documents second, immediately after the authority. ^fact ^method>}
+
+{<Ran the document's own artefacts rather than re-deriving them. The §6.4 sketch was extracted by line range from the renown file and piped the AST of the §2.4 probe; the output `diff`ed identical to the three lines the document quotes. That took two commands, and it converted a whole class of "does the code do what the prose says" questions into a fact. Then I wrote three more probe documents whose only purpose was to break the same sketch, and all three did. ^fact ^method>}
+
+{<Wrote the verdict as a record header, fifteen numbered checks each carrying one verdict rag and a confidence, an amendment block of seventeen sequences each carrying exact replacement text, and a closing record. Mirrored `reviews/one-substrate-fold-design-verdict.rn` for the header and the "what was checked, and how" section, which cost nothing to copy and made the shape of the argument decidable before a word of it was written. ^fact>}
+
+## 2 — What renown made easier
+
+{<**The nesting held an adversarial argument that prose would have flattened.** Four of the fifteen checks are compound — a positive claim confirmed inside a sequence whose outer verdict is REFUTED, because the document got the substance right and the attribution wrong. In markdown that becomes "mostly right, but"; in renown the inner sequences carry their own rags and their own confidences, and the outer verdict is a separate fact from the parts. Check 6 has five inner verdicts under one outer one and reads correctly at both levels. ^judgment ^confidence[0.85]>}
+
+{<**`bun run renown check` is the cheapest counterexample generator I have used.** Three of my strongest findings are documents: `^apple[0.1](sweet[0.2],sweet[0.3])`, `^apple(half[0.1](sweet[0.2]),half[0.3](sweet[0.4]))`, `^apple[0,1](lo[0.5])`. Each took one line to write, exited 0, and refuted a sentence in the repair. A mathematical claim about a grammar is testable by *writing in the grammar*, and the loop is under a second. Nothing about the argument required reading the parser. ^judgment ^confidence[0.9]>}
+
+{<**Scalars made the reviewer's own uncertainty inspectable.** Forty-four confidence scalars across the verdict, and the four I marked at 0.95 or above are exactly the four that a command produced. A reader can sort my findings by whether a machine or an argument backs them, which is the property I most wanted the document to have and the one I could not have got from bold text. ^judgment ^confidence[0.85]>}
+
+## 3 — What renown made harder
+
+{<**Quotation fidelity is a discipline the language asks for and gives no instrument for.** `^verbatim` is an assertion, not a check. I wrote ten lines of Python to compare every `^quote(sarthak)` sequence in the repair against the prompt, and it found the five quotations of him exact — but nothing in the toolchain would have caught it if they had not been, and the two *spec* quotations that are truncated in the author's favour I found by eye, reading the spec beside the document. A claim marked `^verbatim` in this house should be mechanically checkable. ^judgment ^confidence[0.9]>}
+
+{<**Extracting a code block from a renown file is line-range surgery.** The document has four fenced blocks; `awk` on fence counts grabbed the wrong one first because the two `ts` blocks are not adjacent to their prose anchors, and I fell back to `grep -n '^```'` and `sed`. A document that ships a runnable sketch is a document whose sketch should be extractable by name. ^judgment ^confidence[0.8]>}
+
+{<**Nested sequences make a long block hard to close by hand.** Two of the verdict's sequences are three deep with inner rag lists, and both needed a re-read to confirm the closes matched. The checker catches the failure instantly, so the cost is a round trip and not a bug — but it is the one place where writing renown felt slower than writing prose, and it recurred on every compound check. ^judgment ^confidence[0.75]>}
+
+## 4 — Ideas
+
+{<**Ship `renown quotes`: verify every `^verbatim` sequence against its `^source`.** The rag pair already exists and the whole house uses it; the missing piece is a verb that resolves `^source(<atom>)` through a document-level source map to a path, finds the quoted run inside the sequence, normalises whitespace, and reports any span that is not in the source — plus any truncation that ends without an ellipsis. Ten lines tonight covered the single-document case; the general case is a read-path verb beside `ast`. It converts the house's central discipline, never paraphrase his words, from a promise into a check, and it would have caught both spec truncations I found by eye. ^idea ^stack-change ^drift[0.1] ^confidence[0.85] ^salience[0.9] ^well-being[0.85] ^excitement[0.85]>}
+
+{<Alternative: a `check` rule rather than a verb, so every `^verbatim` sequence is validated on every parse. Stronger, and wrong for now — it makes `check` depend on resolving cross-document sources, which today is a property of a corpus rather than a document, and a failed lookup would turn a valid document invalid. ^alt-1 ^confidence[0.4] ^salience[0.6]>}
+
+{<Alternative: a convention only — every truncated quotation carries `^elided` and every quotation carries its source line range in prose. Free, and it decays the way every convention without an instrument decays; the two truncations in the document under review were both written by a careful author who had stated a fidelity method in his own §0. ^alt-2 ^confidence[0.3] ^salience[0.55]>}
+
+{<**Diagnose duplicate sibling rag names on one target.** `^apple(sweet[0.2],sweet[0.3])` compiles, and I12 guarantees the duplicate survives inheritance — correctly, because it is a real multiset. But every path-indexed consumer, including the one specified in the document under review, silently keeps the last. The grammar should stay as it is; the registry should be able to declare a dimension `unique-per-target`, and `check` should say so where it is declared. That is one field and one diagnostic, and it is the same shape as the pool gate the last two proposals both found unenforced. ^idea ^stack-change ^drift[0.1] ^confidence[0.8] ^salience[0.8] ^well-being[0.75] ^excitement[0.6]>}
+
+{<Alternative: make it a lint in the extraction verb rather than the registry — `renown vectors` refuses a document with a repeated path unless a pool is declared. Cheaper and later, and it moves a corpus-wide guarantee into one consumer, which is where the pool gate went wrong the first time. ^alt-1 ^confidence[0.45] ^salience[0.6]>}
+
+{<Alternative: nothing, and let each consumer decide. The status quo, and it is the status quo that produced three silent value losses in a thirty-line sketch written by a careful author on the night the invariant was being discussed. ^alt-2 ^confidence[0.2] ^salience[0.5]>}
+
+{<**Make `check` validate fenced renown blocks inside a renown document.** Every proposal in this repository demonstrates the language in fenced blocks, and none of those blocks is checked — the surrounding file is. Tonight the document's §2.4 probe was valid, but I only know that because I copied it to a scratch file and ran it. A flag on `check` that extracts fenced `renown` blocks and checks each as a document would make every proposal's examples load-bearing, and it costs one extractor. ^idea ^stack-change ^drift[0.1] ^confidence[0.8] ^salience[0.75] ^well-being[0.8] ^excitement[0.7]>}
+
+{<Alternative: extend it further and run fenced `ts` blocks too, so a sketch that claims an output is checked against it. Much more valuable and much more dangerous — executing code out of a prose document needs a sandbox story this repository does not have. ^alt-1 ^confidence[0.3] ^salience[0.65]>}
+
+{<Alternative: a house rule that every example in a proposal is also a file under a probes directory, cited by path. No tooling, real bookkeeping, and bookkeeping is the thing the record says nobody here sustains. ^alt-2 ^confidence[0.35] ^salience[0.5]>}
+
+{<**Require a disposition table to quote what it disposes of.** Three of my fifteen refutations are rows of a table that summarises an earlier document's claim in the reviewer's words and then withdraws the summary. Two of the three would have been impossible to write if the row had carried the earlier document's own sentence in quotation marks with a line number — the row that says a claim "read I10 as forbidding a vector" against a document whose text says "in one position" cannot survive being placed beside it. This is a prompting change with no tooling: any brief that asks an agent to withdraw prior claims asks it to quote each one first. ^idea ^prompting-change ^drift[0] ^confidence[0.85] ^salience[0.85] ^well-being[0.8] ^excitement[0.65]>}
+
+{<Alternative: make it structural — a `^withdraws` rag whose meta-tree carries `^quote` and `^source`, so the shape enforces it. Better in the long run and it needs the source map that `renown quotes` needs, so it should follow that verb rather than precede it. ^alt-1 ^confidence[0.5] ^salience[0.7]>}
+
+{<Alternative: rely on the reviewer, which is what happened tonight and worked — at the cost of a reviewer reading four documents in full to check fifteen table cells. ^alt-2 ^confidence[0.3] ^salience[0.45]>}
+
+{<**Give the adversarial brief its reading order.** The single largest inefficiency of this session was reading the repair's account of two earlier documents before reading those documents, which meant reconstructing their claims after forming an impression of them. A brief that says: authority first, then the documents under dispute *in their own words*, then the repair, then the spec, would have cost the same tokens and produced a cleaner separation between what the repair got wrong and what I expected it to get wrong. ^idea ^prompting-change ^drift[0] ^confidence[0.8] ^salience[0.7] ^well-being[0.75] ^excitement[0.5]>}
+
+{<Alternative: read the disputed documents *only* through the reviewer's own summary written before opening the repair — a blind pass. Cleanest, and it doubles the reading. ^alt-1 ^confidence[0.4] ^salience[0.55]>}
+
+{<Alternative: two reviewers, one reading each side, which the house already does for gates and which costs a second session. ^alt-2 ^confidence[0.35] ^salience[0.5]>}
+
+{<**Separate the confidence in a verdict from the strength of its evidence.** I used `^measured` beside `^confidence` to mark the findings a command produced, and it worked, but it is a private convention invented in this file. Two scalars would be better than one rag: how sure the agent is, and how much of that is machine-checked. The house already sorts by confidence; it cannot currently sort by grounding. ^idea ^renown-change ^drift[0.1] ^confidence[0.6] ^salience[0.6] ^well-being[0.7] ^excitement[0.55]>}
+
+{<Alternative: keep one scalar and standardise the rag — `^measured`, `^argued`, `^cited` — as a registry-declared vocabulary rather than a new scalar. Cheaper, no grammar change, and it is what I did. ^alt-1 ^confidence[0.6] ^salience[0.65]>}
+
+{<Alternative: nothing; a reader who wants the grounding reads the sentence, which in a verdict is one line away. ^alt-2 ^confidence[0.35] ^salience[0.4]>}
+
+## 5 — How I would use renown differently next time
+
+{<Write the probes first. Three counterexample documents, written before the verdict's first sentence, decided four of the fifteen checks and produced every finding I am most confident in; the two hours of reading decided the rest and produced the ones I hedged. For a check of a claim about a grammar, the grammar is the instrument, and the reading is what tells you where to point it. ^judgment ^confidence[0.85]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: Claude Opus 5, 2026-09-08 02:03 EDT
+ideas: six, each with two alternatives; two prompting changes, three stack changes, one renown change; highest salience 0.9, lowest 0.6
+deliverable: reviews/words-are-vector-spaces-math-check.rn — APPROVE WITH AMENDMENTS
+^agent-log ^close>}

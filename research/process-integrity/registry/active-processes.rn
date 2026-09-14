@@ -1,0 +1,72 @@
+#!renown/1.1
+# Active processes — the pointer the flip moves
+
+{<record: registry
+schema: soverain/process-integrity-registry@1
+id: active-processes
+program: research/process-integrity/program-v2.rn
+owner: harness/flip.ts rewrites `active:` and `last-flip-session:` lines and appends `record: flip`; humans and agents edit only `challengers:` (to enter a variant) and the slot records' prose
+rule: a process is text; flipping a process is moving this pointer; every flip is one commit that cites its leaderboard row; `harness/HALT` stops all flips; `bun run research/process-integrity/harness/flip.ts` is a dry run, `--apply` is the flip
+^registry ^pointer ^one-commit-per-flip>}
+
+{<A slot is a place in every agent's instructions where exactly one variant is active. The champion for each slot is the text agents receive today — the standing preamble, AGENTS.md, CLAUDE.md, ADR-0031 — named here as `champion` and never rewritten. A challenger is a file under interventions/<slot>/ carrying `record: variant` with the exact replacement text. The dispatcher that draws a variant for a session writes `variant-<slot>: <id>` into that session's corpus record; the flip decides on those sessions only. ^slot ^champion ^challenger ^prospective-only>}
+
+{<record: slot
+slot: search-order
+active: champion
+champion-text: adr/0031-renown-first-search-policy.rn §1 as read by agents today — renown first, grep as a recorded fallback
+challengers: so-1-recall-once-then-fallback
+target-outcome: rederivation
+cooldown-sessions: 30
+last-flip-session: 0
+min-n: 15
+margin: 0.05
+^slot ^search-order>}
+
+{<record: slot
+slot: task-start
+active: champion
+champion-text: no task-start checklist exists; agents begin from the task prompt and the standing preamble
+challengers: ts-1-boundary-card
+target-outcome: any
+cooldown-sessions: 30
+last-flip-session: 0
+min-n: 15
+margin: 0.05
+^slot ^task-start>}
+
+{<record: slot
+slot: correction-trigger
+active: champion
+champion-text: CLAUDE.md — the orchestrator decides whether a user correction warrants pmr-analyst
+challengers: ct-1-keyword-trigger
+target-outcome: self-adjudicated-skip
+cooldown-sessions: 30
+last-flip-session: 0
+min-n: 15
+margin: 0.05
+^slot ^correction-trigger>}
+
+{<record: slot
+slot: cleanup
+active: champion
+champion-text: subagent/worktree.ts cleanupWorktree as on main — force-remove the worktree, delete the branch, no durable capture
+challengers: cl-1-capture-before-cleanup
+target-outcome: evidence-destroyed
+cooldown-sessions: 30
+last-flip-session: 0
+min-n: 15
+margin: 0.05
+^slot ^cleanup>}
+
+{<record: slot
+slot: math-check
+active: champion
+champion-text: no mechanical check; a claim about the vector-space or scale-type construction is caught by human review or not at all
+challengers: none
+target-outcome: math-invariant-violation
+cooldown-sessions: 30
+last-flip-session: 0
+min-n: 15
+margin: 0.05
+^slot ^math-check>}

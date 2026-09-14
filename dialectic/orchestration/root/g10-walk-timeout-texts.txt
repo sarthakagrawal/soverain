@@ -1,0 +1,15 @@
+G10 WALK TIMEOUT — THE EXACT BYTES. Two texts, both in conformance/renown/roundtrip-corpus.test.ts. No other file changes.
+
+=== TEXT 1 (conformance/renown/roundtrip-corpus.test.ts, line 30 — one line replaced) ===
+OLD (exact):
+import { describe, test, expect } from "bun:test";
+NEW (exact):
+import { describe, test, expect, setDefaultTimeout } from "bun:test";
+
+=== TEXT 2 (conformance/renown/roundtrip-corpus.test.ts — three lines inserted directly after the line `const ANNOTATED_TS = new URL("../fixtures/renown-profiles/ts/annotated.ts.rn", import.meta.url);`, which occurs once) ===
+INSERT (exact):
+
+// The corpus walks below grow with the tracked prose corpus (2500 files at 8b883b1, 2875 at dba56b3), and the G10 round-trip
+// walk measured 5.0 to 5.1 s against bun's default 5 s on 2026-09-12; a contract check that fails by the clock is not measuring
+// the contract, so this file's timeout follows the corpus: one minute, far above any walk and far below a hang.
+setDefaultTimeout(60_000);

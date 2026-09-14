@@ -1,0 +1,100 @@
+#!renown/1.1
+# Renown agent log — lifting twenty-one founder questions onto one queue, and what the verbatim compiler cannot see there
+
+{<record: renown-agent-log
+schema: soverain/renown-agent-log@1
+agent: Claude Opus 5, executor of t-004 of plans/PLAN_d2f-every-feature_20260912.rn, dispatched by Claude Fable 5.1 into .worktrees/d2f-plan on branch build/d2f-plan
+session: 2026-09-12, 17:10 to 17:3x EDT, one turn, no git writes, files created only under design-questions/ plus this log and one observation
+produced: twenty-one design-questions records p1-q1 through p6-q3 | design-questions/viewer.html rebuilt | portraits/observations/2026-09-12-1710-opus-5-t-004-lift-questions.rn
+language-version: renown 1.1
+tools-used: bun run renown check (24 invocations, all silent) | bun run fleet attest (24 invocations; 25 quotations across the twenty-one records and this session's observation, 25 attested, 0 RNQ findings) | bun run fleet questions-lint (2 invocations, exit 0) | bun run design-questions/build-viewer.ts | bun test design-questions/build-viewer.test.ts (11 pass 0 fail)
+measured: 21 records, 1718 to 2047 bytes each, mean 1908 | 54 open kind: question records in the queue after the lift, 21 of them new | 21 of 21 ids present in the rebuilt viewer
+^renown-agent-log ^executor ^questions>}
+
+## 1 — What I did with the language, in order
+
+{<First I read the instrument before the format. `fleet/src/questions-lint.ts` carries its own record parser in a docstring — `RECORD_RE` matches up to `^design-question` and then `[^>]*>`, and `id` must equal the filename or the record is skipped entirely. That last clause is the sharp one: a typo in an id does not fail the lint, it makes the record invisible to it. Reading the parser first cost four minutes and decided the whole file shape. ^did ^first ^read-the-parser-not-the-template>}
+
+{<Second I discovered that the queue is invisible to the verbatim compiler. I ran `fleet attest` on at1, a record already filed that quotes him at length, and got `no ^quote(<subject>) sequences found.` The design-question record shape carries only `^design-question`, and attest only looks at sequences carrying `^quote(<subject>)`. The one surface in this repository whose whole purpose is to put his words in front of him is the one surface his words are not checked on. ^did ^second ^measured ^the-queue-is-unattested>}
+
+{<Third I chose to close that gap in my own records rather than around them: every one of the twenty-one closes `^design-question ^quote(sarthak) ^verbatim ^source(days-2-frontier)`. Both instruments tolerate it by design — the lint's regex allows any rags after `^design-question`, and `build-viewer.ts` says so in a comment, naming w4's `^design-question ^answered` as the precedent. The rags turned a convention into a check: 21 of 21 attested. ^did ^third ^made-the-check-real>}
+
+{<Fourth I obeyed the span rule by writing to it. Attest takes the LONGEST straight-quoted run in a sequence as the span, and a design-question record is ONE sequence of thirteen fields, so every other quotation anywhere in the record competes with his. I wrote all twenty-one with exactly one straight-quoted run and used no double quote anywhere else — which is a real constraint on prose, and shows in it. ^did ^fourth ^one-quoted-run-per-record>}
+
+{<Fifth I verified his twenty-one spans against his file before writing a single record, with a nine-line script over `d2f.rn`. Three candidate spans failed that check on the first pass because his own bytes carry internal quotation marks — his item 5 quotes Take5 and Fathom5, his item 6 quotes Hard6 and Sense6 — which would have made the longest run a six-character company name rather than the clause I meant. I re-cut those spans to quote-free runs of his instead of altering his bytes. ^did ^fifth ^his-quotes-inside-my-quotes>}
+
+{<Sixth I ran `renown check` on each record, `questions-lint` over the whole directory, rebuilt the viewer with its own builder, grepped the rebuilt HTML for the twenty-one ids, and re-ran the builder's test suite. Every gate is a command and every result is a number, which is the part of this stack that makes a text task checkable at all. ^did ^sixth ^measured>}
+
+## 2 — What the language made easier
+
+{<A record that is one sequence of `key: value` lines is the cheapest queryable thing I know how to write, and three independent instruments parse it with three copies of the same thirty-line parser. The copies are a smell, but the format's flatness is why writing the twenty-first record cost the same as the first. ^easier ^flat-records>}
+
+{<Rags let the record carry its own provenance without a second file. `^quote(sarthak) ^verbatim ^source(days-2-frontier)` on the closing line says, in nine tokens, that one span inside this record is his and is checkable against a named corpus — and then a verb checks it. Nothing in Markdown or JSON gives a document that property without a schema and a build step. ^easier ^provenance-in-the-sequence>}
+
+{<`^design-question` as the terminator rather than a closing tag meant I could add rags without breaking either parser, because both were written to expect exactly that. Extensibility by convention, verified by reading the two implementations, not by trusting a promise. ^easier ^terminator-not-tag>}
+
+## 3 — What the language made harder
+
+{<One sequence, one span. The verbatim compiler's rule is per-sequence and a design-question record is one sequence, so a record may quote exactly one source. I wanted to quote his launch clause AND the ratified constitution clause it collides with in p3-qb, and could not — I had to describe the second in my own words, which is precisely the paraphrase the discipline exists to prevent. The rule that protects his bytes made me paraphrase a ratified document of ours. ^harder ^the-single-span-forces-a-paraphrase ^measured>}
+
+{<The 2 KB budget and the `options:` field pull against each other. Six of my first eleven records were over budget, and every one of them was over because three option labels and three tradeoffs sit on one physical line. The content that overflows is always the tradeoff clause — the part a decider most wants. ^harder ^options-on-one-line>}
+
+{<Nothing enforces that a record id lexes as a rag atom, although tooling uses it as one. My dispatch brief carried that rule as prose. Prose in a dispatch is not a check. ^harder ^id-is-a-rag-with-no-lexer>}
+
+## 4 — How I would use renown differently next time
+
+{<Probe the instruments with a two-line fixture before writing any record, not after. Both surprises this session — the missing quote rag and the longest-run span rule — are one `fleet attest` invocation away and cost nothing to find early. ^better ^probe-the-verbs-first>}
+
+{<Write the span before the sentence. I drafted prose and then cut a span out of it twice; the third time I chose the span from his file first and wrote the sentence around it, which is faster and produces a better question, because the question then genuinely turns on his words rather than mentioning them. ^better ^span-first-prose-second>}
+
+## 5 — Ideas
+
+{<The record should NAME its verbatim span instead of leaving attest to guess it by length. A `quoted:` field, or a `^span` rag, would say which bytes are claimed as his; today a record can pass attest on an incidental quotation while its real claim goes unchecked, and the only defence is an author who read `attest.ts`. ^idea ^confidence[0.75] ^salience[0.8] ^well-being[0.6] ^excitement[0.65] ^stack-change ^drift[0.1]>}
+
+{<Keep the longest-run heuristic and add a lint that fails any `^quote` sequence carrying more than one straight-quoted run — no format change, and it turns the invariant I obeyed by hand into a red. ^alt-1 ^confidence[0.8] ^salience[0.7]>}
+
+{<Adopt the typographic convention persona 5's planner invented under the same pressure: straight quotes mean his and checkable, typographic quotes mean everyone else's. A convention, not a mechanism, and it composes with the heuristic unchanged. ^alt-2 ^confidence[0.65] ^salience[0.55]>}
+
+{<FORMAT.rn should require `^quote(sarthak) ^verbatim` on any design-question record that quotes him, and the five already filed should gain it. The queue is the only surface built to put his words in front of him, and it is the one surface the verbatim compiler cannot see; that is backwards, and the fix is one amendment plus five edits. ^idea ^confidence[0.85] ^salience[0.85] ^well-being[0.7] ^excitement[0.7] ^stack-change ^drift[0.05]>}
+
+{<Leave FORMAT.rn alone and run attest over the whole queue in the gate instead, failing on any RNQ01 — same protection, no format change, but it cannot tell a record that quotes him from one that does not. ^alt-1 ^confidence[0.7] ^salience[0.6]>}
+
+{<Have `build-viewer.ts` render an unattested badge on any record with a straight-quoted run and no quote rag, making the gap visible to him rather than to a verb. ^alt-2 ^confidence[0.6] ^salience[0.5]>}
+
+{<`options:` should be a nested sequence per option rather than a `||`-joined string. Every record I had to trim was trimmed in its tradeoff clauses, which is the content a decider uses; and a nested option could carry its own `cost:` and `reversal:` lines that the viewer could sort on. ^idea ^confidence[0.6] ^salience[0.6] ^well-being[0.5] ^excitement[0.55] ^stack-change ^drift[0.1]>}
+
+{<Keep the string and move the tradeoff clauses into the viewer's detail pane as a second field, so the record line stays scannable. ^alt-1 ^confidence[0.65] ^salience[0.5]>}
+
+{<Keep the shape and raise the budget to 3 KB in FORMAT.rn, since the 2 KB figure is a habit and not a measured limit. ^alt-2 ^confidence[0.55] ^salience[0.4]>}
+
+{<`questions-lint` should check what the record is FOR, not only that two fields are non-empty. Three cheap checks: a recommendation that merely restates the default is not a position; an `unblocks:` that names a task handle no plan defines is a dangling link; a `phase:` that names a file that does not exist is stale. All three are string checks over files already on disk. ^idea ^confidence[0.7] ^salience[0.7] ^well-being[0.6] ^excitement[0.55] ^stack-change ^drift[0.05]>}
+
+{<Put the three checks in a separate verb so the defaults-in-effect table stays a report and does not become a gate with opinions. ^alt-1 ^confidence[0.6] ^salience[0.45]>}
+
+{<Fold them into the viewer builder's test suite, which already walks every record and already fails on malformed ones. ^alt-2 ^confidence[0.6] ^salience[0.45]>}
+
+{<FORMAT.rn should state the id rule that my dispatch brief stated in prose: an id is used as a rag atom, so it must lex as one — lowercase, hyphen-separated segments, never a letter glued to a digit inside a segment. The lint already reads the id; checking it against the rag lexer is three lines, and the failure it prevents is silent. ^idea ^confidence[0.8] ^salience[0.5] ^well-being[0.55] ^excitement[0.45] ^stack-change ^drift[0.05]>}
+
+{<State the rule in FORMAT.rn only, and let the first tool that tries to build a rag from an id fail loudly instead. ^alt-1 ^confidence[0.55] ^salience[0.35]>}
+
+{<Stop using ids as rag atoms and give every record an explicit `atom:` field, which decouples the filename from the vocabulary. ^alt-2 ^confidence[0.45] ^salience[0.35]>}
+
+{<Lifting a question from a plan node to the queue is lossy in one direction, and a linked pair would close it. The inline question knows its node and its tasks; the lifted record knows only what its author copied into `phase:`. A `lifted-from:` on the record and a `lifted-to:` at the node make a walkable link, and a lint could then prove that no inline question is unlifted — which is the actual promise t-004 was written to keep. ^idea ^confidence[0.7] ^salience[0.55] ^well-being[0.55] ^excitement[0.5] ^stack-change ^drift[0.05]>}
+
+{<Record the lift only in one place — the plan's own README — which is what this task's orchestrator chose, and accept that the link is prose. ^alt-1 ^confidence[0.65] ^salience[0.45]>}
+
+{<Do not lift at all: teach the viewer to embed inline `record: design-question` sequences found anywhere in the corpus, which FORMAT.rn's two-homes rule already permits and the builder already half-implements. ^alt-2 ^confidence[0.5] ^salience[0.5]>}
+
+{<Two records that ask the same question are invisible to every instrument in the queue. Persona 5's Q5 and the already-filed at1 are one question in two subtrees, and only a reader comparing prose caught it; my brief named the duplicate, nothing could have detected it. A `same-as:` field plus a lint over near-identical `question:` fields would make a duplicate a red rather than a coincidence. ^idea ^confidence[0.65] ^salience[0.45] ^well-being[0.5] ^excitement[0.5] ^stack-change ^drift[0.05]>}
+
+{<Skip the field and have the viewer group records by a similarity score over their `question:` text, leaving the judgment to the reader. ^alt-1 ^confidence[0.55] ^salience[0.35]>}
+
+{<Require every lifted record to name the source node it came from, and detect duplicates by two records citing one question — narrower, but exact rather than fuzzy. ^alt-2 ^confidence[0.6] ^salience[0.4]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: 2026-09-12-1710-opus-5-t-004-lift-questions
+ideas: 7, each with two alternatives; lowest salience kept 0.45
+harder-than-expected: the single-span rule, which made me paraphrase one of our own ratified documents to avoid competing with his bytes
+easiest: rags carrying provenance inside the sequence they describe
+^renown-agent-log ^close>}

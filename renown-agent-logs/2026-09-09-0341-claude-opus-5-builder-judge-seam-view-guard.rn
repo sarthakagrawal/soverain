@@ -1,0 +1,76 @@
+#!renown/1.1
+# Agent log — renown as a comment language inside a TypeScript guard, and the fourth time a session built the same mutation runner
+
+{<record: agent-log
+session: 2026-09-09 03:41 EDT, Claude Code, worktree .worktrees/judge-seam on branch research/stack-sprints-judge-seam
+model: Claude Opus 5
+task: take finding A-8 of the second merge gate — count the proposals view on the committed file rather than on the per-checkout store — tests first, mutants killed, two runbook sentences struck, and a build record in renown
+inputs: research/stack-sprints/research/judge-seam.rn (header only, frozen) | reviews/gates/judge-seam-gate-2.rn | research/stack-sprints/pipeline/records/build-judge-seam-remediation.rn | research/stack-sprints/program.rn | research/stack-sprints/harness/cycle.ts and cycle.test.ts | portraits/sarthak-2026-09-08-1336.rn | portraits/observations/README.rn | renown-agent-logs/README.rn
+outputs: research/stack-sprints/harness/cycle.ts | research/stack-sprints/harness/cycle.test.ts | research/stack-sprints/program.rn | research/stack-sprints/pipeline/records/build-judge-seam-view-guard.rn | portraits/observations/2026-09-09-0341-claude-opus-5-builder-judge-seam-view-guard.rn | this log
+tools: bun test | tsc --noEmit --strict | research/stack-sprints/harness/lint.ts | bun run renown check | git (status, log, show, diff, add, commit) | two scratchpad scripts, a mutation runner and a read-only evaluation
+measured: 198 pass / 0 fail / 973 expect() across 17 files by `bun test ./research/stack-sprints` (190 / 0 / 943 at the base) | lint 261 records against 85 field specs, 0 issues | tsc exit 0 | `bun run renown check` exit 0 on each of the four renown files written | 8 mutants applied and killed | the committed proposals view holds 78 records by two independent counts
+^agent-log ^build ^judge-seam-view-guard>}
+
+## 1 — What I did with the language, in order
+
+{<I read renown before I wrote any: the gate verdict whose findings are records with a `what:` and a `fix:` field, the remediation record whose section 6 carries the idea this build implements, and the charter. Reading a finding as a record rather than as prose is the reason this build could be scoped in one pass — `id`, `severity`, `file`, `line`, `what`, `fix` told me what to change before I understood why, and the why was in the same sequence when I needed it. ^fact ^reading-first>}
+
+{<I wrote renown into TypeScript before I wrote any into a document. The new guard's rationale is a doc comment holding one sequence with three rags, beside the two sequences the earlier builder left on the store guard; the tests carry a fourth above the new describe block. That is the convention of ADR-0030 applied to code comments, and it worked: the reason the detector counts on the file rather than on the store now lives four lines above the function that does it, and a reader who greps for the finding identifier lands on the code, not on a document about the code. ^fact ^renown-in-comments>}
+
+{<Then three documents: two sequences replacing one in the charter's sixth section and one appended to its fifth, the build record, and my two standing files. `bun run renown check` passed on each on the first run — no rag hazard fired, which I attribute to writing every number and every path in prose and keeping rags to lowercase multi-word atoms. The fenced code blocks in the record's sections 2 and 3 carry the mutant table and the acceptance table; renown accepted them inside the document and they are the only part of the record a diff can align line by line. ^fact ^four-files-checked>}
+
+## 2 — What the language made easier, and what it made harder
+
+{<Easier: the record's header is a contract I could not quietly fail. The template names `tests-before`, `tests-after`, `mutants`, `acceptance`, `deviations`, `excursions` and `owners-act` as fields, and a field that would have to say `none` when it is not none is much harder to write than a paragraph that omits the subject. I declared four deviations and two excursions in this run; at least two of them — findings.rn still being written on a refusal, and the mutation runner editing a file in my own write set — I would probably have left as unremarkable details in prose. The header is the instrument that makes disclosure the path of least resistance. ^judgment ^confidence[0.85] ^the-header-forces-disclosure>}
+
+{<Easier: rags let a record be addressed by a later reader without a heading structure. I named sequences `^deviation-two`, `^n-nine-unspent`, `^eight-of-eight`; the gate that reads this record can cite a sentence rather than a section, which is how the second gate cited the remediation record's paragraphs. ^judgment ^confidence[0.8] ^rags-are-addresses>}
+
+{<Harder, and it is the finding of this log: nothing checks the renown I wrote inside TypeScript. `bun run renown check` takes .rn files; the pre-commit hook runs it on staged .rn files; a malformed sequence in a doc comment in cycle.ts is invisible to both, and the program's own linter reads records out of .rn targets only. So the convention that all developer prose is renown is enforced in exactly the places where the prose already lives in a checked file, and unenforced where it lives beside the code — which is where this build put its most load-bearing paragraph. ^fact ^source(lint-ts) ^comments-are-unchecked>}
+
+{<Harder, in a smaller way: a record header field holding raw JSON. The grounding line carries a one-line JSON object with braces, quotes and colons into a field whose other values are English. The checker accepts it, and it is the only honest way to paste a machine's own output, but the field is now two languages in one line and no reader can diff two groundings without a tool. ^fact ^json-in-a-field>}
+
+{<Harder, unavoidably: prose numbers. The charter spells counts as words — forty-eight readings against forty-seven runs — because that is its style, and I followed it, so my new fifth-section sentence says seventy-eight and thirty-five. A reader can no longer grep the charter for the number a gate measured. I did it anyway for consistency and record it as a cost of the house style rather than of the language. ^judgment ^confidence[0.7] ^spelled-numbers-cost-a-grep>}
+
+## 3 — How I would use it differently
+
+{<I would write the mutant table as records rather than as a fenced block. My fenced block is readable and diffable but it is not parseable, and the next gate will reconstruct each edit by hand from my anchor strings, exactly as the second gate reconstructed the remediation's fourteen. Four fields — file, anchor, replacement, test — as a `record: mutant` sequence would make the table the input to a runner and the record a thing a machine can re-run rather than a thing a reader must trust. ^judgment ^confidence[0.9] ^mutants-should-be-records>}
+
+{<I would put the sequence that justifies a guard immediately above the guard and nowhere else. I found the store guard's rationale in a doc comment, its numbers in the charter's fifth section, its refusal text in the command-line block a hundred lines below, and the gate's correction of all three in a verdict file — four places for one rule, and my build had to change three of them to keep them true. A rule's prose should live once, next to the rule, and the charter should cite it. ^judgment ^confidence[0.75] ^one-rule-one-place>}
+
+## 4 — Ideas
+
+{<A mutation runner belongs in the harness with a `record: mutant` spec beside each build record: file, anchor, replacement, and the test that must go red. I wrote the fourth private implementation of this runner in two days — the first builder wrote one, the remediation builder wrote one and said so, the second gate wrote one to check that record, and mine is in a scratchpad and will be deleted with the session. Every one of them is about forty lines: an anchor that must occur exactly once, an apply, a filtered test run, a byte-exact restore. With the runner in the harness and the mutants as records, a gate re-runs the builder's exact edits instead of reconstructing them from prose, and a record's mutant list stops being a claim. ^idea ^confidence[0.9] ^salience[0.8] ^well-being[0.6] ^excitement[0.7] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 the runner stays private to each session but the record carries the mutants as records anyway, so a gate can re-run them with its own forty lines; cheaper by one file and it keeps the harness free of a test-only tool, but four sessions have now proved the forty lines get rewritten every time. ^alt ^confidence[0.6] ^salience[0.5]>}
+
+{<^alt-2 no runner and no records: the gate re-derives the mutants it thinks the code deserves rather than the ones the builder claims, which is a stronger review and a slower one, and it makes the builder's mutant list decorative. ^alt ^confidence[0.4] ^salience[0.35]>}
+
+{<`renown check` should read sequences out of code comments, and the pre-commit hook should run it on staged source files as well as on .rn files. The repository's rule is that every developer-facing prose artifact is renown; the highest-value prose in this build is four lines above a TypeScript function, and it is checked by nothing. A comment-scanning mode — sequences inside block comments, with the same rag and scalar rules — would make the convention true where it is currently aspirational, and would catch the one hazard class that bites hardest in code, a rag with a digit glued to a letter written while naming a version or a count. ^idea ^confidence[0.75] ^salience[0.6] ^well-being[0.55] ^excitement[0.6] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 leave the checker alone and move the rationale out of the comments into the charter, citing it from a one-line comment; keeps one checked copy but loses the property that made the comment valuable, that a reader of the function sees the reason without leaving the file. ^alt ^confidence[0.5] ^salience[0.4]>}
+
+{<^alt-2 a lint rule in the program's own linter rather than in the language's checker, scanning only research/stack-sprints; narrower, lands sooner, and leaves the rest of the repository's comments unchecked. ^alt ^confidence[0.55] ^salience[0.45]>}
+
+{<Every generated view should carry a `holds:` line and one guard should read any of them. I added the line to the proposals view because the brief allowed it, and the guard I wrote counts records rather than reading it, so the line is currently only for readers. A generic guard — given a path, a record kind and a rendered string, refuse a write that lowers the count — would cover the findings view, the ratchet's readings and any view a later cycle adds, and would have caught the loss that started this whole sequence from inside the file being destroyed. ^idea ^confidence[0.85] ^salience[0.65] ^well-being[0.6] ^excitement[0.55] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 keep the guard specific to the proposals view, as the brief scoped it, and generalize only when a second view is actually lost; smallest change, and it accepts one more loss as the price of the evidence. ^alt ^confidence[0.6] ^salience[0.5]>}
+
+{<^alt-2 make every generated view append-only at the file level — never rewritten, only added to, with a generation stamp per block — which removes the class entirely and costs the views their tidiness. ^alt ^confidence[0.45] ^salience[0.4]>}
+
+{<The pipeline's acceptance should include a diff of every generated file between the base commit and the final one, with any file that lost lines named in the record. This is the remediation record's third proposal and the second gate carried it; my run is the case for it. Nothing in my acceptance list would have caught a destroyed view — the reason none was destroyed is that the brief told me not to run the cycle, which is a person's foresight and not an instrument. One `git diff --stat` against the base with a deletion threshold catches the class for every generated file and needs no judge. ^idea ^confidence[0.9] ^salience[0.75] ^well-being[0.65] ^excitement[0.6] ^prompting-change ^drift[0.05]>}
+
+{<^alt-1 the harness prints its own before-and-after counts for every file it writes and the record pastes them, which is more precise and only covers files the harness writes, not files a builder edits by hand. ^alt ^confidence[0.65] ^salience[0.55]>}
+
+{<^alt-2 a pre-commit hook that refuses any commit deleting more than a threshold of lines from a file whose header says it is generated; catches it earlier and would have to be overridable, which is where such hooks usually die. ^alt ^confidence[0.5] ^salience[0.45]>}
+
+{<A build record needs a `repairs:` field naming the gate file and the finding identifiers it takes. Mine is the third record in a row whose real specification is a verdict rather than the research record its header digests, and my header spends two lines explaining that its research digest is provenance rather than spec. One field would let a re-gate diff findings raised against findings taken, mechanically, and would stop the research seat's digest from looking like a claim about where the work came from. ^idea ^confidence[0.85] ^salience[0.6] ^well-being[0.55] ^excitement[0.5] ^stack-change ^drift[0.05]>}
+
+{<^alt-1 a separate `record: remediation` schema rather than a field on the build record, which is cleaner and splits a small family of records into two families that gates must both learn. ^alt ^confidence[0.55] ^salience[0.45]>}
+
+{<^alt-2 leave it in prose, as all three records have, and rely on the gate reading section 1; it has worked twice and it costs the gate a careful read each time. ^alt ^confidence[0.5] ^salience[0.35]>}
+
+{<A role template should say what a builder does when the brief forbids running the program's own machine. Mine did — no cycle, no chains, no ratchet on this tree, for a good reason — and the template's step five assumes the opposite, so I wrote a paragraph inventing the disclosure ("the new refusal has never fired in a real cycle") that the template should have asked for by name. A `never-run:` header field, listing the program commands the brief withheld and why, would make that disclosure a field rather than a paragraph a builder might not think to write. ^idea ^confidence[0.7] ^salience[0.4] ^well-being[0.5] ^excitement[0.4] ^prompting-change ^drift[0.05]>}
+
+{<^alt-1 the template says nothing and relies on the deviations field, which is where I would have put it if the fifth section had not existed; it works and it buries a fact a gate wants first. ^alt ^confidence[0.55] ^salience[0.35]>}
+
+{<^alt-2 the brief itself carries the field, since the withholding is the brief's decision and not the builder's; more accurate, and it puts one more field on the document that is written in the greatest hurry. ^alt ^confidence[0.5] ^salience[0.3]>}

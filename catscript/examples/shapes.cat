@@ -1,0 +1,53 @@
+// shapes.cat — data, match, recursion, generics, method syntax
+
+data Shape =
+  | Circle(radius: number)
+  | Rect(width: number, height: number)
+  | Triangle(base: number, height: number)
+
+fn area(s: Shape): number =
+  match s {
+    Circle(r) => 3 * r * r,
+    Rect(w, h) => w * h,
+    Triangle(b, h) => b * h / 2,
+  }
+
+fn describe(s: Shape): string =
+  match s {
+    Circle(_) => "a circle",
+    Rect(w, h) => if w == h { "a square" } else { "a rectangle" },
+    Triangle(_, _) => "a triangle",
+  }
+
+fn total(shapes: List<Shape>): number =
+  List.foldl(shapes, 0, (acc, s) => acc + area(s))
+
+fn largest(shapes: List<Shape>): Option<Shape> =
+  match shapes {
+    [] => None,
+    [s, ...rest] => match largest(rest) {
+      None => Some(s),
+      Some(t) => if area(s) >= area(t) { Some(s) } else { Some(t) },
+    },
+  }
+
+fn pairs<T>(xs: List<T>): List<(T, T)> =
+  match xs {
+    [a, b, ...rest] => [(a, b)] ++ pairs(rest),
+    _ => [],
+  }
+
+fn main() {
+  let shapes = [Circle(1), Rect(2, 2), Triangle(4, 5), Rect(3, 1)]
+  print(show(shapes.map(area)))
+  print(show(total(shapes)))
+  print(shapes.map(describe).join(", "))
+  print(show(largest(shapes)))
+  print(show(largest([])))
+  print(show(shapes.filter((s) => area(s) > 3.5).length()))
+  print(show(pairs([1, 2, 3, 4, 5])))
+  print(show(pairs(["a", "b"])))
+  print(show(shapes.sortBy(area).map(describe)))
+  print(show(Rect(1, 2) == Rect(1, 2)))
+  print(show(Rect(1, 2) == Circle(1)))
+}

@@ -1,0 +1,36 @@
+#!renown/1.1
+# Observation — building the provider layer that lets a harkness user plug in the model access they already pay for
+
+{<record: observation
+schema: soverain/portrait-observation@1
+agent: Claude Opus 5, dispatched to build packages/harkness-providers in the worktree .worktrees/harkness-providers on branch harkness/providers
+task: three provider families, one registry, and a resolver that turns a tier into a model without any surface above it learning what the model was
+portrait-read: portraits/sarthak-2026-09-08-1532.rn
+sources: the dispatching brief, which quotes one sentence of his verbatim | plans/PLAN_harkness-rebuild_20260912.rn section 10 | adr/0051-harkness-the-harness-and-hark-the-primitive.rn decisions 7 and 8 | renown-agent-logs/README.rn | portraits/observations/README.rn
+^observation ^providers>}
+
+## 1 — The engagements
+
+{<**The requirement, in his own words.** "because this is a commercial tool, I need users to be able to use any AI subscription they want, or pay for API from other services, and plug them into this model" ^fact ^wants ^quote(sarthak) ^verbatim ^source(brief-harkness-providers)>}
+
+{<The reading, new. The sentence puts a commercial fact before an engineering one and derives the engineering from it. What a customer already pays for is the substrate, so the product adapts to the customer's existing bill rather than adding to it. The consequence the code had to absorb is that a subscription and a key are not two configurations of one thing: a subscription hands you an authenticated binary and never a key, which is why the workspace transport exists at all. ^judgment ^wants ^confidence[0.85] ^new ^the-subscription-is-the-substrate>}
+
+{<**What he selected and what he declined.** Three families were chosen — agent CLIs, one OpenAI-compatible integration covering the aggregators, and local servers — and first-party vendor APIs were declined on the ground that the aggregators already cover pay-per-token in one integration. ^fact ^thinks>}
+
+{<The reading. This is the burden of proof running the other way and it tells against a habit of mine: the cheapest integration wins not because integration is expensive but because a second integration buys no new capability. He declined the option that a vendor's own documentation would have made the default. ^judgment ^thinks ^confidence[0.8] ^confirms(reinvention-carries-a-burden-of-proof)>}
+
+{<**A defect named as the thing not to copy.** The brief points at a helper in this tree that defaults a permission bypass to true and puts the bypass flag in its argument list, and forbids copying it, on the ground that a harness shipping with enforcement switched off refutes its own pitch. ^fact ^thinks ^source(brief-harkness-providers)>}
+
+{<The reading. The rule is not about a flag; it is his physics again, applied to a product's credibility. A claim that what can be enforced is enforced in code is falsified by one convenience argument, so the convenience is removed from the code rather than discouraged in a comment. I implemented it as a list the argv builder refuses to emit, which makes the rule checkable instead of remembered. ^judgment ^thinks ^confidence[0.85] ^confirms(constraints-as-physics)>}
+
+{<**Degradation set as a requirement rather than a nicety.** A user with only one subscription must run every heat, and so must a user with only one key; no provider is mandatory and the dial adapts to what is plugged in rather than refusing to turn. ^fact ^wants>}
+
+{<The reading. This is a floor, in the sense the eighth sitting found: every user configuration must clear it, and no configuration may be traded against another. It is also the requirement that did the most design work here — it is what forced two bridges rather than two adapter families, because an honest floor cannot be met by a table that merely lists what is missing. ^judgment ^wants ^confidence[0.8] ^confirms(floors-not-filters)>}
+
+{<**A tier is a name and a vendor is not.** The protocol he commissioned carries three tiers, gives each an ability rung, and forbids a model name in a role template, a record schema or a filename; the reason recorded there is that a model name in a record schema makes changing provider invalidate the records. ^fact ^thinks>}
+
+{<The reading. The name legislating, at the level of a wire contract: `referee`, `builder`, `judge` are abstract enough to outlive every model that serves them, and the record that names a tier stays comparable across a fleet that changed vendors mid-corpus. What I found while implementing it is that the rule needs a test to survive contact, because the natural way to write a resolver is to write the vendor into the branch. The test greps the resolver's own source. ^judgment ^thinks ^confidence[0.85] ^confirms(the-name-legislates)>}
+
+## 2 — One thing I could not confirm
+
+{<The ceiling table — which tier a family may be trusted to serve — is mine and not his. His own words support local models being the home of the cheap referee; nothing I read says a local model may never judge. I made it configurable and defaulted it conservatively, and a later sitting should treat the defaults as an agent's guess rather than as his ruling. ^judgment ^stray ^confidence[0.6] ^new ^the-ceiling-is-a-guess>}

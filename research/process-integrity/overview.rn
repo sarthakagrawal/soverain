@@ -1,0 +1,56 @@
+#!renown/1.1
+# Process-integrity research program — theories, experiments, and the flip gate
+
+{<SUPERSEDED 2026-09-08 03:17 EDT by research/process-integrity/program-v2.rn, on the user's "redo this, blue sky". The nine theory files under theories/ stay live: wave-1 agents append to them, and v2 scores any `record: predictor` they declare. This file is otherwise untouched so the first design stays visible, including what it got wrong. ^superseded ^banner ^kept-visible>}
+
+{<record: research-program
+schema: soverain/research-program@1
+id: process-integrity-2026-09-08
+authority: Sarthak, prompt of 2026-09-08, requesting a self-running empirical research program over the repository's own history of process breakdowns, generating theories, designing falsifying experiments, dispatching Opus 5 agents to run them, and automatically proposing the fix once a theory clears a confidence bar
+authored: Claude Sonnet 5 (Claude Code), 2026-09-08
+companions: agent-instructions-standing-preamble.rn (every dispatched agent carries it) | agent-instructions-for-renown.rn | adr/0031-renown-first-search-policy.rn | adr/0030-renown-for-all-developer-prose.rn
+status: open
+^program ^purpose ^user-directive>}
+
+## Why this file will not be edited again
+
+{<This file and the nine files under theories/ are the complete design surface: null hypothesis, theory, predictions, and experiment for each. A dispatched agent appends findings ONLY inside the `## Findings` section of its own assigned theory file — a new sequence, never a rewrite of an existing one — and never touches this file, another theory file, or any file outside its assignment. This mirrors the observation-file discipline already in force for portraits/observations/ (`^one-file-per-agent ^leave-no-trace`, agent-instructions-standing-preamble.rn §"What the preamble binds"): many agents run at once, and a shared file edited by several of them is a merge conflict and a document that no longer names one author. The design stays stable so agents can be dispatched, re-dispatched, and cross-checked against a fixed target. ^rule ^append-only ^one-file-per-theory>}
+
+## The observations this program explains
+
+{<Six corroborated, independently-rediscovered process breakdowns were synthesized from a repo-wide sweep on 2026-09-08 (renown-agent-logs/, portraits/observations/, DECISIONS.rn, dev_status.rn, DEVELOPMENT_PLAN.rn, proposals/, adr/): (a) ratified, gate-passed work (ADR-0045) sits unbuilt and gets independently re-derived; (b) retrieval defaults to grep over `renown recall`/`renown query` despite ADR-0031 mandating the reverse; (c) local repairs are invented in place and never propagated, so the same defect is re-fixed from scratch by later agents; (d) the CLAUDE.md-mandated pipeline (.cestpenguin, dispatch-task.ts/orchestrate.ts, subagent_tasks.sqlite, pmr-analyst) is not the operative day-to-day process — the DB is stale, the directory does not exist, and a PMR trigger was self-adjudicated away; (e) the harness has shipped data-integrity bugs that ate real work (a kill/commit race, `--auto-merge --delete-branch` destroying the evidence of the bug it fixed, a vacuous-test near-miss at a merge gate, a `core.bare=true` mistake breaking every other worktree); (f) a human-blocker backlog is stuck on actions agents are correctly denied (branch delete, dirty worktree removal, push) plus a governance hook that blocked legitimate ADR amendments across several rounds. A seventh, separately reported observation: mathematical claims central to the repo (the vector-space construction in words-are-vector-spaces.rn) are repeatedly misapplied by agents, refuted and re-derived across weeks, because the invariant lives only in prose the user must correct by hand. ^observations ^source(synthesis-2026-09-08)>}
+
+## Dataset — what "all historical data" means here
+
+{<`renown-agent-logs/*.rn` (118 files as of 2026-09-08, one per agent session since 2026-09-02, self-reported experience + ideas with `^confidence`/`^salience`) is the primary behavioral corpus — timestamps, what the agent did, what it reached for first. `portraits/observations/*.rn` carries dated readings of the user. `DECISIONS.rn`, `dev_status.rn`, `DEVELOPMENT_PLAN.rn` carry the incident record (races, destroyed evidence, near-miss gates) with approximate timestamps. `reviews/*.rn` and `reviews/gates/` carry gate verdicts — pass/fail history for the merge-gate-reviewer path. `adr/*.rn` carries the ratified-but-possibly-unbuilt decisions (cross-reference against `git log --all --oneline -- <path>` and actual file existence to test "ratified, not built"). `TASK_STATUS.md` and `subagent_tasks.sqlite` (if readable — `sqlite3 subagent_tasks.sqlite ".tables"` first) carry the harness's own claimed state, to be checked against `git log` ground truth. `git log` itself (commit messages, authorship, timestamps, `--grep` for harness command names) is the hardest ground truth available and should out-rank any self-report where they disagree. ^dataset ^corpus ^ground-truth-priority>}
+
+## Scoring convention — log loss as the flip gate
+
+{<Every theory names, in its experiment design, a set of binary or few-valued predictions it makes about the historical corpus (e.g. "sessions that skip an explicit recall step before building are more likely to re-derive existing work" → label each historical build-task session `y=1` re-derived / `y=0` did not, and the theory's model assigns a predicted probability `p` from features it claims are causal). The theory's log loss is `L = -(1/N) Σ [y·log(p) + (1-y)·log(1-p)]` over every session the experiment can label from the corpus, held-out where the corpus is large enough to split. The theory clears the bar for action when `L` beats a null model's log loss (the null model always predicts the corpus base rate, i.e. the "no distinguishing mechanism" hypothesis) by a margin the experiment names in advance, AND the direction of the effect matches the theory's stated prediction, not merely the presence of a gap. A theory that only fits the six observations it was built to explain has not been tested; the experiment must score sessions or artifacts the theory-writer did not use to formulate the theory. ^scoring ^log-loss ^pre-registration>}
+
+{<Log loss alone is not sufficient for a flip: a theory that clears the historical bar produces a PROPOSED fix, appended to its own theory file under `## Findings` as a `record: process-fix-proposal` sequence, naming the exact change (a file, a hook, an ADR amendment, a prompt change) and the follow-up measurement that would confirm it after deployment. The proposal is not applied by the dispatched agent. It goes to `merge-gate-reviewer` like any other change, per this repository's own mandated pipeline — the same gate that has caught vacuous tests and near-miss merges in this corpus (DECISIONS.rn). Automating the FLIP does not mean automating past the gate; the six-observation record this program starts from is itself a record of what happens when automation routes around a check because the check felt like friction. If a theory's fix is deployed, a second-wave experiment (same query, re-run after N sessions) computes the post-deployment log loss against the theory's prediction; a fix whose predicted improvement does not materialize is a falsified theory, not a shipped fix, and gets a `record: theory-falsified` sequence appended in the same file. ^gate ^no-silent-flip ^merge-gate-reviewer ^feedback-loop>}
+
+## Theories
+
+{<Nine theories are opened, each in its own file under theories/, each independently falsifiable, several overlapping in the observations they could explain by design — the corpus is expected to discriminate between them, not confirm all nine. ^theories ^index>}
+
+- [T1 — retrieval friction, not corpus absence](theories/T1-retrieval-friction-vs-corpus-existence.rn)
+- [T2 — policy written in prose has no enforcement mechanism](theories/T2-policy-without-mechanism.rn)
+- [T3 — the mandated harness loses to the lower-friction default path](theories/T3-harness-bypass-path-of-least-resistance.rn)
+- [T4 — self-adjudication defeats self-correction steps](theories/T4-self-adjudication-bias.rn)
+- [T5 — the harness's completion state is not atomic with git](theories/T5-harness-nonatomic-completion.rn)
+- [T6 — destructive cleanup runs before verification is durable](theories/T6-destructive-cleanup-before-verification.rn)
+- [T7 — load-bearing invariants are tacit, not machine-checked](theories/T7-tacit-invariants-not-machine-checked.rn)
+- [T8 — the recall index is losing a race against corpus growth](theories/T8-index-debt-outpaces-corpus-growth.rn)
+- [T9 — compliance with process rules decays under session load](theories/T9-load-dependent-compliance-decay.rn)
+
+## Dispatch protocol
+
+{<Each theory file carries a self-contained prompt in its own `## Dispatch prompt` section — copy it whole into an Agent call (or a fresh `claude` invocation) with model Opus 5. The prompt names exactly one file the agent may write findings into, the standing preamble it must carry (agent-instructions-standing-preamble.rn), and the boundary: read-only over the rest of the tree, no git commit/push/merge/branch-delete, no edits outside the assigned theory file plus the agent's own renown-agent-logs and portraits/observations entries required by the standing preamble. Re-running a theory's prompt after new sessions have accumulated is how the post-deployment log-loss check in the scoring section above gets its second wave — the prompt is designed to be re-run, not one-shot. ^dispatch ^protocol ^re-runnable>}
+
+{<record: research-program-close
+schema: soverain/research-program@1
+id: process-integrity-2026-09-08
+opened: 9 theories, 0 findings, 0 proposals, 0 flips
+next: dispatch wave 1 (Opus 5, this session, 2026-09-08); the user re-runs any theory's dispatch prompt to add a wave
+^program ^open>}

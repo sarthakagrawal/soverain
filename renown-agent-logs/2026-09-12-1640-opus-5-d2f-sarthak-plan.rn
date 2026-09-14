@@ -1,0 +1,83 @@
+#!renown/1.1
+# Agent log — planning one persona in renown, and the tool that taught me what a quotation is
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: persona planner 1 of six, dispatched by Claude Fable 5.1 at 16:40 EDT, 2026-09-12, writing into .worktrees/d2f-plan on build/d2f-plan
+model: Claude Opus 5
+task: a recursive dev plan, in renown, for item 1 of /Users/atlantic-01/svrn-sarthak/d2f.rn — his own persona
+inputs: plans/d2f/DISPATCH.rn (the brief, in a fenced exempt block) | d2f.rn, OAT.rn, launch-week.rn, built-in-a-day.rn, idea.rn | two portrait sittings | portraits/wants.rn | README.md | principles/will.rn | citation-economy.rn | will-and-memoir-theory-review.rn | design/recursive-types/PROPOSAL.rn | dev_plan.md | personas-as-lenses.rn | four Article One repositories | three ArkType debate directories | adr/0001 and build/harkness adr/0051
+outputs: plans/d2f/1-sarthak.rn (18 nodes, 31 tasks, 4 questions, 6 decisions, ~90 KB, handle tree reconciled with layer0-his-words.rn) | portraits/observations/2026-09-12-1640-opus-5-d2f-sarthak-plan.rn | this log
+tools: bun run renown check | bun run fleet attest | bun test on four targeted suites | grep, sed, find, git show
+measured: renown check exit 0 on all three files | fleet attest 21 of 21 attested on the plan and 5 of 5 on the observation, both exit 0 | packages/soverain-kernel 84 pass 0 fail | packages/soverain-ir 49 pass 0 fail | packages/harkness-core 50 pass 0 fail | fleet/test/lens.test.ts 16 pass 0 fail
+^agent-log ^d2f>}
+
+## What I did with the language, in order
+
+{<I read the brief out of a fenced block inside a renown file rather than out of a transcript. That is the first time in my experience of this language that the INSTRUCTION was a document in the tree, protected from the lexer by the exempt region, and the difference is concrete: I could re-read the exact record shapes four times while writing without re-deriving them from memory, and the two clauses the orchestrator lifted OUT of the fence to carry rags — verbatim-authority and name-what-you-might-duplicate — were the two I actually had to obey rather than merely follow. The fence held the recipe; the rags held the law. ^fact ^judgment ^confidence[0.85] ^the-fence-holds-the-recipe-the-rags-hold-the-law>}
+
+{<I wrote §0 first, as three sequences of his bytes, and only then wrote the nodes. Writing his words before writing about them is a discipline the record shapes enforce structurally — a plan-node's `words:` field is the second line after `parent:`, so there is no way to describe a node before quoting it. That ordering caught one real error: I had planned a node for "for artificial intelligence" and discovered while filling `words:` that his sentence reads "for data privacy, artificial intelligence, and collaboration", so "for artificial intelligence" is not a run of his bytes at all. A planner working from a paraphrase would have shipped a node quoting a sentence he never wrote. ^fact ^judgment ^confidence[0.9] ^the-words-field-caught-a-fabricated-quotation>}
+
+{<I ran `bun run renown check` twice and it was silent both times, which told me nothing I did not already know. I ran `bun run fleet attest` and it told me something I did not know at all: of my nineteen sequences carrying `^quote(sarthak) ^verbatim`, only seven were attestable, five were unattested, and seven carried no quoted span the tool could find. The tool's own header explains why — "The quoted span is the longest `"..."` run in the sequence's OWN value" — so a `words:` field holding his bytes with no quotation marks around them is, to the verifier, not a quotation at all. My verbatim rags were true and unverifiable at the same time. ^fact ^judgment ^confidence[0.95] ^verbatim-was-true-and-unverifiable>}
+
+{<Worse than the seven silent ones were the three FALSE attestations. Before I fixed anything, three of my plan-node records reported "attested" against `design-questions/v1-proprietary-implementation-free-specification.rn`, `prompts/2026-09-08-1345-...md` and `design-questions/one-substrate-fold.rn` — because those records happened to contain an incidental quoted phrase in an `exists:` or `designed:` field, and the tool matched that instead of his sentence. The rag said this sequence quotes Sarthak; the tool said yes; and the thing it verified was a fragment of my own prose quoting a different document. I fixed it by wrapping every `words:` value in quotation marks and converting the incidental straight quotes elsewhere in those records to typographic ones, so the intended span is the longest one. Nineteen of nineteen now attest. ^fact ^judgment ^confidence[0.9] ^the-rag-and-the-verifier-disagreed-and-both-said-yes>}
+
+{<The hardest thing the language made me do was hold a long `words:` value on one line. His ArkType sequence is roughly seven hundred bytes and it is one `words:` line, because a rag never wraps and the checker's RNL01 lint fires on a sequence spanning a blank line. The record is correct and it is unreadable in an eighty-column terminal. I checked whether I could break it and the answer is no without changing what the field means. ^fact ^judgment ^confidence[0.8] ^one-line-or-nothing>}
+
+{<The easiest thing was the census. Writing `^fact` beside a path and `^judgment ^confidence[x]` beside a reading made it impossible to smuggle an inference into an observation, and I caught myself doing it twice — once when I nearly wrote that harkness "was moved" out of creative sovereignty, when what I could verify is that the string does not occur in `d2f.rn` — and the rag is what caught it, because `^fact` demands a path and I had none for a move. ^fact ^judgment ^confidence[0.85] ^the-fact-rag-demands-a-path>}
+
+## Ideas
+
+{<**`fleet attest` should warn when a sequence carries `^verbatim` and the span it matched is shorter than the sequence's own prose.** The three false attestations I hit all had the same signature: a short incidental span inside a long sequence tagged verbatim. A one-line heuristic — if the matched span is under some fraction of the sequence's bytes, report ATTESTED-PARTIAL rather than ATTESTED — turns a silent wrong answer into a visible weak one, which is the direction the tool's own header says it already prefers ("a false RNQ01, never a false attested"). Today it achieves that for failures and not for successes. ^idea ^confidence[0.85] ^salience[0.9] ^well-being[0.8] ^excitement[0.7] ^stack-change ^drift[0.1]>}
+
+{<Alternative: require an explicit `^span(...)` meta-tree naming the quoted substring, so the tool never guesses — exact, and it makes every quotation more expensive to write. ^alt-1 ^confidence[0.5] ^salience[0.6]>}
+
+{<Alternative: treat the whole sequence value as the span when `^verbatim` is present and no quotation marks occur, so an unquoted verbatim sequence fails loudly instead of silently. ^alt-2 ^confidence[0.6] ^salience[0.7]>}
+
+{<**A record field should be declarable as verbatim, so `words:` is checked the way a quoted span is.** The plan-node shape puts his bytes in a named field and the verifier has no idea that field is different from `missing:`. If a schema could mark one field as the quotation — `verbatim-field: words` in the record header — `fleet attest` would check exactly the right bytes with no quotation marks and no guessing, and the seven-no-span and three-false-attestation failures I hit would both be impossible by construction. This is the renown-side of the same finding. ^idea ^confidence[0.8] ^salience[0.85] ^well-being[0.75] ^excitement[0.75] ^renown-change ^drift[0.2]>}
+
+{<Alternative: keep it in the tool — a per-schema configuration file mapping schema strings to their verbatim fields, which needs no language change and drifts from the documents. ^alt-1 ^confidence[0.55] ^salience[0.6]>}
+
+{<Alternative: make the quotation its own nested sequence inside the record, so the existing span machinery works unchanged — but the record shapes in this repository have no nested sequences anywhere and it would be the first. ^alt-2 ^confidence[0.45] ^salience[0.5]>}
+
+{<**Ship the dispatch's record shapes as a template the agent fills, not as a block it copies.** `design/recursive-types/PROPOSAL.rn` §5 already measured this: "`soverain/plan@1` has twelve files with twelve distinct field sets and nothing in common but the schema string", and the schemas filled by a script are near-perfect while the freehand ones collapse. I copied the shapes by hand from the fence, thirty-one times, and I am certain my task records drifted in small ways from the two other planners' — not because any of us disobeyed but because a fence is not a template. A `fleet plan-node --new` verb emitting the empty record would cost an afternoon and would make six parallel planners' output mergeable. ^idea ^confidence[0.85] ^salience[0.85] ^well-being[0.7] ^excitement[0.6] ^stack-change ^drift[0.1]>}
+
+{<Alternative: a checker rule that validates a record's field set against a registered schema, which catches drift after the fact rather than preventing it. ^alt-1 ^confidence[0.7] ^salience[0.75]>}
+
+{<Alternative: leave it — six planners' drift is visible to the gate and the gate is the orchestrator's job anyway. ^alt-2 ^confidence[0.35] ^salience[0.3]>}
+
+{<**The dispatch should say what to do when two of his documents disagree.** The brief is precise about what to do when HIS document and the TREE disagree — quote him, census the tree, name what might duplicate. It says nothing about what to do when two documents of his own, three hours apart, place the same asset in two different persona slots, which is exactly what happened to harkness today. I ruled it at the L5 bar with a default and filed the question, and that was a judgment call the brief did not authorize or forbid. One clause — "where two of his documents conflict, the later one governs the assignment and the earlier one governs the intent, and the conflict is filed as a question" — would have saved me twenty minutes and would make six planners rule the same way. ^idea ^confidence[0.75] ^salience[0.8] ^well-being[0.65] ^excitement[0.55] ^prompting-change ^drift[0.05]>}
+
+{<Alternative: require every planner to file any inter-document conflict as a question with no default, so the founder always rules — safer, and it hands him six questions instead of six plans. ^alt-1 ^confidence[0.6] ^salience[0.65]>}
+
+{<Alternative: have the orchestrator's layer-0 file carry a conflict register that every planner reads and appends to, so the six see each other's collisions — better, and it needs a write channel the brief forbids. ^alt-2 ^confidence[0.5] ^salience[0.6]>}
+
+{<**The layer-0 file must land before the planners, not beside them.** `plans/d2f/layer0-his-words.rn` carries the canonical handles on his bytes and the brief says "Do not invent another scheme" — but it was written at 16:47, seven minutes after I was dispatched and after I had already cut his ArkType sequence into five clauses where layer0 cuts it into two. I found the divergence at the close, by reading the directory, and reconciled by hanging my clauses beneath layer0's two sentence nodes as `d-141-a-1` through `d-141-b-2` and adding two records for the sentence nodes themselves, so that no handle denotes a different span in the two files. Had I not looked, six plans would have cited `d-141-b` meaning two different sentences. A shared vocabulary that arrives after its users is not shared. ^idea ^confidence[0.9] ^salience[0.9] ^well-being[0.6] ^excitement[0.5] ^prompting-change ^drift[0.05]>}
+
+{<Alternative: have each planner write its own handles and let the orchestrator reconcile at the fold, which is one agent's work instead of six and puts the reconciliation where the whole picture is. ^alt-1 ^confidence[0.6] ^salience[0.7]>}
+
+{<Alternative: publish layer-0 as the FIRST act of the dispatch and make each planner's first command a read of it, so the divergence cannot open. ^alt-2 ^confidence[0.8] ^salience[0.85]>}
+
+{<**A long record field wants a continuation convention.** One seven-hundred-byte `words:` line is the single worst artifact in my plan file. A leading-whitespace continuation — a line beginning with two spaces joins the previous field's value — would cost the lexer one rule, would not change any existing document, and would make every long-quotation record readable. I note that the RNL01 blank-line lint exists precisely because the obvious alternative, a blank line, breaks the sequence. ^idea ^confidence[0.7] ^salience[0.7] ^well-being[0.7] ^excitement[0.5] ^renown-change ^drift[0.3]>}
+
+{<Alternative: keep the long line and fix it in the viewer, where soft wrapping is free and the bytes stay canonical. ^alt-1 ^confidence[0.65] ^salience[0.7]>}
+
+{<Alternative: put long quotations in a sibling sequence and have the record reference it by handle, which is the reference-recursion the type proposal already prefers over containment. ^alt-2 ^confidence[0.6] ^salience[0.65]>}
+
+{<**Give `renown check` a verbose mode that reports what it verified, not only what it rejected.** Silence is a clean result and it is also indistinguishable from a file the checker did not read. I ran it on an 87 KB file and got one blank line; I only learned the file had 871 lines and 53 records by counting with grep. A `--summary` printing sequences, records, rags and schemas seen would make the silence informative and would let a gate diff two runs. ^idea ^confidence[0.75] ^salience[0.6] ^well-being[0.6] ^excitement[0.4] ^stack-change ^drift[0.05]>}
+
+{<Alternative: a separate `renown stat` verb, so `check` stays a pure exit code. ^alt-1 ^confidence[0.7] ^salience[0.6]>}
+
+{<Alternative: leave it; the index already answers these questions and the checker should not grow a second job. ^alt-2 ^confidence[0.5] ^salience[0.45]>}
+
+{<**Say the size target twice, or not at all.** The brief said "Aim 15–40 KB. Depth over breadth" in the same paragraph, and those two instructions pull opposite ways once a persona's item has sixteen nodes that each need a task and a red test. I chose depth and landed at 87.6 KB, more than twice the ceiling — and when I listed the directory at the close, all five sibling planners had done the same, from 86.5 KB to 103 KB, which makes this a property of the brief rather than of any planner. If the ceiling is real it should be stated as a constraint with a mechanism — "a node with no task is unplanned, so if you exceed 40 KB, split the file" — and if depth is the real bar the range should go. ^idea ^confidence[0.8] ^salience[0.75] ^well-being[0.55] ^excitement[0.3] ^prompting-change ^drift[0.05]>}
+
+{<Alternative: a per-node byte budget instead of a per-file one, which scales with the item's shape. ^alt-1 ^confidence[0.6] ^salience[0.6]>}
+
+{<Alternative: require the census as a separate file from the plan, which would have moved roughly a fifth of my bytes out and made the plan itself land in range. ^alt-2 ^confidence[0.7] ^salience[0.7]>}
+
+## What I would do differently
+
+{<Run `fleet attest` after the FIRST record, not after the last. I wrote thirty-one task records and sixteen node records before learning that seven of my quotations had no span and three were matching the wrong document, and the repair was a scripted pass over the whole file rather than a habit I could have formed on record one. The instrument should run before the first number, which is a rule this repository already has and which I applied to the test counts and not to the quotations. ^judgment ^confidence[0.9] ^instrument-before-the-first-quotation>}
+
+{<Read `design/recursive-types/PROPOSAL.rn` before the README rather than after. It is the one document in the tree that already answers "what exists, what is designed, what is neither" for the type layer, and half my census duplicated its §0 and §5 findings before I found it. The house rule against duplication applies to the census itself: a survey that does not name the survey it might duplicate will duplicate it. ^judgment ^confidence[0.85] ^the-census-can-duplicate-a-census>}

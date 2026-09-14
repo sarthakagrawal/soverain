@@ -24,6 +24,9 @@
  */
 import { ReckonError } from "./model.js";
 import { resolveBrief, type Dispatch } from "./assign.js";
+import { openDatabase, migrate } from "@soverain/soverain-sqlite";
+import { join } from "node:path";
+import { digestOf } from "./agent-records.js";
 import { fileNote, noteSummary, type Filing } from "./note.js";
 import { runnerNamed, type Note, type Runner } from "./runner.js";
 import { readTask, type Store } from "./store.js";
@@ -44,6 +47,62 @@ export interface QueueEvents {
   readonly onDone?: (outcome: RunOutcome) => void;
 }
 
+interface JournaledDispatch {
+  readonly queueId: number;
+  readonly dispatch: Dispatch;
+}
+
+export class DurableDispatchJournal {
+  readonly path: string;
+
+  constructor(root: string) {
+    this.path = join(root, ".reckon-local", "run-queue.sqlite");
+    this.#withDatabase((db) => {
+      migrate(db, [{
+        version: 1,
+        statements: [
+          "CREATE TABLE dispatch_queue (queue_id INTEGER PRIMARY KEY AUTOINCREMENT, runner TEXT NOT NULL, facet TEXT NOT NULL, assignment_id TEXT NOT NULL, task_id TEXT NOT NULL, status TEXT NOT NULL, enqueued_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
+          "CREATE INDEX dispatch_queue_status_order ON dispatch_queue(status, queue_id)",
+        ],
+      }]);
+    });
+  }
+
+  enqueue(dispatch: Dispatch, at = new Date().toISOString()): JournaledDispatch {
+    return this.#withDatabase((db) => {
+      const result = db.prepare("INSERT INTO dispatch_queue(runner, facet, assignment_id, task_id, status, enqueued_at, updated_at) VALUES(?, ?, ?, ?, ?, ?, ?)")
+        .run(dispatch.runner, dispatch.facet, dispatch.id, dispatch.taskId, "queued", at, at);
+      return { queueId: Number(result.lastInsertRowid), dispatch };
+    });
+  }
+
+  recover(): readonly JournaledDispatch[] {
+    return this.#withDatabase((db) => {
+      db.prepare("UPDATE dispatch_queue SET status = ?, updated_at = ? WHERE status = ?").run("queued", new Date().toISOString(), "running");
+      return db.prepare("SELECT queue_id, runner, facet, assignment_id, task_id FROM dispatch_queue WHERE status = ? ORDER BY queue_id").all("queued").map((row) => ({
+        queueId: Number(row.queue_id),
+        dispatch: { runner: String(row.runner), facet: String(row.facet) as Dispatch["facet"], id: String(row.assignment_id), taskId: String(row.task_id) },
+      }));
+    });
+  }
+
+  mark(queueId: number, status: "running" | "completed" | "failed", at = new Date().toISOString()): void {
+    this.#withDatabase((db) => {
+      const result = db.prepare("UPDATE dispatch_queue SET status = ?, updated_at = ? WHERE queue_id = ?").run(status, at, queueId);
+      if (result.changes !== 1) throw new Error(`No durable dispatch ${String(queueId)}`);
+    });
+  }
+
+  status(queueId: number): string | null {
+    return this.#withDatabase((db) => String(db.prepare("SELECT status FROM dispatch_queue WHERE queue_id = ?").get(queueId)?.status ?? "")) || null;
+  }
+
+  #withDatabase<T>(operation: (db: ReturnType<typeof openDatabase>) => T): T {
+    const db = openDatabase(this.path);
+    try { return operation(db); } finally { db.close(); }
+  }
+}
+
 /**
  * {<A note records WHAT IT COULD SEE, not a git SHA, and the difference matters
  * for the question the record exists to answer: told-more versus changed-its-
@@ -57,8 +116,9 @@ export interface QueueEvents {
  */
 export class RunQueue {
   /** One FIFO per runner name, and one worker per FIFO. */
-  private readonly lines = new Map<string, Dispatch[]>();
+  private readonly lines = new Map<string, JournaledDispatch[]>();
   private readonly working = new Set<string>();
+  private readonly journal: DurableDispatchJournal;
 
   /**
    * `lookup` exists so a test can drive the queue without launching an agent.
@@ -71,7 +131,16 @@ export class RunQueue {
     private readonly store: Store,
     private readonly events: QueueEvents = {},
     private readonly lookup: (name: string) => Runner = runnerNamed,
-  ) {}
+    journal?: DurableDispatchJournal,
+  ) {
+    this.journal = journal ?? new DurableDispatchJournal(store.root);
+    for (const queued of this.journal.recover()) {
+      const line = this.lines.get(queued.dispatch.runner) ?? [];
+      line.push(queued);
+      this.lines.set(queued.dispatch.runner, line);
+    }
+    for (const runner of this.lines.keys()) setTimeout(() => { void this.pump(runner); }, 0);
+  }
 
   /** How many are waiting, across every line. Shown on the count line. */
   depth(): number {
@@ -91,7 +160,7 @@ export class RunQueue {
    */
   enqueue(dispatch: Dispatch): void {
     const line = this.lines.get(dispatch.runner) ?? [];
-    line.push(dispatch);
+    line.push(this.journal.enqueue(dispatch));
     this.lines.set(dispatch.runner, line);
     // {<The pump starts on a LATER TICK, never inside this call. `pump` runs
     //  synchronously up to its first await, and `runOne` resolves the brief
@@ -113,11 +182,13 @@ export class RunQueue {
     try {
       for (;;) {
         const line = this.lines.get(runner) ?? [];
-        const next = line.shift();
-        if (next === undefined) return;
+        const queued = line.shift();
+        if (queued === undefined) return;
         this.lines.set(runner, line);
-        this.events.onStart?.(next, this.depthOf(runner));
-        const outcome = await this.runOne(next);
+        this.journal.mark(queued.queueId, "running");
+        this.events.onStart?.(queued.dispatch, this.depthOf(runner));
+        const outcome = await this.runOne(queued.dispatch);
+        this.journal.mark(queued.queueId, outcome.failed === null ? "completed" : "failed");
         this.events.onDone?.(outcome);
       }
     } finally {
@@ -126,15 +197,16 @@ export class RunQueue {
   }
 
   private async runOne(dispatch: Dispatch): Promise<RunOutcome> {
-    const revision = null;
     try {
       // Resolved HERE, inside the worker, and not when `enqueue` was called.
       const at = new Date().toISOString();
-      const brief = resolveBrief(this.store, dispatch, at, revision);
+      const first = resolveBrief(this.store, dispatch, at, null);
+      const revision = digestOf({ assignment: first.assignment, task: first.task, vocabulary: first.vocabulary });
+      const brief = { ...first, revision };
       const task = readTask(this.store, dispatch.taskId);
       const runner = this.lookup(dispatch.runner);
 
-      const availability = await runner.available();
+      const availability = await runner.available(brief, task);
       if (!availability.ready) {
         return { dispatch, filings: [], failed: availability.why ?? "unavailable", revision };
       }
@@ -149,7 +221,7 @@ export class RunQueue {
       const failed = thrown instanceof ReckonError ? `${thrown.code}: ${thrown.message}`
         : thrown instanceof Error ? thrown.message
         : String(thrown);
-      return { dispatch, filings: [], failed, revision };
+      return { dispatch, filings: [], failed, revision: null };
     }
   }
 }

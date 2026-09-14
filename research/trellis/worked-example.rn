@@ -1,0 +1,120 @@
+#!renown/1.1
+# One request through the entire stack
+
+{<Example domain: reserve a positive number of seats in a room without exceeding capacity. This is a design scenario, not working Trellis syntax or an implemented reservation service. It exercises local structure, relational invariants, concurrent execution, and explanation with few domain distractions. ^scope ^example ^trellis>}
+
+## 1. The user writes Renown
+
+```renown
+#!renown/1.1
+{<A room has a fixed capacity and a current count of reserved seats. ^domain>}
+{<Never reserve more seats than the room's capacity. ^invariant>}
+{<A reservation request has a positive seat count. It either reserves the
+entire count or changes nothing. ^contract>}
+{<A cancellation releases the reservation exactly once. ^contract>}
+```
+
+{<The first parser recognizes sequences, rags, and source locations. It has not yet defined room identity, arithmetic, atomicity, exactly once, or the scope of never. Those require explicit executable vocabulary and interpretation. In particular, exactly-once cancellation needs a durable reservation identity and replay semantics; a counter alone is insufficient. ^constraint ^elaboration>}
+
+The first interpretation can say: capacity is an immutable nonnegative integer for this room revision; active reservations contribute positive seat counts; a reserve operation checks and updates the same state atomically; a cancellation changes an active reservation to cancelled and repeated cancellation is a no-op. Capacity changes are outside this initial fragment and therefore cannot silently bypass the invariant.
+
+{<Contrastive intent question for a future interface: a room has one seat left and a user requests two; should the request fail entirely or reserve one? The supplied request already selects fail entirely. Store that correspondence with a positive and negative example. It provides evidence that the interpretation matches this clause, not a proof of every aspect of the user's intent. ^interpretation ^example>}
+
+## 2. The executable core makes the missing choices explicit
+
+```text
+RoomState = { room, capacity: Nat, active: Map ReservationId PositiveNat,
+              cancelled: Set ReservationId, revision }
+used(state) = sum(state.active.values)
+valid(state) = used(state) <= state.capacity
+
+reserve(state, id, n, expectedRevision):
+  reject without changing state if revision differs
+  reject without changing state if n is not positive
+  replay a previous matching request by id; reject conflicting reuse
+  reject without changing state if used(state) + n > capacity
+  otherwise insert the reservation and advance revision atomically
+
+cancel(state, id):
+  if active, remove it and record cancellation atomically
+  if already cancelled, return the recorded outcome without releasing again
+  if unknown, return a declared no-op error
+```
+
+{<This pseudocode defines proposed behavior but leaves representation choices open. Nat is mathematical nonnegative integer arithmetic. A concrete u64 implementation must reject or handle overflow consistently. Storing an aggregate used count for speed adds a consistency invariant linking the count to active reservations. Idempotent request replay requires storing enough request identity to distinguish identical retries from conflicting reuse. ^constraint ^representation-invariant>}
+
+## 3. TypeScript supplies the development view
+
+```typescript
+type ReserveRequest = Readonly<{
+  roomId: string;
+  reservationId: string;
+  seats: bigint;
+  expectedRevision: string;
+}>;
+
+type ReserveResult =
+  | Readonly<{ kind: "reserved"; reservationId: string; revision: string }>
+  | Readonly<{ kind: "replayed"; reservationId: string; revision: string }>
+  | Readonly<{
+      kind: "rejected";
+      reason: "invalid-count" | "full" | "stale" | "id-conflict";
+    }>;
+```
+
+{<This view can catch missing fields, incompatible value types, and mishandled result variants under appropriate checking. It cannot establish that seats is positive, that a room exists, that the caller may reserve it, or that another caller will not concurrently consume capacity. Assertions, any, untyped clients, and runtime input can bypass intended shapes. JSON transport also needs an explicit exact-integer encoding because bigint is not directly a JSON number. Source S02 supports the TypeScript boundary; the concrete API is an original sketch. ^constraint ^typescript-guarantee>}
+
+{<A generated PositiveSeats type and constructor could prevent common accidental mistakes, but acceptance must still validate the actual request at the execution boundary. A branded ProofHandle can help developers pass the correct kind of reference; it cannot establish that a fabricated handle names current checked evidence. A host capability service must resolve and validate it. ^recommendation ^developer-experience ^capability>}
+
+## 4. Lean supplies distinct theorem targets
+
+| Property | Proposed mathematical statement | Missing connection to production |
+| --- | --- | --- |
+| Capacity preservation | valid(s) and reserve(s,r)=success(s') imply valid(s') | Runtime reserve refines the modeled atomic transition |
+| Failure atomicity | reserve(s,r)=reject implies the resulting state is s | Storage and failure handling obey the same behavior |
+| Cancellation idempotence | Repeating the same cancellation preserves the state after the first completed cancellation | Durable identities and crash/retry protocol |
+| Aggregate consistency | Cached used equals the sum of active reservation counts after each transition | All writers maintain the cache protocol |
+| Structural projection | Every represented valid request has the declared finite structural view | A proved restricted checker, not unrestricted tsc acceptance |
+| Explanation correctness | The reported justification references the actual accepted transition and premises | Complete trace instrumentation and binding to execution |
+
+{<Prove general laws once for the chosen operation definitions. Per-request work should normally instantiate a theorem, validate preconditions, and admit the corresponding transition. Background jobs are most useful for new or changed definitions, additional properties, and expensive consistency checks. They should not need to rediscover the capacity invariant from scratch for every reservation. ^recommendation ^proof-reuse>}
+
+{<Assumptions must include the arithmetic model, unique resource identity, controlled writers, transaction semantics, and the meaning of request replay. A proof that assumes valid(s') as a premise has not established preservation in a useful way. A theorem over a sequential model does not automatically certify a concurrent server. These are separate proof and integration obligations. ^constraint ^assumption-review>}
+
+## 5. Rust implements the operational boundary
+
+```rust
+fn reserve_count(used: u64, capacity: u64, requested: u64) -> Option<u64> {
+    if requested == 0 { return None; }
+    let next = used.checked_add(requested)?;
+    if next > capacity { None } else { Some(next) }
+}
+```
+
+{<This illustrative Rust function handles a local count calculation. It is not the reservation service, a proof of the full invariant, or an atomic transaction. The actual broker must combine authorization, resource revision checks, idempotency, this arithmetic decision, durable update, and the outcome record under the chosen concurrency and failure model. Aeneas could investigate the arithmetic slice; the transaction protocol requires a separate correspondence account. ^constraint ^rust-boundary>}
+
+An in-memory actor could serialize all changes to one room. A transactional database could check the expected revision and write the new state in the same transaction. A distributed implementation might partition capacities into explicit per-worker quotas, requiring a different invariant that accounts for all quotas. These are alternative runtime designs; the simple count function does not decide among them.
+
+## 6. What can happen while proofs run
+
+| Event | Development behavior | Execution consequence |
+| --- | --- | --- |
+| User writes the initial clauses | Parse, structural help, interpretation examples | Pure preview can proceed with clearly marked assumptions |
+| General capacity proof is pending | Display the exact obligation and active runtime checks | Admission follows the selected policy for this operation |
+| A checked general theorem becomes available | Attach it to the current operation definition | Instantiate it only where premises and runtime mapping apply |
+| User adds partial reservations | Show changed meaning and invalidate dependent evidence | Old all-or-nothing evidence cannot certify the new operation |
+| An unrelated UI label changes | Preserve semantic proof where dependencies are unchanged | Source interpretation review may change only if relevant |
+| Room state changes concurrently | Preserve the algorithm theorem, expire the old request instantiation | Revalidate in the atomic admission step |
+| Lean job times out | Report job timeout; keep applicable previous results | Never convert timeout into proof or refutation |
+
+{<The selected development policy can permit an operation with a sound runtime guard even before a general proof is completed, but only if that policy and guard are actually implemented for the property. Some deployment policies will demand a current theorem first. A setting called fast mode cannot waive a required effect condition or create a theorem. ^constraint ^progress-policy>}
+
+## 7. Athena explains the run
+
+The useful answer to why a reservation failed is: the request asked for two seats, the admitted room revision had one seat available, and this operation preserves the entire-request-or-no-change clause. The explanation should link that clause, the interpreted predicate, the checked inputs, and the recorded result.
+
+{<Athena can report that a result follows under the selected model and evidence. It should not say the entire user request is proven correct merely because one transition satisfies a capacity predicate. Fair allocation, usability, availability, physical room truth, and whether the policy is desirable remain separate claims. ^constraint ^explanation-scope>}
+
+## 8. A minimal concurrency experiment
+
+{<The executable model in experiments/admission-interleavings.py enumerates all order-preserving interleavings of two clients checking and then committing a one-seat reservation. It compares a separated check/use model with an atomic check/update model. The resulting .rn record reports only that finite model. This is a concrete way to test the stale-evidence concern before designing the real gate; it is not a Lean proof or a tested production broker. ^experiment ^bounded-model>}

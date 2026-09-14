@@ -1,0 +1,59 @@
+// types.cat — ArkType-style types: one declaration, a static shape and a runtime validator
+
+import { Json.parse, Json.stringify } from "std/json"
+
+type Person = {
+  name: "string >= 1",
+  age: "0 <= integer <= 150",
+  email: "string | undefined",
+  role: "'admin' | 'member'",
+  tags: "string[]"
+}
+
+type Team = {
+  lead: Person,
+  size: "integer > 0"
+}
+
+fn report(v: Value) {
+  match Person.parse(v) {
+    Ok(p) => {
+      print(p.name ++ " is " ++ show(p.age))
+      print(show(p.email))
+      print(show(p.tags.length()))
+      print(Json.stringify(Person.toValue(p)))
+    },
+    Err(e) => print(TypeError.render(e)),
+  }
+}
+
+fn main() {
+  match Json.parse("{\"name\": \"Ada\", \"age\": 36, \"role\": \"admin\", \"tags\": [\"math\", \"engines\"]}") {
+    Err(e) => print("json error: " ++ e),
+    Ok(v) => report(v),
+  }
+  match Json.parse("{\"name\": \"\", \"age\": 200, \"role\": \"guest\", \"tags\": []}") {
+    Err(e) => print("json error: " ++ e),
+    Ok(v) => report(v),
+  }
+  match Json.parse("{\"name\": \"Bob\", \"age\": 40, \"role\": \"member\", \"tags\": [\"x\", 3]}") {
+    Err(e) => print("json error: " ++ e),
+    Ok(v) => report(v),
+  }
+  match Json.parse("{\"name\": \"Bob\", \"age\": 40.5, \"role\": \"member\", \"tags\": []}") {
+    Err(e) => print("json error: " ++ e),
+    Ok(v) => report(v),
+  }
+  match Json.parse("{\"lead\": {\"name\": \"Ada\", \"age\": 36, \"role\": \"admin\", \"tags\": []}, \"size\": 0}") {
+    Err(e) => print("json error: " ++ e),
+    Ok(v) => match Team.parse(v) {
+      Ok(t) => print(t.lead.name),
+      Err(e) => print(TypeError.render(e)),
+    },
+  }
+  match Json.parse("{\"lead\": 5, \"size\": 3") {
+    Err(e) => print("json error: " ++ e),
+    Ok(_) => print("unexpected"),
+  }
+  print(show(Person.spec))
+}

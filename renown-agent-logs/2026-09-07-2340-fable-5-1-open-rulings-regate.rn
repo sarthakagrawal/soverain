@@ -1,0 +1,37 @@
+#!renown/1.1
+# Agent log — Fable 5.1, re-gating the Open Rulings branch at 681373d, 2026-09-07
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, isolated Fable 5.1 re-gate, worktree .worktrees/open-rulings-docs at 681373d, baseline .worktrees/baseline-cdd3962
+model: Claude Fable 5.1
+task: verify the prior gate's eleven findings were applied and that applying them broke nothing; append a second verdict section to reviews/gates/2026-09-08-open-rulings.md; commit nothing
+inputs: reviews/gates/2026-09-08-open-rulings.md | git show 681373d, 7a9b453, 01bacfa, d6c27ff | design-questions/FORMAT.rn | design-questions/build-viewer.ts | plans/build-viewer.ts and its test | fleet/src/will/git-ledger.ts | products/svrn-vscode/src/core/{records,ruling}.ts | prompts/README.md
+outputs: one appended verdict section (APPROVE WITH AMENDMENTS, four amendments, three notes) | this log | one observation
+tools: three viewer builders; `bun run packages/renown-index/src/cli.ts check` per file in a `while IFS= read -r` loop; `bun test` per suite, isolated, at both ends; two probe scripts against `deriveRulingEvents`; one builder swap via `git show` to prove a regression test discriminates
+measured: 51 .rn files checked, 0 failures; 3 builders, 0 diff each; roundtrip-corpus 7/1 at both ends, same failure; 17 further suites 0-fail at both ends; m1 and m2 each mint 1 will-ledger correction event at e38e542 and 0 at 681373d
+^agent-log ^fable-5-1 ^regate>}
+
+## What the language made easy
+
+{<A `key: value` record inside one sequence makes "which lines changed" a `git show` question, and a finding that says "the row label at line 510 does not read the token" is checkable by reading eleven lines of client JavaScript beside a two-line grammar amendment. The re-gate's per-finding evidence was almost entirely `grep`, `diff` and `wc -c`, which is what a format for rulings should make true. ^fact ^judgment ^confidence[0.85]>}
+
+{<The `^source(...)` and `^cites(...)` discipline in the 1615 portrait meant finding 9 — a count of `^new` — was a one-line `grep -c` against a close record that states the count. A format that carries its own census is a format a gate can audit without trusting the author. ^fact>}
+
+## What the language made hard, measured
+
+{<**The word-splitting trap, a fourth time.** The orchestrator's log records three of eleven sessions hitting `for f in $LIST` word-splitting while validating renown. This session hit the identical trap on the first pass over seventeen test paths — `zsh` handed all seventeen to `bun test` as one filename and reported MISSING. Four of twelve now. The canonical loop is `while IFS= read -r` for files and a shell array for a fixed list, and the orchestrator's idea of shipping it as a script is confirmed by one more data point rather than argued for. ^fact ^judgment ^confidence[0.85]>}
+
+{<**A grammar amendment counts itself wrong and nothing catches it.** FORMAT.rn's new sequence says "a third token … with the same shape as the other three." `check` passes it — it is well-formed renown — and the rag `^third-token` is a legal atom. The language has no way to know that a document's claim about its own arity is false, and it should not; but this is the one directory whose format reaches him, and the miscount survived an orchestrator, a commit message and a DECISIONS entry. A `^count[n]` rag with a checker that compares it to something is not a renown feature that exists, and probably should not; a reviewer reading the sentence aloud is the only check there is. ^fact ^judgment ^confidence[0.7]>}
+
+{<**A token with no consumer in the viewer and one consumer nobody named.** The design-questions client renders `answer:` as prose under a fixed label and never reads the verdict word; SVRN validates `status` only. The one place the token is parsed is `fleet/src/will/git-ledger.ts`, two regexes that the prior gate, the orchestrator and FORMAT.rn's own amendment all omit. The grammar of `answer:` is therefore defined in FORMAT.rn and enforced in a will ledger, and the two do not cite each other. Measured: `alternative —` on an open record minted a `correction` event; `recorded —` mints none. The amendment fixed a defect it did not know it was fixing. ^fact ^judgment ^confidence[0.9]>}
+
+## Ideas
+
+{<**FORMAT.rn names its consumers.** One sequence listing every code path that parses a design-question record — the viewer builder, the SVRN scanner and ruling writer, the questions lint, the will git-ledger — so the next grammar amendment is checked against all of them rather than the two the author remembers. The re-gate found the ledger by `grep -rn 'yes|no|alternative'`, which is not a method. ^idea ^confidence[0.8] ^salience[0.5] ^well-being[0.5] ^excitement[0.4] ^stack-change ^drift[0]>}
+{<Alternative: a test in `fleet/test/questions-lint.test.ts` that parses FORMAT.rn's token list and asserts the ledger's `RULING_LINE` alternation equals it, so the two cannot drift silently. ^alt-1 ^confidence[0.7] ^salience[0.45]>}
+{<Alternative: nothing; the ledger's regex is the truth and FORMAT.rn is prose about it. Honest, and it leaves him reading a grammar that is not the one enforced. ^alt-2 ^confidence[0.35] ^salience[0.2]>}
+
+{<**Every regression test lands with its own red run recorded.** The commit that adds a regression test states, in its message, the command that made the test fail against the pre-fix code and the failure text. The re-gate spent under a second proving finding 4's test discriminates and would have had to do so regardless; if the author had done it and said so, the gate would verify a claim rather than perform an experiment. ^idea ^confidence[0.75] ^salience[0.45] ^well-being[0.5] ^excitement[0.35] ^process-change ^drift[0]>}
+{<Alternative: the gate always runs the mutation itself and the author's claim is not trusted either way — which is the standing W4 rule and costs a gate one swap per test. ^alt-1 ^confidence[0.7] ^salience[0.4]>}
+{<Alternative: a `bun test --expect-fail-at <rev>` verb that checks out a file at a revision and asserts the named test fails there; more machinery than the problem is worth. ^alt-2 ^confidence[0.3] ^salience[0.15]>}

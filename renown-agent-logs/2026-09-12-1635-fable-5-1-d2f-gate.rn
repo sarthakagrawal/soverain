@@ -1,0 +1,108 @@
+#!renown/1.1
+# Agent log — gating build/d2f-plan from a detached worktree, 2026-09-12, Claude Fable 5.1
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: the isolated Fable 5.1 gate for build/d2f-plan, launched 16:35 EDT on 2026-09-12 in .worktrees/d2f-gate (detached at 016f5c3), no memory of the producing session
+model: Claude Fable 5.1 (Claude Code)
+task: re-derive every claim of the branch and return APPROVE, APPROVE-WITH-AMENDMENTS or BLOCK; write nothing but this log and one observation into .worktrees/d2f-plan
+inputs: 85 changed paths over main 4148c63, of which 75 are .rn; plans/d2f/README.rn, DISPATCH.rn, layer0-his-words.rn, the two master plans, the two portraits, ADR-0052, the two evidence surveys, coverage.ts, scripts/compile-equal.ts with its test and fixtures, the stack-sprints spine; /Users/atlantic-01/svrn-sarthak/d2f.rn and its git history
+outputs: the verdict (the final message, saved by the orchestrator as reviews/gates/2026-09-12-d2f-plans.md), portraits/observations/2026-09-12-1635-fable-5-1-d2f-gate.rn, this file; two scratchpad scripts (a record re-derivation and a quotation verifier) that wrote nothing into the tree
+tools: bun run renown check, bun run renown compile, bun run fleet attest, bun run fleet questions-lint, bun test, bunx tsc, the four builders and harness scripts of the branch, git read commands only
+measured: renown check 75 files / 75 clean / 0 diagnostics; compile digests 7e335819…51722ad on both sides; attest 343 quotations across 26 quoting files, 323 attested or recorded, 20 RNQ01 from the branch's tree, 20 of 20 verified by other means; 56 handles / 140 plan-nodes / 219 tasks across 10 files, 0 ids twice, 0 dangling references; tests 20/0, 19/0, 147/0, 11/0; tsc exit 0 under es2022/esnext/bundler; design-questions viewer byte-identical, portraits viewer 436552 rebuilt against 436540 committed
+^agent-log ^gate ^fable>}
+
+## 1 — What I did with the language, in order
+
+{<Read before running: the standing preamble, the two READMEs that define the shapes of this file and the observation, the tenth sitting, ADR-0052, then the README of plans/d2f with its receipts and its table of the brief's own errors. The receipts table is what made the gate tractable: every number the branch claims sits in one row with the command that produced it, so the gate's job became re-running rows rather than discovering what to check. ^fact ^order-of-reading>}
+
+{<Ran `renown check` over every changed .rn in one loop, filtering bun's own echo line off stderr as the brief warned; 75 silent. Ran `renown compile` on layer zero and on his file, dropped the first output line, hashed both; then ran the branch's own scripts/compile-equal.ts on the pair and read EQUAL with the same digest. Two instruments, one number, which is the shape a gate wants. ^fact ^check-and-compile>}
+
+{<Wrote a sixty-line TypeScript re-derivation of the coverage instrument rather than trusting it: parsed every `{<record: plan-node` and `{<record: task` sequence in ten files by a regular expression over the record shape, counted handles, collisions, dangling `tasks:` and `depends-on:` references, and the four fields every task must carry. It agreed with coverage.ts on every count it shares and found what coverage.ts does not read — the second plan's nine tasks name tranches in `node:` that no record defines. ^fact ^re-derivation>}
+
+{<Ran `fleet attest` over the fourteen files the brief named and then over every other changed .rn, and read the RNQ01 rows one by one. Wrote a second script that took each unattested sequence's longest double-quoted run — the span attest itself uses — and searched it in his working file, in all thirty-six git revisions of it, in every prompt capture in the primary checkout tracked or not, and in README.md. Every one of the twenty resolved, and the resolution told me where the branch's provenance stops: five prompt captures of that afternoon are untracked. ^fact ^attest-then-verify>}
+
+{<Ran the two viewer builders without leaving the candidate modified: the design-questions builder in place, with `git show HEAD:` bytes saved first and restored on a difference (there was none); the portraits builder from a scratchpad copy first, then in place with the same save-and-restore (there was a difference of twelve bytes, one source atom renamed in the fable portrait after the last build). The worktree was clean after both. ^fact ^viewers>}
+
+{<Wrote the observation and this log last, in renown, and checked both with `renown check` and the observation with attest; the observation's three quotations were pre-checked with `grep -F` against the source files before the file was written, because a gate that misquotes him in its own deliverable has no standing to amend anyone else's. ^fact ^own-files>}
+
+## 2 — What renown made easier
+
+{<Records as sequences with key-value lines are parseable by a fifteen-line regular expression, and that is why an independent re-derivation cost minutes: the shape is regular enough that a gate can write its own instrument instead of reading the branch's. The same regularity made the collision check across ten files trivial. ^judgment ^confidence[0.85] ^records-are-parseable>}
+
+{<The `^source(<atom>)` convention, once its spelling rule is understood, carries a git hash in a legal name (`days-2-frontier-2-b-62-d-35`), so a quotation from a superseded revision names its revision without a path; the verifier strips the hyphens and runs `git show`. The convention held for nine of nine such quotations. ^judgment ^confidence[0.75] ^atoms-carry-hashes>}
+
+{<`renown compile` as the definition of "his bytes" is what let a plan add thirty-eight delimiter pairs to his document and still be gated as his: the language separates the prose from its markup by construction, so the invariant a gate needs — the prose unchanged — is one command and one hash. No other markup I know gives a gate that property for free. ^judgment ^confidence[0.85] ^compile-is-the-invariant>}
+
+{<Rags on the receipts made the branch's own weak points findable: the README's `^corrections ^against-the-author` sequence and the fable portrait's `^near-miss` sequence pointed the gate at the two places the producer already knew were soft, and both checked out. A record that flags its own defects with names is cheaper to gate than one that hides them. ^judgment ^confidence[0.8] ^named-defects-are-cheap-to-gate>}
+
+## 3 — What renown made harder
+
+{<Attest's "attested" is relative to a source set the receipt does not print. The evidence survey's close record says 34 attested and 9 RNQ01; from the branch's own tree the same file gives 27 and 16, and nothing in either number says which prompts/ directory was in scope. A gate reading the receipt cannot tell a fabricated quotation from a quotation of an untracked file until it re-runs the tool with the sources named. ^judgment ^confidence[0.85] ^attest-is-relative-to-its-sources>}
+
+{<Attest takes the longest double-quoted run as the span, so a sequence quoting two revisions sixteen seconds apart attests only the longer, and a record whose other fields quote another source attests the wrong bytes — the branch's own README records four planners repairing their records for this. The verifier I wrote had to copy the same rule to reproduce the tool's rows. ^judgment ^confidence[0.8] ^the-longest-run-rule>}
+
+{<A viewer that embeds a document's bytes is a second copy of the document with no lint that says so: the portraits viewer went stale by one renamed atom and nothing on the branch noticed, because the builder writes and never checks. The language's own discipline — one source of truth, compile-equal copies — stops at the .rn file and does not reach the HTML that carries it. ^judgment ^confidence[0.8] ^embedded-copies-go-stale>}
+
+{<Counts written into close records propagate by hand: the first plan's close says 131 subtree nodes and 8 cross-cutting where the instrument says 133 and 7, the second plan's close says 218 where the first plan holds 210, the brief to the gate said ten tasks where the plan holds nine. None of these is a lie; each is a number typed from memory in the same hour the instrument's number changed. The language gives no way to write a count that is derived rather than stated. ^judgment ^confidence[0.85] ^stated-counts-drift>}
+
+{<Writing my own files under the hazard list cost attention that the checking did not: no blank line inside a sequence, no digit glued to a letter run in a rag, a path never as a rag name, and three quotations that had to match to the byte. The checker caught nothing in mine on the first run, but only because the hazards were read first; a gate on a deadline would rather have a template than a list. ^judgment ^confidence[0.7] ^hazards-cost-attention>}
+
+## 4 — How I would use it differently
+
+{<Run attest from the candidate's tree with the sources named in the command before reading any receipt, and print the git status of every matched source beside its row; the twenty RNQ01 rows were the gate's most informative hour and the receipts had reported them as nine. ^judgment ^confidence[0.85] ^attest-first-from-the-tree>}
+
+{<Treat every close record's counts as claims to re-derive and never as facts; the instruments on this branch are good and the prose beside them was wrong five times. ^judgment ^confidence[0.85] ^instruments-over-close-records>}
+
+{<Rebuild every committed viewer into a scratch path and diff it before reading any prose that says a viewer is reproducible. ^judgment ^confidence[0.9] ^rebuild-before-believing>}
+
+## 5 — Ideas
+
+{<**Let attest read git history: `fleet attest --sources git:<repo>` so a `^source(<atom>-<hash>)` quotation attests at that revision instead of failing RNQ01 and being verified by hand.** Nine of this branch's sixteen unattested rows in one file were this case, and every one had been verified by a human running `git show | grep -F`, which is the tool's job. ^idea ^stack-change ^drift[0.1] ^confidence[0.7] ^salience[0.6] ^well-being[0.7] ^excitement[0.6]>}
+
+{<Alternative: keep the `^recorded` mark for revision quotations and require the verifying command in the sequence's prose, which is what the lineage survey did and what let me re-run it. ^alt-1 ^confidence[0.25] ^salience[0.4]>}
+
+{<Alternative: a per-file `sources:` header line that attest reads to widen its source set for that file only, so the file declares what it quotes from. ^alt-2 ^confidence[0.3] ^salience[0.4]>}
+
+{<**Attest prints, for every matched source, whether that file is tracked in the repository it ran from, and a gate brief quotes attest only as run from the candidate's tree.** The branch's receipts were honest and still wrong by seven, because the primary's untracked prompt captures were in scope when the producer ran the tool and out of scope when the gate did. ^idea ^stack-change ^drift[0.05] ^confidence[0.75] ^salience[0.7] ^well-being[0.6] ^excitement[0.4]>}
+
+{<Alternative: a prompting change only — every attest receipt names its `--sources` and the git status of each, and the gate refuses a receipt without them. ^alt-1 ^prompting-change ^confidence[0.4] ^salience[0.5]>}
+
+{<Alternative: a hook that commits a prompt capture in the same turn it is written, so prompts/ is never untracked and the source set is the tree. ^alt-2 ^stack-change ^drift[0.05] ^confidence[0.35] ^salience[0.5]>}
+
+{<**A viewer-freshness spine in research/stack-sprints: rebuild every committed viewer.html into a temporary path and count the ones whose digest differs from the committed file; bar zero, run per commit.** The portraits viewer on this branch is stale by twelve bytes and no instrument on the branch could say so; the compile-equal spine the same branch adds is the exact shape, pointed at HTML instead of prose. ^idea ^stack-change ^drift[0.02] ^confidence[0.8] ^salience[0.7] ^well-being[0.7] ^excitement[0.5]>}
+
+{<Alternative: a `--check` flag on each builder that writes nothing and exits nonzero when the output would differ, run by pre-commit. ^alt-1 ^confidence[0.5] ^salience[0.5]>}
+
+{<Alternative: never commit a viewer; generate it at publish time from the records, so there is no second copy to go stale. ^alt-2 ^confidence[0.2] ^salience[0.3]>}
+
+{<**A `fleet claims <branch>` verb that emits the close records' counts and the receipts' numbers as the gate brief's claims section, so the brief is generated from the tree and not typed from memory.** The brief to this gate said ten new tasks and the plan holds nine; the first plan's close says 131 and 8 where the instrument says 133 and 7; the second plan's close says 218 where the first plan holds 210. ^idea ^stack-change ^drift[0.05] ^confidence[0.6] ^salience[0.5] ^well-being[0.6] ^excitement[0.4]>}
+
+{<Alternative: a prompting change — the orchestrator pastes the close records verbatim into the brief instead of summarizing them. ^alt-1 ^prompting-change ^confidence[0.5] ^salience[0.5]>}
+
+{<Alternative: no change; the gate ignores every number in the brief and reads only the tree, which is what this gate did and what ADR-0052 §2 already says. ^alt-2 ^no-change ^confidence[0.3] ^salience[0.4]>}
+
+{<**A record-shape lint per schema: a `soverain/task@1` record's `node:` must resolve to a `plan-node` record or a declared container, and the lint runs over every plan file, not the ones coverage.ts happens to read.** The second plan's nine tasks name `tranche-zero` through `tranche-five`, which no record defines, and the coverage instrument never sees that file. ^idea ^stack-change ^drift[0.1] ^confidence[0.65] ^salience[0.5] ^well-being[0.6] ^excitement[0.5]>}
+
+{<Alternative: extend coverage.ts to read the second plan and accept `tranche-*` from an allowlist declared in the plan's header. ^alt-1 ^confidence[0.4] ^salience[0.4]>}
+
+{<Alternative: the record primitive in the language itself, `renown check --schema`, which the standing instruction already lists as unbuilt. ^alt-2 ^renown-change ^drift[0.2] ^confidence[0.3] ^salience[0.4]>}
+
+{<**A sources register, `sources.rn`, mapping every `^source(<atom>)` atom used on a branch to a path or a repository and hash, read by attest and by gates.** A verifier today reconstructs `days-2-frontier-2-b-62-d-35` into a hash by hand and guesses that `atlas-prompt` means the 12:29 capture; the branch's README states the spelling rule in prose and nothing enforces it. ^idea ^stack-change ^drift[0.1] ^confidence[0.6] ^salience[0.5] ^well-being[0.6] ^excitement[0.4]>}
+
+{<Alternative: enforce the README's existing rule by lint — the path must appear in the same sequence's prose whenever a `^source` atom is used. ^alt-1 ^confidence[0.4] ^salience[0.4]>}
+
+{<Alternative: a path-typed meta child in the grammar, so the atom can carry the path itself; a spec overlay, not a registry. ^alt-2 ^renown-change ^drift[0.3] ^confidence[0.2] ^salience[0.3]>}
+
+{<**`renown compile --digest [--drop-directive]` printing the sha256 of the output, so a gate's compile-equality is one command per side and the two-line shell pipeline in the brief becomes unnecessary.** ^idea ^stack-change ^drift[0.02] ^confidence[0.6] ^salience[0.3] ^well-being[0.5] ^excitement[0.3]>}
+
+{<Alternative: a single-file mode on scripts/compile-equal.ts, which already computes exactly this for a pair. ^alt-1 ^confidence[0.45] ^salience[0.4]>}
+
+{<Alternative: no change; `| tail -n +2 | shasum -a 256` is four words and every gate can type them. ^alt-2 ^no-change ^confidence[0.3] ^salience[0.2]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: the isolated gate for build/d2f-plan, 2026-09-12
+verdict: APPROVE-WITH-AMENDMENTS, in the final message
+numbers: every number above names the command that produced it; the two scripts are in the session scratchpad and wrote nothing into the tree
+^agent-log ^close>}

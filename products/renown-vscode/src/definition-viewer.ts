@@ -12,6 +12,7 @@ import {
 } from "./definition-repair.js";
 import { saveResolutionPanel } from "./resolution-panel.js";
 import type { MultimodalAction, MultimodalViewState } from "./multimodal-input.js";
+import type { WritingMonitorAction, WritingMonitorState } from "./writing-monitor.js";
 import { buildVersionLens, selectVersionText, type VersionChoice } from "./version-lens.js";
 
 export const RENOWN_SIDECAR_VIEW_ID = "renown.sidecar";
@@ -278,7 +279,7 @@ function updateRow(node,row){
 function patchList(container,rows){if(!container)return;const existing=new Map(Array.from(container.querySelectorAll(':scope > .word-row')).map(node=>[node.dataset.key,node]));for(const row of rows){let node=existing.get(row.key);if(node){existing.delete(row.key);node=updateRow(node,row);}else node=rowNode(row);container.append(node);const draft=drafts[row.key];const meaning=node.querySelector('.meaning[contenteditable]');if(meaning&&typeof draft==='string'&&document.activeElement!==meaning)setText(meaning,draft);}for(const node of existing.values())node.remove();}
 function patch(next){model=next;const source=document.querySelector('#source');if(source)setText(source,next.ok?next.document:(next.document||''));const error=document.querySelector('#viewer-error');if(error){error.hidden=next.ok;setText(error,next.ok?'':next.message);}if(!next.ok){patchOutline(null);patchList(focused,[]);patchList(archive,[]);return;}patchOutline(next.outline);const current=next.rows.filter(row=>row.current);const archived=next.rows.filter(row=>!row.current);patchList(focused,current);patchList(archive,archived);const empty=document.querySelector('#empty');if(empty)empty.hidden=current.length!==0;const repair=document.querySelector('#repair');if(repair)repair.hidden=!current.some(row=>row.repairable);filterArchive();}
 function filterArchive(){if(!archive)return;const q=(search?.value||'').trim().toLocaleLowerCase();for(const node of archive.querySelectorAll(':scope > .word-row'))node.hidden=q!==''&&!String(node.dataset.handle).toLocaleLowerCase().includes(q);persist();}
-function patchMultimodal(next){multimodal=next;const controls=document.querySelector('#multimodal-controls');if(!controls||!next)return;const status=document.querySelector('#multimodal-status');if(status)setText(status,next.message||'');const target=document.querySelector('#multimodal-target');if(target){setText(target,next.target||'No fixed target');target.title=next.target||'';}const pill=document.querySelector('#multimodal-pill');if(pill){pill.hidden=!next.active;setText(pill,next.phase==='awaiting-number'?'choose 1–5':next.phase.replaceAll('-',' '));}const preview=document.querySelector('#multimodal-preview');if(preview){if(next.previewDataUrl){preview.src=next.previewDataUrl;preview.hidden=false;}else{preview.removeAttribute('src');preview.hidden=true;}}const choices=document.querySelector('#multimodal-choices');if(choices){choices.replaceChildren();(next.candidates||[]).slice(0,5).forEach((candidate,index)=>{const item=child('li');const button=child('button','choice-button');button.dataset.action='multimodal-choose-'+String(index+1);button.append(child('span','choice-number',String(index+1)),document.createTextNode('^'+candidate.rag));item.append(button);choices.append(item);});choices.hidden=!(next.candidates?.length>0);}const teach=document.querySelector('#multimodal-teaching');if(teach){setText(teach,next.teaching?next.teaching.label+': '+next.teaching.accepted+' accepted; '+next.teaching.required+' required, '+next.teaching.maximum+' maximum':'');teach.hidden=!next.teaching;}const modelNode=document.querySelector('#multimodal-model');if(modelNode)setText(modelNode,next.modelInstalled?'SignRep · private local model':'Landmark fallback · install SignRep for ASL embeddings');}
+function patchMultimodal(next){patchTeaching(next);multimodal=next;const controls=document.querySelector('#multimodal-controls');if(!controls||!next)return;const status=document.querySelector('#multimodal-status');if(status)setText(status,next.message||'');const target=document.querySelector('#multimodal-target');if(target){setText(target,next.target||'No fixed target');target.title=next.target||'';}const pill=document.querySelector('#multimodal-pill');if(pill){pill.hidden=!next.active;setText(pill,next.phase==='awaiting-number'?'choose 1–5':next.phase.replaceAll('-',' '));}const preview=document.querySelector('#multimodal-preview');if(preview){if(next.previewDataUrl){preview.src=next.previewDataUrl;preview.hidden=false;}else{preview.removeAttribute('src');preview.hidden=true;}}const choices=document.querySelector('#multimodal-choices');if(choices){choices.replaceChildren();(next.candidates||[]).slice(0,5).forEach((candidate,index)=>{const item=child('li');const button=child('button','choice-button');button.dataset.action='multimodal-choose-'+String(index+1);button.append(child('span','choice-number',String(index+1)),document.createTextNode('^'+candidate.rag));item.append(button);choices.append(item);});choices.hidden=!(next.candidates?.length>0);}const teach=document.querySelector('#multimodal-teaching');if(teach){setText(teach,next.teaching?next.teaching.label+': '+next.teaching.accepted+' accepted; '+next.teaching.required+' required, '+next.teaching.maximum+' maximum':'');teach.hidden=!next.teaching;}const modelNode=document.querySelector('#multimodal-model');if(modelNode)setText(modelNode,next.modelInstalled?'SignRep · private local model':'Landmark fallback · install SignRep for ASL embeddings');}
 function rowFor(node){return model.ok?model.rows.find(row=>row.key===node.closest('.word-row')?.dataset.key):undefined;}
 function putDraft(row,meaning){operations.delete(row.key);drafts[row.key]=meaning.innerText.replace(/\r\n/g,'\n');persist();}
 function clearDraft(row){delete drafts[row.key];persist();}
@@ -286,10 +287,12 @@ function restore(row,meaning){operations.delete(row.key);clearDraft(row);setText
 function commit(row,meaning){const text=meaning.innerText.replace(/\r\n/g,'\n');drafts[row.key]=text;persist();operations.set(row.key,{state:'pending',message:'writing…'});setText(meaning.closest('.word-row').querySelector('.row-status'),'writing…');vscode.postMessage({type:'save',documentUri:model.documentUri,handle:row.handle,definitionText:text});}
 document.body.addEventListener('input',event=>{const meaning=event.target.closest?.('.meaning[contenteditable]');if(!meaning)return;const row=rowFor(meaning);if(row)putDraft(row,meaning);});
 document.body.addEventListener('keydown',event=>{const meaning=event.target.closest?.('.meaning[contenteditable]');if(!meaning)return;const row=rowFor(meaning);if(!row)return;if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();commit(row,meaning);}else if(event.key==='Escape'){event.preventDefault();restore(row,meaning);}});
+function patchTeaching(next){if(!next)return;const take=document.querySelector('#teaching-boundary');if(take){take.disabled=!next.teaching||!['teaching-waiting','teaching-recording'].includes(next.phase);setText(take,next.phase==='teaching-recording'?'save take':next.phase==='recognizing'?'checking take…':'record take');}const cancel=document.querySelector('#cancel-teaching');if(cancel)cancel.hidden=!next.teaching;const boundary=document.querySelector('#thought-boundary');if(boundary)boundary.disabled=!next.active||!!next.teaching;const names=document.querySelector('#taught-rags');if(names){names.replaceChildren();for(const rag of next.taughtRags||[]){const item=document.createElement('option');item.value=rag;names.append(item);}}}
+document.body.addEventListener('click',event=>{const action=event.target.closest?.('[data-monitor]');if(action)vscode.postMessage({type:'monitor-'+action.dataset.monitor});});
 document.addEventListener('keydown',event=>{if(event.defaultPrevented||event.metaKey||event.ctrlKey||event.altKey||!multimodal?.candidates?.length||!/^[1-5]$/.test(event.key))return;const editable=event.target.closest?.('input,textarea,select,[contenteditable]');if(editable)return;const choice=Number(event.key);if(choice>multimodal.candidates.length)return;event.preventDefault();vscode.postMessage({type:'multimodal-choose-'+event.key});});
-document.body.addEventListener('click',event=>{const action=event.target.closest?.('[data-action]');if(!action)return;if(action.dataset.action?.startsWith('multimodal-')){vscode.postMessage({type:action.dataset.action});return;}if(action.dataset.action==='repair'){vscode.postMessage({type:'repair',documentUri:model.documentUri});return;}if(action.dataset.action==='compare-sequence'||action.dataset.action==='apply-sequence'){vscode.postMessage({type:action.dataset.action,documentUri:model.documentUri,sequenceId:action.dataset.sequenceId});return;}const row=rowFor(action);if(row&&action.dataset.action==='reveal')vscode.postMessage({type:'reveal',documentUri:model.documentUri,handle:row.handle});});
+document.body.addEventListener('click',event=>{const action=event.target.closest?.('[data-action]');if(!action)return;if(action.dataset.action?.startsWith('multimodal-')){vscode.postMessage({type:action.dataset.action,rag:action.dataset.action==='multimodal-teach'?document.querySelector('#teach-rag')?.value:undefined});return;}if(action.dataset.action==='repair'){vscode.postMessage({type:'repair',documentUri:model.documentUri});return;}if(action.dataset.action==='compare-sequence'||action.dataset.action==='apply-sequence'){vscode.postMessage({type:action.dataset.action,documentUri:model.documentUri,sequenceId:action.dataset.sequenceId});return;}const row=rowFor(action);if(row&&action.dataset.action==='reveal')vscode.postMessage({type:'reveal',documentUri:model.documentUri,handle:row.handle});});
 search?.addEventListener('input',filterArchive);details?.addEventListener('toggle',persist);
-window.addEventListener('message',event=>{const message=event.data;if(message?.type==='model'){patch(message.model);return;}if(message?.type==='multimodal-state'){patchMultimodal(message.state);return;}if(message?.type!=='operation'||!model.ok||message.documentUri!==model.documentUri)return;const row=model.rows.find(candidate=>candidate.handle===message.handle);if(!row)return;operations.set(row.key,message);const node=document.querySelector('.word-row[data-key="'+CSS.escape(row.key)+'"]');if(message.state==='success')clearDraft(row);if(node)setText(node.querySelector('.row-status'),message.message);});
+window.addEventListener('message',event=>{const message=event.data;if(message?.type==='monitor-state'){const status=document.querySelector('#writing-monitor-status');if(status)setText(status,message.state.message);return;}if(message?.type==='model'){patch(message.model);return;}if(message?.type==='multimodal-state'){patchMultimodal(message.state);return;}if(message?.type!=='operation'||!model.ok||message.documentUri!==model.documentUri)return;const row=model.rows.find(candidate=>candidate.handle===message.handle);if(!row)return;operations.set(row.key,message);const node=document.querySelector('.word-row[data-key="'+CSS.escape(row.key)+'"]');if(message.state==='success')clearDraft(row);if(node)setText(node.querySelector('.row-status'),message.message);});
 patch(initial);
 patchMultimodal(multimodal);
 `;
@@ -298,10 +301,10 @@ const STOPPED_MULTIMODAL_STATE: MultimodalViewState = { active: false, phase: "s
 
 function renderMultimodalControls(state: MultimodalViewState): string {
   const candidates = (state.candidates ?? []).slice(0, 5).map((candidate, index) => `<li><button class="choice-button" data-action="multimodal-choose-${String(index + 1)}"><span class="choice-number">${String(index + 1)}</span>^${escapeHtml(candidate.rag)}</button></li>`).join("");
-  return `<section id="multimodal-controls" class="input-controls" aria-label="Voice and sign input"><h2 class="section-title">Voice + ASL input<span id="multimodal-pill" class="recording-pill"${state.active ? "" : " hidden"}>${escapeHtml(state.phase.replace(/-/g, " "))}</span></h2><img id="multimodal-preview" class="camera-preview" alt="Live camera preview for ASL input"${state.previewDataUrl === undefined ? " hidden" : ` src="${escapeHtml(state.previewDataUrl)}"`}><p id="multimodal-status" class="input-status" role="status" aria-live="polite">${escapeHtml(state.message)}</p><span id="multimodal-target" class="input-target" title="${escapeHtml(state.target ?? "")}">${escapeHtml(state.target ?? "No fixed target")}</span><div class="input-actions"><button class="utility" data-action="multimodal-start">start input</button><button class="utility" data-action="multimodal-stop">stop input</button><button class="utility" data-action="multimodal-teach">teach a rag sign</button><button class="utility" data-action="multimodal-calibrate-numbers">calibrate ASL 1–5</button><button class="utility" data-action="multimodal-forget">forget association</button></div><p id="multimodal-teaching" class="input-help"${state.teaching === undefined ? " hidden" : ""}>${state.teaching === undefined ? "" : `${escapeHtml(state.teaching.label)}: ${String(state.teaching.accepted)} accepted; ${String(state.teaching.required)} required, ${String(state.teaching.maximum)} maximum`}</p><ol id="multimodal-choices" class="choice-list"${candidates === "" ? " hidden" : ""}>${candidates}</ol><div class="input-secondary"><button class="utility" data-action="multimodal-install-model">${state.modelInstalled ? "SignRep installed" : "install private SignRep model"}</button><button class="utility" data-action="multimodal-train-model">train personal model</button><button class="utility" data-action="multimodal-export-archive">export dataset</button><button class="utility" data-action="multimodal-backup-archive">encrypted backup</button><button class="utility" data-action="multimodal-move-archive">move archive</button><button class="utility" data-action="multimodal-purge-archive">purge recordings</button></div><p id="multimodal-model" class="input-help">${state.modelInstalled ? "SignRep · private local model" : "Landmark fallback · install SignRep for ASL embeddings"}</p></section>`;
+  return `<section id="multimodal-controls" class="input-controls" aria-label="Voice and sign input"><h2 class="section-title">Voice + your signs<span id="multimodal-pill" class="recording-pill"${state.active ? "" : " hidden"}>${escapeHtml(state.phase.replace(/-/g, " "))}</span></h2><img id="multimodal-preview" class="camera-preview" alt="Live camera preview for ASL input"${state.previewDataUrl === undefined ? " hidden" : ` src="${escapeHtml(state.previewDataUrl)}"`}><p id="multimodal-status" class="input-status" role="status" aria-live="polite">${escapeHtml(state.message)}</p><span id="multimodal-target" class="input-target" title="${escapeHtml(state.target ?? "")}">${escapeHtml(state.target ?? "No fixed target")}</span><div class="input-actions"><button class="utility" data-action="multimodal-start-external">start with Fluid Voice</button><button class="utility" data-action="multimodal-start">start Renown voice</button><button id="thought-boundary" class="utility" data-action="multimodal-boundary">open / close thought</button><button class="utility" data-action="multimodal-stop">stop input</button><label class="input-help" for="teach-rag">Meaning to sign</label><input id="teach-rag" class="archive-search" list="taught-rags" maxlength="80" placeholder="memory or scene-change" aria-label="Rag name to teach"><datalist id="taught-rags"></datalist><button class="utility" data-action="multimodal-teach">teach this rag</button><button id="teaching-boundary" class="utility" data-action="multimodal-take-boundary" disabled>record take</button><button id="cancel-teaching" class="utility" data-action="multimodal-cancel-teaching" hidden>cancel lesson</button><button class="utility" data-action="multimodal-calibrate-numbers">calibrate ASL 1–5</button><button class="utility" data-action="multimodal-forget">forget association</button></div><p id="multimodal-teaching" class="input-help"${state.teaching === undefined ? " hidden" : ""}>${state.teaching === undefined ? "" : `${escapeHtml(state.teaching.label)}: ${String(state.teaching.accepted)} accepted; ${String(state.teaching.required)} required, ${String(state.teaching.maximum)} maximum`}</p><ol id="multimodal-choices" class="choice-list"${candidates === "" ? " hidden" : ""}>${candidates}</ol><div class="input-secondary"><button class="utility" data-action="multimodal-install-model">${state.modelInstalled ? "SignRep installed" : "install private SignRep model"}</button><button class="utility" data-action="multimodal-train-model">train personal model</button><button class="utility" data-action="multimodal-export-archive">export dataset</button><button class="utility" data-action="multimodal-backup-archive">encrypted backup</button><button class="utility" data-action="multimodal-move-archive">move archive</button><button class="utility" data-action="multimodal-purge-archive">purge recordings</button></div><p class="input-help">Open a thought, dictate, sign its meaning, then close the thought. Fluid Voice handles your speech while Renown learns your signs.</p><p id="multimodal-model" class="input-help">${state.modelInstalled ? "SignRep · private local model" : "Landmark fallback · install SignRep for ASL embeddings"}</p></section>`;
 }
 
-export function renderDefinitionViewerHtml(model: DefinitionViewerModel, nonce: string, cspSource: string, multimodal: MultimodalViewState | boolean = false): string {
+export function renderDefinitionViewerHtml(model: DefinitionViewerModel, nonce: string, cspSource: string, multimodal: MultimodalViewState | boolean = false, monitor: WritingMonitorState | null = null): string {
   const currentRows = model.ok ? model.rows.filter((item) => item.current) : [];
   const archiveRows = model.ok ? model.rows.filter((item) => !item.current) : [];
   const repair = model.ok && currentRows.some((item) => item.repairable);
@@ -312,6 +315,7 @@ export function renderDefinitionViewerHtml(model: DefinitionViewerModel, nonce: 
     `<meta name="viewport" content="width=device-width,initial-scale=1"><style nonce="${escapeHtml(nonce)}">${VIEWER_STYLES}</style></head><body>`,
     `<div id="source" class="source" title="${escapeHtml(source)}">${escapeHtml(source)}</div>`,
     multimodal === false ? "" : renderMultimodalControls(multimodal === true ? STOPPED_MULTIMODAL_STATE : multimodal),
+    monitor === null ? "" : `<section aria-label="Writing monitor" class="input-controls"><h2 class="section-title">Writing session</h2><p id="writing-monitor-status" class="input-help">${escapeHtml(monitor.message)}</p><div class="input-actions"><button class="utility" data-monitor="start">start monitor</button><button class="utility" data-monitor="friction">mark interruption</button><button class="utility" data-monitor="report">session report</button><button class="utility" data-monitor="stop">stop monitor</button></div><p class="input-help">Local counts and timings. Your manuscript is not copied.</p></section>`,
     `<div id="document-outline-host">${renderOutline(model.ok ? model.outline : null)}</div>`,
     `<p id="viewer-error" class="empty"${model.ok ? " hidden" : ""}>${model.ok ? "" : escapeHtml(model.message)}</p>`,
     `<h2 class="section-title">Current rags and meanings</h2>`,
@@ -331,12 +335,16 @@ export interface DefinitionViewerOptions {
   readonly lensFor: (uri: string) => VersionChoice;
   readonly corpusChanged: (corpusRoot: string) => void;
   readonly outlineFor?: (document: vscode.TextDocument) => DocumentOutline | null;
-  readonly multimodalAction?: (action: MultimodalAction) => void | Promise<void>;
+  readonly multimodalAction?: (action: MultimodalAction, rag?: string) => void | Promise<void>;
   readonly multimodalState?: () => MultimodalViewState;
+  readonly monitorAction?: (action: WritingMonitorAction) => void | Promise<void>;
+  readonly monitorState?: () => WritingMonitorState;
+  readonly onRender?: (uri: string, durationMs: number) => void;
 }
 
 interface ViewerMessage {
-  readonly type?: "repair" | "save" | "reveal" | "compare-sequence" | "apply-sequence" | `multimodal-${MultimodalAction}`;
+  readonly type?: "repair" | "save" | "reveal" | "compare-sequence" | "apply-sequence" | `multimodal-${MultimodalAction}` | `monitor-${WritingMonitorAction}`;
+  readonly rag?: string;
   readonly documentUri?: string;
   readonly handle?: string;
   readonly definitionText?: string;
@@ -349,6 +357,8 @@ export class DefinitionViewerController implements vscode.WebviewViewProvider, v
   #documentUri: string | null = null;
   #lastModel: DefinitionViewerModel = { ok: false, message: "Open a writable Renown source to begin." };
   #multimodalState: MultimodalViewState | null = null;
+  #renderTimer: ReturnType<typeof setTimeout> | null = null;
+  #dirty = true;
   readonly #disposables: vscode.Disposable[] = [];
   readonly #api: typeof import("vscode");
 
@@ -367,7 +377,10 @@ export class DefinitionViewerController implements vscode.WebviewViewProvider, v
     this.#disposables.push(api.workspace.onDidChangeTextDocument((event) => {
       if (event.document.uri.toString() !== this.#documentUri) return;
       this.#document = event.document;
-      this.render();
+      this.#dirty = true;
+      // {<Fluid Voice produces bursts of edits. Batch visible refreshes and defer hidden work; never synchronously rebuild the corpus viewer for every partial. ^why ^dictation ^performance>}
+      if (this.#view?.visible !== true || this.#renderTimer !== null) return;
+      this.#renderTimer = setTimeout(() => { this.#renderTimer = null; this.render(); }, 180);
     }));
     context.subscriptions.push(this, ...this.#disposables);
     this.follow(api.window.activeTextEditor, false);
@@ -375,14 +388,17 @@ export class DefinitionViewerController implements vscode.WebviewViewProvider, v
 
   resolveWebviewView(webviewView: vscode.WebviewView): void {
     this.#view = webviewView;
+    this.#lastModel = this.measuredModel();
+    this.#dirty = false;
     webviewView.title = "renown";
     webviewView.webview.options = { enableScripts: true };
     const nonce = randomBytes(16).toString("hex");
-    webviewView.webview.html = renderDefinitionViewerHtml(this.#lastModel, nonce, webviewView.webview.cspSource, this.#multimodalState ?? (this.options.multimodalAction !== undefined));
+    webviewView.webview.html = renderDefinitionViewerHtml(this.#lastModel, nonce, webviewView.webview.cspSource, this.#multimodalState ?? (this.options.multimodalAction !== undefined), this.options.monitorState?.() ?? null);
     this.#disposables.push(webviewView.webview.onDidReceiveMessage((message: ViewerMessage) => { void this.receive(message); }));
     this.#disposables.push(webviewView.onDidChangeVisibility(() => {
       if (!webviewView.visible) return;
       this.follow(this.#api.window.activeTextEditor, false);
+      if (this.#dirty) this.render();
       void webviewView.webview.postMessage({ type: "model", model: this.#lastModel });
       if (this.#multimodalState !== null) void webviewView.webview.postMessage({ type: "multimodal-state", state: this.#multimodalState });
     }));
@@ -424,11 +440,20 @@ export class DefinitionViewerController implements vscode.WebviewViewProvider, v
     void this.#view?.webview.postMessage({ type: "multimodal-state", state });
   }
 
+  updateMonitorState(state: WritingMonitorState): void {
+    void this.#view?.webview.postMessage({ type: "monitor-state", state });
+  }
+
   private async receive(message: ViewerMessage): Promise<void> {
+    if (message.type?.startsWith("monitor-") === true) {
+      const action = message.type.slice("monitor-".length) as WritingMonitorAction;
+      if (["start", "stop", "friction", "report"].includes(action)) await this.options.monitorAction?.(action);
+      return;
+    }
     if (message.type?.startsWith("multimodal-") === true) {
       const action = message.type.slice("multimodal-".length) as MultimodalAction;
-      if (["start", "stop", "teach", "forget", "calibrate-numbers", "install-model", "train-model", "export-archive", "backup-archive", "move-archive", "purge-archive", "choose-1", "choose-2", "choose-3", "choose-4", "choose-5"].includes(action)) {
-        await this.options.multimodalAction?.(action);
+      if (["start", "start-external", "stop", "teach", "take-boundary", "cancel-teaching", "boundary", "forget", "calibrate-numbers", "install-model", "train-model", "export-archive", "backup-archive", "move-archive", "purge-archive", "choose-1", "choose-2", "choose-3", "choose-4", "choose-5"].includes(action)) {
+        await this.options.multimodalAction?.(action, typeof message.rag === "string" ? message.rag : undefined);
       }
       return;
     }
@@ -527,11 +552,21 @@ export class DefinitionViewerController implements vscode.WebviewViewProvider, v
   }
 
   render(): void {
-    this.#lastModel = this.model();
+    if (this.#view?.visible !== true) { this.#dirty = true; return; }
+    if (this.#renderTimer !== null) { clearTimeout(this.#renderTimer); this.#renderTimer = null; }
+    this.#lastModel = this.measuredModel();
+    this.#dirty = false;
     void this.#view?.webview.postMessage({ type: "model", model: this.#lastModel });
   }
 
+  private measuredModel(): DefinitionViewerModel {
+    const start = performance.now();
+    try { return this.model(); }
+    finally { if (this.#documentUri !== null) this.options.onRender?.(this.#documentUri, performance.now() - start); }
+  }
+
   dispose(): void {
+    if (this.#renderTimer !== null) clearTimeout(this.#renderTimer);
     for (const disposable of this.#disposables.splice(0)) disposable.dispose();
     this.#view = null;
   }

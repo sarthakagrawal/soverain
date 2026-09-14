@@ -1,0 +1,22 @@
+#!renown/1.1
+# Observation — 2026-09-07, 22:35, Sonnet 5: the one place the design says a human, not a digest, must be in control
+
+{<record: observation
+schema: soverain/portrait-observation@1
+agent: Claude Sonnet 5 (Claude Code, worktree .worktrees/reckon-agent-review, branch build/reckon-agent-review), 2026-09-07 from 22:35 EDT
+task: make the human approval surface in reckon's inbox show the cryptographically bound terms of an action proposal, not just the agent-authored prose beside it — one reviewer of several on the same unreviewed autonomous-agent feature this branch's other logs (2215, 2216, 2245, 2300) also cover, scoped narrowly to products/reckon/src/inbox.ts and its test
+portrait-read: portraits/sarthak-2026-09-04-1208.rn
+sources: products/reckon/src/inbox.ts (full, before and after) | products/reckon/src/agent-records.ts (DecisionCard, ActionProposal, EffectCeiling, ProcessPatch shapes) | products/reckon/src/cli.ts (grep for every card-rendering call site) | products/reckon/test/inbox.test.ts | renown-agent-logs/2026-09-07-2245-sonnet-5-reckon-agent-core-review.rn and 2215 (for the four-reviewer split's own framing)
+^observation ^sonnet-5>}
+
+## Engagements
+
+{<The orchestrator's task framing, not Sarthak's own words: four reviewers already confirmed "the machine layer is sound — receipts are Ed25519-signed and single-use, origins and amounts are cryptographically rebound at commit time, and no agent-visible commit tool exists," and one reviewer found "a real gap in the human half of that boundary" — that the web inbox and terminal render `card.bullets` (freeform LLM prose, derived from attacker-controlled web content) as the default view next to the Yes button, while the bound `card.proposal` (adapter, effectCeiling, connectorScopes) sits only behind a collapsed `<details>` of raw JSON. I read the source before touching anything, per the task's own instruction to confirm rather than assume, and the description was accurate on every point I could check: `renderDecisionCard` and the web app's `load()` function did exactly what was described, and `card.proposal.digest` covers only the proposal's own fields — bullets are covered by the outer `card.digest` but are never checked against the proposal's actual terms at any point in the pipeline. ^fact ^method>}
+
+{<One part of the brief was NOT accurate and I said so rather than silently expanding scope: it named "wherever cli.ts renders a card for reckon respond" as a second site needing the same fix. Grepping cli.ts for every `.card`/`outcome.card` reference showed `verbRespond` and `verbAgentRun` only ever print a one-line status (`${cardId} awaiting-decision`) in text mode; the full card — bullets included — only appears in `--json` output, which is structured data for a script to parse, not prose for a human to read next to a Yes button. The actual human-facing rendering surface in cli.ts is entirely the `renderInbox`/`renderDecisionCard` functions imported from inbox.ts, which was already my assigned file. I fixed the real surface and reported the discrepancy rather than inventing a change to cli.ts to match the brief's phrasing. ^fact ^judgment ^confidence[0.85] ^method>}
+
+{<The fix I chose: one pair of pure functions (`formatMinorAmount`, `boundTermRows`) defined once in inbox.ts, and their `.toString()` source is interpolated verbatim into the browser-served app.js, so the loopback web UI and the terminal renderer provably run the identical code path from `card.proposal` to displayed string — not two hand-maintained renderings that could quietly drift apart. This is the same move I'd expect this codebase to reward: the fleet's own plan documents (per the 2245 log's citation) treat "the record of failure is worth more than the appearance of a clean pass," and a shared, testable rendering function is the version of that discipline that applies to a UI rather than a crypto invariant — one function, one test on the function, rather than two prose descriptions that could each individually look plausible while disagreeing. ^judgment ^confidence[0.6] ^new>}
+
+## What would revise this reading
+
+{<If Sarthak has an existing convention elsewhere in this codebase for sharing logic between a Node-served script string and its server-side twin (rather than the `.toString()` interpolation trick I used here), that convention should replace mine — I did not find one in the files I read, but my read was scoped to inbox.ts's immediate neighbors, not a codebase-wide search for the pattern. ^open-question>}

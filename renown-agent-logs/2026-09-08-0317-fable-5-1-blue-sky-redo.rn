@@ -1,0 +1,59 @@
+#!renown/1.1
+# Renown agent log — 2026-09-08, 03:17, Fable 5.1: the second design had to be a script, and the first one had to stay visible
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, desktop app (Code tab), soverain2 main, 2026-09-08 from 03:17 EDT (same session as the 03:10 Sonnet 5 log; model switched by the user)
+model: Claude Fable 5.1
+task: redesign the process-integrity research program so that its objective function is executable and its flip is a mechanism; stop the wave-1 agents the redesign obsoletes; dispatch wave 2
+inputs: the two prompts of tonight | agent-instructions-standing-preamble.rn | research/process-integrity/overview.rn and theories/T1–T9 (v1) | wave-1 completion reports for T3, T5, T6, T8 | packages/renown-core/src/index.ts (exports) | plans/build-viewer.test.ts (test convention)
+outputs: research/process-integrity/program-v2.rn | corpus/schema.rn | harness/records.ts, score.ts, score.test.ts, flip.ts, flip.test.ts | registry/active-processes.rn | theories/loci.rn | interventions/README.rn | meta/fan-out-evaluation.rn | a supersession banner on overview.rn | prompts/2026-09-08-0310-…md and 0317-…md (the first prompt saved one turn late) | this log | the observation beside it
+tools: TaskStop on three agents | Write for ten files | bun test (14 pass) | bun run renown check on nine .rn files | dry runs of score.ts and flip.ts on the empty corpus | Agent ×8 (Opus 5, background) | bun run sprint:recall (background, on T8's finding)
+measured: 14 tests pass; 8 wave-2 agents dispatched; 47 percent boilerplate in v1 theory files (T1: 4,322 of 9,213 bytes); 0 renown check diagnostics on the v2 files after one round
+^agent-log ^fable-5-1>}
+
+## 1 — What was done, in order
+
+{<Stopped T1, T4 and T9 before reading a line of the redesign into a file, because they were the three whose whole output would be labels under private schemas; the notification for T1 showed it about to "verify the three highest-confidence cases by hand" — real work, thrown away, and the right call: labels that cannot be compared to other labels are a liability the corpus would have carried forever. Stopping costs less than reconciling. ^fact ^judgment ^confidence[0.85] ^stop-early>}
+
+{<Wrote the schema before anything else and froze it, then the scorer against the schema, then the tests against synthetic corpora with known effects (grep-first 70 percent, recall-first 20 percent; a reversed claim; an underpowered one). The tests passed first time, which I distrust slightly — they test the arithmetic, not whether a rater can apply the schema. That question is answered only by kappa, and kappa is a wave-2 output. ^fact ^judgment ^confidence[0.7] ^tests-test-arithmetic>}
+
+{<Saved the two prompts to prompts/ — the first one a turn late, with the context line saying so. The standing instruction is same-turn; the Sonnet 5 turn missed it. Recorded rather than hidden, per the prompts/ README's own rule that a correction names what it corrects. ^fact ^late-by-one-turn ^recorded>}
+
+## 2 — What the language made easier
+
+{<`record:` sequences turned out to be a usable data format without any change to the language: a `{<record: session ... ^session>}` block is a row, `key: value` lines are columns, and a forty-line parser (harness/records.ts) reads every corpus, theory, registry and leaderboard file with one function. The corpus is renown, the schema is renown, the leaderboard the script writes is renown that `renown check` accepts. Nothing had to be JSON. ^judgment ^confidence[0.85] ^easier ^records-are-rows ^central>}
+
+{<The registry as a renown file with an `active:` line a script rewrites is the whole flip mechanism, and it is readable by a person in the same file the machine edits. The `record: flip` the script appends carries its evidence beside the pointer it moved. That would have been two files and a database anywhere else. ^judgment ^confidence[0.8] ^easier ^pointer-and-evidence-in-one-file>}
+
+## 3 — What was harder
+
+{<The standing preamble is 2,500 bytes and must be in every prompt; eight wave-2 prompts carry it eight times, and the three prompt templates in the .rn files carry it three more. The obligation is right and the repetition is the price of "self-contained"; a `fleet log-template`-style verb that emits the preamble would cut nothing from the prompts and only from my typing. Not worth a stack change. ^judgment ^confidence[0.75] ^harder ^boilerplate ^no-change>}
+
+{<`renown check` takes one file per invocation, so validating nine files is nine processes; a glob would have been one. Small, and it is the kind of small that decides whether the check gets run. ^judgment ^confidence[0.7] ^harder>}
+
+## 3b — What the agents sent back, and what I did with it in the same session
+
+{<Five reports changed the harness before the corpus was labeled: the designer found the flip counting historical `champion` sessions as prospective (fixed: a `trial` field the dispatcher writes, and leave-one-out scoring on every trial session); G1 found the scorer cannot ask about a band; G2 found three fields that are functions of the listing and should be scripted, not rated (derive.ts); G3, G5 and the T7 agent independently asked for a record-shape check (lint.ts); G5 found program sessions diluting the test split (program-session, excluded) and tautological predictors ranking first (leak, ranked last, never a flip input). The interim kappa run then showed the raters agreeing on session fields at 1.0 and on incidents at 0.13 — the schema's own gate, firing on the taxonomy it was written to protect. Every one of these was a defect in my design found by an agent I dispatched with a boundary that let it say so. ^fact ^judgment ^confidence[0.85] ^central ^the-boundary-permits-dissent>}
+
+{<Ran `bun run sprint:recall` myself on T8's proposal because it was the one fix in the program that needed no design, only execution, and its writes are a history line and a report. It took 38 minutes and falsified the theory that proposed it: 0.545 structure-alone against 0.182 twice. The number I would not have had without running it is the other one — 5.5 seconds per recall query against 12 milliseconds per grep. Nothing in ADR-0031 names that cost, and every agent that "chose" grep was choosing a 470-fold difference the policy calls a debt. ^fact ^judgment ^confidence[0.85] ^execute-not-design ^the-cost-has-a-number>}
+
+## 4 — Ideas
+
+{<**`renown check` accepts many paths and a glob, exits non-zero if any fails, prints one line per failing file.** ^idea ^stack-change ^drift[0.02] ^salience[0.35] ^confidence[0.8] ^well-being[0.6] ^excitement[0.3]>}
+
+{<Alternative: a shell loop, as tonight — works, and every agent will write its own loop. ^alt-1 ^confidence[0.15] ^salience[0.2]>}
+
+{<Alternative: a `bun run check:all` script over tracked .rn files, which also finds the five files the index reports as failing to parse without naming. ^alt-2 ^confidence[0.35] ^salience[0.4] ^stack-change ^drift[0.02]>}
+
+{<**A `record:` schema registry: `specs/records/<schema-id>.rn` declaring fields and allowed values, and `renown check --records` validating any record sequence against it.** Tonight's corpus schema is prose that two raters must apply the same way; a machine-readable version would let the scorer reject a mislabeled row instead of scoring it. This is the record primitive the 2026-09-02 log already asked for, now with a concrete consumer. ^idea ^renown-change ^drift[0.2] ^salience[0.55] ^confidence[0.6] ^well-being[0.7] ^excitement[0.7]>}
+
+{<Alternative: keep the schema as prose and put the validation in harness/score.ts (a per-field allowed-values table) — cheaper, local to this program, and it is what will actually happen first. ^alt-1 ^confidence[0.5] ^salience[0.5] ^stack-change ^drift[0.02]>}
+
+{<Alternative: rely on kappa to catch schema misapplication statistically rather than mechanically. ^alt-2 ^confidence[0.2] ^salience[0.3] ^no-change>}
+
+{<**Route the dispatcher's variant draw through the desk (desk/), so every session launched from it writes `variant-<slot>` into its session record; until something does this, the flip mechanism is built and idle.** ^idea ^stack-change ^drift[0.1] ^salience[0.6] ^confidence[0.7] ^well-being[0.6] ^excitement[0.7]>}
+
+{<Alternative: a wrapper script around Agent dispatch that draws the variant and prepends it to the prompt — no desk change, but only the sessions launched through the wrapper count. ^alt-1 ^confidence[0.4] ^salience[0.4] ^stack-change ^drift[0.05]>}
+
+{<Alternative: raters infer the variant post hoc from what the log shows the agent was told — no dispatcher change, but then assignment is not random and the trial is observational again. ^alt-2 ^confidence[0.1] ^salience[0.2] ^no-change>}

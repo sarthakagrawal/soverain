@@ -1,0 +1,80 @@
+#!renown/1.1
+# Evidence and related work
+
+{<Sources inspected through public web retrieval on 2026-09-08. This is a targeted primary-source literature review, not a systematic or exhaustive review. Research papers support their stated formal systems; official documentation supports the described tool behavior. Trellis recommendations are original synthesis, and no external theorem is claimed to transfer automatically. Versions and supported subsets must be pinned again when an implementation experiment starts. ^evidence ^source-method ^research-status>}
+
+## S01. Lean execution and proof checking
+
+{<S01. Source: Lean project, Frequently Asked Questions, https://lean-lang.org/faq/. The official explanation distinguishes proof construction from kernel checking and describes native compilation of Lean programs. Relevance: test native Lean execution separately from proof search and keep execution assumptions visible. Limit: its general performance discussion is not a benchmark for Trellis, and the proof kernel's role does not certify external runtime bindings. Used by A3, R11, and the latency protocol. ^source ^lean ^performance>}
+
+## S02. TypeScript structural compatibility and soundness
+
+{<S02. Source: TypeScript documentation contributors, Type Compatibility, https://www.typescriptlang.org/docs/handbook/type-compatibility.html. The official handbook explains structural compatibility and explicitly acknowledges deliberate unsoundness. Relevance: generated declarations can guide development but cannot be treated as an unforgeable proof or capability. Limit: Trellis could define a smaller sound checker; that would be a separate result, not an existing guarantee of arbitrary TypeScript. Used by the projection analysis, R18, and the worked example. ^source ^typescript ^type-theory>}
+
+## S03. Abstract interpretation
+
+{<S03. Source: Patrick Cousot and Radhia Cousot, Abstract interpretation: a unified lattice model for static analysis of programs by construction or approximation of fixpoints, POPL 1977, author-hosted record at https://www.di.ens.fr/~cousot/COUSOTpapers/POPL77.shtml. Relevance: gives a principled basis for relating approximate analyses to concrete semantics. Trellis application: define what each projection forgets and what sound conclusions remain. Limit: this does not provide a ready-made Galois connection for TypeScript, Renown, or an arbitrary depth slider. ^source ^abstract-interpretation ^mathematical-foundation>}
+
+## S04. Abstracting Gradual Typing
+
+{<S04. Source: Ronald Garcia, Alison M. Clark, and Eric Tanter, Abstracting Gradual Typing, POPL 2016, university-hosted paper at https://repositorio.uchile.cl/bitstream/2250/140079/1/Abstracting-Gradual-Typing.pdf. Relevance: derives gradual type disciplines by relating imprecise and static types through abstract interpretation. Trellis application: investigate explicit precision and evidence semantics. Limit: this is not a proof that arbitrary mixtures of TypeScript declarations, Lean propositions, and runtime checks compose soundly. ^source ^gradual-typing ^type-theory>}
+
+## S05. Sound gradual verification
+
+{<S05. Source: Conrad Zimmerman, Jenna DiVincenzo, and Jonathan Aldrich, Sound Gradual Verification with Symbolic Execution, 2023 preprint associated with POPL 2024, https://arxiv.org/abs/2311.07559. The work formalizes partial specifications, symbolic verification, runtime check generation, and execution for its system. Relevance: the user's proposal has a close research neighbor in combining static and dynamic checking during incremental specification. Limit: arbitrary background proofs do not inherit this soundness result; Trellis needs a defined fragment and its own runtime-check correspondence. ^source ^gradual-verification>}
+
+## S06. Aeneas
+
+{<S06. Source: Aeneas project maintainers, official repository and current supported-subset documentation, https://github.com/AeneasVerif/aeneas#targeted-subset-and-current-limitations. The inspected documentation describes functional translation of a subset of safe Rust, a Lean backend, toolchain coupling, and handwritten models for missing external definitions. Unsafe and concurrent code are listed under ongoing extension work. Relevance: compare implementation-derived Lean models with independently written specifications. Limit: no claim that every Rust dependency or system feature in Soverain is supported. ^source ^aeneas ^rust-verification>}
+
+## S07. Cedar's verification-guided development
+
+{<S07. Source: Kesha Hietala and Emina Torlak, Lean Into Verified Software Development, AWS Open Source Blog, 2024-04-08, https://aws.amazon.com/blogs/opensource/lean-into-verified-software-development/. The authors describe a Lean model and proofs alongside a Rust implementation checked through differential random testing. Relevance: a concrete precedent for separating verified semantics from tested implementation correspondence. Limit: reported effort and performance belong to Cedar and are not Trellis estimates; differential tests do not constitute a universal refinement proof. ^source ^engineering-precedent ^lean-rust>}
+
+## S08. Differential dataflow
+
+{<S08. Source: Frank McSherry, Derek G. Murray, Rebecca Isaacs, and Michael Isard, Differential dataflow, CIDR 2013, https://www.cidrdb.org/cidr2013/Papers/CIDR13_Paper111.pdf. The paper develops incremental computation with nested iteration and partially ordered versions. Relevance: a research basis for continuously changing graph computations and dependency-aware recomputation. Limit: using its ideas would not prove Trellis's dependency tracking complete or its proof cache valid; those have separate semantics and acceptance conditions. ^source ^incremental-computation>}
+
+## S09. Hazelnut and typed holes
+
+{<S09. Source: Cyrus Omar, Ian Voysey, Michael Hilton, Jonathan Aldrich, and Matthew Hammer, Hazelnut: A Bidirectionally Typed Structure Editor Calculus, POPL 2017, author-hosted project page at https://www.cs.cmu.edu/~comar/hazelnut-popl17/. The work gives statically meaningful incomplete terms and typed editing actions, with mechanized metatheory for its calculus. Relevance: incomplete Trellis programs and claims need an explicit meaning instead of a generic broken-file state. Limit: this does not settle whether Trellis should use a structure editor or whether its users prefer one. ^source ^typed-holes ^developer-experience>}
+
+## S10. Human-AI interaction
+
+{<S10. Source: Saleema Amershi, Dan Weld, Mihaela Vorvoreanu, Adam Fourney, Besmira Nushi, Penny Collisson, Jina Suh, Shamsi Iqbal, Paul Bennett, Kori Inkpen, Jaime Teevan, Ruth Kikin-Gil, and Eric Horvitz, Guidelines for Human-AI Interaction, CHI 2019, official research record at https://www.microsoft.com/en-us/research/?p=559731. Relevance: make system capabilities, limits, correction, and changing behavior understandable in the interface. Limit: the study evaluates general guidelines across products; it does not validate any Trellis status display or prove that users will understand formal guarantees. ^source ^human-ai-interaction ^interface-research>}
+
+## S11. Cognitive dimensions of notation
+
+{<S11. Source: Thomas Green and Alan Blackwell, Cognitive Dimensions of Information Artefacts: a tutorial, version 1.2, October 1998, https://www.cl.cam.ac.uk/~afb21/CognitiveDimensions/CDtutorial.pdf. The framework examines tradeoffs including edit resistance, hidden dependencies, premature commitment, visibility, and consistency. Relevance: compare text, forms, graphs, and notebooks by the tasks people perform. Limit: this is an analytic vocabulary; empirical Trellis studies must establish which designs work for particular users. ^source ^design-theory ^interface-research>}
+
+## S12. Runtime temporal verification
+
+{<S12. Source: Andreas Bauer, Martin Leucker, and Christian Schallhart, Runtime verification for LTL and TLTL, ACM TOSEM 2011, university research record at https://research.uni-luebeck.de/de/publications/runtime-verification-for-ltl-and-tltl/. The work gives a three-valued interpretation of finite observations for temporal properties. Relevance: Athena should distinguish a witnessed violation, a justified finite verdict, and an inconclusive trace prefix. Limit: guarantees depend on the monitored property and observations; finite monitoring is not a general proof of future liveness. ^source ^runtime-verification ^temporal-logic>}
+
+## S13. RustBelt
+
+{<S13. Source: Ralf Jung, Jacques-Henri Jourdan, Robbert Krebbers, and Derek Dreyer, RustBelt: Securing the Foundations of the Rust Programming Language, POPL 2018, https://plv.mpi-sws.org/rustbelt/popl18/. The work provides a machine-checked safety account for a realistic Rust subset and obligations for unsafe library extensions. Relevance: isolate and specify the unsafe assumptions beneath safe runtime interfaces. Limit: its result is not a blanket proof of the current Rust compiler, all crates, Trellis's FFI, or functional correctness of arbitrary programs. ^source ^rust-foundations>}
+
+## S14. Verus as a comparison arm
+
+{<S14. Sources: Verus project, official overview at https://verus-lang.github.io/verus/guide/overview.html and SMT solving discussion at https://verus-lang.github.io/verus/guide/smt_failures.html. Verus uses Rust-oriented specifications and proof code with SMT verification conditions; the guide states limits on supported Rust and on what parts of the toolchain are verified. Relevance: compare proof ergonomics for selected systems operations. Limit: a successful Verus check is a different evidence method from a Lean kernel-checked proof. No equivalence between their trusted boundaries is assumed. ^source ^systems-verification>}
+
+## S15. Autoformalization
+
+{<S15. Source: Yuhuai Wu, Albert Q. Jiang, Wenda Li, Markus N. Rabe, Charles Staats, Mateja Jamnik, and Christian Szegedy, Autoformalization with Large Language Models, 2022, https://arxiv.org/abs/2205.12615. The work studies translating mathematical natural language into formal specifications and proofs. Relevance: provides a precedent for treating interpretation as a separate research problem. Limit: mathematical benchmark results do not establish performance on general software requirements, and checking a generated theorem cannot by itself validate fidelity to the original user intent. ^source ^autoformalization ^intent-gap>}
+
+## S16. Proof-carrying code
+
+{<S16. Source: George Ciprian Necula, Carnegie Mellon doctoral research record on proof-carrying code, https://csd.cs.cmu.edu/academics/doctoral/degrees-conferred/george-ciprian-necula. The research framework separates code producers from a consumer checking evidence of declared requirements. Relevance: inspire checked results and proof-carrying edits in Trellis. Limit: a content hash, signed receipt, or explanatory trace does not become a proof merely by accompanying a result; the acceptance relation and checker soundness must be supplied. ^source ^proof-carrying-code>}
+
+## S17. Rust's operational guarantees
+
+{<S17. Sources: Rust project, The Rust Programming Language, ownership chapter at https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html, and Rust Reference, Unsafety, at https://doc.rust-lang.org/reference/unsafety.html. Relevance: ownership and borrowing guide resource representation, while unsafe operations carry explicit obligations. Limit: ownership does not imply that a business invariant, distributed protocol, or external permission policy is correct. The research must connect modeled transitions to actual runtime behavior separately. ^source ^rust ^operational-control>}
+
+## S18. Lean logic and recursion
+
+{<S18. Sources: Lean project reference, The Type System, https://lean-lang.org/doc/reference/latest/The-Type-System/, and Recursive Definitions, https://lean-lang.org/doc/reference/latest/Definitions/Recursive-Definitions/. Relevance: inductive representations, dependent propositions, and the distinction between total logical definitions and supported partial computation. Limit: merely writing an algorithm in Lean does not supply a theorem about it, and a proof under admitted assumptions is only as useful as its statement and assumptions. Pin a tested release for experiments rather than silently following latest. ^source ^lean ^formal-methods>}
+
+## Limits of novelty and evidence
+
+{<Trellis combines established ideas. Potential research contributions include a Renown-specific account of projection precision, sound obligation invalidation across source and runtime revisions, an authoring system that preserves intent review through proof reuse, and measured developer/agent comprehension of multiple guarantee kinds. Novelty has not been established by this targeted review. A later publication-oriented phase should expand the prior-art search before claiming a new theorem or language category. ^assumption ^novelty-limit>}

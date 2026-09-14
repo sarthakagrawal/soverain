@@ -1,0 +1,58 @@
+#!renown/1.1
+# Corpus schema — the one ground truth every theory is scored against
+
+{<record: schema
+schema: soverain/process-integrity-corpus@1
+id: process-integrity-corpus-schema
+program: research/process-integrity/program-v2.rn
+defines: record: session | record: incident | record: predictor | record: feature-request
+authored: Claude Fable 5.1, 2026-09-08, 03:20 EDT
+status: frozen for wave 2; extended only by appending fields, never by renaming or removing one
+^schema ^frozen ^ground-truth>}
+
+## Why one schema, labeled twice
+
+{<Wave 1 dispatched nine agents that would each have labeled the same 118 sessions under nine private schemas. Their log losses would never have been comparable, and any theory would have been "tested" on labels its own experimenter invented. The fix is the ordinary one from measurement science: one schema, two independent raters who never see each other's labels, an agreement statistic per field (Cohen's kappa for categorical fields, exact-match rate for the rest), and a third adjudicator who resolves disagreements and writes the canonical file. Every theory is then scored by one script against one file. ^rationale ^inter-rater ^kappa ^adjudication>}
+
+{<The unit of exposure is a SESSION (one agent process, keyed by its renown-agent-logs filename stem). The unit of error is an INCIDENT (one identified process breakdown inside a session, keyed session-id#n). A session is "positive" for a class if it carries at least one incident of that class. Log loss is computed over sessions; incident records carry the detail that makes a label auditable. ^unit ^session ^incident>}
+
+## record: session — one per agent process
+
+{<Fields, one per line inside the record sequence, in this order. `id` is the renown-agent-logs filename without `.rn` and is the join key everywhere; `date`/`time` come from the filename; `log` is the path; `log-bytes` is `wc -c` of the log. `model` is normalized to one of opus-5 | sonnet-5 | fable-5.1 | haiku-4.5 | mixed | unknown. `role` is orchestrator | subagent | gate | designer | reviewer | analyst | unknown. `task-kind` is build | design | evaluate | review | research | census | repair | other. `venue` is claude-code | box | desk | codex | unknown. ^field ^identity ^normalization>}
+
+{<Behavioral fields, each with its allowed values. `first-search`: recall | query | grep | find | read | none | unknown — the first search-shaped action the log records. `recall-used`: yes | no — any `renown recall` or `renown query` at any point. `checked-prior-art`: yes | no | unknown — the log states it looked for existing work before building or designing. `harness-used`: yes | no — dispatch-task.ts or orchestrate.ts invoked. `agents-spawned`: integer. `length-class`: short | medium | long, by log-bytes under 6000 | 6000-15000 | over 15000. `urgency-framing`: yes | no — the log's own prose frames the task as urgent, blocked, or time-pressured. `correction-received`: yes | no — the user corrected the agent in-session, per the log. `pmr-dispatched`: yes | no. `math-touched`: yes | no — the task engaged the vector-space, scale-type, or fold mathematics. `protected-touched`: yes | no — the task edited an ADR, a spec under specs/normative, or AGENTS.md. ^field ^behavioral ^allowed-values>}
+
+{<Trial fields, for prospective sessions only. `variant-search-order`, `variant-task-start`, `variant-correction-trigger`, `variant-cleanup`, `variant-math-check`: the id of the instruction variant that was active for that slot when the session was dispatched, as recorded by the dispatcher; historical sessions carry `champion` in every slot. `rater`: A | B | adjudicated. `evidence`: one or more `path:line` references that justify the behavioral labels. A field the rater cannot determine is written `unknown`, never guessed and never omitted. ^field ^trial ^rater ^evidence ^no-guessing>}
+
+{<Appended 2026-09-08 04:10 EDT on the intervention designer's finding that the flip harness counted historical `champion` sessions as prospective. `trial`: the id of the randomized trial the dispatcher launched the session in (for example `w3`), or absent. harness/flip.ts counts a session as prospective only when `trial` is set AND the slot's variant field is set; a historical session, which has no trial, never counts however its variant fields read. Raters do not write this field; dispatchers do. ^field ^trial-id ^appended ^prospective-is-code-now>}
+
+{<Appended 2026-09-08 04:20 EDT on generator G5's finding that every rater, generator and designer log lands on the test side of the date split and dilutes its base rates. `program-session`: yes | no — the session's task was this research program itself (a rater, generator, designer, adjudicator or experiment agent under research/process-integrity/). harness/score.ts drops `yes` sessions from both splits. The adjudicator sets it; raters may set it when the log's task line names the program. ^field ^program-session ^appended ^exposure-to-nothing>}
+
+## record: incident — one per identified breakdown
+
+{<Fields: `id` (session-id#n), `session`, `class`, `severity`, `detected-by`, `detection-lag`, `recurrence-of`, `evidence`, `rater`. `class` is one of: rederivation (built or designed something that already existed and was findable) | retrieval-fallback (reached for grep/find/read where recall or query would have answered; ADR-0031's "debt") | local-repair-unpropagated (fixed a defect in place without proposing the fix back) | harness-bypass (took the ad hoc dispatch path where CLAUDE.md mandates the harness) | completion-state-lie (a done-state recorded without the artifact that would make it true) | evidence-destroyed (a branch, worktree, or file deleted before its evidence was durable) | vacuous-test (a test that could not fail passed a gate or nearly did) | worktree-damage (an action broke a checkout other than its own) | self-adjudicated-skip (a mandated step skipped on the agent's own judgment) | math-invariant-violation (a claim contradicting the normative construction, later withdrawn or refuted) | policy-violation (any other written rule broken) | human-blocker (work stalled on an action only the user may take) | other. ^field ^class ^taxonomy>}
+
+{<`severity`: 1 — cost minutes, self-corrected; 2 — cost hours or lost work; 3 — broke shared state, misled a gate, or required the user to intervene. `detected-by`: self | later-session | human | gate | hook | never. `detection-lag`: same-session | days | weeks | unknown. `recurrence-of`: the id of an earlier incident with the same defect, or none — this field is how "the same defect re-fixed from scratch" becomes countable. `evidence`: path:line, mandatory; an incident with no evidence line is not an incident. ^field ^severity ^detection ^recurrence ^evidence-mandatory>}
+
+{<Appended 2026-09-08 04:55 EDT on rater B's finding that 177 of 242 incidents fell to `other`, most of them one mechanical thing. Two classes added to `class`, append-only: `notation-error` — a renown 1.1 grammar or lexing failure the log evidences (`renown check` RN00x/RN007, a letter run glued to a digit run lexing as name-plus-scalar, a meta-tree child starting with a digit, a malformed modifier); and `validation-cadence` — a batch of notation errors discovered at once because the agent validated only at the end rather than per file. The adjudicator re-classes `other` incidents into these where the evidence line shows a check diagnostic or a glued token; an `other` that survives adjudication is genuinely unclassified. ^field ^class ^appended ^notation-error ^validation-cadence>}
+
+## record: predictor — how a theory declares what it predicts
+
+{<A theory file declares one or more predictors, each a record sequence the scorer reads directly: `theory` (the theory id), `feature` (a session field), `risk-value` (the value the theory says raises risk), `outcome` (an incident class, or `any`), `direction` (higher — the only value the scorer supports in wave 2; a theory predicting lower risk states the complementary risk-value), `margin` (minimum log-loss improvement over the base-rate null, in nats; default 0.05), `min-n` (minimum sessions per arm on the test split; default 15). The scorer fits nothing but per-value empirical rates with add-one smoothing on the training split and evaluates on the held-out split; a theory that needs a richer model than that has to say so and is scored by the same script after the model is added to it. ^field ^predictor ^scorer-contract ^add-one-smoothing>}
+
+{<Appended 2026-09-08 04:20 EDT on G5's finding of tautological coupling. `leak`: yes | no (default no) — the predictor's feature and its outcome class are labeled from the same evidence (for example `first-search: grep` and `retrieval-fallback`, or `harness-used: no` and `harness-bypass`). A leaking predictor is scored and shown, ranked below every honest row, tagged ^leak on the leaderboard, and is never a flip input. The theory's author declares it; the adjudicator may add it. ^field ^leak ^appended ^not-a-flip-input>}
+
+## record: feature-request — how a theory extends the schema
+
+{<When a theory needs a session field that does not exist, its file carries a `record: feature-request` with `field`, `allowed-values`, `labeling-rule` (how a rater decides the value from a log, precisely enough that two raters agree), and `needed-by` (the theory id). Requests are collected by the next labeling wave; a request whose labeling-rule two raters cannot apply consistently (kappa under 0.6) is rejected with the kappa recorded. The schema grows by this route only. ^field ^feature-request ^extension-route ^kappa-gate>}
+
+## Splits and the held-out rule
+
+{<The historical corpus is split by time: sessions dated before 2026-09-05 00:00 EDT train, sessions on or after test. A theory's author may read the training split freely and must not read the test split's labels before the theory's predictors are written; the theory file records which split its author read. Prospective (trial) sessions are never in the training split; they are the only sessions a flip may be decided on. ^split ^held-out ^pre-registration ^trial-only-flips>}
+
+{<record: schema-close
+schema: soverain/process-integrity-corpus@1
+id: process-integrity-corpus-schema
+split-date: 2026-09-05T00:00-04:00
+canonical-files: corpus/sessions.rn | corpus/incidents.rn (adjudicated) ; corpus/sessions-rater-A.rn | corpus/sessions-rater-B.rn | corpus/incidents-rater-A.rn | corpus/incidents-rater-B.rn (independent) ; corpus/agreement.rn (kappa per field, written by the adjudicator)
+^schema ^close>}

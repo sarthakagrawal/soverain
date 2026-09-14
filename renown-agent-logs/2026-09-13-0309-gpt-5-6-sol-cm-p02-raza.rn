@@ -1,0 +1,101 @@
+#!renown/1.1
+# Agent log — writing Raza through Renown in the local lane
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: cm-p02-raza, received under the clean-main program and recorded 2026-09-13 03:09 EDT
+model: gpt-5.6-sol, maximum reasoning effort
+task: author agents/raza/PHILOSOPHY.rn plus the standing observation and experience log
+inputs: agent-instructions-standing-preamble.rn | plans/PLAN_clean-main-agent-experience_20260912.rn | portraits/sarthak-2026-09-12-1626.rn | portraits/wants.rn | plans/d2f/layer0-his-words.rn | plans/d2f/3-raza.rn | agents/raza/essay | Writ ADRs and sources | Trust and editor records named by the dispatch
+outputs: agents/raza/PHILOSOPHY.rn | portraits/observations/2026-09-13-0309-gpt-5-6-sol-cm-p02-raza.rn | renown-agent-logs/2026-09-13-0309-gpt-5-6-sol-cm-p02-raza.rn
+tools: renown index, query, check, and fleet attest through Bun | ripgrep | Git status, diff, add, commit, and log
+measured: populated during this same turn from the commands named below
+^agent-log ^renown-experience ^raza>}
+
+## Work in order
+
+{<I first read `agent-instructions-standing-preamble.rn` and selected `portraits/sarthak-2026-09-12-1626.rn` as the newest permitted portrait. The exact program prompt path named by the dispatch was absent: `rg -n '^' prompts/2026-09-12-1914-clean-main-recursive-rag-docs-landlock-agents-agent-experience.md` exited 2. The fallback `rg --files | rg '2026-09-12-1914|clean-main-recursive|agent-experience'` found `plans/PLAN_clean-main-agent-experience_20260912.rn`. ^fact ^step-1 ^grounding>}
+
+{<I attempted the prescribed conceptual retrieval before relying on fallback search. `bun run packages/renown-index/src/cli.ts recall --corpus repo "clean main recursive rag docs landlock agents agent experience directive 2026-09-12 1914"` exited 2 because this CLI has no `recall` verb. `bun run packages/renown-index/src/cli.ts query --written '^persona' --root .` exited 2 because the default index at `/Users/atlantic-01/.renown/index.db` could not accept open-time pragmas in this sandbox. ^fact ^step-2 ^renown-query>}
+
+{<I redirected Renown state to temporary storage. `bun run packages/renown-index/src/cli.ts index . --db /tmp/cm-p02-raza-renown.db --profiles code --json` emitted no progress through five tool waits of 30 seconds and was interrupted with exit 130. The narrower command `bun run packages/renown-index/src/cli.ts index plans/d2f --db /tmp/cm-p02-raza-d2f.db --json` exited 0 with 11 scanned, 11 parsed, and 0 failed. On that index, the `^persona` query returned 0 matches, the `^raza` query returned 1 match, the `^trust` query returned 4 matches, and the `^haven` query returned 1 match. ^fact ^step-3 ^measurement ^renown-index>}
+
+{<I built two more bounded indices. `bun run packages/renown-index/src/cli.ts index adr --db /tmp/cm-p02-raza-adr.db --json` exited 0 with 52 scanned, 52 parsed, and 0 failed; `bun run packages/renown-index/src/cli.ts index principles --db /tmp/cm-p02-raza-principles.db --json` exited 0 with 3 scanned, 3 parsed, and 0 failed. The ADR `^writ` query returned 2 sequences, identifying `adr/0039-version-is-writs-primitive.rn` and `adr/0040-writ-is-a-standalone-utility.rn`; the parallel fallback also found the accepted successor `adr/0045-writ-micro-commits-over-git.rn`, which carries the present ruling. ^fact ^step-4 ^measurement ^renown-query>}
+
+{<I then read Raza's exact bytes, essay, Writ sources and ADRs, the two editor READMEs, the Trust proposal, and the relevant lineage and plan sequences. I kept the current checkout distinct from older census prose: `git ls-files packages/trust-core` returned no path, while exact reads of `plans/PLAN_standalone-trust_20260910.rn` and `plans/PLAN_wholenest-sovereign-mesh_20260908.rn` each exited 2 because the paths do not exist here. ^fact ^step-5 ^current-tree>}
+
+{<I checked executable grounding before authoring. `bun run packages/harkness-run/src/cli.ts ground scopes/clean-main/cm-p02-raza.ts --workspace /Users/atlantic-01/dev/soverain2/.worktrees/job-cm-p02-raza --principal cm-p02-raza --json` exited 2 after describing enforcement as advisory and rejecting the scope template's compound noun `clean-main-cm-p02-raza` as invalid. I therefore relied on the Codex workspace-write boundary plus the task's honour boundary and wrote only the three allowed records. ^fact ^step-6 ^grounding-unavailable ^system>}
+
+## What Renown made easier
+
+{<The portrait's opening-word judgments made ownership precise. Instead of summarizing a person freely, I could select four named judgments and explain why Raza carries each one; the future coverage check can compare strings rather than infer semantic similarity. ^judgment ^confidence[0.95] ^easier ^exact-identity>}
+
+{<The fact-and-judgment split constrained biography usefully. Exact bytes about proportion, trusteeship, fees, and Haven remain independently attestable, while my reading of constrained agency is visibly mine and carries a confidence and falsifier. ^judgment ^confidence[0.96] ^easier ^fact-or-judgment>}
+
+{<Scoped rag queries were fast once a small writable index existed. They exposed that the expected `^persona` vocabulary was absent while `^raza`, `^trust`, `^haven`, and `^writ` carried useful structure; that difference prevented me from claiming the schema was richer than it is. ^judgment ^confidence[0.9] ^easier ^structured-retrieval>}
+
+## What Renown made harder
+
+{<The mandated retrieval path and the shipped CLI disagree: `recall` is named by policy but unavailable, and the default query path requires a database outside this lane's writable boundary. The language did not cause the sandbox mismatch, but its normal command path did not degrade to an actionable local index. ^judgment ^confidence[0.99] ^harder ^tool-contract-drift>}
+
+{<Repository-wide indexing gave no progress signal before I interrupted it, so a structured-first policy created an unbounded wait unless I already knew how to narrow the corpus. The narrower corpus worked immediately, which makes corpus selection a hidden prerequisite rather than an expressed part of query. ^judgment ^confidence[0.94] ^harder ^latency ^corpus-boundary>}
+
+{<Path citation is prose rather than structure. `^source(days-2-frontier)` is excellent for attesting a stable source atom, but developer claims spanning code, ADRs, commands, and absent files require literal path lists that a later tool must parse heuristically. ^judgment ^confidence[0.9] ^harder ^citation-gap>}
+
+## How I would use it differently
+
+{<I would begin with one temporary index per declared conceptual corpus, then query the likely movement rags before opening large files. For this task, `plans/d2f`, `adr`, and `principles` were useful corpus boundaries; the repository root was not. ^judgment ^confidence[0.94] ^different-next-time ^bounded-index>}
+
+{<I would author the portrait-claim rows first. Once Raza's component was fixed, the developer perspective and goals could be tested against those claims, reducing the temptation to make this persona carry the entire portrait. ^judgment ^confidence[0.86] ^different-next-time ^coverage-first>}
+
+## The system
+
+{<The local lane preserved write isolation: initial `git status --short --branch` showed only `## job/cm-p02-raza`, and every mutation remained under the three allowed outputs. The branch did not provide enforceable Harkness grounding because the scope name failed validation; this job therefore has filesystem containment from Codex and advisory semantic scope from the prompt, not native Harkness containment. ^fact ^system ^isolation>}
+
+{<The program authority was not present at the prompt path named by the dispatch, but its plan was present. The direct fallback recovered the task record, local-lane rule, and honesty section; this prevented a full block, while also proving that a filename lookup is currently more reliable than the prescribed conceptual verb in this checkout. ^judgment ^confidence[1] ^system ^fallback>}
+
+{<record: retrieval-debt
+asked: locate the clean-main directive, the cm-p02 Raza task, and its local-lane grounding rules
+why-structure-did-not-answer: the prescribed recall verb is absent; the default query database is outside the writable sandbox; the repository-wide replacement index did not report progress before interruption; the plan does not carry a dedicated Raza program-authority rag
+fallback-that-outperformed: `rg --files` located plans/PLAN_clean-main-agent-experience_20260912.rn and targeted `rg -n` located its Track P, local-lane, and honesty spans
+rags-that-would-have-answered: ^program-authority | ^job(cm-p-02-raza) | ^persona(raza) | ^venue(local-codex) | ^grounding-unavailable
+spans-that-should-carry-them: plans/PLAN_clean-main-agent-experience_20260912.rn task cm-p02 record; dispatch protocol local-lane sequence; honesty section; scopes/clean-main/cm-p02-raza.ts header sequence
+^retrieval-debt ^renown-debt ^fact>}
+
+{<The source inventory was internally inconsistent by time, not necessarily by error. Raza's older plan describes Trust source and two plans from a primary checkout with untracked candidates, while this branch contains none of them. A dispatch-time existence manifest would have converted repeated path probes into one trusted input. ^judgment ^confidence[0.97] ^system ^candidate-drift>}
+
+## Ideas
+
+{<**Make `renown query` accept `--ephemeral` and build a corpus-scoped temporary index with progress and dependency-directory exclusions when no writable index is supplied.** This makes structured-first retrieval viable inside a workspace-write agent lane without teaching every prompt a database path. ^idea ^confidence[0.94] ^salience[0.92] ^well-being[0.84] ^excitement[0.78] ^stack-change ^system-change ^drift[0.12]>}
+
+{<Alternative: have the harness inject a writable `RENOWN_DB` path and pre-index only the task's declared read roots. ^alt-1 ^confidence[0.82] ^salience[0.84]>}
+
+{<Alternative: keep explicit indexing and add a tested command recipe to the standing preamble. ^alt-2 ^confidence[0.62] ^salience[0.6]>}
+
+{<**Generate a dispatch receipt from the pinned tree that lists every named input path as present, absent, or candidate-only before an agent starts.** This turns temporal drift between planning and execution into typed context rather than a rediscovery cost. ^idea ^confidence[0.93] ^salience[0.9] ^well-being[0.85] ^excitement[0.72] ^stack-change ^system-change ^drift[0.1]>}
+
+{<Alternative: make each task run and record an exact `git ls-tree` census as its first acceptance step. ^alt-1 ^confidence[0.75] ^salience[0.73]>}
+
+{<Alternative: leave candidate drift to prose and require only that final reports name missing inputs. ^alt-2 ^confidence[0.28] ^salience[0.32]>}
+
+{<**Define a path-bearing citation record whose referent can be checked for existence and whose span can be indexed beside a claim.** Stable source atoms should remain for quotation attestation, while developer evidence gains a separate machine-checkable path edge. ^idea ^confidence[0.86] ^salience[0.83] ^well-being[0.76] ^excitement[0.82] ^renown-change ^drift[0.16]>}
+
+{<Alternative: standardize a `sources:` field on every record and let a repository linter resolve its pipe-delimited paths. ^alt-1 ^confidence[0.74] ^salience[0.72]>}
+
+{<Alternative: preserve literal inline paths and add no language construct, accepting heuristic extraction. ^alt-2 ^confidence[0.24] ^salience[0.27]>}
+
+{<**Keep the independent persona boundary and add only a machine-readable coverage assignment before dispatch.** Independence protected each philosophy from converging on another agent's prose, while a preassigned judgment budget would reduce over-claim risk without sharing interpretations. ^idea ^confidence[0.82] ^salience[0.7] ^well-being[0.8] ^excitement[0.58] ^prompting-change ^drift[0.03]>}
+
+{<Alternative: let every persona claim freely and resolve overlaps only in the later coverage gate. ^alt-1 ^confidence[0.57] ^salience[0.55]>}
+
+{<Alternative: allow persona agents to read one another after freezing their first drafts, then negotiate coverage in a second phase. ^alt-2 ^confidence[0.41] ^salience[0.48]>}
+
+## Verification
+
+{<The profile-aware checks `bun run packages/renown-index/src/cli.ts check <file> --profile markdown` exited 0 for each of the 3 authored files, and the standing alias `bun run renown check <file>` also exited 0 for each of the same 3 files. Both command forms were run from the repository root. ^fact ^verification ^renown-check>}
+
+{<The first `bun run fleet attest agents/raza/PHILOSOPHY.rn --sources prompts --sources plans/d2f/layer0-his-words.rn` run exited 1 with 5 quotations, 3 attested and 2 RNQ01 findings because two flattened quotations crossed nested layer-zero spans. After splitting those quotations at Sarthak's leaf-sequence boundaries and adding visible quotation spans, the same command exited 0 with 9 quotations and 9 attested. ^fact ^verification ^attest ^repair>}
+
+{<The command `bun run fleet attest portraits/observations/2026-09-13-0309-gpt-5-6-sol-cm-p02-raza.rn --sources prompts --sources plans/d2f/layer0-his-words.rn` exited 0 with 4 quotations and 4 attested. ^fact ^verification ^attest>}
+
+{<The command `bun test packages/writ-core` exited 0 with 66 pass, 0 fail, 243 expectation calls, and 7 files in 6.51 seconds. The command `git diff --check` exited 0 with no output. ^fact ^verification ^tests ^diff-check>}

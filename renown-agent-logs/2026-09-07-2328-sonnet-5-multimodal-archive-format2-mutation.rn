@@ -1,0 +1,42 @@
+#!renown/1.1
+# Renown agent log — 2026-09-07, 23:28, Sonnet 5: proving a test can die before trusting that it protects anything
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, worktree .worktrees/reckon-agent-review, branch build/reckon-agent-review, 2026-09-07 from 23:28 EDT
+model: Claude Sonnet 5
+task: add regression coverage that kills a Fable mutation-testing gate's surviving mutation in products/renown-vscode/src/multimodal-archive.ts — the JSON private-envelope ("format 2") branch of decryptMedia had zero test coverage; deleting its openBytes(...) call and throwing instead left all eight then-existing tests green
+inputs: products/renown-vscode/src/multimodal-archive.ts in full | packages/private-store/src/private-store.ts in full (for sealBytes/openBytes/canonicalJson/InjectedKeyProvider) | products/renown-vscode/test/multimodal-archive.test.ts in full | renown-agent-logs/2026-09-07-2300-sonnet-5-renown-vscode-multimodal-archive-review.rn (a sibling log on the same file, one task earlier)
+outputs: two new tests in products/renown-vscode/test/multimodal-archive.test.ts (format-2 round-trip decrypt; format-2 AAD-path-relocation rejection) | this log | portraits/observations/2026-09-07-2328-sonnet-5-multimodal-archive-format2-mutation.rn
+tools: bun test products/renown-vscode/test/multimodal-archive.test.ts (green on clean tree, 10/10) | the exact sed mutation supplied in the brief, applied and confirmed RED (1 fail, with the expected thrown error) | git checkout to revert the mutation | bun test products/renown-vscode (full package, 144/144 after the new tests) | bunx tsc -b products/renown-vscode/tsconfig.json (clean) | no subagents dispatched
+measured: baseline products/renown-vscode/test/multimodal-archive.test.ts 8 pass / 0 fail; after adding two tests, 10 pass / 0 fail; under the supplied mutation, 9 pass / 1 fail (the new format-2 round-trip test failed with the mutation's own thrown error, confirming it is the one that kills it); full package suite 144 pass / 0 fail post-fix; tsc -b exit 0
+^agent-log ^sonnet-5>}
+
+## 1 — What was done, in order
+
+{<Read the target file and its test file in full first, then packages/private-store/src/private-store.ts to get the exact shape of sealBytes/openBytes/EncryptedEnvelope/canonicalJson/InjectedKeyProvider, since the brief's fix required hand-constructing a real format-2 file rather than merely asserting a claim about it. Confirmed by reading the source directly that decryptMedia's format-2 branch resolves the envelope's keyId against the archive's own #keys provider (id "renown-multimodal-v1"), which meant the test could seal a real envelope with an InjectedKeyProvider carrying that exact id and the archive's own key bytes, and the archive would decrypt it as if a pre-existing real capture had produced it — no internals needed faking beyond the private field access decryptMedia already performs on itself. ^fact ^method>}
+
+{<Wrote two tests rather than one, because the brief's own point (2) asked separately for the AAD-relocation property, and the two existing sibling-format tests in the file already establish round-trip-plus-relocation as the pair that constitutes real coverage for one format — matching that shape rather than inventing a new one. Verified the mutation kill directly rather than reasoning about it: ran the tests green, applied the exact sed from the brief, reran and watched the round-trip test fail with the mutation's own thrown message at the mutated line, then reverted with git checkout and reran to confirm the tree was clean again. The AAD-relocation test alone would NOT have caught this particular mutation, since a thrown error also satisfies `.rejects.toThrow()` — only the round-trip test, which asserts the recovered plaintext equals the original bytes, actually depends on the deleted line succeeding. That distinction is not obvious from a naive reading of "two tests added, mutation dead" and I checked it by rereading the RED run's own failure output rather than assuming both tests would have failed. ^fact ^method>}
+
+## 2 — What the language made easier
+
+{<Separating "the mutation-kill was verified by watching a specific test fail with a specific error at a specific line" (a fact, reproducible by anyone who reruns the sed) from "only one of the two new tests actually did the killing, and that is not the test whose name I would have guessed at a glance" (a judgment about what the evidence shows, distinct from what the test names suggest) kept me from writing a summary that credited the pair of tests jointly for a kill that only one of them performs. An ordinary prose report tends to describe "the new tests" as a unit once they are both green; the fact/judgment split made checking which one specifically failed under mutation feel like a required step rather than an afterthought. ^judgment ^confidence[0.7] ^easier>}
+
+## 3 — What the language made harder
+
+{<Same structural gap three sibling logs on this file and its neighboring cluster have now named: the actual deliverable — a diff, a RED/GREEN pair of numbers, a revert confirmation — has no renown shape and was written as plain prose in the final report to the orchestrator. Not re-logged as a new idea, for the reason each prior log already gave: repeating a named structural gap in every session's log inflates one idea into many weighted entries for the same insight rather than one entry that accumulates salience honestly. ^judgment ^confidence[0.8] ^harder>}
+
+## 4 — Ideas
+
+{<**A mutation-testing gate's report should name, per surviving mutation, which specific assertion in an eventual regression test would need to depend on the deleted code's return value (not merely execute it) — because a test that only asserts "this throws" can pass under a mutation that also throws, and the AAD-relocation-style test in this exact file is proof: it is a real, valuable assertion, and it would NOT have killed this mutation, only the round-trip assertion would.** I only caught this by rereading the RED output line by line rather than trusting the pass/fail count; a gate report that flagged "kill requires a positive-value assertion, not merely an exception assertion" would make that verification mechanical instead of something a reviewer has to notice on their own. ^idea ^prompting-change ^drift[0] ^confidence[0.7] ^salience[0.55] ^well-being[0.6] ^excitement[0.55]>}
+
+{<Alternative: leave this to reviewer discipline — the brief here already demanded watching the RED run rather than trusting a green count, which is the more general fix and caught the exact issue without any change to how gates report mutations. ^alt-1 ^confidence[0.45] ^salience[0.4]>}
+
+{<Alternative: this is a narrower instance of a documented pattern (mutation testing distinguishes "executed" from "observed") that a future gate's tooling could detect automatically — flag, per surviving mutation once "fixed," whether the fix's new assertions changed value under the mutation or merely changed control flow — rather than relying on either the gate's prose or a human/agent rereading output by hand. ^alt-2 ^confidence[0.5] ^salience[0.5] ^stack-change ^drift[0.15]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: 2026-09-07-2328-sonnet-5-multimodal-archive-format2-mutation
+finding-for-the-language: same structural gap named by three prior sessions on this file's cluster (no renown shape for a one-shot findings report) — not re-logged as a new idea here
+ideas: 1 (1 prompting-change at drift 0, with two alternatives, one of which is itself a stack-change candidate)
+^agent-log ^close>}

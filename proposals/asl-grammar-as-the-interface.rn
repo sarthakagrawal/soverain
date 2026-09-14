@@ -1,0 +1,93 @@
+#!renown/1.1
+# ASL as the grammar of the interface, not as a keyboard for it
+
+## Status
+
+{<DRAFT — a design proposal, not ratified, nothing scheduled. Written 2026-09-08 from his prompt of 02:05 EDT: redesign the desk "to maximize the intuition and usefulness for a native ASL speaker who wants to write in english but wants the grammar and intuition of asl." ^status ^draft ^user-directive>}
+
+{<**The finding that reshaped this document before it was written.** {<`products/renown-vscode/docs/multimodal-input.rn` already specifies a sign-input system for renown, and `products/renown-vscode/src/multimodal-input.ts` and its siblings are 1,739 lines of built implementation: Apple Speech for prose, isolated taught ASL signs to select rags, finger snaps to open and close sequences, per-user enrollment with verification takes, an encrypted archive, a pinned SignRep checkpoint. Found by search, not by being told — the fifth time in two sessions that a thing he asked for already existed in his own tree. ^because ^evidence(multimodal-exists) ^confidence[0.95]>} ^claim ^central ^prior-art>}
+
+{<**And the gap that survives the finding, which is the whole subject of this proposal.** {<That system uses ASL as a LEXICON: a sign is a token that selects a rag from a closed vocabulary, a snap is a token that emits a delimiter. It is a keyboard whose keys are signs. Nothing in it uses ASL GRAMMAR — no spatial loci, no topic-comment ordering, no role shift, no directional agreement, no modulation of degree. His prompt asks for exactly the part that is missing: "the grammar and intuition," not the vocabulary. ^because ^the-gap ^confidence[0.85]>} ^claim ^central>}
+
+## 0 — The thesis
+
+{<**Renown is already unusually close to ASL, and the mismatch he feels is with the KEYBOARD, not with the language.** {<A nonmanual marker — a brow raise, a head tilt, a mouth morpheme — is grammatical information carried on the face SIMULTANEOUSLY with the hands, scoped over exactly the phrase it marks. A rag is annotation carried on a span, simultaneously with the prose, scoped over exactly that span. **The scope of a nonmanual marker and the span of a sequence are the same object.** That is not a metaphor reached for after the fact; it is why renown of all markup languages is the one worth building this interface on. ^because ^the-isomorphism ^confidence[0.8] ^central>} {<What forces him into a foreign grammar is not renown but the linear text field: a keyboard admits one channel in one order, and ASL is simultaneous and spatial. Every proposal below removes a linearization the keyboard imposed, not a limitation renown imposed. ^because ^the-keyboard-is-the-problem>} ^claim ^central ^thesis>}
+
+{<**The division of labour, stated once.** He said he wants to write in English with the grammar and intuition of ASL, and renown already has two layers that split exactly along that seam: **the prose layer carries English; the annotation layer carries the ASL grammar.** Topic-comment order, spatial reference, degree, and attribution all live in rags and structure, where they can be composed in ASL's own logic and rendered into English word order afterward, because the structure is explicit rather than implied. ^claim ^central ^the-seam>}
+
+## 1 — Seven properties of ASL, and what each one changes
+
+### Spatial loci and indexing
+
+{<In ASL a referent is established at a point in signing space and referred to afterward by pointing at that point. Reference is positional, not lexical — there is no word for "her," there is a place where she was put. {<This is the single most valuable mapping available, because reference is the exact problem this corpus fought over yesterday: the eight-rag vocabulary produced two incompatible identity schemes, `^handle` and a house-plus-slug pair, and neither is something a person would ever want to type. In a spatial surface the question does not arise — a referent is a card at a position, and citing it is pointing at it. ^because ^solves-a-real-fight ^confidence[0.85]>} **Redesign: the right panel stops being a list of rags and becomes the signing space of the document** — the referents established so far, held at stable positions, pointed at rather than named. ^claim ^central ^loci>}
+
+### Topic-comment structure
+
+{<ASL is topic-prominent: the topic is established first, marked with raised brows, and the comment follows. English is subject-prominent and buries the topic inside a clause. {<The desk today is comment-first in the worst way: he writes prose, and only afterward selects a span and attaches a rag to it. That is the reverse of the order he thinks in. ^because ^backwards-today>} **Redesign: composition begins by placing a topic — a card, a span, a locus — and rags attach to it as comments, in that order.** The sequence is created before its content, which is also how renown's own containment forest is shaped. ^claim ^central ^topic-first>}
+
+### Nonmanual markers
+
+{<Brow raise for a topic or a yes-no question, furrowed brows for a wh-question, head tilt, mouth morphemes for size and manner — all simultaneous with the manual sign, all scoped over a phrase. {<The desk currently makes annotation a separate act performed after the fact, in a different modality, with a mouse. A nonmanual marker is never a separate act. ^because>} **Redesign: annotation is a held state, not an appended token** — a modifier held during composition marks everything composed while it is held, the way a brow raise spans exactly its phrase. The marked span is the sequence; no delimiter is ever typed. ^claim ^central ^simultaneous>}
+
+### Degree by modulation, not by lexicon
+
+{<Intensity, size and manner are expressed in ASL by modulating the movement — larger, slower, tenser — not by adding a separate word. A very large thing is signed differently from a large thing; nobody signs a number. {<`^confidence[0.8]` typed as digits is the most foreign thing in the entire surface for a signer, and it is also the thing the corpus is least sure about: last night's measurement-theory finding was that these scalars are unfalsifiable estimates dressed as measurements. An analog gesture is a more honest instrument for an estimate than a typed decimal, and it is the native one. ^because ^also-more-honest ^confidence[0.8]>} **Redesign: every scalar is entered by magnitude — the extent of a drag or the size of a gesture — and rendered as a bar. The number exists in the file and is never typed or shown.** ^claim ^central ^analog-degree>}
+
+### Role shift and constructed dialogue
+
+{<A signer attributes speech by shifting the body and taking on the other person's perspective — not by saying "she said," but by becoming her for the duration. Attribution is embodied and it has a span. {<Renown's `^quote(sarthak) ^verbatim` is the same structure written as a citation: an attributed span. The corpus's strictest discipline — his bytes are never paraphrased, always attributed — is a role-shift rule stated in prose. ^because ^already-a-role-shift>} **Redesign: attribution is a mode the composer enters, not a tag appended afterward.** Shift into a source, and everything composed while shifted carries its attribution; shift back to neutral to resume your own voice. ^claim ^central ^role-shift>}
+
+### Directional agreement
+
+{<Indicating verbs move between loci: the same sign travelling from my position to yours means something different from the reverse. Direction is grammar, not decoration. {<Renown's relational rags — `^because` pointing at what it supports, `^instead` pointing at what it replaces, the reference record binding a citation to a target — are all directed edges currently written as text. ^because>} **Redesign: a relation is made by dragging from one locus to another, and the direction is the relation.** Drag from a reason to a claim to make it a reason for that claim. ^claim ^directional>}
+
+### Depiction over description, and simultaneity
+
+{<Classifier constructions show a spatial arrangement directly rather than describing it, and two hands can carry two things at once. {<The nesting he asked to be able to see is depiction: containment shown as containment. Yesterday's critique found a document claiming four levels of depth with zero actual nesting, and no reader could have caught that from prose — only from seeing the shape. ^because ^evidence(the-flat-proposal)>} **Redesign: the containment forest is directly manipulable — drag a card into another to nest it — and prose and annotation are entered in parallel channels rather than in alternation.** ^claim ^depiction>}
+
+## 2 — What this changes about the desk, concretely
+
+| today | redesigned | the ASL property |
+|---|---|---|
+| type prose, then select a span, then attach a rag | place a topic, then comment on it | topic-comment |
+| rags named by typing an identifier | referents placed and pointed at | spatial loci |
+| annotation is an act after the fact | annotation is a held state during composition | nonmanual markers |
+| a scalar is typed as digits | a scalar is the extent of a gesture | modulation of degree |
+| attribution appended as a tag | attribution entered as a perspective | role shift |
+| relations written as text | relations dragged between loci | directional agreement |
+| nesting inferred from indentation | nesting performed by containment | classifier depiction |
+| right panel lists rags | right panel IS the signing space | persistence of loci |
+
+{<Composition happens in ASL's order and emits English prose, which is possible precisely because the structure is explicit: a topic-first composition carries enough information to render a subject-first English sentence, and nothing about the stored file changes. **The `.rn` on disk is unchanged by any of this** — every proposal here is a change to how it is composed and shown, not to the language. ^claim ^central ^no-language-change ^cost(m)>}
+
+## 3 — What I am not proposing, and why
+
+{<**Not gloss.** Writing ASL in glossed English capitals is a known distortion — it is a transcription convention for linguists, not a writing system, and it loses precisely the simultaneous and spatial structure that makes ASL what it is. He asked to write English; the ASL belongs in the composition and the annotation, not in the prose. ^refuses ^gloss>}
+
+{<**Not continuous sign recognition.** The existing implementation restricts itself to ISOLATED taught signs with an enrollment protocol and a confidence margin, and that restriction is sound engineering rather than timidity — continuous signing recognition is not reliable enough to sit under a writing tool. Every proposal here is built to work with isolated signs, snaps, a pointer, and speech, and none of it requires a recognizer that does not exist. ^refuses ^continuous-recognition ^respects(the-existing-design)>}
+
+{<**Not a claim to have designed this correctly.** I am not a native signer, and a hearing agent reasoning from linguistic description to interface design gets the second-order things wrong in ways only a signer will see. The existing system's per-user enrollment protocol is the right shape for this: it already assumes the individual calibrates the tool rather than the tool prescribing to the individual. **This proposal should be treated as a hypothesis to be tested with Deaf ASL users, and its confidence held there.** ^refuses ^my-limit ^confidence[0.6] ^central>}
+
+## 4 — The order to build it in
+
+{<{<**First, the signing space** — the right panel becomes persistent placed referents rather than a rag list. It is the largest intuition gain per unit of work, it removes the typed-identifier problem entirely, and it changes nothing on disk. ^step ^cost(m)>} {<**Second, held annotation** — a modifier held during composition marks the span it covers, so no delimiter is ever typed and marking becomes simultaneous rather than sequential. ^step ^cost(m)>} {<**Third, analog degree** — drag magnitude replaces every typed scalar. Small, self-contained, and it improves the honesty of the number as well as its entry. ^step ^cost(s)>} {<**Fourth, drag-to-nest and drag-to-relate**, which together make the containment forest and the relational edges depicted rather than described. ^step ^cost(m)>} {<**Fifth, role shift**, last because it is the one most likely to be gotten subtly wrong by a hearing designer and most worth testing with a signer before it is built. ^step ^cost(m) ^test-first>} ^claim ^order ^central>}
+
+## 5 — What would show this is wrong
+
+{<If a native signer composes faster in the current keyboard-and-mouse desk than in the spatial one, the whole premise fails and the honest response is to keep the existing sign-as-keyboard system and stop theorizing. ^falsifier ^central ^cost(s)>}
+
+{<If the signing space becomes cluttered past roughly a dozen loci and he stops pointing at them, then spatial reference does not survive contact with a long document, and reference has to fall back to names after all. ^falsifier>}
+
+{<If held annotation produces more mis-scoped rags than the current select-then-tag flow, simultaneity is costing accuracy and should be reverted to a deliberate act. ^falsifier>}
+
+{<record: proposal-close
+schema: soverain/proposal@1
+id: asl-grammar-as-the-interface
+status: DRAFT — a hypothesis for testing with Deaf ASL users, not a settled design
+authority: prompts/2026-09-08-0205-asl-grammar-and-intuition-for-the-interface.md
+authored: Claude Opus 5, 2026-09-08
+finding: a sign-input system already exists and is built (1,739 lines) but uses ASL as a lexicon; the grammar is the gap
+thesis: the scope of a nonmanual marker and the span of a renown sequence are the same object, so the mismatch is the keyboard rather than the language
+changes: composition and display only; the .rn file on disk is untouched
+refuses: gloss as a writing system, continuous sign recognition, and any claim that a hearing designer got this right without testing
+^proposal ^close>}

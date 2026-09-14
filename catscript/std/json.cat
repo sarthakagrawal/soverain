@@ -1,0 +1,170 @@
+// std/json.cat — JSON, written in CatScript
+//
+// {<A recursive-descent reader over the character list, threading a position so
+// every error names where it happened. `Json.stringify` is the prelude's
+// `Value.render`: compact, keys in stored order, strings JSON-escaped.
+// ^invariant ^positions ^one-renderer>}
+
+data JsonState = JsonState(rest: List<string>, pos: number)
+
+fn Json.parse(text: string): Result<Value, string> =
+  match Json.value(Json.skipWs(JsonState(String.chars(text), 0))) {
+    Err(e) => Err(e),
+    Ok((v, st)) => match Json.skipWs(st) {
+      JsonState([], _) => Ok(v),
+      JsonState([c, ..._], p) => Err("unexpected character '" ++ c ++ "' at " ++ show(p)),
+    },
+  }
+
+fn Json.stringify(v: Value): string = Value.render(v)
+
+fn Json.isWs(c: string): boolean = c == " " || c == "\n" || c == "\t" || c == "\r"
+
+fn Json.isDigit(c: string): boolean = c >= "0" && c <= "9"
+
+fn Json.skipWs(st: JsonState): JsonState =
+  match st {
+    JsonState([c, ...rest], p) => if Json.isWs(c) { Json.skipWs(JsonState(rest, p + 1)) } else { st },
+    _ => st,
+  }
+
+fn Json.endOfInput(p: number): string = "unexpected end of input at " ++ show(p)
+
+fn Json.value(st: JsonState): Result<(Value, JsonState), string> =
+  match st {
+    JsonState([], p) => Err(Json.endOfInput(p)),
+    JsonState([c, ...rest], p) =>
+      if c == "{" { Json.object(Json.skipWs(JsonState(rest, p + 1)), []) }
+      else if c == "[" { Json.array(Json.skipWs(JsonState(rest, p + 1)), []) }
+      else if c == "\"" {
+        match Json.string(JsonState(rest, p + 1), "") {
+          Err(e) => Err(e),
+          Ok((s, st2)) => Ok((Str(s), st2)),
+        }
+      }
+      else if c == "t" { Json.literal(st, "true", Bool(true)) }
+      else if c == "f" { Json.literal(st, "false", Bool(false)) }
+      else if c == "n" { Json.literal(st, "null", Null) }
+      else if c == "-" || Json.isDigit(c) { Json.number(st) }
+      else { Err("unexpected character '" ++ c ++ "' at " ++ show(p)) },
+  }
+
+fn Json.literal(st: JsonState, word: string, v: Value): Result<(Value, JsonState), string> =
+  match st {
+    JsonState(rest, p) => {
+      let n = String.length(word)
+      if List.join(List.take(rest, n), "") == word { Ok((v, JsonState(List.drop(rest, n), p + n))) }
+      else { Err("unexpected token at " ++ show(p)) }
+    },
+  }
+
+fn Json.isNumberChar(c: string): boolean =
+  Json.isDigit(c) || c == "-" || c == "+" || c == "." || c == "e" || c == "E"
+
+fn Json.numberChars(rest: List<string>): List<string> =
+  match rest {
+    [c, ...more] => if Json.isNumberChar(c) { [c] ++ Json.numberChars(more) } else { [] },
+    [] => [],
+  }
+
+fn Json.number(st: JsonState): Result<(Value, JsonState), string> =
+  match st {
+    JsonState(rest, p) => {
+      let chars = Json.numberChars(rest)
+      let n = List.length(chars)
+      match toNumber(List.join(chars, "")) {
+        None => Err("invalid number at " ++ show(p)),
+        Some(x) => Ok((Num(x), JsonState(List.drop(rest, n), p + n))),
+      }
+    },
+  }
+
+fn Json.hexValue(c: string): Option<number> =
+  if c >= "0" && c <= "9" { Some(String.codeAt(c, 0) - 48) }
+  else if c >= "a" && c <= "f" { Some(String.codeAt(c, 0) - 87) }
+  else if c >= "A" && c <= "F" { Some(String.codeAt(c, 0) - 55) }
+  else { None }
+
+fn Json.hex4(cs: List<string>, acc: number): Option<number> =
+  match cs {
+    [] => Some(acc),
+    [c, ...rest] => match Json.hexValue(c) {
+      None => None,
+      Some(d) => Json.hex4(rest, acc * 16 + d),
+    },
+  }
+
+fn Json.string(st: JsonState, acc: string): Result<(string, JsonState), string> =
+  match st {
+    JsonState([], p) => Err(Json.endOfInput(p)),
+    JsonState([c, ...rest], p) =>
+      if c == "\"" { Ok((acc, JsonState(rest, p + 1))) }
+      else if c == "\\" {
+        match rest {
+          [] => Err(Json.endOfInput(p + 1)),
+          [e, ...more] =>
+            if e == "n" { Json.string(JsonState(more, p + 2), acc ++ "\n") }
+            else if e == "t" { Json.string(JsonState(more, p + 2), acc ++ "\t") }
+            else if e == "r" { Json.string(JsonState(more, p + 2), acc ++ "\r") }
+            else if e == "b" { Json.string(JsonState(more, p + 2), acc ++ String.fromCode(8)) }
+            else if e == "f" { Json.string(JsonState(more, p + 2), acc ++ String.fromCode(12)) }
+            else if e == "u" {
+              match Json.hex4(List.take(more, 4), 0) {
+                None => Err("invalid escape at " ++ show(p)),
+                Some(code) =>
+                  if List.length(more) < 4 { Err("invalid escape at " ++ show(p)) }
+                  else { Json.string(JsonState(List.drop(more, 4), p + 6), acc ++ String.fromCode(code)) },
+              }
+            }
+            else if e == "\"" || e == "\\" || e == "/" { Json.string(JsonState(more, p + 2), acc ++ e) }
+            else { Err("invalid escape at " ++ show(p)) },
+        }
+      }
+      else { Json.string(JsonState(rest, p + 1), acc ++ c) },
+  }
+
+fn Json.array(st: JsonState, acc: List<Value>): Result<(Value, JsonState), string> =
+  match st {
+    JsonState([], p) => Err(Json.endOfInput(p)),
+    JsonState([c, ...rest], p) =>
+      if c == "]" && List.isEmpty(acc) { Ok((Arr([]), JsonState(rest, p + 1))) }
+      else {
+        match Json.value(st) {
+          Err(e) => Err(e),
+          Ok((v, st2)) => match Json.skipWs(st2) {
+            JsonState([], p2) => Err(Json.endOfInput(p2)),
+            JsonState([d, ...rest2], p2) =>
+              if d == "," { Json.array(Json.skipWs(JsonState(rest2, p2 + 1)), acc ++ [v]) }
+              else if d == "]" { Ok((Arr(acc ++ [v]), JsonState(rest2, p2 + 1))) }
+              else { Err("expected ',' or ']' at " ++ show(p2)) },
+          },
+        }
+      },
+  }
+
+fn Json.object(st: JsonState, acc: List<(string, Value)>): Result<(Value, JsonState), string> =
+  match st {
+    JsonState([], p) => Err(Json.endOfInput(p)),
+    JsonState([c, ...rest], p) =>
+      if c == "}" && List.isEmpty(acc) { Ok((Obj([]), JsonState(rest, p + 1))) }
+      else if c != "\"" { Err("expected a string key at " ++ show(p)) }
+      else {
+        match Json.string(JsonState(rest, p + 1), "") {
+          Err(e) => Err(e),
+          Ok((key, st2)) => match Json.skipWs(st2) {
+            JsonState([":", ...rest3], p3) => match Json.value(Json.skipWs(JsonState(rest3, p3 + 1))) {
+              Err(e) => Err(e),
+              Ok((v, st4)) => match Json.skipWs(st4) {
+                JsonState([], p4) => Err(Json.endOfInput(p4)),
+                JsonState([d, ...rest5], p4) =>
+                  if d == "," { Json.object(Json.skipWs(JsonState(rest5, p4 + 1)), acc ++ [(key, v)]) }
+                  else if d == "}" { Ok((Obj(acc ++ [(key, v)]), JsonState(rest5, p4 + 1))) }
+                  else { Err("expected ',' or '}' at " ++ show(p4)) },
+              },
+            },
+            JsonState([], p3) => Err(Json.endOfInput(p3)),
+            JsonState(_, p3) => Err("expected ':' at " ++ show(p3)),
+          },
+        }
+      },
+  }

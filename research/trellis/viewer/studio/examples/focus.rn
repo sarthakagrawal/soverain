@@ -1,0 +1,187 @@
+#!renown/1.1
+
+{<Make room for focus
+
+```trellis
+{
+  "format": "trellis-a6/1"
+}
+```
+
+^trellis-program>}
+
+{<Keep the remaining time visible.
+
+```trellis
+{
+  "id": "available",
+  "label": "Time available",
+  "x": 55,
+  "y": 45,
+  "value": 90,
+  "unit": "min"
+}
+```
+
+^trellis-node ^number ^resource>}
+
+{<A session consumes exactly this much time.
+
+```trellis
+{
+  "id": "duration",
+  "label": "Focus session",
+  "x": 55,
+  "y": 255,
+  "value": 45,
+  "unit": "min"
+}
+```
+
+^trellis-node ^number ^request>}
+
+{<I can choose whether my space is ready.
+
+```trellis
+{
+  "id": "quiet",
+  "label": "Space is quiet",
+  "x": 330,
+  "y": 280,
+  "value": true
+}
+```
+
+^trellis-node ^flag ^assumption>}
+
+{<The session must fit in the time available.
+
+```trellis
+{
+  "id": "fits",
+  "label": "Enough time?",
+  "x": 330,
+  "y": 45,
+  "operator": "lte"
+}
+```
+
+^trellis-node ^compare ^constraint>}
+
+{<Enough time and a quiet space are both required.
+
+```trellis
+{
+  "id": "ready",
+  "label": "Both requirements",
+  "x": 605,
+  "y": 170
+}
+```
+
+^trellis-node ^all ^requirement>}
+
+{<Use the requested time only when both requirements hold.
+
+```trellis
+{
+  "id": "begin",
+  "label": "Begin focus",
+  "x": 875,
+  "y": 170,
+  "effect": "consume"
+}
+```
+
+^trellis-node ^action ^effect>}
+
+{<duration supplies left to fits.
+
+```trellis
+{
+  "id": "w-duration-fits-left",
+  "from": "duration",
+  "to": "fits",
+  "port": "left"
+}
+```
+
+^trellis-wire>}
+
+{<available supplies right to fits.
+
+```trellis
+{
+  "id": "w-available-fits-right",
+  "from": "available",
+  "to": "fits",
+  "port": "right"
+}
+```
+
+^trellis-wire>}
+
+{<fits supplies input to ready.
+
+```trellis
+{
+  "id": "w-fits-ready-input",
+  "from": "fits",
+  "to": "ready",
+  "port": "input"
+}
+```
+
+^trellis-wire>}
+
+{<quiet supplies input to ready.
+
+```trellis
+{
+  "id": "w-quiet-ready-input",
+  "from": "quiet",
+  "to": "ready",
+  "port": "input"
+}
+```
+
+^trellis-wire>}
+
+{<ready supplies guard to begin.
+
+```trellis
+{
+  "id": "w-ready-begin-guard",
+  "from": "ready",
+  "to": "begin",
+  "port": "guard"
+}
+```
+
+^trellis-wire>}
+
+{<available supplies resource to begin.
+
+```trellis
+{
+  "id": "w-available-begin-resource",
+  "from": "available",
+  "to": "begin",
+  "port": "resource"
+}
+```
+
+^trellis-wire>}
+
+{<duration supplies amount to begin.
+
+```trellis
+{
+  "id": "w-duration-begin-amount",
+  "from": "duration",
+  "to": "begin",
+  "port": "amount"
+}
+```
+
+^trellis-wire>}

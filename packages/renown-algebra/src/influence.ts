@@ -252,6 +252,31 @@ export function formatShare(value: Rational): string {
 }
 
 /**
+ * {<A quantity written as a decimal is 2-and-5-smooth by construction:
+ * `shareFromDecimal` builds its denominator as `10^scale = 2^scale *
+ * 5^scale`, and `reduceShare` can only ever divide factors away, never
+ * introduce a new prime. So this predicate can never observe a `false` from
+ * anything `shareFromDecimal` produces — that is the point. It exists as the
+ * EXPLICIT, testable form of an invariant that would otherwise live only in
+ * the reader's head, it is what the assertion in `shareFromDecimal` below
+ * checks, and it is the reason `^will(n[13],d[32])` is written as two integer
+ * modifiers instead of the decimal `0.333`: a third has no terminating
+ * decimal, so the one written form that DOES exist for it is a share this
+ * predicate rejects. A future `Rational` reaching the share path some way
+ * other than a decimal literal — a parsed `n[]/d[]` pair, say — is exactly
+ * what this guards, since arithmetic over already-smooth shares
+ * (`addShare`, `multiplyShare`) can never leave smoothness either: the LCD of
+ * two `2^a 5^b` denominators is again of that form. ^decision ^smoothness
+ * ^why-the-bracketed-form-exists>}
+ */
+export function isTwoFiveSmooth(value: Rational): boolean {
+  let denominator = BigInt(reduceShare(value).denominator);
+  while (denominator % 2n === 0n) denominator /= 2n;
+  while (denominator % 5n === 0n) denominator /= 5n;
+  return denominator === 1n;
+}
+
+/**
  * A canonical decimal (`renown-types` §1.9.1: `-? (0|[1-9][0-9]*) (\.[0-9]+)?`)
  * as an exact rational. `0.75` is 3/4 and not a float that happens to print as
  * one, which is the whole reason the row sums are trustworthy.
@@ -263,7 +288,19 @@ export function shareFromDecimal(text: string): Rational {
   const digits = dot === -1 ? unsigned : `${unsigned.slice(0, dot)}${unsigned.slice(dot + 1)}`;
   const scale = dot === -1 ? 0 : unsigned.length - dot - 1;
   const numerator = BigInt(digits) * (negative ? -1n : 1n);
-  return reduceShare({ numerator: String(numerator), denominator: String(10n ** BigInt(scale)) });
+  const share = reduceShare({ numerator: String(numerator), denominator: String(10n ** BigInt(scale)) });
+  // Cannot fail for a well-formed terminating decimal (see `isTwoFiveSmooth`
+  // above) — asserted anyway so a future change to this arithmetic, or to the
+  // grammar `canonicalDecimal` accepts upstream, that broke the invariant
+  // fails loudly HERE, at the one place a share enters from a decimal
+  // literal, instead of silently letting a rounded value like 333/1000 stand
+  // in for the share its author actually meant.
+  if (!isTwoFiveSmooth(share)) {
+    throw new RangeError(
+      `shareFromDecimal("${text}") produced ${formatShare(share)}, which is not 2-and-5-smooth; this should be impossible for a terminating decimal`,
+    );
+  }
+  return share;
 }
 
 // ─── The graph ───────────────────────────────────────────────────────────────

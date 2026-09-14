@@ -392,7 +392,10 @@ function doPrune(library: Library, json: boolean): number {
   // not stdout, even on success (exit 0) — verified empirically; reading
   // stdout here silently reports "nothing to prune" every time (^decision
   // ^stderr-report, see header).
-  const lines = result.stderr.split("\n").map((line) => line.trim()).filter((line) => line.length > 0);
+  const stderrLines = result.stderr.split("\n").map((line) => line.trim()).filter((line) => line.length > 0);
+  const lines = stderrLines.filter((line) => line.startsWith("Removing worktrees/"));
+  const diagnostics = stderrLines.filter((line) => !line.startsWith("Removing worktrees/"));
+  if (diagnostics.length > 0) process.stderr.write(`${diagnostics.join("\n")}\n`);
   process.stdout.write(
     json
       ? stableJson({ wouldPrune: lines })

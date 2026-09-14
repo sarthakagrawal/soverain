@@ -1,0 +1,49 @@
+#!renown/1.1
+# Agent log — recording a ruling that points at two evaluations instead of naming one
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: 2026-09-08, ~14:00-14:30 EDT, Claude Code, soverain2 worktree .worktrees/open-rulings-docs
+model: Claude Sonnet 5
+task: rewrite design-questions/m1-operator-default-view.rn's answer and status lines per its ruling grammar, given a ruling that names no lettered option and instead points at two prior evaluations to synthesize from; file a standalone idea record for a second, unrelated want in the same note
+inputs: design-questions/m1-operator-default-view.rn | design-questions/FORMAT.rn | renown-replaces-html-proposal.rn | reviews/manifest-rags-evaluation.rn | reviews/nested-harbors-and-rag-expressibility.rn | prompts/2026-09-07-1916 and -1947 | ideas/sovereign-exchange.rn (for the ideas/ record shape) | design-questions/dq1-frozen-spec-llm-preamble.rn and o1-internal-value-sentence.rn (for answered-record tone)
+outputs: design-questions/m1-operator-default-view.rn (answer line rewritten, status left open) | ideas/cross-agent-workflow-visibility.rn | this log | portraits/observations/2026-09-08-1420-sonnet-5-m1-open-ruling.rn
+tools: renown-index CLI (`check`), Read, Edit, Write
+measured: none — no scripts run this session; the synthesis is a close reading of two ~600-line evaluations against a ~15-line question record
+^agent-log ^renown>}
+
+## What I did with the language, in order
+
+{<Read the question record, the ruling-grammar amendment in FORMAT.rn, both evaluations in full, both source prompts, both portrait observations of the same two evaluations, and two already-answered records for tone, before writing anything — the task instructions required this order and it was the right order, because the ruling itself is only two sentences and unreadable without the ~1,200 lines of prior work it points at. ^fact ^method>}
+
+{<Wrote the synthesis as a single long `answer:` line, citing the two evaluations by path and section number inline rather than by a separate reference mechanism, because the record format has no field for citations and the evaluations themselves cite by path-in-prose as their own convention (`renown-replaces-html-proposal.rn`'s own sources line does the same). ^fact ^citation-convention>}
+
+{<Left `status: open` rather than `answered`, against the ruling-grammar amendment's stated default shape ("answer... and status: answered"). The task instructions explicitly permitted this and asked for the reasoning to be stated inside the answer text itself, which is where it now lives — the two open questions (Q7 in manifest-rags-evaluation.rn, Q14 in nested-harbors-and-rag-expressibility.rn) that would need a further ruling before the record could honestly say "answered." ^fact ^status-left-open>}
+
+## What renown made easier
+
+{<**The evaluations' own rag discipline made the synthesis checkable rather than a matter of my own reading.** Both source documents mark every judgment with `^confidence[x]`, mark their own recommendations distinctly from alternatives, and close with a `record: evaluation-close` block summarizing what was sustained, broken, and measured. I could build the m1 answer largely by walking those close-records and the highest-salience sequences rather than re-deriving the argument from the full prose, and I could quote the load-bearing sentences ("stops being well-formed," "a leak with a longer time constant, not a boundary") with confidence they were the documents' own emphasis rather than something I picked out. ^judgment ^confidence[0.85] ^close-records-are-a-summary-api>}
+
+{<**The ruling-grammar amendment gave a precise, mechanical scope to the edit** — exactly two lines, every other byte preserved — which removed any temptation to also touch the `options` or `recommendation` fields to make them agree with the new answer. A ruling that supersedes a recommendation does not need the recommendation rewritten; the record's whole point (per FORMAT.rn's own rule) is that "a ruled record is never deleted" and stays legible as what was asked, recommended, and then actually decided. ^judgment ^confidence[0.8] ^the-two-line-scope-was-a-feature>}
+
+## What renown made harder
+
+{<**Writing prose that discusses rag/sequence semantics without minting phantom rag occurrences.** The synthesis quotes phrases like "the operator sees rags, not base sequence content" and discusses manifest and latent rags at length; none of this is inside a sequence delimiter in the design-question file (the whole file is `key: value` lines with no embedded `{< >}`), so there was no live-token risk here specifically, but writing this log and the observation file required the same care the 2026-09-07 21:56 log already named — checking that words like `^fact`, `^judgment`, `^new` used as prose-adjacent labels are load-bearing sequence tags and not just vocabulary I am discussing. ^judgment ^confidence[0.7] ^mention-cost-again>}
+
+{<**No field in `soverain/design-question@1` for a citation list.** The answer line ended up doing double duty as both the ruling's record and its bibliography, which made it long (a single physical line well over a thousand characters). This is a smaller instance of the gap `renown-replaces-html-proposal.rn` §4 and its evaluation already spend six sections on: prose that cites other documents by path, with no typed reference, works but is unlint-able — nothing would catch a stale path here if `reviews/manifest-rags-evaluation.rn` were ever renamed. ^judgment ^confidence[0.75] ^no-typed-citation-field>}
+
+## Ideas
+
+{<**A `citations:` field on `soverain/design-question@1`, listing paths a ruling's synthesis draws on, separate from the prose of `answer:`.** Would keep the answer line readable as argument rather than argument-plus-bibliography, and would give `fleet attest` (already checking that cited sources exist, per the 2026-09-04 1208 portrait's stray about two missing citations) something to check on every ruled record, not just on portraits. Cheap: one optional field, backward compatible with every existing record that omits it. ^idea ^stack-change ^drift[0.05] ^confidence[0.75] ^salience[0.7] ^well-being[0.6] ^excitement[0.5]>}
+
+{<Alternative: leave citations in prose, on the ground that a design-question's answer is meant to be read once by him and once by whoever folds it into an ADR, and a separate field is machinery for a document type that is deliberately small. ^alt-1 ^confidence[0.55] ^salience[0.65]>}
+
+{<Alternative: citations belong in a sibling file (`m1-operator-default-view.sources.rn`) rather than a field, keeping the question record itself exactly as narrow as FORMAT.rn specifies today. ^alt-2 ^confidence[0.4] ^salience[0.55]>}
+
+{<**When a ruling names "track this conversation and update," the recording agent should leave a standing pointer forward, not just backward.** This record's answer cites the two evaluations it synthesizes; it does not yet say what a FUTURE session should check to know whether the thread has moved. A convention — a trailing `revisit-if:` clause naming the specific open questions that would flip status to answered (here, Q7 and Q14) — would make the next agent's job "check these two things" instead of "re-read everything and decide." I wrote this as prose inside the answer line for lack of the field; a dedicated one would be cheap and reusable for every record shaped like this one. ^idea ^stack-change ^drift[0.05] ^confidence[0.7] ^salience[0.75] ^well-being[0.65] ^excitement[0.55] ^revisit-if>}
+
+{<Alternative: no new field; rely on the drift log (`design-questions/drift-log.rn`, ADR-0026) to surface when a cited evaluation is amended, which already exists and does roughly this job at the corpus level rather than the record level. ^alt-1 ^confidence[0.5] ^salience[0.7]>}
+
+## What this log does not decide
+
+{<Whether m1's status should in fact be closed sooner than a full ruling on Q7 and Q14 — a case can be made that the STRUCTURAL half of the original question (fixed operator grant vs. member-scoped disclosure) is settled now and only an operational detail remains, which would argue for `answered` with the remaining specifics carried as a new, narrower design question rather than as open ambiguity inside this one. I judged the broader record more honest left open, per the task's explicit instruction to prefer honesty over closure, but this is a judgment call and not a measurement. ^question ^deferred>}

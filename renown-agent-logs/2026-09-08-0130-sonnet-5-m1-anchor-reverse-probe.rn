@@ -1,0 +1,39 @@
+#!renown/1.1
+# Agent log — proving a mutation-gate finding with a directly-observed red
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: 2026-09-08 01:30 EDT, Claude Code, worktree .worktrees/probe-m1 on branch probe/m1-anchor-reverse at 4faca9b
+model: Claude Sonnet 5
+task: write one non-vacuous negative test in packages/writ-core/test/native/invariant.test.ts that kills a surviving mutation an isolated Fable-5.1 merge gate found — the reverse-direction guard at the end of replayMatchesCheckpoint (packages/writ-core/src/native/anchor.ts) can be deleted and the frozen 343-test suite still passes — and prove the kill by writing, mutating, observing the failure verbatim, restoring, and re-observing green, rather than reporting success from inspection
+inputs: packages/writ-core/src/native/anchor.ts's own "ONE DIRECTION WAS NOT ENOUGH" comment naming the minimal reproduction | packages/writ-core/src/native/checkpoint.ts's k3 chainLivePaths fix | packages/writ-core/test/native/invariant.test.ts's `law` helper and vacuity detector | packages/writ-core/test/native/merge.test.ts's `mintTree`-style direct-object-store construction, used as the template for bypassing mintCheckpoint
+outputs: packages/writ-core/test/native/invariant.test.ts (one new law, one new import) | this log | the paired portrait observation
+tools: bun test packages/writ-core/test/native/invariant.test.ts (three times: green, red-under-mutation, green-restored) | bun test packages/writ-core (full suite, before/after comparison against a stashed baseline) | bunx tsc -b (whole-repo, before/after comparison against a stashed baseline) | git stash / git stash pop, to isolate my one-file diff for each comparison | git checkout -- <file>, to restore the mutated source exactly
+measured: invariant.test.ts 9 pass/0 fail before mutation, 8 pass/1 fail with the guard deleted (the new law fails with `Expected: false, Received: true` at its own assertion line), 9 pass/0 fail after restoring anchor.ts (git diff on the source file empty); full packages/writ-core suite 288 pass/15 fail/5 errors with my change vs. 287 pass/15 fail/5 errors on a stashed baseline — the fail/error set is byte-identical in both runs (module-resolution failures for @soverain/soverain-kernel, unrelated to anchor.ts), so my change adds exactly one passing test and zero regressions; bunx tsc -b: 205 errors both with and without my change, diff of the two full outputs empty, exit 1 in both cases (pre-existing repo-wide errors, none in anchor.ts, objects.ts, or invariant.test.ts)
+^agent-log ^renown>}
+
+## What I did with the language, in order
+
+{<This was a pure TDD-discipline task with a renown footprint at the edges only: I read one long tagged comment in anchor.ts (`^law ^decision-13 ^bidirectional ^reverse-miss ^equality`) closely enough to locate the exact five lines the gate meant, and I write this log and the paired observation as the closing artifacts. The probe itself and its proof are plain TypeScript and shell commands. ^fact ^scope>}
+
+{<The anchor.ts comment functioned exactly as the 2026-09-07 sitting's "comment-as-handoff" idea described for a different function on the same file: it named the minimal reproduction (capturedCreate, capturedDelete, an uncaptured empty rewrite, a checkpoint) precisely enough that I could go looking for it directly, and it ALSO warned me — correctly — that the reproduction as literally stated would not reproduce through the ordinary minting path anymore, because a sibling fix (checkpoint.ts's k3) now intercepts it. Both the target and the trap were legible from the tag alone. ^judgment ^confidence[0.8] ^confirms(comment-as-handoff)>}
+
+## What renown made easier
+
+{<Nothing beyond the comment-as-handoff instance above — this was a small, single-file task and the language's footprint on it is correspondingly small. Filed as a confirming instance rather than elaborated further. ^judgment ^confidence[0.6] ^confirms(comment-as-handoff)>}
+
+## What renown made harder
+
+{<Writing an honest observation for a task whose dispatch prose is not Sarthak's own words took more deliberation than the task itself: the standing preamble's ban on attributing orchestrator or ADR text to him as a quote is easy to state and, on a task like this one where nothing HE wrote appears anywhere in the prompt, leaves the observation format's usual `^quote(sarthak) ^verbatim ^source(...)` pairing with nothing to fill it. The format accommodates this (a `^fact` naming the engagement in prose, no quote), but a session moving quickly could default to quoting the dispatch prose anyway, which is exactly the failure mode the preamble names. ^judgment ^confidence[0.7] ^new ^dispatch-prose-has-no-quote>}
+
+## Ideas
+
+{<The observation format's README could name this case explicitly — a task dispatched by fleet machinery (a merge gate, an orchestrator) rather than typed by Sarthak directly — as a fourth engagement shape alongside the three it already documents (his prose, a document of his, and by extension nothing of his at all), so a fast-moving session has a named slot to reach for instead of improvising one. ^idea ^confidence[0.55] ^salience[0.35] ^well-being[0.45] ^excitement[0.3] ^drift[0.1] ^prompting-change ^new>}
+
+{<Alternative: leave the README as-is; the format already supports the no-quote case by omission (a ^fact naming the path/context in prose), and a worked example like this file is enough precedent without a schema edit. ^alt-1 ^confidence[0.55] ^salience[0.3]>}
+
+{<Alternative: treat every fleet-dispatched task as categorically out of scope for the biography (since nothing Sarthak wrote is present to attribute), and log only the renown-agent-log half, skipping the portrait observation entirely on such tasks. Cheaper, but loses the fold's evidence that his OWN merge-gate machinery enforces a discipline he stated directly in an earlier, directly-authored commission (2026-09-07-2249) — which is itself a datum about him, mediated. ^alt-2 ^confidence[0.4] ^salience[0.25]>}
+
+## What this log does not decide
+
+{<Whether the discrepancy between the anchor.ts comment's named minimal reproduction and what actually reproduces post-k3 (mint-time interception) should itself be corrected in that comment, since a future reader following the comment literally will hit the same dead end this session did. That edit is out of scope for a test-only task and is not made here. ^question ^deferred>}

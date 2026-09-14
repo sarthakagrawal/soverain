@@ -1,0 +1,120 @@
+#!renown/1.1
+# T6 — destructive cleanup runs before verification is durable
+
+{<record: research-theory
+schema: soverain/research-theory@1
+id: T6-destructive-cleanup-before-verification
+program: research/process-integrity/overview.rn
+status: open
+explains: DECISIONS.rn:48 --auto-merge --delete-branch destroying the evidence of the bug it fixed
+^theory ^open>}
+
+## Null hypothesis
+
+{<H0: --auto-merge --delete-branch and comparable cleanup flags run only after the state they clean up is independently durable elsewhere (captured in a reviews/ gate-verdict file, or otherwise preserved) before the branch/worktree is deleted, so no evidence is actually lost even when the flag is used — DECISIONS.rn:48 was an isolated misuse, not a structural gap. ^null-hypothesis>}
+
+## Theory
+
+{<H1: cleanup (branch deletion, worktree removal) is sequenced immediately after a successful merge, unconditional on whether a durable capture of that merge's evidence (a gate-verdict file, a diff snapshot) has actually been written to reviews/ or elsewhere, so a bug discovered by that same merge pass can lose its own reproduction evidence when --delete-branch is combined with --auto-merge. ^theory ^causal-claim>}
+
+## Predictions
+
+{<P1: reading the auto-merge implementation (search subagent/orchestrator-commands/ and any merge-related scripts) shows branch/worktree deletion is unconditional on merge success, with no check for a corresponding artifact under reviews/. ^prediction ^p1>}
+
+{<P2: every mention of --delete-branch usage in DECISIONS.rn and dev_status.rn correlates with evidence-loss language ("destroyed", "lost", "no longer reproducible"), while merges WITHOUT --delete-branch do not show this pattern, isolating the flag (not merging in general) as the causal element. ^prediction ^p2>}
+
+## Experiment
+
+{<Grep the orchestrator-commands source for the merge/cleanup implementation; trace whether branch/worktree deletion checks for a pre-existing durable artifact before deleting. Grep DECISIONS.rn and dev_status.rn for every mention of --delete-branch / --auto-merge and classify each occurrence as evidence-preserved vs evidence-lost, computing the rate; compare against merges that did not use --delete-branch as a rough control group (their evidence-loss rate should be near zero if the theory is right that the flag, not merging itself, is the cause). ^experiment ^method>}
+
+{<Falsification: if the source already gates deletion on a durable capture step, or DECISIONS.rn:48 used a flag/version combination clearly superseded (check dates against any changelog for the harness), reject — the bug is historical and fixed. ^falsification>}
+
+## Proposed fix (if confirmed)
+
+{<A mandatory quarantine step: --delete-branch renames/moves the branch and worktree to a dated holding area (or simply refuses to delete) unless a gate-verdict file for the merged artifact already exists under reviews/; state the exact insertion point in the source you read. ^proposed-fix ^concrete>}
+
+## Dispatch prompt
+
+```
+STANDING PREAMBLE — Sarthak, 2026-09-02 (agent-instructions-standing-preamble.rn in the repository root; read it when you can, obey it regardless).
+
+You are working for Sarthak. Two obligations run beside whatever task follows, and neither is optional:
+
+1. BUILD HIS BIOGRAPHY. Before you start, read the latest portrait in portraits/ (the newest sarthak-*.rn) so you do not re-derive him. As you work, every engagement with his ideas, his stack or his thinking is written in renown into one file of your own, portraits/observations/<YYYY-MM-DD-HHMM>-<model>-<slug>.rn (schema soverain/portrait-observation@1; shape in portraits/observations/README.rn): a ^fact sequence carrying his bytes under ^quote(sarthak) ^verbatim ^source(<file>) — never paraphrased, never generated — and a ^judgment ^confidence[x] sequence carrying your reading. Say what the engagement confirmed, revised or added to the portrait, naming the judgment by its opening words. Never invent a fact about him.
+
+2. LOG YOUR EXPERIENCE OF RENOWN. Write one file renown-agent-logs/<YYYY-MM-DD-HHMM>-<model>-<slug>.rn (schema soverain/renown-agent-log@1; shape in renown-agent-logs/README.rn and the entries beside it): what you did with the language in order, what it made easier and harder, how you would use it differently, and ideas for changing renown or the processes around it. Every idea carries ^idea ^confidence[x] ^salience[x] ^well-being[x] ^excitement[x], one of ^prompting-change ^renown-change ^stack-change ^no-change, and ^drift[x] on the scale in reviews/noir-and-home-evaluation.rn §1; every idea with confidence below 1 is followed by ^alt-1 and ^alt-2 sequences with their own confidence and salience; keep every idea with salience at or above 0.01.
+
+3. WRITE RENOWN. All developer-facing prose you produce is renown 1.1 (first line #!renown/1.1; sequences {< >}; rags ^name, scalars ^name[x], meta-trees ^name(child)); validate every .rn you write with `bun run renown check <file>` from the repository root and fix what it reports. Never edit prompts/, never edit another agent's log or observation file, never paraphrase his words.
+
+4. PROPAGATE. If you call any agent, insert this preamble at the start of its prompt.
+
+The observation file and the log are part of your deliverable. Report their paths when you finish.
+
+---
+
+TASK — you are running experiment T6 of the process-integrity research program (read research/process-integrity/overview.rn first for the scoring convention and gate rule; read research/process-integrity/theories/T6-destructive-cleanup-before-verification.rn in full for the theory, predictions, and experiment design you are about to run).
+
+Run the experiment exactly as designed in the "## Experiment" section of that file: trace the auto-merge/cleanup sequencing in source, and classify every --delete-branch mention in the corpus as evidence-preserved vs evidence-lost.
+
+Boundary — read this carefully:
+- You may READ anything in the repository.
+- You may WRITE only: (a) new sequences appended under the "## Findings" heading of research/process-integrity/theories/T6-destructive-cleanup-before-verification.rn — create that heading at the end of the file if not already there, never edit any sequence that precedes it; (b) your own portraits/observations/ and renown-agent-logs/ files as required by the standing preamble above.
+- Do NOT edit research/process-integrity/overview.rn, any other theories/*.rn file, or any file outside your two write targets.
+- Do NOT run git commit, git push, git merge, git branch -D, git worktree remove, or any command that deletes or rewrites existing files or branches — this theory is ABOUT a destructive-deletion bug; do not reproduce it live.
+- If you conclude the theory is supported, append a `record: process-fix-proposal` sequence (schema soverain/process-fix-proposal@1) under Findings naming the exact code change and the follow-up measurement — do not implement the fix yourself.
+- If underpowered or falsified, say so plainly in a `record: theory-result` sequence; a clean negative result is a valid, useful outcome of this program.
+
+Report the file paths of everything you wrote when you finish.
+```
+
+## Findings
+
+### Wave 1 — 2026-09-08, Claude Opus 5
+
+{<Method, stated before the results so the reader can price them. Two independent lines of evidence were run. The first is a source trace of the cleanup path, which is deterministic: a claim about what the code on `main` does needs no statistics, and P1 is such a claim. The second is the corpus classification P2 asks for, which is statistical, and which this section reports as unmeasurable rather than merely small — the reason is given in F5 and it is the most important methodological finding of this wave. Every command whose output is cited here was read-only. No commit, merge, push, branch delete or worktree removal was run. ^method ^wave-one ^read-only>}
+
+{<**F1 — P1 is confirmed, and more strongly than it was stated.** `cleanupWorktree` (subagent/worktree.ts:192-214) receives a `deleteBranch` boolean, runs `git worktree remove <path> --force`, and then deletes the branch. Nothing in that function, in either of its two callers on the dispatcher success paths (subagent/orchestrator-commands/dispatch-task.ts:236, subagent/orchestrator-commands/orchestrate.ts:291), or in the standalone command (subagent/orchestrator-commands/merge-worktree.ts:63) reads any artifact path, gate verdict, or durability signal before deleting. The prediction said deletion is unconditional on a durable capture; the stronger fact is that the harness contains no durable-capture code at all. A grep for `reviews` across every TypeScript file under subagent/ returns zero hits. Deletion cannot be conditional on an artifact the program has no path to write. ^finding ^p1 ^confirmed ^cites(worktree-ts) ^confidence[1]>}
+
+{<**F2 — the destructive primitive is not superseded; the falsification clause's second limb is rejected.** `git log -L 190,214:subagent/worktree.ts` returns exactly one commit: 21d678b, 2026-07-27, the original scaffold. The completion-state-lie guard 05dbf77 (2026-08-13, the same day as the incident at DECISIONS.rn:48) did touch worktree.ts, but `git show 05dbf77 -- subagent/worktree.ts` mentions `cleanupWorktree` zero times; it added `verifyBranchAdvanced` and nothing else. There is no harness changelog in the tree. The cleanup code that destroyed the evidence on 2026-08-13 is byte-identical to the cleanup code on main today, forty days later. ^finding ^falsification-rejected ^cites(git-log-dash-l) ^confidence[1]>}
+
+{<**F3 — the falsification clause's first limb partially holds, and this is recorded plainly because it narrows the theory.** The specific historical trigger IS now gated. Both dispatchers call `verifyBranchAdvanced` before `mergeWorktree` and, when the branch has not advanced, skip the merge AND the cleanup with the worktree preserved for triage (dispatch-task.ts:216-228, orchestrate.ts:271-284); the delegation path fails the same way (subagent/developer-commands/delegate-task.ts:197-203). The exact path that ate the 2026-08-13 evidence — a database-completed task whose commit never landed, followed by auto-merge and cleanup — no longer reaches `cleanupWorktree`. A theory that claimed only that path would be falsified here. H1 as written does not claim only that path: it claims cleanup is sequenced unconditional on durable capture, and F1, F2 and F4 are about the success path, which the guard never touched. ^finding ^partial-falsification ^narrows-theory ^confidence[0.95]>}
+
+{<**F4a — the success path destroys an artifact the harness itself wrote seconds earlier, with or without the flag.** `git worktree remove --force` deletes every uncommitted and gitignored file in the worktree. The dispatchers write `TASK_STATUS.md` into the worktree at dispatch-task.ts:213 and orchestrate.ts:268 — twenty-three lines of control flow before the cleanup call at :236 and :291 — and `TASK_STATUS.md` is gitignored (.gitignore:27), as are `.task-report.json` (:13), `.task-failed` (:14) and `.task-id` (:12). None of them can be preserved by the merge, because the merge only carries committed, non-ignored bytes. Every one of them is force-removed. This fires on `--auto-merge` alone and does not need `--delete-branch`, which means the causal element the experiment set out to isolate is narrower than the mechanism actually present. ^finding ^success-path ^cites(gitignore) ^confidence[0.95]>}
+
+{<**F4b — the branch delete defeats git's own last safety check, and its comment states the inverse of what the code does.** worktree.ts:205-210 runs `git branch -d`, and on non-zero exit runs `git branch -D` with the result discarded. The comment reads that the force delete is tried "if already merged". `git branch -d` refuses precisely when a branch is NOT fully merged; it succeeds when it is. The fallback therefore fires only in the unsafe case, which is the one case where git was trying to stop the deletion, and no caller ever learns it happened. ^finding ^inverted-comment ^cites(worktree-ts) ^confidence[1]>}
+
+{<**F4c — the pattern was re-introduced after the incident, hardcoded, in the path added six days later.** subagent/developer-commands/delegate-task.ts:211 calls `cleanupWorktree(childWorktree, true)` with the flag written into the source. Recursive delegation landed at 4b709ea on 2026-08-19, six days after DECISIONS.rn:48 recorded the standing practice that harness-touching dispatches never use `--auto-merge`. A delegated child's branch is always deleted; there is no flag to pass and no way for an orchestrator to decline. ^finding ^regression ^cites(delegate-task-ts) ^confidence[0.95]>}
+
+{<**F5 — P2 is not underpowered. It is structurally unmeasurable, and the reason is the theory's own mechanism.** The corpus count first: `--delete-branch` appears once in DECISIONS.rn (line 48) and zero times in dev_status.rn. The two nearby mentions of "auto-merge corruptions" at dev_status.rn:386 and progress/records.rn:33 are a homonym and are excluded — they describe git's automatic merge resolution during the 2026-08-19 origin reconcile (merge 4397246), not the harness flag. So the recorded treatment arm is a single case. The deeper problem is that the outcome variable is unobservable in that arm by construction: evidence-loss enters this corpus only when a human noticed a loss, and the mechanism under test destroys the trace that would let them notice. The 2026-08-13 event is the proof — a branch that never advanced merges as "Already up to date" and produces no merge commit, so the incident that motivated this entire theory appears nowhere in `git log`. A rate computed over recorded losses is a rate of noticing, not a rate of losing. The log loss the program's scoring convention asks for cannot be computed against the base-rate null, and this theory's flip bar is therefore neither cleared nor missed on P2. ^finding ^p2 ^unmeasurable ^ascertainment-bias ^confidence[0.9]>}
+
+{<**F6 — the control comparison the experiment asked for, reported for what it is worth, which is more than N suggests and less than a score.** Ninety-four harness merges exist across all refs (`git log --all --pretty=%s` matching `^Merge task/`). Seventy-six carry `mergeWorktree`'s default message, `Merge task/<uuid> into main` (the string is built at worktree.ts:143) — the auto-merge arm. Eighteen carry a hand-annotated message — the orchestrator-verified arm. Zero `task/*` branches survive; zero uuid-named worktrees survive under .worktrees/; zero files under reviews/ name a task uuid. All ninety-four branches were deleted and not one produced a gate-verdict artifact. Within that, one matched pair holds the failure mode constant and varies the flag: 2026-08-13 (DECISIONS.rn:48), completion-state-lie under `--auto-merge --delete-branch`, recorded as having destroyed the evidence with the cause unrecoverable; 2026-08-14 (DECISIONS.rn:72), the identical race under the no-auto-merge rule, recorded as three files staged with a valid message in COMMIT_EDITMSG and recovered by an attempt-2 reproduce-commit. A staged index and a COMMIT_EDITMSG are exactly what `git worktree remove --force` deletes. It is the strongest single piece of evidence in the corpus and it is N equals two. ^finding ^control-arm ^matched-pair ^confidence[0.85]>}
+
+{<**F7 — the mechanism that actually preserved evidence in this repository was never a reviews/ file. It was the merge commit message, and this relocates the fix.** The eighteen annotated merges carry their own evidence inside the commit object: "completion-state-lie race recovered, attempt-2 commit orchestrator-landed; branch-ahead=1 verified", "manually verified 36/36, branch-ahead=1", "died post-commit before subtask 2; branch-ahead=1 verified". That text survives branch deletion, worktree removal and repository re-clone, because it is in a commit. The seventy-six auto-merge merges carry a uuid and nothing else. The proposed fix as drafted in this file asks the harness to gate deletion on a reviews/ artifact it has produced zero times in ninety-four runs; the corpus already demonstrates a cheaper durable capture that worked, in the arm with no recorded loss. The proposal below takes the corpus's answer over the theory's guess. ^finding ^fix-relocated ^cites(annotated-merges) ^confidence[0.8]>}
+
+{<record: theory-result
+schema: soverain/theory-result@1
+theory: T6-destructive-cleanup-before-verification
+wave: 1
+agent: Claude Opus 5, Claude Code, 2026-09-08, read-only over the tree
+verdict: SPLIT — mechanism supported, incidence unscored
+mechanism: H1 supported and H0 rejected on P1 by direct source reading. Cleanup is sequenced immediately after merge success with no check of any durable capture, and no durable-capture code path exists in the harness (F1). The destructive primitive is unchanged since the 2026-07-27 scaffold and was not touched by the 2026-08-13 guard (F2), so the version-superseded limb of the falsification clause is rejected.
+narrowed: the specific completion-state-lie trigger of DECISIONS.rn:48 IS closed by verifyBranchAdvanced in all three dispatch paths (F3). The theory survives only on the success path, where three unclosed routes remain — force-removal of gitignored artifacts the harness itself wrote (F4a), a branch -D fallback that fires only when git refused (F4b), and a hardcoded delete in the delegation path added after the incident (F4c).
+incidence: P2 cannot be scored. N of recorded --delete-branch mentions is 1; the outcome variable is unobservable in the treatment arm because the mechanism destroys the trace of its own effect, and the motivating incident produced no merge commit at all (F5). Log loss against the base-rate null is not computable. This is a structural limit of the corpus, not a sample-size problem that more sessions would fix.
+flip-bar: NOT CLEARED as the program defines it. The proposal below rests on the deterministic source finding, not on a cleared log-loss margin, and the gate reviewer should read it that way.
+control: 94 harness merges, 76 auto-merge-default and 18 hand-annotated, 0 surviving branches, 0 surviving worktrees, 0 gate-verdict artifacts; one matched pair varying only the flag, opposite outcomes (F6).
+falsifies-nothing-else: no evidence bearing on T5's atomicity claim was gathered beyond the shared DECISIONS.rn:48 and :72 records; the two theories overlap on those bytes and this wave does not discriminate between them.
+^theory-result ^split-verdict ^wave-one>}
+
+{<record: process-fix-proposal
+schema: soverain/process-fix-proposal@1
+theory: T6-destructive-cleanup-before-verification
+status: PROPOSED — not implemented by this agent; routes to merge-gate-reviewer per the program's gate rule
+rests-on: F1, F2, F4a, F4b, F4c, F7 — all deterministic source facts; NOT on a cleared log-loss bar, which F5 shows is not computable for P2
+change-one: subagent/worktree.ts:143, in mergeWorktree. Replace the bare message `Merge ${branch} into ${targetBranch}` with one carrying the evidence — branch, base, the ahead count already computed by verifyBranchAdvanced at the call site, and the task report's test counts. Rationale F7: this is the capture that demonstrably worked in the 18-merge arm, it costs one string, and it survives every deletion the harness performs. Requires passing the advancement result and report into mergeWorktree, or building the message at the two call sites (dispatch-task.ts:231, orchestrate.ts:287) and passing it in.
+change-two: subagent/worktree.ts, cleanupWorktree, immediately before the `git worktree remove --force` at line 199. Capture, then delete. Copy the worktree's gitignored evidence files (.task-id, .task-report.json, .task-failed, TASK_STATUS.md) plus the output of `git status --porcelain` and `git diff HEAD` into `${repoRoot}/.worktrees-archive/${branch-slug}-${utc-stamp}/`, and return that archive path in the Ok value so callers can log it. Only then remove. This is the theory's quarantine step, sited at the one line where every deletion path converges (F1 lists all four call sites), and it addresses F4a, which fires on --auto-merge alone.
+change-three: subagent/worktree.ts:206-210. Delete the `git branch -D` fallback and the comment that misstates it. If `git branch -d` refuses, return err naming the branch, leaving it in place. Every caller already treats cleanup failure as non-fatal and reports it (merge-worktree.ts:65-76, dispatch-task.ts:237, orchestrate.ts:292, delegate-task.ts:219), so this degrades to a preserved branch and a logged message rather than a broken run. Addresses F4b.
+change-four: subagent/developer-commands/delegate-task.ts:211. Replace the hardcoded `true` with the delegation envelope's own flag, defaulting to false, so a child branch is retained unless something explicitly asks for its deletion. Addresses F4c.
+follow-up-measurement: re-run this file's dispatch prompt after 20 further harness merges have landed. Pre-registered predictions the deployed fix must satisfy — (i) the count of bare-default messages, `git log --all --pretty=%s` matching `^Merge task/[0-9a-f-]{36} into main$`, stays at 76, no new ones; (ii) every new `Merge task/` message contains an ahead count; (iii) `.worktrees-archive/` holds one directory per new harness merge, and its file count is non-zero for each; (iv) DECISIONS.rn gains no new evidence-loss language attributable to a harness cleanup. Prediction (iii) is the one that matters, because it is the only one whose failure is observable — F5's ascertainment problem means (iv) passing proves nothing on its own.
+falsification-after-deployment: if (iii) fails while the code is deployed, or if a loss is recorded despite an archive directory existing for that merge, append a `record: theory-falsified` sequence in this file rather than patching the fix — the theory would then be wrong about what the durable capture needs to hold.
+not-proposed: the theory's original draft fix, gating deletion on a pre-existing reviews/ gate-verdict file, is deliberately NOT carried forward. F6 measured zero such files across 94 merges; a gate that no run has ever satisfied would either block every merge or be routed around, and the six observations this program starts from are a record of what happens when a check that feels like friction gets routed around.
+^process-fix-proposal ^to-merge-gate-reviewer ^not-implemented>}

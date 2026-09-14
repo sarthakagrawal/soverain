@@ -1,0 +1,52 @@
+#!renown/1.1
+# HANDOFF: harkness, at the end of its first session
+
+{<record: handoff
+schema: soverain/handoff@1
+subject: build/harkness, in .worktrees/harkness
+base: build/dialectical-development at d0df28b, NOT main, per his ruling D6
+plan: plans/PLAN_harkness-rebuild_20260912.rn
+records: adr/0055 (the product), adr/0056 (the licensing carve-out) — both PROPOSED
+authored: Claude Opus 5 (Claude Code, session soverain2-19), 2026-09-12
+^handoff ^harkness>}
+
+## Where to stand
+
+{<Work in .worktrees/harkness and nowhere else. The primary checkout is dirty — sixteen modified tracked files and dozens untracked including whole packages — and DECISIONS.rn:322 records the incident behind the one-checkout rule: a commit once captured a file mid-edit. ^rule ^one-checkout>}
+
+{<A fresh worktree needs three things that nothing announces, and each cost this session a debugging cycle: run `bun install` INSIDE the worktree, because node_modules/@soverain is a symlink farm whose entries resolve into the primary checkout and a package that exists only on a branch will not resolve by name; set core.hooksPath, which lives in untracked .git/config and is therefore per-checkout; and run `bun run --cwd products/renown-vscode build`, because conformance asserts that product's gitignored dist/ exists. ^rule ^bootstrap ^origin(H8)>}
+
+{<Commit with `git -c core.hooksPath=subagent/hooks commit`. The message must match the conventional-commit pattern, and a merge commit whose message begins `merge(` is REFUSED — the hook's exemption matches git's own `Merge ` prefix only, so write a merge as `feat(harkness): merge ...`. ^rule ^commit>}
+
+## What is measured, so the gate can quote a before
+
+{<record: measurement
+schema: soverain/measurement@1
+dialectic-core: 136 pass, 2 skip, 0 fail across 20 files — unchanged by this work
+harkness-protocol plus harkness-conductor plus harkness-providers: 203 pass, 0 fail across 12 files
+conformance: 350 pass, 0 fail across 27 files, AFTER the renown-vscode build; 349 pass 1 fail before it
+typecheck: `bunx tsc -b packages/harkness-protocol packages/harkness-conductor packages/harkness-providers` exit 0
+taken: 2026-09-12, in .worktrees/harkness
+^measurement ^baseline>}
+
+## His acts, and nothing downstream moves without the first two
+
+{<Ratify ADR-0055 and ADR-0056, or amend them. Both are Proposed, and a Proposed ADR is amended in place. Until one is Accepted, no package in this program may declare a public barrel, because `/src/index.ts` is a guarded path and the commit-msg hook requires an Accepted ADR number on any commit that stages one. The three packages therefore ship subpath exports and no barrel, which ADR-0046's precedent independently recommends. ^his-act ^ratification ^blocking>}
+
+{<Apply ADR-0056's exact AGENTS.md paragraph. AGENTS.md is outside the agent change route and needs his direct edit; the paragraph is written verbatim in that record's decision five so nothing has to be composed. ^his-act ^agents-md>}
+
+{<Merge build/dialectical-development to main. It is gated APPROVE-WITH-FINDINGS and waits on his fast-forward; because harkness is based on it, his merge of that branch gates this one by construction. ^his-act ^gating-event>}
+
+{<One line of cleanup: `git branch -D harkness/heat`. The worktree is already removed; the branch is empty because the session built the conductor itself after the first dispatch stalled. Branch deletion is denied to agents. ^his-act ^cleanup>}
+
+## What the next session does, in order
+
+{<First, P3 — an audited async spawn seam in harkness-run. It is the only finding that blocks the product rather than inconveniencing it: today's seam is a blocking spawnSync with piped stdio, so a long builder run blocks its caller and cannot be signalled, and it cannot carry a prompt on stdin at all. Concurrency at any heat above cold waits on it. F7 in the plan carries the detail and names where the process craft already exists. ^next ^first ^blocking>}
+
+{<Second, the client. Its repository is his ruling D2 and does not exist yet; ADR-0056's allowlist names exactly the two packages it may consume. Everything it needs from the engine is already typed in harkness-protocol. ^next ^client>}
+
+{<Third, B1 — the escalation judge inside comprehend.ts, which today takes one judge command for every item, every run, and both the blind pretest and the real read. This is the one piece of his own tiering instruction that is missing from the place he pointed at, and X32's sixteen flips in two hundred thirteen pairs is the evidence it buys more than a third blind run. Note the caution: dialectic-core has 136 passing tests and other streams depend on it. ^next ^escalation>}
+
+{<Fourth, PH7 — the falsifier. His ruling D7 makes it parallel rather than blocking, so it does not gate anything, but it is the only thing that will ever tell a customer what heat bought. The instrument it needs is now built. ^next ^falsifier>}
+
+{<What NOT to do: do not touch packages/harkness-core's public surface while the sovereign-mesh stream is mid-change on it, and do not raise the heat ceiling above warm without the n-ary separation receipt — C2 and C3 in the plan price both, and the schedule already refuses above the ceiling with a reason. ^next ^do-not>}

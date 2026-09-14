@@ -1,0 +1,42 @@
+#!renown/1.1
+# Working on the A6 studio
+
+{<This folder owns an experimental interpreter and visual editor under the Trellis research worktree. It does not define a new canonical Renown grammar or export independent Soverain packages. Developer prose is Renown; executable examples are authored in examples/*.rn and compiled through the canonical public parser. ^scope ^authority>}
+
+## Build and run
+
+Run from the Trellis worktree. The SOVERAIN2_ROOT environment variable must name the canonical repository, whose public parser export and Markdown host are resolved by the build/server adapter.
+
+```sh
+SOVERAIN2_ROOT=/Users/atlantic-01/dev/soverain2 bun research/trellis/viewer/studio/build.ts
+SOVERAIN2_ROOT=/Users/atlantic-01/dev/soverain2 bun research/trellis/viewer/build.ts
+SOVERAIN2_ROOT=/Users/atlantic-01/dev/soverain2 bun research/trellis/viewer/studio/server.ts
+```
+
+Open http://127.0.0.1:8874/studio.html. The same server serves viewer.html. TRELLIS_STUDIO_PORT can change the loopback port. Restart the server after changing the parser adapter; rebuild the artifact after changing the browser editor or CSS.
+
+{<The standalone HTML includes the interpreter and canonical seed projections, but excludes compiled Soverain implementation. Graph editing, modeled execution, history, JSON import/export, and browser persistence operate in the client. Canonical Renown import and projection use the local server. Serving studio.html with an ordinary static server does not provide those two API routes. ^contract ^runtime-boundary>}
+
+## Responsibility map
+
+| File | Responsibility |
+| --- | --- |
+| engine.ts | Closed graph validation, evaluation, local transitions, immutable moments, reproducible imports |
+| renown.ts | Canonical parse adapter and explicit executable bindings |
+| examples/*.rn | Authoritative example programs |
+| scenes.ts | Example registry and product navigation metadata |
+| app.ts | Spatial editor, execution playback, history, persistence, import/export |
+| studio.css | Layout, visual roles, rag treatments, optional motion |
+| shell.html | Semantic controls and local content policy |
+| server.ts | Loopback static allowlist and canonical parse/projection API |
+| build.ts | Deterministic browser bundle and standalone HTML |
+| studio.test.ts | Semantic, source, import, server, and artifact checks |
+
+## Verification
+
+```sh
+SOVERAIN2_ROOT=/Users/atlantic-01/dev/soverain2 bun test research/trellis/viewer/build.test.ts research/trellis/viewer/studio/studio.test.ts
+SOVERAIN2_ROOT=/Users/atlantic-01/dev/soverain2 bunx --no-install tsc --noEmit --strict --target ES2022 --module ESNext --moduleResolution bundler --types bun --skipLibCheck --esModuleInterop research/trellis/viewer/build.ts research/trellis/viewer/studio/app.ts research/trellis/viewer/studio/build.ts research/trellis/viewer/studio/server.ts research/trellis/viewer/studio/studio.test.ts
+```
+
+{<Preserve the distinction between recorded computation and proof evidence. Extend the closed input schema when an operator is intentionally added; never interpret a presentation rag as authority. Test the accepted transition and its explanation together. The personal design rationale and future native seams are in ../../a6. ^constraint ^extension-contract>}

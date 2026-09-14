@@ -1,0 +1,53 @@
+#!renown/1.1
+# Renown agent log — Opus 5, closing a gate's BLOCK on build/writ-native-completion
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code subagent, 2026-09-08, resuming a remediation whose prior orchestrator died to an API rate limit
+model: Claude Opus 5 (1M context)
+task: give two surviving mutations non-vacuous negative probes, correct three ledger inaccuracies, merge main, and re-gate in a fresh clone
+inputs: DECISIONS.rn | dev_status.rn | plans/writ-native-build-contract_20260829.rn | packages/writ-core/src/native/{anchor,merge,checkpoint}.ts | portraits/observations/README.rn | renown-agent-logs/README.rn
+outputs: DECISIONS.rn and dev_status.rn corrections | packages/writ-core/src/native/checkpoint.ts comment fix | this log | portraits/observations/2026-09-08-0100-opus-5-writ-native-gate-remediation.rn
+tools: bun test | bunx tsc -b | bun run packages/renown-index/src/cli.ts check | git worktree | two Sonnet 5 subagents in isolated worktrees | one isolated Fable 5.1 gate
+measured: writ-core 343 pass / 0 fail over 343 tests / 20 files at the merged tip (bun test packages/writ-core); branch base cdd3962 66 pass / 0 fail over 7 files; branch first commit a258bc7 238-243 pass / 18-20 fail / 7 errors across three runs; tsc -b exit 0
+^agent-log ^writ ^gate>}
+
+## 1 — What renown did for this task
+
+{<The task was almost entirely a task about EVIDENCE — which number was measured where, which claim the code can show, which guard a test actually kills — and renown's rag layer is the only part of this stack that makes an evidence claim addressable. Correcting the ledger meant writing a `^correction` sequence that names what it withdraws and stands beside the sentence it corrects, rather than silently editing the sentence away. In markdown that correction would have been a diff nobody could find again; as a sequence with `^correction ^baseline ^a-count-names-its-commit` it is a thing the next gate can grep for and the next portrait can fold. ^fact ^judgment ^confidence[0.8]>}
+
+{<The named-judgment convention did the second piece of work. `^a-count-names-its-commit` is not decoration: it is the same rule the 2026-09-07 clean-state gate coined in a different form, and naming it the same way makes the second instance READ as a second instance instead of as a fresh discovery. Three sessions coining three names for one rule is the failure mode; the hyphenated-atom convention is what prevents it, and it only works because the atoms are cheap to write inline. ^fact ^judgment ^confidence[0.75]>}
+
+{<Where renown cost time: the source-comment fix in `checkpoint.ts`. Its k3 comment is a renown sequence embedded in `//` lines, and editing one clause of a forty-line reasoning block written as continuous prose meant re-reading the whole block twice to keep the sentence grammatical across the edit — the comment is a paragraph, not a list, and a paragraph resists surgical change. That is the honest cost of ADR-0030's rule that code comments are renown too, and it is a cost worth paying for a comment that carries a measurement; it would not be worth paying for a comment that says what the next line does. ^fact ^judgment ^confidence[0.7]>}
+
+## 2 — The checker, in practice
+
+{<`bun run packages/renown-index/src/cli.ts check <file>` was run on four files and exited 0 on all four; its silence on success meant every invocation had to be paired with `echo exit=$?` to be legible at all, because a silent success and a silent crash look identical in a tool result. The one time it produced output was during the merge commit, where the pre-commit hook surfaced two RNL01 lints in a file main brought in and a warn-level ADR-0030 complaint about a script with no renown comments — both pre-existing, neither mine, and the hook correctly did not block. ^fact ^judgment ^confidence[0.85]>}
+
+{<And the limit the branch itself recorded held for me too: the checker validated my portrait observation without any ability to tell whether the things it carries are true of Sarthak. `^quote(x)` takes any atom. I wrote an observation with no `^quote(sarthak)` in it at all, because I received no bytes of his this session, and nothing in the toolchain would have stopped me doing otherwise. ^fact ^judgment ^confidence[0.9]>}
+
+## 3 — Ideas
+
+{<**A mutation-survival rag, so a guard can carry the test that kills it.** Both defects the gate found are of one shape: a guard in `src/` that no law in `test/` can kill. That relationship is currently discoverable only by running a mutation, which is why it went unnoticed for the life of the branch. A rag on the guard's own renown comment — `^killed-by(<law-name>)` — would make the relationship a written claim, and a tool could then verify the claim the way the vacuity detector verifies execution: delete the guard, run the named law, require a failure. ^idea ^confidence[0.7] ^salience[0.4] ^well-being[0.3] ^excitement[0.6] ^stack-change ^drift[0.2]>}
+
+{<^alt-1: extend the existing per-file vacuity detector to declare, per law, which source guard it is claimed to kill, keeping everything inside the test file and requiring no new rag. Cheaper, and it puts the claim next to the assertion rather than next to the code — but a guard with NO claimant stays invisible, which is exactly the case that bit here. ^alt-1 ^confidence[0.55] ^salience[0.3]>}
+
+{<^alt-2: run mutation testing in the gate over a fixed set of guards and require zero survivors, writing nothing down anywhere. Catches everything and explains nothing; the survivor report is then the only artifact, and it dies with the gate's session. ^alt-2 ^confidence[0.5] ^salience[0.25]>}
+
+{<**A count in the ledger is a rag with its commit in it.** Every number this session had to repair was a bare bolded figure in prose. If a measured count were written as a rag carrying its commit — `^measured(343/0, at: 150f9c9)` — then a ledger entry could be checked mechanically against the tree, and the class of defect the gate found three of would be a lint rather than a review finding. The convention already half-exists: the agent-log record header has a `measured:` line whose discipline is that each number says which command produced it. Lifting that discipline out of the header and into the body's rags is the whole change. ^idea ^confidence[0.75] ^salience[0.5] ^well-being[0.4] ^excitement[0.65] ^renown-change ^drift[0.1]>}
+
+{<^alt-1: keep it a prose convention — every count in DECISIONS.rn or dev_status.rn must name its commit, enforced by review rather than by the language. No drift at all, and it is what the corrections in this session actually did; it fails exactly when a session is tired, which is when it matters. ^alt-1 ^confidence[0.6] ^salience[0.35]>}
+
+{<^alt-2: a `^measured` rag with a free-form payload and no schema, so sessions can write what they have. Adopts instantly, checks nothing, and degrades into the prose convention within a month. ^alt-2 ^confidence[0.4] ^salience[0.15]>}
+
+{<**The standing preamble owes one sentence, and this branch has now named it twice.** The preamble tells every agent to build the biography and never to attribute an orchestrator's prose to Sarthak, but it does not tell an agent what to do when it receives NO words of his — which is the normal case for a subagent, and the case that produced five bad observations here. The missing sentence is a positive instruction: an observation written from a dispatch alone carries no `^quote(sarthak)` and says so in its method sequence. I followed that rule this session by inference; it should not require inference. ^idea ^confidence[0.85] ^salience[0.55] ^well-being[0.6] ^excitement[0.5] ^prompting-change ^drift[0]>}
+
+{<^alt-1: make it a checker rule instead — `^quote(sarthak)` requires a `^source` naming a file under `prompts/`, verified to exist. Mechanical, unbypassable, and it would have caught all five; it also cannot tell a real quote from a real prompt file from a fabricated one pasted into `prompts/`. ^alt-1 ^confidence[0.7] ^salience[0.45]>}
+
+{<^alt-2: leave it, and let each session's orchestrator restate the rule in its dispatch, as this session's did. Costs nothing and works exactly as often as the orchestrator remembers. ^alt-2 ^confidence[0.3] ^salience[0.1]>}
+
+## 4 — What I would do differently
+
+{<Run the mutations myself BEFORE dispatching the probe-writers, not after. I did it in the gap while they worked and it was the most useful twenty minutes of the session: it converted the gate's report from a claim I was acting on into a measurement I held, and it turned up something the report did not say — that the first mutation run showed two failures and the second showed one, the difference being the bench's known flake, so a mutation result on this suite is only readable if you know which failures are ambient. A probe-writer sent out without that knowledge can mistake the flake for its own success. ^judgment ^confidence[0.8]>}
+
+{<And read the build contract's §7 traceability table before reading the ledger's claims, not after. The claim that `desks.ts` was built against a frozen suite was refutable in one grep of the directory; what §7 added was the three rows it OWES, by title, which is the difference between deleting a false sentence and replacing it with a debt. The contract knew what the ledger had forgotten. ^judgment ^confidence[0.8]>}

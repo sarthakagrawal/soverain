@@ -1,0 +1,34 @@
+#!renown/1.1
+
+{<Write with Fluid Voice and your own signs. ^fluid-voice ^dictation ^renown-native
+
+{<Open your novel as a native .rn document in VS Code. Run Renown: Show Definition Viewer and choose start with Fluid Voice. The existing Start Voice + ASL Input command also offers Fluid Voice as an input source. Renown starts the sign camera and a visible local writing monitor. Fluid Voice supplies the prose; this mode does not request microphone or speech-recognition access in Renown. Camera recordings remain in Renown's existing private archive. ^workflow ^input-source>}
+
+{<Use one Fluid Voice recording for one thought. Choose open / close thought, or snap, to open the thought. Dictate with Fluid Voice and make a taught sign for its meaning. Renown keeps the prose caret before the trailing rags so the delayed passage lands inside the same thought. Close it with the button or a snap. If you close before any prose arrives, Renown waits for the passage before inserting the closing boundary. This associates signs with the complete thought; Fluid Voice does not supply word timestamps to this integration, so it cannot locate a sign at a particular spoken word. ^workflow ^batch-dictation ^scope ^constraint>}
+
+{<For example, teaching the sign memory and dictating a passage produces a native Renown thought such as `{<She remembered the sea. ^memory >}`. The spoken passage is not rewritten by Renown. The meaning can be filled in through the ordinary definition viewer. ^example ^native-rags>}
+
+{<An empty thought whose close is waiting remains open until text arrives. If you cancel that Fluid Voice recording, leave the thought open for the next passage or edit its boundary explicitly. Do not begin a second thought before the first recording is inserted. Additional speech inserted after a thought has already closed belongs at the current caret. ^constraint ^batch-dictation>}
+
+{<## Teach a meaning while you write>}
+
+{<Enter a name such as memory or scene-change in Meaning to sign and choose teach this rag. A name does not need a pre-existing registry entry. Teaching associates your sign with a label; it does not invent the label's definition. The command Renown: Teach a Rag Sign offers existing labels and Create a new rag. ^workflow ^sign-teaching ^rag-definition>}
+
+{<Choose record take, perform the full sign in the camera view, then choose save take. The controls return focus to the writing document. Snaps can also mark the take boundaries, but teaching no longer depends on recognizing a snap first. Renown accepts three enrollment takes and checks three subsequent verification takes; rejected-quality takes do not count. Unverified signs ask for confirmation. Difficult signs get up to ten accepted takes per lesson and remain confirmation-only when verification fails. Cancel lesson ends the lesson and retains accepted examples. Fluid Voice can continue dictating throughout. ^workflow ^sign-teaching ^verification>}
+
+{<After teaching, a recognized sign inserts its rag inside the open thought. An uncertain sign offers ranked candidates that can be clicked; calibrated ASL numbers are optional. Teaching uses a personal closed vocabulary of isolated signs. Continuous ASL translation and spatial ASL grammar are separate, unimplemented capabilities. Actual recognition depends on camera visibility and your examples. ^constraint ^recognition>}
+
+{<## See what needs improvement>}
+
+{<Starting either Renown input mode starts a local writing session. Start monitor can also monitor a writing document without camera capture. Mark interruption records whether words, punctuation, delay, missing text, or annotation controls caused trouble. Session report opens the current Renown report beside the manuscript. Stop monitor stops only the monitor; stop input stops the camera/input helper. Closing the monitored document or shutting down the extension ends monitoring. ^workflow ^monitoring ^friction>}
+
+{<Every two seconds, the monitor checkpoints counts, bounded timing histograms, a fingerprint of the client/server/helper/model-worker artifacts, and the latest 64 interruption markers. It does not copy manuscript text, document paths, audio, video, or keystrokes. The voice/sign recording archive is separate and follows its existing retention policy. No monitoring data is uploaded. Reports are stored in the extension's local global storage under writing-sessions-v1 as one .json snapshot and one queryable .rn report per session. ^constraint ^privacy ^storage>}
+
+{<The native-speech timing measures helper-event arrival through successful editor insertion. It excludes recognition time and is unavailable for Fluid Voice. Editor replacements are editing workload, not proof of transcription mistakes. Sign timings measure local ranking. Percentiles are histogram upper bounds with explicit sample counts; focused time is sampled. ^constraint ^measurement>}
+
+{<For development, run `bun products/renown-vscode/src/writing-report.ts --directory '/Users/atlantic-01/Library/Application Support/Code/User/globalStorage/soverain.renown-vscode/writing-sessions-v1' --watch` from the canonical workspace. Stop the watcher with Control-C. It reads completed checkpoints, emits updated Renown reports, rejects malformed records, and compares the latest session with a previous build using the same input source. Profile and remote-workspace installations may use a different global-storage directory. ^workflow ^dogfooding>}
+
+{<Read the report's next-experiment claims, reproduce one reported failure, add an editor replay, change the responsible mechanism, and collect another comparable session. The monitor provides evidence for recursive improvement; it does not launch agents, rewrite the extension, install updates, or promote a model by itself. Existing Train Personal ASL Model evaluates the accumulated sign examples separately. ^decision ^improvement-loop>}
+
+{<The existing commands renown.multimodal.start, renown.multimodal.teach, renown.multimodal.stop, and renown.showDefinitionViewer remain available to custom keybindings. A binding for the teaching command can pass a rag name as its argument. Thought boundaries, take boundaries, lesson cancellation, and monitoring controls are in the sidecar. ^interface ^keyboard>}
+>}

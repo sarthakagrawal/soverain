@@ -1,0 +1,70 @@
+#!renown/1.1
+# T1 — retrieval friction, not corpus absence, explains re-derivation
+
+{<record: research-theory
+schema: soverain/research-theory@1
+id: T1-retrieval-friction-vs-corpus-existence
+program: research/process-integrity/overview.rn
+status: open
+explains: ADR-0045 unbuilt-and-rederived, grep-over-recall default, the six-times-built "visa" shape, the c2/c4 duplicate local repairs
+^theory ^open>}
+
+## Null hypothesis
+
+{<H0: agents re-derive already-ratified or already-built work at the same rate regardless of which search action they reach for first. If true, the cause is something other than retrieval friction — e.g. the corpus is genuinely not answerable by any search method available (T8), or agents see the existing work and build a duplicate anyway (a different failure, not covered by this theory). ^null-hypothesis>}
+
+## Theory
+
+{<H1: `renown recall`/`renown query` and grep/find are not equally costly first moves, and the gap in cost (typing a scoped natural-language query and reading a ranked, explained result set, versus a familiar `grep -r` an agent can write without thinking) is large enough that an agent under any time pressure defaults to the cheaper move even when a policy (ADR-0031) says otherwise. Re-derivation of ADR-0045-shaped work and the six independent "visa" builds are the visible cost of that default, not evidence that the corpus was unsearchable — renown-agent-logs/2026-09-08-0205-opus-5-asl-grammar.rn:33 found the already-ratified answer five times by grep after the fact, meaning it existed and was reachable, just not reached for first. ^theory ^causal-claim>}
+
+## Predictions
+
+{<P1: across renown-agent-logs/*.rn sessions that involve building or deciding something, the fraction whose FIRST recorded search-shaped tool call is `renown recall`/`renown query` (not grep/find/direct-read) is low (theory predicts under ~20%), and that fraction predicts, better than chance, whether the session later reports (in its own `^idea`/`^judgment` sequences, or in a later session's discovery) that the thing already existed. ^prediction ^p1>}
+
+{<P2: sessions whose task description itself contains an existence-uncertain phrase ("is there already", "check if", "does X exist") are NOT meaningfully more likely to lead with recall than sessions that don't — i.e. the friction is structural (which tool is easiest to reach for), not a matter of the agent recognizing the need and choosing wrong. A theory in which agents "know they should check" and don't would instead support T4 or T9, not T1. ^prediction ^p2 ^discriminates-from(T4,T9)>}
+
+## Experiment
+
+{<Parse every renown-agent-logs/*.rn file's recorded actions/tools (or, where the log doesn't state tool order explicitly, treat the corresponding session transcript / TASK_STATUS entries as the source) into an ordered list of search-shaped actions. Label each session `y=1` if it or a later session discovers the same thing already existed (grep the corpus forward in time for "already built", "already exists", "rediscovered", "independently"), `y=0` otherwise. Fit the simplest possible model — `p = f(first_action_is_recall)`, e.g. two empirical rates, one for first_action=recall and one for first_action=grep-or-other — and compute log loss against the null model that ignores first_action and predicts the overall base rate. Pre-register the margin: this theory is actionable only if recall-first sessions show a re-derivation rate at least 2x lower than grep-first sessions AND N is large enough (at least 15 labeled sessions of each kind) that this isn't noise. Cross-check three of the highest-confidence labeled sessions by hand against the actual files/commits named, since self-reported logs can overstate what was checked. ^experiment ^method ^pre-registered-margin>}
+
+{<Falsification: if recall-first and grep-first sessions show statistically indistinguishable re-derivation rates (or recall-first is worse), H0 stands for this corpus and T1 is closed as not-supported — the fix action (P1 below) should not ship. If the corpus has fewer than 15 sessions of one kind, report "underpowered," do not claim support either way, and note it as a data-collection gap for the next wave. ^falsification ^underpowered-clause>}
+
+## Proposed fix (if confirmed)
+
+{<A `PreToolUse`-shaped nudge is out of scope for this agent to build (route four in agent-instructions-standing-preamble.rn is explicitly "not enabled... his call"), but a lower-cost first move IS in scope to propose: a single `renown recall "<task in one line>"` invocation folded into the standing task-start checklist every dispatched agent already reads (dispatch protocol / CLAUDE.md workflow step 0), so the cheap default becomes recall instead of grep by construction rather than by willpower. State the exact line to add and where. ^proposed-fix ^scope-note>}
+
+## Dispatch prompt
+
+```
+STANDING PREAMBLE — Sarthak, 2026-09-02 (agent-instructions-standing-preamble.rn in the repository root; read it when you can, obey it regardless).
+
+You are working for Sarthak. Two obligations run beside whatever task follows, and neither is optional:
+
+1. BUILD HIS BIOGRAPHY. Before you start, read the latest portrait in portraits/ (the newest sarthak-*.rn) so you do not re-derive him. As you work, every engagement with his ideas, his stack or his thinking is written in renown into one file of your own, portraits/observations/<YYYY-MM-DD-HHMM>-<model>-<slug>.rn (schema soverain/portrait-observation@1; shape in portraits/observations/README.rn): a ^fact sequence carrying his bytes under ^quote(sarthak) ^verbatim ^source(<file>) — never paraphrased, never generated — and a ^judgment ^confidence[x] sequence carrying your reading. Say what the engagement confirmed, revised or added to the portrait, naming the judgment by its opening words. Never invent a fact about him.
+
+2. LOG YOUR EXPERIENCE OF RENOWN. Write one file renown-agent-logs/<YYYY-MM-DD-HHMM>-<model>-<slug>.rn (schema soverain/renown-agent-log@1; shape in renown-agent-logs/README.rn and the entries beside it): what you did with the language in order, what it made easier and harder, how you would use it differently, and ideas for changing renown or the processes around it. Every idea carries ^idea ^confidence[x] ^salience[x] ^well-being[x] ^excitement[x], one of ^prompting-change ^renown-change ^stack-change ^no-change, and ^drift[x] on the scale in reviews/noir-and-home-evaluation.rn §1; every idea with confidence below 1 is followed by ^alt-1 and ^alt-2 sequences with their own confidence and salience; keep every idea with salience at or above 0.01.
+
+3. WRITE RENOWN. All developer-facing prose you produce is renown 1.1 (first line #!renown/1.1; sequences {< >}; rags ^name, scalars ^name[x], meta-trees ^name(child)); validate every .rn you write with `bun run renown check <file>` from the repository root and fix what it reports. Never edit prompts/, never edit another agent's log or observation file, never paraphrase his words.
+
+4. PROPAGATE. If you call any agent, insert this preamble at the start of its prompt.
+
+The observation file and the log are part of your deliverable. Report their paths when you finish.
+
+---
+
+TASK — you are running experiment T1 of the process-integrity research program (read research/process-integrity/overview.rn first for the scoring convention and gate rule; read research/process-integrity/theories/T1-retrieval-friction-vs-corpus-existence.rn in full for the theory, predictions, and experiment design you are about to run).
+
+Run the experiment exactly as designed in the "## Experiment" section of that file: label historical sessions from renown-agent-logs/*.rn (and cross-referenced corpus files) for first-search-action and re-derivation outcome, fit the two-rate model, compute log loss against the base-rate null model, and apply the pre-registered margin and falsification rule.
+
+Boundary — read this carefully:
+- You may READ anything in the repository.
+- You may WRITE only: (a) new sequences appended under the "## Findings" heading of research/process-integrity/theories/T1-retrieval-friction-vs-corpus-existence.rn — create that heading at the end of the file if it is not already there, and never edit any sequence that precedes it; (b) your own portraits/observations/ and renown-agent-logs/ files as required by the standing preamble above.
+- Do NOT edit research/process-integrity/overview.rn, any other theories/*.rn file, or any file outside your two write targets.
+- Do NOT run git commit, git push, git merge, git branch -D, or any command that deletes or rewrites existing files. This is a research and measurement task, not an implementation task.
+- If you conclude the theory is supported, append a `record: process-fix-proposal` sequence (schema soverain/process-fix-proposal@1) under Findings naming the exact proposed change and the follow-up measurement that would confirm it after deployment — do not implement the fix yourself.
+- If underpowered or falsified, say so plainly in a `record: theory-result` sequence; a clean negative result is a valid, useful outcome of this program.
+
+Report the file paths of everything you wrote when you finish.
+```
+
+## Findings

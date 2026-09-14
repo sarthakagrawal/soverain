@@ -1,0 +1,100 @@
+#!renown/1.1
+# Mathematical and computer science foundations
+
+{<Status: proposed definitions, proof obligations, and research arguments. None of the theorem targets below has been mechanized in this project. External results are attributed through sources.rn; applying them to Trellis is new synthesis requiring its own definitions and proofs. ^scope ^research-status ^trellis>}
+
+## One source, several explicit meanings
+
+The core pipeline should distinguish five objects: source bytes B; a parsed Renown graph G; an elaborated Trellis program I; a collection of formal obligations O; and an executable artifact X. User intent is not an additional machine-readable object magically supplied by parsing. It is established imperfectly through accepted interpretations, examples, and corrections, linked to B.
+
+{<F01. Proposed source relation: Parse_v(B,G) states that G is the graph prescribed by Renown grammar/profile version v for exactly B, including occurrence multiplicity and source spans. ValidGraph_v(G) is a different predicate. A validator can establish ValidGraph without establishing Parse. Preserving this distinction prevents a fabricated but well-formed graph from receiving a source-faithfulness claim. ^definition ^parser-boundary>}
+
+{<F02. Proposed elaboration judgment: Gamma; V; A |- G elaborates to I with obligations O. Gamma gives names and types, V gives the meanings of executable vocabulary, and A names unresolved interpretations and environmental assumptions. Unknown rags remain queryable annotation data. Only declared executable vocabulary contributes machine semantics. A model may propose an elaboration; deterministic checking establishes its formal well-formedness, while user-facing interpretation review addresses whether it expresses the intended task. ^definition ^elaboration ^intent-gap>}
+
+{<F03. Proposed execution relation: step_M(I,s,event,s') describes allowed transitions under model M. Obs_M defines which outputs, effects, and traces are observable. State values and events are abstract until a runtime mapping connects them to real resources. Partial correctness, termination, memory safety, confidentiality, and human usefulness are different predicates over different observations. ^definition ^operational-semantics>}
+
+{<A source-content digest and a semantic digest serve different purposes. Changing explanatory prose may leave an executable predicate unchanged while changing the human interpretation it purports to express. A reusable formal theorem may remain valid, but its source alignment review must be reconsidered. Digest equality authenticates identity subject to hashing assumptions; it establishes neither truth nor meaning. ^constraint ^source-provenance ^revision>}
+
+## What a projection can honestly guarantee
+
+{<Let C be a chosen concrete semantic domain, such as sets of execution traces. For a deliberately specified abstract domain D, use abstraction alpha and concretization gamma when suitable. The usual soundness goal is Beh(I,s) subseteq gamma(analyze_D(I,s)). Then an abstract result establishes property P only if every behavior represented by that result satisfies P. This is an abstract-interpretation design target inspired by S03, not a theorem about the existing TypeScript checker. ^definition ^abstract-interpretation ^theorem-target>}
+
+{<A deeper projection d2 can be called at least as precise as d1 only after defining a relationship between their meanings, for example gamma_d2(a2) subseteq gamma_d1(a1). More tags, more AST levels, or a longer proof-search timeout does not establish this relationship. Width of the analyzed program, precision of abstractions, logical expressiveness, input coverage, and resource budget must be separate controls. ^constraint ^projection-depth>}
+
+{<Trellis can generate TypeScript declarations for structural compatibility, discriminated unions, finite vocabulary, protocol states, and named effects. That is useful developer feedback. Because ordinary TypeScript is deliberately unsound, accepting the generated view does not establish a general sound abstraction theorem for arbitrary TypeScript clients. Either prove a separate restricted Trellis structural checker and render its output through TypeScript, or report TypeScript acceptance as limited static evidence backed by runtime validation. Sources S02 and S04 motivate the distinction. ^recommendation ^typescript ^soundness-boundary>}
+
+{<TypeScript contributes practical expressiveness through flexible structural composition, inference, familiar application APIs, and generated vocabulary-specific guidance. This is an ergonomic and ecosystem advantage to test, not evidence that its logic is more expressive than Lean's. A strong relational guarantee may require Lean even when a TypeScript union makes its permitted operations easy to discover. Expressiveness, usability, checking cost, and soundness should be evaluated independently. ^constraint ^expressiveness ^developer-experience>}
+
+{<A concrete way for TypeScript to guide construction is a generated builder API that produces the same checked Trellis core as Renown elaboration. Developers compose operations through familiar typed bindings; Rust executes validated plans and Lean checks the relevant obligations. Arbitrary JavaScript callbacks do not enter this verified path merely because they are passed to a typed builder. They must be rejected in the closed fragment, modeled as explicit foreign effects, or separately verified. The original Renown requirement and generated operation retain their source link without creating two independent semantic authorities. ^recommendation ^typescript-bindings ^construction>}
+
+| Projection | Plausible useful evidence | Additional obligation before a stronger claim |
+| --- | --- | --- |
+| Renown syntax and graph | Recognized structure and valid references | Grammar-to-implementation correspondence and exact source binding |
+| Structural Trellis fragment | Record compatibility, finite variants, declared operation signatures | Soundness of the restricted checker and faithful TypeScript emission |
+| Refinement and effect fragment | Numeric bounds, state protocols, declared effect restrictions | Meaning-preserving lowering, applicable decision procedure, residual checks |
+| Lean logical model | A named proposition follows from named premises | Statement-to-intent alignment and model-to-runtime correspondence |
+| Rust execution model | Ownership discipline and operational implementation | Functional refinement, unsafe/FFI obligations, real enforcement |
+| Athena trace projection | Explanation of observed transitions under a vocabulary | Complete enough instrumentation, clock/order semantics, declared temporal scope |
+
+{<Guarantees form a partial order only after fixing what is being compared. On a fixed model, context, and subject, P2 is stronger than P1 when P2 implies P1. Alternatively compare sets of established propositions by entailment closure. A memory-safety result and an authorization result are generally incomparable. Evidence with different assumptions or snapshots must first be transported through an explicit checked relation; they cannot simply be sorted into one universal ladder. ^definition ^guarantee-order>}
+
+{<For an operation with precondition Pre and postcondition Post, its contract is Pre => Post. Requiring a stronger precondition can make that contract easier to prove while making it less useful to callers. Extra assumptions therefore do not automatically mean a stronger guarantee. A UI that equates proof completion with semantic improvement can reward weakening the specification. ^risk ^vacuity ^contract-strength>}
+
+{<Keep coverage, strength, freshness, evidence method, and assumption burden as separate attributes. A proof over all inputs to a narrow model may be stronger locally than one million passing tests; it may still say nothing about a missing operation. Do not assign calibrated probabilities to ordinal support tiers or to formal proof status without a distinct empirical model. ^recommendation ^evidence-model>}
+
+## Grammar strategies worth proving separately
+
+{<G1: model the existing grammar in Lean and prove a parser sound and complete with respect to that grammar. G2: retain a fast parser and require a parse certificate checked against both B and G by a proved checker. G3: execute a verified Lean parser and compare source spans and diagnostics against the existing implementation. G4: use a Lean grammar as a reference with generated differential cases, explicitly leaving universal correspondence unproved. These are alternatives, not equivalent levels of assurance. ^alternative ^grammar-research>}
+
+{<Soundness target: parser success on B with G implies Parse_v(B,G). Completeness target: if Parse_v(B,G), parsing succeeds with a corresponding graph, under the specified resource and input model. Determinism target: any two successful parses agree under defined identity equivalence. Round-trip target: rendering preserves designated bytes or canonical meaning, with that choice explicit. A proof of one target does not establish the others. ^theorem-target ^grammar>}
+
+{<A total parser over finite bytes can have a termination proof while an IDE recovery parser returns partial structure and holes. Give recovery outputs a different type and never let a recovered error node masquerade as accepted executable syntax. Unicode normalization, UTF-8 byte spans, UTF-16 editor offsets, nesting, overlapping external annotations, and host-language profiles belong in the correspondence experiment. ^recommendation ^parser-recovery>}
+
+## Continuous verification is indexed reasoning
+
+{<Proposed evidence key K binds: subject/program digest; exact proposition; source/interpretation revision when relevant; grammar, vocabulary, and semantic versions; dependencies; assumptions and policy; input/snapshot identity; toolchain/checker identity; executable mapping; and declared completeness scope. A claim independent of a live snapshot can use a universally quantified theorem plus checked instantiation. Do not attach an irrelevant global timestamp to every proof and thereby destroy valid reuse. ^definition ^evidence-key>}
+
+{<A proof job is queued, running, completed, timed out, cancelled, or failed. A property is separately unknown, established under premises, refuted by checked evidence, or unsupported in the selected fragment. Evidence is separately current, stale, or inapplicable. Keeping these dimensions independent allows a timed-out attempt to coexist with a still-current earlier theorem. Tool failure is not refutation. Stale evidence remains historical evidence but grants no permission for a changed subject. ^definition ^proof-status>}
+
+{<If the same fixed context appears to support both P and not P, quarantine the result and inspect inconsistent premises, a changed interpretation, unchecked admissions, or a system error. For source claims, Athena may legitimately record conflicting evidence in distinct contexts; classical logical explosion must not turn contradictory source reports into authority to execute arbitrary actions. ^constraint ^contradiction>}
+
+{<Background verification should first prove reusable checker and algorithm laws, then discharge program-specific obligations and runtime instantiations. Reproving an algorithm for every user event wastes work unless the algorithm or assumptions changed. Cancellation, content-addressed caching, fair scheduling, and complete invalidation are as central as theorem search. S08 supplies related incremental-computation work, not a ready-made proof cache. ^recommendation ^incremental-verification>}
+
+{<Incremental equivalence target: after applying a finite edit delta to snapshot s, incremental_analysis(s,delta) agrees with batch_analysis(apply(s,delta)) under the same semantics. Prove or conservatively approximate the dependency relation used for invalidation. Deleting a premise, changing a registry, changing a corpus universe, and changing a negative query can invalidate conclusions beyond the apparent local syntax edit. ^theorem-target ^invalidation>}
+
+{<Positive existential witnesses can establish a returned match. Proving absence, all matches, a minimum, or every minimal assumption cut requires a declared universe and an argument that the search covers it. A bounded graph traversal should report its frontier and resource bound. Athena's existing bounded explanation and cut routines cannot become exhaustive merely by being reimplemented in Lean. ^constraint ^completeness ^athena>}
+
+## Running programs and effects
+
+{<For safety properties, runtime guards may prevent a bad transition when they observe and control all relevant effects. For liveness properties such as every request eventually receives a response, a finite successful prefix usually cannot prove the whole future. Use trace-prefix semantics with inconclusive outcomes, and distinguish finite deadlines from unbounded eventuality. S12 supplies the temporal-monitoring precedent. ^constraint ^runtime-verification>}
+
+{<Admission target: if a gate accepts evidence for action a at state s, and the runtime mapping and enforcement assumptions hold, the admitted transition satisfies the required predicate. The check and effect must share a transaction, lock, compare-and-swap protocol, or another proved concurrency mechanism. Otherwise a relevant state change between checking and acting invalidates the argument. Proof after an irreversible effect cannot retroactively justify that effect. ^theorem-target ^effect-admission ^toctou>}
+
+{<Progress policy is property-specific: allow editing and pure previews with explicit holes; allow reversible local effects where the required dynamic checks and recovery semantics exist; require current evidence before selected consequential effects. A universally sound residual checker cannot be generated for every arbitrary proposition. Unmonitorable obligations must stay unresolved or be proved before the corresponding operation. S05 motivates studying gradual verification, but Trellis needs its own preservation argument. ^recommendation ^gradual-verification>}
+
+## Lean and Rust correspondence
+
+{<Refinement target: for related modeled and Rust states, every observable Rust transition is matched by permitted model behavior, or by a specified error transition. Include integer overflow, panics, allocation failures where relevant, termination/divergence, ordering, aliasing, I/O, and concurrency in the chosen claim. A Lean proof over unbounded natural numbers is not automatically a proof about u64 arithmetic. ^theorem-target ^rust-refinement>}
+
+{<Aeneas is a direct research candidate because it translates a supported Rust subset into functional models, including a Lean backend. Its current supported-subset and external-model limits must be checked on the exact pilot; unsafe code and concurrency require separate treatment. RustBelt illustrates why foundational guarantees depend on explicit models of unsafe abstractions. Verus offers an SMT-oriented comparison point, but its success is not a Lean-kernel proof unless an additional translation/checking story is supplied. Sources S06, S13, and S14. ^evidence ^verification-boundary>}
+
+{<There are at least three viable trusted boundaries: execute selected verified Lean definitions; execute a proved certificate checker over fast candidate results; or connect selected Rust code to Lean through a supported translation/refinement route. All retain compiler/runtime, serialization, source interpretation, and hardware assumptions unless separately discharged. Differential testing reduces mismatch risk but does not remove a compiler or translator from the trusted boundary. ^alternative ^trusted-computing-base>}
+
+## Candidate theorem inventory
+
+{<
+| ID | Statement to formalize | First adversarial example |
+| --- | --- | --- |
+| T01 | Parse success represents the exact source bytes | Valid AST fabricated for different bytes |
+| T02 | Elaboration preserves declared bindings and source provenance | Same rag name with a different registry meaning |
+| T03 | Restricted structural checker is sound for its stated fragment | Mutable alias invalidates a refinement |
+| T04 | More precise abstraction conservatively refines a coarser one | Depth increase silently drops an unsupported construct |
+| T05 | Accepted certificate entails its proposition under listed premises | Self-signed result object with no semantic witness |
+| T06 | Incremental and batch results agree on the same snapshot | Deleted premise leaves cached success |
+| T07 | Runtime admission uses applicable evidence atomically | State changes between validation and execution |
+| T08 | Supported Rust operation refines the Lean transition | Natural-number proof with overflowing machine addition |
+| T09 | Explanation preserves premises, rule identities, and bounds | Support edge relabeled as deduction |
+| T10 | Generated projection identifies every deliberately erased guarantee | SDK view omits an effect precondition |
+^theorem-target ^proof-inventory>}
+
+{<Open mathematical questions include which useful fragments admit decidable checking; how abstractions compose without hidden precision loss; whether evidence reuse can survive meaning-preserving edits; which temporal properties are monitorable at the chosen boundary; and whether proof maintenance cost grows with semantic coupling more strongly than with program size. These are the research program, not gaps to hide behind general-purpose theorem proving. ^open-question ^research-agenda>}

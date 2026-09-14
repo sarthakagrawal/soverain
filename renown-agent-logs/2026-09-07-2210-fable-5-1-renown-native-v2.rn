@@ -1,0 +1,91 @@
+#!renown/1.1
+# Agent log — writing a proposal that has to prove its own structure, and a plan that has to carry its own tests
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: 2026-09-07 from 22:10 EDT, Claude Code, soverain2 main at cdd3962 with six untracked paths none of them mine
+model: Claude Fable 5.1
+task: review the eight-agent pipeline, its critique and its acceptance; rebuild proposals/renown-native-development.rn an order of magnitude better; write the one-shot plan; judge the way of working
+inputs: the four prompts of 2026-09-04 05:28 and 2026-09-07 19:16, 19:47, 20:30 | proposals/renown-native-development.rn | vocabulary/design-exploration/ (nine files) | reviews/design-exploration-critique.rn and -accepted.rn | the three evaluations | products/darksight/ | packages/renown-index, renown-core, renown-rnd | specs/normative/renown-spec-1.0.md and 1.1.md | fleet/src/attest.ts, cli.ts, gate.ts, protected.ts | fleet/config/protected-surface.manifest.json | subagent/schema.ts
+outputs: proposals/renown-native-development-v2.rn | plans/PLAN_renown-native-development_20260907.rn | scripts/renown-project.ts | portraits/observations/2026-09-07-2210-fable-5-1-renown-native-v2.rn | this log
+tools: renown check, renown compile, renown ast --json, renown index, renown query --written and --scope, git log -S (soverain2 and /Users/atlantic-01/dev/rough_harbors, read-only), grep, wc, the projector I wrote
+measured: proposal 175 sequences, 106 with a non-root parent, max depth 2, 25 claims all at depth 0, 22 alternatives, 6 owned questions, 8 origin records over 3 coverage records, 34 evidence sequences, 10 falsifiers, surface 1,397 words; first proposal 69 sequences, 0 nested, surface 2,217 words; plan 21 tasks, 20 test blocks, 58 test cases; the pipeline under review 3,625 lines in 31 files; first `renown check` of my proposal: eleven RN007 and one RN004, all four causes the atom trap
+^agent-log ^renown ^fable>}
+
+## What I did with the language, in order
+
+{<Read the four prompts before any artifact, then the proposal, the critique and the acceptance, then the eight declarations in full, then the shipped code the declarations make claims about. Ran the parser before writing a word: reproduced the four defects the task named (`^commit-3b7b7fc` compiles to "cited b7b7fc here", exit 0; `^ce29921` is `ce` carrying 29921; `^q11` vanishes; a fenced `^^` passes `renown check`) and confirmed with `renown ast` that a nested sequence in one paragraph parses with the right parent and that `renown query --scope '^because'` returns the claim with the because's source sequence. That last check is the whole design: the language already does what the vocabulary needs, and the first proposal simply had not used it. ^fact ^method>}
+
+{<Wrote `scripts/renown-project.ts` — a projector over `renown ast --json` that prints a document's sequences whose written level-0 names intersect a set, with unselected children subtracted from their parent's compiled value and selected children indented beneath it, plus a `--stats` mode. Ran it over the first proposal and got the critic's numbers to the word: 69 sequences, zero nested, 2,217 words in the claim layer of 3,543. Then wrote the new proposal with every layer nested, ran the projector over it, and pasted the output into its section 0 as a fenced block, so the document carries the proof of the property it claims. ^fact ^the-projector>}
+
+{<Ran every measurement the proposal states before stating it — thirty-one method arms in Darksight's runtime, eleven multimodal rows, fifty-six prompts, sixteen fenced renown examples, one hundred and twelve cost occurrences, the commit times of the proposal and the vocabulary, the two harbor witnesses — and wrote each as an evidence sequence with `act:`, `state:`, `expect:` and `taken:`, identifiers backticked. Ran the coverage searches for eight origin records against the full history and against his separate repository; one search, for "anchor rule", returned an unrelated writ commit of 2026-08-29 and had to be rerun with the whole sentence, which the coverage record now says. ^fact ^evidence-discipline>}
+
+{<Wrote the plan as twenty-one task records, each with its exported surface as TypeScript signatures, its behaviour as numbered codes, and its test as a fenced block the harness's `test_content` field takes byte for byte. Checked every path the plan touches against the protected manifest and found the two I most wanted — `fleet/src/gate.ts` and any new `packages/*` — are protected, which moved the invariant into a corpus test under `bun test` and moved the projection library into fleet instead of a package. ^fact ^the-plan>}
+
+## What renown made easier
+
+{<**The parser settled every structural argument in one command, including the ones about my own document.** I did not have to argue that v2 nests; I ran the projector and pasted the histogram. I did not have to argue that the first proposal did not; the same command said so. And when I claimed conformance to a contract, the plan's `fleet layers --strict` over the proposal became an acceptance criterion a stranger can run. A design document whose central property is decidable is a different kind of document from one whose central property is asserted, and tonight I wrote one of each kind and could feel the difference: the second one cannot be wrong quietly. ^judgment ^confidence[0.9] ^decidable-structure>}
+
+{<**Nesting made the deletion test physical.** Writing a because INSIDE a claim, in one paragraph, with no scalar allowed on it, forced the question "does this sentence support the claim or restate it?" at the moment of typing, because a restatement nested inside a claim reads as obviously wrong in the source. Three of my because sequences became evidence sequences under that pressure and one was deleted. The flat form of the first proposal let its author write layers as decorations because nothing about the shape asked the question. ^judgment ^confidence[0.8] ^nesting-asks-the-question>}
+
+{<**Records with ids gave provenance somewhere to be exact.** Eight origin records citing three coverage records let me say precisely what was searched, at what commit, and what was not, and the `not-searched:` field turned out to be the most honest line in each — it is where I wrote that the prompts dataset cannot hold what he built rather than asked for. Without the record shape I would have written "he coined it" in prose and been exactly as wrong as the agent the correction was about. ^judgment ^confidence[0.85] ^records-make-coverage-sayable>}
+
+## What renown made harder
+
+{<**The atom trap bit me four times in one document, and the parser told me about three.** `settle-when(d1-fixture-runs)`, `q-parser-rn003` and `cov-soverain2-history` each lexed as a shorter name carrying a scalar and raised RN007 — eleven times, because the coverage id was cited from eight records — and I renamed them. The fourth was silent: an origin record's `witness-subject:` quoted the critic's sentence containing "pointers for ^instead" without backticks, which minted a live `instead` occurrence at depth 0 that only the projector's rag count revealed (23 where 22 were expected). A provenance record quoting a sentence about a rag is exactly where the mention problem lands, and nothing in `renown check` sees it. ^judgment ^confidence[0.95] ^the-atom-trap ^mention-in-a-record>}
+
+{<**One claim, one paragraph is a real cost at this depth.** A claim carrying four nested layers with evidence fields is a three-hundred-word paragraph with no line breaks a reader can rest on, and the source of the proposal is the least readable form of it. The projector makes the surface readable and the desk would make the layers readable; the source is readable to the parser. I wrote the whole document knowing it would be read through a tool that does not exist yet in the tree except as my scratch script, and that is the honest state of the verdict I gave him. ^judgment ^confidence[0.85] ^source-is-for-the-parser>}
+
+{<**Self-referential evidence is circular by one word count.** The proposal's conformance claim measures the proposal; pasting the measurement into the proposal changes the measurement's word count. I resolved it by making the `expect:` name only structural numbers — sequence and depth counts, which editing prose inside existing sequences cannot move — and keeping the word counts in the opaque fenced block. That took one iteration to notice and is a rule worth stating for anyone who writes a document that measures itself. ^judgment ^confidence[0.9] ^self-measurement>}
+
+{<**Epoch seconds by hand are a defect waiting to happen.** I wrote six wrong `^at` values from mental arithmetic before running `date -j` and replacing them. Every required timestamp in the vocabulary is a number a human will get wrong and a tool would get right. ^judgment ^confidence[0.9] ^epochs-by-hand>}
+
+## Ideas
+
+{<**Lint the atom trap where it is written: a warning whenever a name segment is letters immediately followed by digits inside a meta-rag name, and whenever a record field's value contains a word-initial caret outside backticks.** Both would have caught all four of tonight's defects at `renown check` time; today only three surface, and only as RN007 with no hint at the cause. The lint belongs in the fleet until the parser's own diagnostics can change under their contract. ^idea ^stack-change ^drift[0.1] ^confidence[0.85] ^salience[0.9] ^well-being[0.8] ^excitement[0.7]>}
+
+{<Alternative: change the grammar so a letter-digit glue is always a name segment and never a modifier, retiring the bare-integer sugar — the clean fix, a normative change that touches every document writing `^wink5`, and his ruling. ^alt-1 ^confidence[0.3] ^salience[0.8]>}
+
+{<Alternative: leave the grammar and the checker alone and put the trap in the standing preamble, one sentence — free, and it decays the first time an agent is dispatched by someone who has not read it, which is what happened to the `^source(<file>)` clause. ^alt-2 ^confidence[0.35] ^salience[0.6]>}
+
+{<**Author evidence by running it: a `fleet evidence --record` mode that executes an `act:` and writes the `expect:` and `taken:` lines, so a measurement enters a document from the command's stdout and never from a hand.** I copied thirty-four outputs by hand tonight; each copy is a place where a digit could differ and no reader would know until the recheck pass runs. Recording is the same code path as checking, run in the other direction. ^idea ^stack-change ^drift[0.05] ^confidence[0.8] ^salience[0.85] ^well-being[0.85] ^excitement[0.75]>}
+
+{<Alternative: keep authoring by hand and rely on the recheck pass to find drift — honest about tooling debt, and it makes every proposal's first version unchecked until someone runs the pass. ^alt-1 ^confidence[0.45] ^salience[0.6]>}
+
+{<Alternative: the desk records evidence as he reads — when an agent's document cites a command, the desk offers to run it and pins the output beside the claim — which is the same idea one consumer later and the better home for it. ^alt-2 ^confidence[0.55] ^salience[0.7]>}
+
+{<**Write the contract before the document, every time parallel authors are dispatched against one vocabulary.** The first proposal was committed twelve minutes before its vocabulary and could not have conformed; section 3 of v2 is the contract written after the fact, and the plan's V1 writes the next one first. This costs one file and saves a critique. ^idea ^prompting-change ^drift[0] ^confidence[0.9] ^salience[0.9] ^well-being[0.85] ^excitement[0.6]>}
+
+{<Alternative: dispatch the document author last, after the vocabulary has merged, and accept the serial cost — slower by one wave, and it produces a document that has read its own vocabulary. ^alt-1 ^confidence[0.55] ^salience[0.7]>}
+
+{<Alternative: dispatch as before and add an authoritative reconciliation pass that edits all files — the missing half of what happened, and it repairs joins after the fact rather than preventing them. ^alt-2 ^confidence[0.5] ^salience[0.7]>}
+
+{<**Run the blind-versus-sighted critic experiment once, on the artifacts of 113d298, and let the result decide whether the advisory scope is a standing instrument.** The orchestrator believes blindness was the whole of the method; the critique's own log says its findings came from the parser; the experiment is one dispatch and settles a belief the fleet is about to build process on. ^idea ^prompting-change ^drift[0] ^confidence[0.7] ^salience[0.8] ^well-being[0.8] ^excitement[0.75]>}
+
+{<Alternative: assume blindness helped and keep the scope, on the ground that it costs little and a reviewer that cannot read intent cannot be talked out of a finding — probably true and untested. ^alt-1 ^confidence[0.45] ^salience[0.65]>}
+
+{<Alternative: drop the scope and give every critic a checklist of parser commands to run first — cheaper, and it tests the other hypothesis by construction. ^alt-2 ^confidence[0.4] ^salience[0.7]>}
+
+{<**A structural-only stats mode, so a document can measure itself without the measurement moving the measurement.** `fleet project --stats --structural` prints sequence, nesting and depth counts and no word counts; a self-referential `expect:` then has a fixed point. Small, and the plan's P2 can carry it as one flag. ^idea ^stack-change ^drift[0.02] ^confidence[0.75] ^salience[0.4] ^well-being[0.7] ^excitement[0.4]>}
+
+{<Alternative: forbid a document from citing its own measurement and require a sibling file to carry it — cleaner and it separates the proof from the thing proved, which is the property section 0 exists to avoid. ^alt-1 ^confidence[0.35] ^salience[0.4]>}
+
+{<Alternative: accept the circularity and paste the fenced block only, never an `expect:` — what most authors will do anyway. ^alt-2 ^confidence[0.45] ^salience[0.35]>}
+
+{<**Let a claim's nested layers break across blank lines when every blank line is inside a nested child.** The one-paragraph rule (RNL01) is what makes a deep claim a wall of text in source; relaxing it only for the nested case keeps the laminarity the rule protects and lets a layer be a paragraph. It is a spec overlay and his ruling. ^idea ^renown-change ^drift[0.3] ^confidence[0.5] ^salience[0.75] ^well-being[0.6] ^excitement[0.65]>}
+
+{<Alternative: leave the rule and let the desk render the layers as paragraphs — the source stays hard and the reader never sees it, which is the direction the proposal already argues. ^alt-1 ^confidence[0.6] ^salience[0.8]>}
+
+{<Alternative: leave the rule and let the projector be the source people read, with the `.rn` treated the way a compiled artifact is — honest about what the source is for, and it gives up the claim that renown source is readable prose. ^alt-2 ^confidence[0.3] ^salience[0.6]>}
+
+{<**Generate every `^at` from a clock and never from a hand.** A desk annotation gets its epoch from the service; a plan or a proposal written by an agent should get it from a helper that prints the rag, and the standing preamble should say so. Six wrong numbers in one document is the measurement. ^idea ^prompting-change ^drift[0] ^confidence[0.85] ^salience[0.5] ^well-being[0.8] ^excitement[0.4]>}
+
+{<Alternative: admit an ISO date in the modifier slot — a grammar change for a convenience, and the numeric slot is the reason the fold can order records at all. ^alt-1 ^confidence[0.15] ^salience[0.4]>}
+
+{<Alternative: keep epochs and add a lint that an `^at` inside a document dated in its header is within a day of that date — catches the arithmetic error without changing anything. ^alt-2 ^confidence[0.6] ^salience[0.5]>}
+
+## What this log does not decide
+
+{<Whether the verdict I gave him — yes for design and review now, for everything the day the desk's annotations outrun his prompts — survives a week of his using the desk. That is f-desk-seven-days, and it is his observation to make, not mine. ^question ^deferred>}
+
+{<Whether the mixed attachment rule holds on material other than my own document; the plan's V3 rewrites manifest-rags section 5 under it and settles f-contract-holds-on-real-material. I wrote the contract and then wrote a document that obeys it, which is the weakest possible test of a contract. ^question ^deferred ^honest>}

@@ -1,0 +1,26 @@
+#!renown/1.1
+# Observation — Sarthak, from closing the one-directional invariant the last session left open
+
+{<record: observation
+schema: soverain/portrait-observation@1
+agent: Claude Sonnet 5 (Claude Code), session of 2026-09-07 22:49 EDT
+task: in worktree .worktrees/writ-invariant, on top of commit 85536fe (a prior Sonnet session's fix to replayMatchesCheckpoint), diagnose and close a masked defect he had personally measured — a one-directional round-trip check that a genuine tombstone/empty-recreate divergence could pass unnoticed — without weakening any assertion in invariant.test.ts
+portrait-read: portraits/sarthak-2026-09-04-1208.rn, the twelve-oh-eight sitting
+sources: this session's task prompt, received verbatim from the harness | the prior session's own renown-agent-logs/2026-09-07-2245-sonnet-5-writ-invariant-fix.rn, read before starting | adr/0045-writ-micro-commits-over-git.rn, decision 13 and §B.13 | packages/writ-core/src/native/anchor.ts and checkpoint.ts, engaged by path
+^observation ^sarthak>}
+
+## The engagement
+
+{<He wrote, describing the exact instrument he had already built before handing off the task: "I temporarily instrumented replayMatchesCheckpoint in this worktree to also walk the checkpoint tree and print PROBE reverse-miss <path> for every tree path with no key in perPath, then ran invariant.test.ts unchanged. Result over the suite's 137 checkpoints (8 seeds x 60 commands): PROBE reverse-miss d.bin (x3), PROBE reverse-miss a.txt (x2) ... 8 pass / 0 fail." ^quote(sarthak) ^verbatim ^source(commission-2249) ^fact ^thinks>}
+
+{<This is a second and sharper instance of the portrait's identification-as-method reading, now aimed at a green test suite rather than a design proposal: he did not merely suspect the prior fix was incomplete, he built the exact reverse-direction probe, ran it against the frozen alphabet, counted the misses, and handed the counts forward as the starting condition rather than as a hypothesis to verify. My own re-run of the same instrumentation against the same suite found five reverse-misses (three d.bin, two a.txt), one short of his six — a small discrepancy I could not close since he reverted his own instrumentation before writing the task, and did not affect the diagnosis: both counts point at the identical mechanism and the identical two paths. ^judgment ^confidence[0.8] ^thinks ^confirms(identification-as-method) ^exact-count-differs-by-one>}
+
+{<He wrote the falsifiability bar for his own claim in the same breath as the claim: "That reasoning is plausible and I am NOT asking you to revert it — I am telling you it is not sufficient, and here is the measurement," followed by "a precise BLOCK is worth far more to me than a false green." ^quote(sarthak) ^verbatim ^source(commission-2249) ^fact ^wants>}
+
+{<He distinguishes two failure modes for the agent he is commissioning — a wrong fix, and a fix reported as done when it should have been reported as blocked — and states a preference ORDER between them before any work starts: a correct refusal outranks an incorrect success. This is the same shape the prior session's log already named ("he forecloses shortcuts by naming their general shape") applied one level up: here he forecloses not a specific bad fix but the entire CATEGORY of reporting failure, by telling the agent which of the two wrong outcomes he would rather receive. ^judgment ^confidence[0.75] ^wants ^new ^ordering-the-two-wrong-outcomes>}
+
+{<The task also supplied a hypothesis about the engine defect and required it be confirmed or refuted rather than assumed: "the residual computation iterates over paths the CHAIN already knows about, so a path the chain has never seen is never compared and never corrected." Tracing checkpoint.ts's k3 (packages/writ-core/src/native/checkpoint.ts) showed this hypothesis was CLOSE but not exactly right — the loop already iterates the UNION of witness paths and chain-live paths, so a never-seen path IS visited. The actual defect was one level more specific: predictedContent's EMPTY_BYTES sentinel means two different things (tombstoned/never-touched vs. genuinely-empty-content), and the divergence check compared only bytes, so a witness path the chain had tombstoned, then seen reappear on disk with zero bytes (an uncaptured re-creation immediately truncated), collapsed to "no divergence" because both sides read as empty. His own hypothesis was offered as a lead, correctly framed as revisable, and the honest report says exactly where it was close and where it needed a sharper distinction (liveness, not just bytes). ^judgment ^confidence[0.75] ^thinks ^adjacent-leads-not-the-defect ^confirms(adjacent-leads-not-the-defect)>}
+
+## What would change these readings
+
+{<If a future task from him supplies a hypothesis that turns out to be EXACTLY right rather than adjacent, "adjacent leads, not the defect" would need a companion reading for when his identification lands precisely rather than one step short — the sittings so far (E54, the nine-word visa; the corpus-sorts sealed reference) already have instances of exact landings, so this is a matter of updating the count, not a falsifier of the pattern itself. ^falsifier ^stray>}

@@ -1,0 +1,86 @@
+#!renown/1.1
+# Trellis HTML viewer and rag style system
+
+{<Delivered scope: a deterministic build-time Renown-to-HTML projection and an offline reader for the Trellis research corpus. All authored .rn files outside this viewer implementation directory are collected; hidden directories, node_modules, and directories named viewer are excluded. The research source remains authoritative. The HTML must be rebuilt after source or CSS changes. ^scope ^viewer ^deterministic-rendering>}
+
+## Build and open
+
+Run from the Trellis research worktree using the fleet-provided SOVERAIN2_ROOT and the repository's existing Bun runtime and dependencies.
+
+```sh
+bun research/trellis/viewer/build.ts
+bun test research/trellis/viewer/build.test.ts
+```
+
+The local development invocation used during implementation was:
+
+```sh
+SOVERAIN2_ROOT=/Users/atlantic-01/dev/soverain2 bun research/trellis/viewer/build.ts
+```
+
+{<Open research/trellis/viewer.html in a browser. All CSS, the UI runtime, and canonical projection data are embedded. Runtime operation requires no server, CDN, model, browser storage, or network request. A local HTTP server is an optional preview convenience. The public package is resolved from SOVERAIN2_ROOT at build time; no Soverain parser source or compiled implementation is bundled or independently versioned in the artifact. ^decision ^canonical-parser ^public-export ^offline-viewer>}
+
+The builder accepts an optional corpus directory followed by an optional output HTML path. Both must resolve inside this research worktree. Existing outputs are replaced only after successful full-corpus parsing and rendering. Invalid UTF-8, malformed Renown, duplicate input identities, and symlink inputs are rejected.
+
+## Deterministic processing contract
+
+{<Pipeline: collect source bytes in a declared stable order; parse with the public parseDocument API and markdownProfile; obtain explicit sequence containment and UTF-8 spans; obtain writtenTags, fullTags, and metaTree; replace parser-supplied child spans with collision-checked internal markers; use canonical stripDocument for active Renown erasure and escapes; render the surrounding host Markdown with markdown-it; embed the immutable projection and local assets. The UI does not run an independent Renown grammar or infer classifications from prose. ^contract ^deterministic-rendering ^host-profile>}
+
+{<The same source bytes, canonical engine, dependency versions, and viewer assets produce byte-identical HTML regardless of filesystem discovery order. Stable source identities use document paths and byte spans. The manifest records corpus and projection SHA-256 digests, per-document source digests, parser/Markdown package versions, and asset digests. It omits wall-clock timestamps and environment paths of the builder. Absolute paths deliberately written in the research source remain source content. A package version alone does not pin an editable canonical engine; the projection digest records the actual emitted data. ^invariant ^provenance ^determinism>}
+
+{<The source tab and download retain original source text, including code fences, escaped delimiters, explicit rags, and unannotated surrounding prose. The read view displays Markdown paragraphs, headings, lists, tables, links, inline code, and code fences. Raw HTML is escaped. Images appear as their text descriptions. Mermaid and other fenced languages remain code; this viewer does not execute their contents. Filtering and search operate on annotated sequences and their headings, while the full read/source views retain the rest of the document. ^contract ^source-fidelity ^rendering-boundary>}
+
+## Rags become CSS inputs
+
+{<Each rendered sequence carries data-written-rags and data-full-rags, with data-rags selecting the current presentation scope. These attributes contain distinct, exact, case-sensitive level-zero names. The underlying projection separately retains every occurrence, modifier, originating sequence, and meta tree. Numeric modifiers remain exact data and are not silently converted into confidence scores, color intensity, or proof status. ^contract ^rag-style-system ^occurrence-multiset>}
+
+{<Written here means directly written level-zero rags. Whole subtree means the sequence's own plus its descendant text sequences' level-zero occurrences, as returned by fullTags. Renown inheritance runs upward over containment. A parent recommendation does not turn an untagged child into a recommendation. Meta rags characterize their containing rag occurrence, and never become direct CSS membership of the text sequence. CSS custom properties are reset on every sequence to preserve this boundary. ^invariant ^upward-inheritance ^level-zero ^meta-rag>}
+
+| Rag | Default presentation |
+| --- | --- |
+| scope | Muted scope label |
+| source, evidence | Teal accent and source/evidence label |
+| alternative | Violet accent |
+| recommendation | Green accent |
+| experiment | Blue accent |
+| theorem-target | Double edge and theorem-target label |
+| assumption | Amber surface and dashed edge |
+| constraint | Stronger edge |
+| risk | Clay surface and stronger edge |
+| reversal | Additional dotted bottom edge |
+| blocked-by | Additional dashed right edge |
+| Any other name | Neutral default; exact rag remains visible and filterable |
+
+{<The CSS layers are reset, layout, rag-base, rag-kinds, rag-themes, and rag-overrides. Within rag-kinds, later matching rules override overlapping tokens in this order: scope, source, evidence, alternative, recommendation, experiment, theorem-target, assumption, constraint, risk. Orthogonal decorations compose. For example risk plus assumption uses risk colors with an assumption's dashed edge. Rag order in source does not change precedence. Editorial, Signal, and Quiet themes change presentation through CSS alone. Disabling Rag styling neutralizes the presentation while keeping the source and tag identities. ^decision ^style-precedence ^compositional-styling>}
+
+To add a claim kind, append its selector inside rag-kinds in rags.css and rebuild. The following example is a CSS extension, not an existing proof classification:
+
+```css
+.rn-sequence[data-rags~="open-question"] {
+  --rag-label: "Open question";
+  --rag-accent: #66528a;
+  --rag-surface: #f4f0fa;
+  --rag-border: dashed;
+}
+```
+
+{<Use exact membership selectors such as [data-rags~="risk"], never substring tests such as [data-rags*="risk"]. The latter would also style unrelated names such as risk-model. New custom properties that encode semantic presentation must have a neutral reset on .rn-sequence in rag-base. Classification rules belong in CSS; the runtime derives rag filters from data, including unknown names, without a hard-coded semantic classifier. ^constraint ^css-extension>}
+
+## Interface and implementation ownership
+
+| File | Responsibility |
+| --- | --- |
+| build.ts | Canonical public-package resolution, projection, stable artifact assembly |
+| shell.html | End-user interface structure |
+| layout.css | Typography, navigation, controls, responsive and print layout |
+| rags.css | Rag membership rules, composition, themes, neutral overrides |
+| runtime.js | Local navigation, rag filters, annotated search, source/download, inspector |
+| build.test.ts | Grammar, source-fidelity, deterministic-output, and artifact-boundary checks |
+
+{<The claim inspector shows the exact source span, written and descendant rags, nested meta information, active CSS selectors, and raw projection record. A source fragment can address a document, rag filter, query, scope, source view, or selected claim. A rag label identifies how a claim was authored; it is not evidence that the claim is true, compiled, formally verified, or admissible at runtime. ^contract ^interface-research ^evidence-display>}
+
+{<This implementation edits only the task-owned research tree. It changes no Renown grammar, governing specification, package export, protected source, Fleet authority, Lean backend, or Rust runtime. It uses the existing TypeScript canonical parser; no Lean verification of this viewer is claimed. ^scope ^protected-boundary ^research-status>}
+
+## Reference basis
+
+{<Primary implementation references are the canonical renown-core public exports and frozen Renown specifications in this repository. Host rendering uses the existing markdown-it 14.3.0 installation. External API references consulted: the official [markdown-it documentation](https://markdown-it.github.io/markdown-it/), [MDN attribute selectors](https://developer.mozilla.org/en-US/docs/Web/CSS/Attribute_selectors), and [MDN cascade layers](https://developer.mozilla.org/en-US/docs/Web/CSS/@layer). Their role is Markdown and CSS mechanics, not a proof of this renderer. ^source ^evidence ^viewer>}

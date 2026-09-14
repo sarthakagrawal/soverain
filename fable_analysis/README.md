@@ -1,5 +1,7 @@
 # Analysis: `arrow-guardd` / `arrow-view` — Kernel-Mediated Zero-Copy Arrow Data Isolation
 
+**Status:** experiment — survey suite 0 pass / 0 fail / 0 skip; 0 gates; 0 consumers; README present in survey, measured 2026-09-14T08:11:12.580Z at fd29d2450a96abc68a6fc98b1effeb649a35f818.
+
 **Analyst:** Fable 5 · **Date:** 2026-07-17 · **Subject:** The single-host, root-daemon + unprivileged-client system described in the provided spec (Sections 1–6) and its Rust source.
 
 ---

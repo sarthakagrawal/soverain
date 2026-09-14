@@ -1,0 +1,38 @@
+#!renown/1.1
+# X4 — does a builder pinned at its base commit report tool defects that are already fixed?
+
+{<record: experiment
+schema: soverain/dialectic-experiment@1
+id: X4-stale-toolchain
+registered: 2026-09-08 21:40 EDT, by the soul-buterin synthesizer, before any X4 datum was scored
+inefficiency: a dialectical run dispatches its builders at a base commit and the orchestrator keeps repairing the tools while they work, so a builder checks its corpus with a toolchain that is already behind; in run soul-buterin both builders spent their headline tool finding on the DD004 title conflict, which commit fa4046d had already repaired before either committed, and `dialectic check --root soul-buterin` at the run tip reports zero DD004 on either build corpus today
+null-hypothesis: the rate at which a build record's tool findings are stale is independent of whether the builder's branch was refreshed with the run's tool-only commits before its final check
+alternative: the stale rate is higher in the pinned arm (one-sided)
+test: Fisher exact test on the 2x2 table arm x stale, exact p as a rational
+alpha: 0.15
+alpha-source: registry/active-processes.rn slot dialectic-alpha (ADR-0050 §4)
+arms: P = pinned, the builder's branch is left at its base commit (current practice) | R = refreshed, the orchestrator merges only commits touching packages/dialectic-core and packages/renown-index into the build branch before the builder's final check
+assignment: by run, deterministic draw from sha256("X4" + run-name), even byte to P, odd byte to R, recorded before dispatch
+unit: one tool finding in a build record — a sequence that names a diagnostic code or a named checker behaviour as a defect
+outcome-measurement: bun run packages/dialectic-core/src/cli.ts experiment X4 — for each `record: build` under dialectic/, re-runs `dialectic check` and `dialectic units` at the run tip against that build's own committed corpus and marks a finding stale when the code it names does not fire
+if-falsified: pinning costs findings; make refresh the standing route — the orchestrator merges tool-only commits into every live build branch and the builder re-runs its checks before its final commit, and `dialectic check` prints the toolchain commit in its header so a record can be read against it
+if-not-falsified: pinning is harmless; keep it, because a frozen toolchain is what makes two builds comparable, and add only the header line
+min-n: 8 findings per arm
+pilot-datum: run soul-buterin, both arms pinned — 2 of 2 headline findings stale (DD004 named unresolved by build-a and build-b, 0 DD004 at tip on both corpora); reported, not counted
+^experiment ^x4 ^pre-registered>}
+
+{<Why this is an experiment and not a repair: {<the pin is what makes two builds comparable>}, and {<refreshing them mid-run is itself a confound>} ^rationale ^judgment ^confidence[0.8]>}
+
+{<The cost is real and one-sided: {<a stale finding spends the run's scarcest output>} ^rationale ^judgment ^confidence[0.85]>}
+
+{<A cheaper half-measure exists whatever the result: {<print the toolchain commit in the checker's header>} ^rationale ^judgment ^confidence[0.9]>}
+
+{<Appended 2026-09-09 by the second synthesizer, who re-ran the checks at tip ^appended ^confirmed>}
+
+{<The pilot holds: {<zero DD004 on both build corpora at tip>}, {<both headline findings stale>} ^appended ^fact>}
+
+{<Staleness runs the other way too, and neither build reported that ^appended ^judgment ^confidence[0.85]>}
+
+{<Build-a carries two DD002 at tip that its own record never names ^appended ^fact>}
+
+{<The unresolved rag was one it coined to show a language feature ^appended ^judgment ^confidence[0.8]>}

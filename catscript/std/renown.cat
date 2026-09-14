@@ -1,0 +1,302 @@
+// std/renown.cat — a consumer-side reader for renown 1.1, written in CatScript
+//
+// {<This reader exists so a running CatScript program can take a renown document
+// — a consumer's profile, a hue, a palette — and build a lens from its rags at
+// run time. It is a SUBSET of the canonical parser in packages/renown-core: it
+// reads sequences (nested), written rags with bare-integer and [scalar]
+// modifiers, sibling lists and meta-trees, the three escapes, and backtick
+// spans; interval and set modifiers parse but carry no value; fenced code blocks
+// and host profiles other than plain prose are outside it. Its parity with
+// `renown ast --json` on catscript/test/fixtures is what catscript/test/renown-parity.test.ts
+// checks, and it claims nothing that test does not show. ^constraint ^subset ^parity>}
+
+data Rag = Rag(name: string, value: Option<number>, children: List<Rag>)
+
+data Sequence = Sequence(text: string, rags: List<Rag>, children: List<Sequence>)
+
+data RenownDoc = RenownDoc(sequences: List<Sequence>)
+
+data RState = RState(rest: List<string>, pos: number)
+
+// text is accumulated in reverse so the last character is the head
+data SeqAcc = SeqAcc(rev: List<string>, rags: List<Rag>, children: List<Sequence>)
+
+fn Renown.parse(src: string): Result<RenownDoc, string> =
+  Renown.document(RState(Renown.stripDirective(String.chars(src)), 0), [])
+
+fn Renown.stripDirective(chars: List<string>): List<string> =
+  if List.join(List.take(chars, 11), "") == "#!renown/1." { Renown.dropLine(chars) } else { chars }
+
+fn Renown.dropLine(chars: List<string>): List<string> =
+  match chars {
+    [] => [],
+    ["\n", ...rest] => rest,
+    [_, ...rest] => Renown.dropLine(rest),
+  }
+
+fn Renown.isSpace(c: string): boolean = c == " " || c == "\n" || c == "\t" || c == "\r"
+
+fn Renown.isLetter(c: string): boolean = (c >= "a" && c <= "z") || (c >= "A" && c <= "Z")
+
+fn Renown.isDigit(c: string): boolean = c >= "0" && c <= "9"
+
+fn Renown.startsWith(chars: List<string>, s: string): boolean =
+  List.join(List.take(chars, String.length(s)), "") == s
+
+fn Renown.document(st: RState, acc: List<Sequence>): Result<RenownDoc, string> =
+  match st {
+    RState([], _) => Ok(RenownDoc(acc)),
+    RState(chars, p) =>
+      if Renown.startsWith(chars, "\\{<") || Renown.startsWith(chars, "\\>}") { Renown.document(RState(List.drop(chars, 3), p + 3), acc) }
+      else if Renown.startsWith(chars, "\\^") { Renown.document(RState(List.drop(chars, 2), p + 2), acc) }
+      else if Renown.startsWith(chars, "{<") {
+        match Renown.sequence(RState(List.drop(chars, 2), p + 2), SeqAcc([], [], [])) {
+          Err(e) => Err(e),
+          Ok((s, st2)) => Renown.document(st2, acc ++ [s]),
+        }
+      }
+      else if Renown.startsWith(chars, ">}") { Err("stray close at " ++ show(p)) }
+      else if Renown.startsWith(chars, "`") {
+        match Renown.skipCode(RState(List.drop(chars, 1), p + 1)) { st2 => Renown.document(st2, acc) }
+      }
+      else { Renown.document(RState(List.drop(chars, 1), p + 1), acc) },
+  }
+
+// skip to the closing backtick (inclusive); an unclosed span runs to the end
+fn Renown.skipCode(st: RState): RState =
+  match st {
+    RState([], p) => st,
+    RState(["`", ...rest], p) => RState(rest, p + 1),
+    RState([_, ...rest], p) => Renown.skipCode(RState(rest, p + 1)),
+  }
+
+// copy a backtick span verbatim into the accumulator, backticks included
+fn Renown.copyCode(st: RState, rev: List<string>): (List<string>, RState) =
+  match st {
+    RState([], p) => (rev, st),
+    RState(["`", ...rest], p) => (["`"] ++ rev, RState(rest, p + 1)),
+    RState([c, ...rest], p) => Renown.copyCode(RState(rest, p + 1), [c] ++ rev),
+  }
+
+fn Renown.wordInitial(rev: List<string>): boolean =
+  match rev {
+    [] => true,
+    [c, ..._] => Renown.isSpace(c) || c == "(" || c == "\"",
+  }
+
+fn Renown.dropOneSpace(rev: List<string>): List<string> =
+  match rev {
+    [c, ...rest] => if Renown.isSpace(c) { rest } else { rev },
+    [] => [],
+  }
+
+fn Renown.finish(acc: SeqAcc): Sequence =
+  match acc {
+    SeqAcc(rev, rags, children) =>
+      Sequence(String.trim(List.join(List.reverse(rev), "")), rags, children),
+  }
+
+fn Renown.sequence(st: RState, acc: SeqAcc): Result<(Sequence, RState), string> =
+  match (st, acc) {
+    (RState([], p), _) => Err("unclosed sequence at end of input"),
+    (RState(chars, p), SeqAcc(rev, rags, children)) =>
+      if Renown.startsWith(chars, "\\{<") { Renown.sequence(RState(List.drop(chars, 3), p + 3), SeqAcc(["<", "{"] ++ rev, rags, children)) }
+      else if Renown.startsWith(chars, "\\>}") { Renown.sequence(RState(List.drop(chars, 3), p + 3), SeqAcc(["}", ">"] ++ rev, rags, children)) }
+      else if Renown.startsWith(chars, "\\^") { Renown.sequence(RState(List.drop(chars, 2), p + 2), SeqAcc(["^"] ++ rev, rags, children)) }
+      else if Renown.startsWith(chars, ">}") { Ok((Renown.finish(acc), RState(List.drop(chars, 2), p + 2))) }
+      else if Renown.startsWith(chars, "{<") {
+        match Renown.sequence(RState(List.drop(chars, 2), p + 2), SeqAcc([], [], [])) {
+          Err(e) => Err(e),
+          Ok((child, st2)) => match child {
+            Sequence(text, _, _) =>
+              Renown.sequence(st2, SeqAcc(List.reverse(String.chars(text)) ++ rev, rags, children ++ [child])),
+          },
+        }
+      }
+      else if Renown.startsWith(chars, "`") {
+        match Renown.copyCode(RState(List.drop(chars, 1), p + 1), ["`"] ++ rev) {
+          (rev2, st2) => Renown.sequence(st2, SeqAcc(rev2, rags, children)),
+        }
+      }
+      else if Renown.startsWith(chars, "^") && Renown.wordInitial(rev) {
+        match Renown.tagList(RState(List.drop(chars, 1), p + 1)) {
+          Err(e) => Err(e),
+          Ok((nodes, st2)) => Renown.sequence(st2, SeqAcc(Renown.dropOneSpace(rev), rags ++ nodes, children)),
+        }
+      }
+      else {
+        match chars { [c, ...rest] => Renown.sequence(RState(rest, p + 1), SeqAcc([c] ++ rev, rags, children)), [] => Err("unreachable") }
+      },
+  }
+
+// letters ( ("-" | "_") (letters | digits) )*
+fn Renown.name(st: RState, acc: string): Result<(string, RState), string> =
+  match st {
+    RState([c, ...rest], p) =>
+      if Renown.isLetter(c) { Renown.name(RState(rest, p + 1), acc ++ c) }
+      else if (c == "-" || c == "_") && Renown.segmentFollows(rest) { Renown.segment(RState(rest, p + 1), acc ++ c) }
+      else if acc == "" { Err("malformed tag at " ++ show(p)) }
+      else { Ok((acc, st)) },
+    RState([], p) => if acc == "" { Err("malformed tag at " ++ show(p)) } else { Ok((acc, st)) },
+  }
+
+fn Renown.segmentFollows(rest: List<string>): boolean =
+  match rest { [c, ..._] => Renown.isLetter(c) || Renown.isDigit(c), [] => false }
+
+// after a separator: a run of letters continues the name normally; a run of digits belongs to the name
+fn Renown.segment(st: RState, acc: string): Result<(string, RState), string> =
+  match st {
+    RState([c, ...rest], p) =>
+      if Renown.isDigit(c) { Renown.digitsInName(RState(rest, p + 1), acc ++ c) }
+      else { Renown.name(st, acc) },
+    RState([], p) => Ok((acc, st)),
+  }
+
+fn Renown.digitsInName(st: RState, acc: string): Result<(string, RState), string> =
+  match st {
+    RState([c, ...rest], p) =>
+      if Renown.isDigit(c) { Renown.digitsInName(RState(rest, p + 1), acc ++ c) }
+      else if (c == "-" || c == "_") && Renown.segmentFollows(rest) { Renown.segment(RState(rest, p + 1), acc ++ c) }
+      else { Ok((acc, st)) },
+    RState([], p) => Ok((acc, st)),
+  }
+
+fn Renown.digits(st: RState, acc: string): (string, RState) =
+  match st {
+    RState([c, ...rest], p) => if Renown.isDigit(c) { Renown.digits(RState(rest, p + 1), acc ++ c) } else { (acc, st) },
+    RState([], p) => (acc, st),
+  }
+
+// "-"? digits ("." digits)?
+fn Renown.real(st: RState): Result<(number, RState), string> =
+  match st {
+    RState(chars, p) => {
+      let neg = Renown.startsWith(chars, "-")
+      let st1 = if neg { RState(List.drop(chars, 1), p + 1) } else { st }
+      match Renown.digits(st1, "") {
+        (intPart, st2) => match st2 {
+          RState([".", ...rest], p2) => match Renown.digits(RState(rest, p2 + 1), "") {
+            (frac, st3) => match toNumber(intPart ++ "." ++ frac) {
+              Some(x) => Ok((if neg { 0 - x } else { x }, st3)),
+              None => Err("malformed number at " ++ show(p)),
+            },
+          },
+          _ => match toNumber(intPart) {
+            Some(x) => Ok((if neg { 0 - x } else { x }, st2)),
+            None => Err("malformed number at " ++ show(p)),
+          },
+        },
+      }
+    },
+  }
+
+// skip a bracketed modifier whose value this subset does not keep: [a,b) (a,b] {a,b}
+fn Renown.skipTo(st: RState, close: string): Result<RState, string> =
+  match st {
+    RState([], p) => Err("malformed modifier at " ++ show(p)),
+    RState([c, ...rest], p) =>
+      if c == close || ((close == "]" || close == ")") && (c == "]" || c == ")")) { Ok(RState(rest, p + 1)) }
+      else { Renown.skipTo(RState(rest, p + 1), close) },
+  }
+
+fn Renown.modifier(st: RState): Result<(Option<number>, RState), string> =
+  match st {
+    RState([c, ...rest], p) =>
+      if Renown.isDigit(c) { match Renown.real(st) { Err(e) => Err(e), Ok((x, st2)) => Ok((Some(x), st2)) } }
+      else if c == "[" {
+        match Renown.real(RState(rest, p + 1)) {
+          Err(e) => Err(e),
+          Ok((x, st2)) => match st2 {
+            RState(["]", ...more], p2) => Ok((Some(x), RState(more, p2 + 1))),
+            _ => match Renown.skipTo(st2, "]") { Err(e) => Err(e), Ok(st3) => Ok((None, st3)) },
+          },
+        }
+      }
+      else if c == "(" && Renown.intervalFollows(rest) {
+        match Renown.skipTo(RState(rest, p + 1), ")") { Err(e) => Err(e), Ok(st2) => Ok((None, st2)) }
+      }
+      else if c == "{" {
+        match Renown.skipTo(RState(rest, p + 1), "}") { Err(e) => Err(e), Ok(st2) => Ok((None, st2)) }
+      }
+      else { Ok((None, st)) },
+    RState([], _) => Ok((None, st)),
+  }
+
+fn Renown.intervalFollows(rest: List<string>): boolean =
+  match rest { [c, ..._] => Renown.isDigit(c) || c == "-", [] => false }
+
+fn Renown.node(st: RState): Result<(Rag, RState), string> =
+  match Renown.name(st, "") {
+    Err(e) => Err(e),
+    Ok((name, st1)) => match Renown.modifier(st1) {
+      Err(e) => Err(e),
+      Ok((value, st2)) => match st2 {
+        RState(["(", c, ...rest], p) =>
+          if Renown.isLetter(c) {
+            match Renown.tagList(RState([c] ++ rest, p + 1)) {
+              Err(e) => Err(e),
+              Ok((children, st3)) => match st3 {
+                RState([")", ...more], p3) => Ok((Rag(name, value, children), RState(more, p3 + 1))),
+                RState(_, p3) => Err("malformed meta-tree at " ++ show(p3)),
+              },
+            }
+          }
+          else { Ok((Rag(name, value, []), st2)) },
+        _ => Ok((Rag(name, value, []), st2)),
+      },
+    },
+  }
+
+fn Renown.tagList(st: RState): Result<(List<Rag>, RState), string> =
+  match Renown.node(st) {
+    Err(e) => Err(e),
+    Ok((rag, st1)) => match st1 {
+      RState([",", c, ...rest], p) =>
+        if Renown.isLetter(c) {
+          match Renown.tagList(RState([c] ++ rest, p + 1)) {
+            Err(e) => Err(e),
+            Ok((more, st2)) => Ok(([rag] ++ more, st2)),
+          }
+        }
+        else { Ok(([rag], st1)) },
+      _ => Ok(([rag], st1)),
+    },
+  }
+
+// ---- queries ----
+
+fn Renown.rag(seq: Sequence, name: string): Option<Rag> =
+  match seq { Sequence(_, rags, _) => List.find(rags, (r) => match r { Rag(n, _, _) => n == name }) }
+
+fn Renown.has(seq: Sequence, name: string): boolean = Option.isSome(Renown.rag(seq, name))
+
+fn Renown.scalar(seq: Sequence, name: string): Option<number> =
+  match Renown.rag(seq, name) { None => None, Some(Rag(_, v, _)) => v }
+
+fn Renown.child(rag: Rag, name: string): Option<Rag> =
+  match rag { Rag(_, _, children) => List.find(children, (r) => match r { Rag(n, _, _) => n == name }) }
+
+fn Renown.text(seq: Sequence): string = match seq { Sequence(t, _, _) => t }
+
+fn Renown.allSequences(doc: RenownDoc): List<Sequence> =
+  match doc { RenownDoc(seqs) => List.flatMap(seqs, Renown.descendants) }
+
+fn Renown.descendants(seq: Sequence): List<Sequence> =
+  match seq { Sequence(_, _, children) => [seq] ++ List.flatMap(children, Renown.descendants) }
+
+// ---- projection, for the parity test ----
+
+fn Renown.ragValue(rag: Rag): Value =
+  match rag {
+    Rag(name, value, children) =>
+      Obj([("name", Str(name)), ("value", match value { None => Null, Some(x) => Num(x) }), ("children", Arr(List.map(children, Renown.ragValue)))]),
+  }
+
+fn Renown.seqValue(seq: Sequence): Value =
+  match seq {
+    Sequence(text, rags, children) =>
+      Obj([("value", Str(text)), ("rags", Arr(List.map(rags, Renown.ragValue))), ("children", Arr(List.map(children, Renown.seqValue)))]),
+  }
+
+fn Renown.dump(doc: RenownDoc): string =
+  match doc { RenownDoc(seqs) => Value.render(Obj([("sequences", Arr(List.map(seqs, Renown.seqValue)))])) }

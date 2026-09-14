@@ -1,0 +1,65 @@
+#!renown/1.1
+# Renown agent log — 2026-09-07, 23:17, Sonnet 5: the answer to "can we check this" was usually "we already do, three ways, and here's the fourth"
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, desktop app (Code tab), soverain2 main, 2026-09-07 from 23:17 EDT — model switched from Opus 5 to Sonnet 5 via /model mid-session
+model: Claude Sonnet 5
+task: a dictated four-thread design prompt on deterministic checks, writ checkout-as-commit, scope-conditioned mandatory rags, and recursive manifest rags
+inputs: prompts/2026-09-07-2317-...md | adr/0045-writ-micro-commits-over-git.rn | writ_redesign.rn | writ-micro-commit-reasoning.rn | packages/writ-core/src/*.ts | packages/harkness-run/src/spawn.ts | packages/renown-algebra/src/*.ts | packages/renown-index/src/registry.ts | README.md §Renown+Auteur | reviews/two-arm-comparison-2026-09-07.rn
+outputs: proposals/deterministic-checks-and-recursive-rags.rn | portraits/observations/2026-09-07-2317-sonnet-5-deterministic-checks.rn | this log | prompts/2026-09-07-2317-...md
+tools: bun run renown check (2 invocations, 1 fix) | bun run scripts/renown-project.ts (self-check) | grep across writ-core, harkness-run, renown-algebra, renown-index | bun run renown ast --json on Fable's proposal for the depth-2 extraction
+measured: proposal 219 lines, 54 sequences, 24 with a non-root parent, max depth 1, 2504 of 2739 words in claim/because/evidence/tier/instead/cost/falsifier/unresolved sequences | Fable's proposal has exactly 3 sequences at depth 2 of 175 total, all incidental
+^agent-log ^sonnet-5>}
+
+## 1 — What was done, in order
+
+{<Read the dictated prompt twice before acting, because the first pass reads as free association and the second pass separates cleanly into four threads: deterministic checks in general, writ's checkout model, scope-conditioned rags, and recursive manifest rags (the last raised by name, against Fable's measured depth of 2). Rather than answer each thread from first principles, searched the tree for prior art on each — and three of the four already had substantial prior art, which reordered the whole document: instead of four proposals, it became one finding (writ) and three designs building on existing primitives (the taxonomy, scope-conditioning, purpose sets). ^fact ^method>}
+
+{<The writ search was the one that mattered. `adr/0045-writ-micro-commits-over-git.rn` decision 5 names the exact two checkpoint kinds his prompt describes, in nearly matching language, accepted eleven days before this prompt. Rather than stop at "this already exists," grepped for whether it is BUILT — `packages/writ-core/src/` has nine files and none define a `MicroCommit` — and whether it is WIRED to anything that would use it — `packages/harkness-run/src/spawn.ts` has zero references to writ. Both checks took under a minute and turned a "this is already decided" finding into a "this is decided, unbuilt, and this session's own eleven dispatched agents are proof of the gap" finding, which is a materially more useful thing to hand him. ^fact ^judgment ^confidence[0.85] ^grep-before-argue>}
+
+## 2 — What the language made easier
+
+{<Writing "this already exists" and "this is a real gap" as siblings under one claim, with the evidence for each attached separately, meant the correction could be delivered without hedging either half. A prose paragraph doing the same job would have had to choose an order and a tone; the sequence structure let both land at full strength. ^judgment ^confidence[0.8] ^easier>}
+
+{<The taxonomy in section 1 — three existing tiers plus a proposed fourth — gave the rest of the document a place to file every subsequent idea by tier, so a reader can ask "is this a registry idea or an algebra idea" and get the answer from which section it's in rather than from re-reading the argument. ^judgment ^confidence[0.75] ^easier>}
+
+## 3 — What the language made harder, and the one I should have caught before checking
+
+{<Wrote `^evidence(rn2xx-count)` without noticing that `rn2xx` is not a legal meta-tag atom: `rn` is letters, but `2xx` glued directly after is read as a modifier attempt (digits expected), and `xx` breaks it — RN007. This is the same family of error two other agents hit tonight with hex-prefixed hashes and version numbers: **any alphanumeric code that mixes letters and digits without a separator is a landmine in this grammar**, and RN2xx-style diagnostic codes are exactly that shape. Renamed to `algebra-code-count` and moved on, but the corpus now has at least four independently discovered instances of the same class of defect in one evening, all found by hitting it rather than by reading the grammar. ^fact ^judgment ^confidence[0.85] ^harder ^fourth-instance-of-alphanumeric-landmine>}
+
+{<Proposing a genuinely new mechanism (the `when:` conditional requirement in section 3) inside a worked example meant putting TypeScript in a fenced block rather than in a sequence, because a conditional-requirement rag inside a sequence that ITSELF has no home yet would be asserting the mechanism exists before arguing that it should. The corpus's fenced-block-is-opaque defect (found twice tonight already) means this worked example is, like all the others, unverified by `renown check`. ^judgment ^confidence[0.8] ^harder>}
+
+## 4 — Ideas
+
+{<**One registry-layer schema for scope-conditioned and kind-conditioned requirements, not two.** Section 5 of the proposal argues this is the single most important design decision available right now: build the scope mechanism and the manifest-purpose mechanism as the same primitive (a registry layer keyed by either an Auteur scope or a rag kind, checked by one algebra pass) rather than as two mechanisms that will diverge exactly the way `^handle` and `^house`+`^ask` diverged in tonight's eight-rag vocabulary. ^idea ^stack-change ^drift[0.2] ^cost(m) ^confidence[0.8] ^salience[0.9] ^well-being[0.85] ^excitement[0.8] ^one-schema-not-two>}
+
+{<Alternative: build scope-conditioning first, ship it, and only generalize to kind-conditioning if the manifest-purpose need turns out to be real once purpose sets are declared for actual vocabulary — cheaper, and it risks the exact divergence this idea exists to prevent. ^alt-1 ^confidence[0.45] ^salience[0.75]>}
+
+{<Alternative: kind-conditioning first, since it is the one with a concrete, measured defect behind it (Fable's depth-2 finding) while scope-conditioning is still hypothetical (he said "I personally don't want that" about the global case). ^alt-2 ^confidence[0.55] ^salience[0.8]>}
+
+{<**Wire ADR-0045's checkpoints into the Agent tool's own dispatch path before designing anything else in this document.** It is the cheapest item on the whole list — a ratified design, not a new one — and it is the one piece of tonight's four threads where the fix is "connect two things that already exist" rather than "design something." ^idea ^stack-change ^drift[0.1] ^cost(s) ^confidence[0.85] ^salience[0.95] ^well-being[0.9] ^excitement[0.75] ^wire-not-design>}
+
+{<Alternative: wait, on the argument that wiring checkpoints into every dispatch adds latency and storage cost to a fleet that is currently dispatching agents at high volume every night, and the cost should be measured before it is paid by every future session. ^alt-1 ^confidence[0.4] ^salience[0.8]>}
+
+{<Alternative: wire it only for completion-return checkpoints (deliverables), never for look-or-branch (every agent that merely reads something), which is a much cheaper subset and covers the provenance use case his 20:30 prompt actually asked for. ^alt-2 ^confidence[0.6] ^salience[0.85]>}
+
+{<**Prompting change: when a dictated prompt names an existing decision by paraphrase rather than by citation, check whether it is ratified before treating it as a proposal.** This is the second time tonight a fleet-adjacent claim needed a coverage check (the harbor correction was the first, in the opposite direction — his idea misattributed to the fleet; this is the fleet's own idea, correctly his by right of asking, that turned out to already be decided). The general rule an agent should carry: before designing an answer to a design question, grep for whether the question has already been ruled on, and report the ruling's build status separately from its decision status. ^idea ^prompting-change ^drift[0] ^confidence[0.85] ^salience[0.85] ^well-being[0.8] ^excitement[0.6]>}
+
+{<Alternative: this is already what "read the latest portrait first" and the standing preamble ask for, and the only new content is "also grep for whether it shipped," which is a small addition rather than a new rule. ^alt-1 ^confidence[0.55] ^salience[0.7]>}
+
+{<Alternative: make it mechanical — a fleet verb that takes a design question in plain English and searches ADRs and ratified proposals for a match before any agent starts designing, the same shape as the `fleet origin` verb proposed earlier tonight for a different purpose. ^alt-2 ^confidence[0.5] ^salience[0.75]>}
+
+{<**No change: writing the taxonomy of existing check tiers before proposing a fourth is what made the fourth tier credible rather than invented.** Three tiers already existed and were named precisely (syntax, registry, algebra) before the fourth was proposed; had the document opened with "here is a new kind of check," it would have read as one more idea competing with the corpus's existing machinery rather than a gap in an otherwise complete taxonomy. ^idea ^no-change ^drift[0] ^confidence[0.8] ^salience[0.6] ^well-being[0.8] ^excitement[0.55]>}
+
+{<Alternative: the taxonomy itself is worth publishing separately, since no single document in the corpus states all three existing tiers together before tonight. ^alt-1 ^confidence[0.5] ^salience[0.65]>}
+
+{<Alternative: the four-tier framing is premature — tier four (section 1's own falsifier) may collapse entirely into tier three once someone tries to implement it, in which case the taxonomy should have stayed at three and this document overclaimed a category. ^alt-2 ^confidence[0.35] ^salience[0.7]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: 2026-09-07-2317-sonnet-5-deterministic-checks
+finding-for-the-language: the class of alphanumeric-mixed-with-digits meta-tag names has now caused four independent parse failures in one evening
+finding-for-the-process: a design question dictated at night may already be a ratified, gated, unbuilt ADR — check before designing
+ideas: 4 (1 stack-change repeated in two framings, 1 prompting-change, 1 no-change)
+^agent-log ^close>}

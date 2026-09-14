@@ -1,0 +1,1611 @@
+#!renown/1.1
+# Renown and type-system research atlas
+
+{<This domain inventory assesses the current working tree on 2026-09-08 against the atlas base and governing Renown 1.0 plus 1.1 authority. Later proposals are identified separately. Every insight has an individual gpt-6-astra max assessment; mathematical counterexamples correct repository assertions without altering their sources. No scientific priority claim is established. ^scope ^review-policy ^constraint>}
+
+{< ^insight ^id-rn-001
+{<rn-001 ^id>}
+{<One recursive record, two distinct roles ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<Renown represents text sequences and rag occurrences with one parent/value/rags tuple while preserving their different roles through graph edges and branded identifiers. ^claim>}
+{<A passage and a label share a storage shape. A label can itself carry labels, but it does not become another passage. ^plain-language>}
+{<Sequence stores a parent identifier, value, and ordered rag identifiers. Rag refines Sequence; graph membership and edge context distinguish text children from meta annotations. ^mechanism>}
+{<This explains how the same editor can inspect annotations at arbitrary depth without confusing annotations with document structure. ^relevance>}
+{<Use for graph browsers, source traces, and serializers that must preserve occurrence identity. ^applicability>}
+{<A shared tuple does not justify treating every Soverain object as the same semantic type. ^non-applicability>}
+{<distinctive-integration ^novelty>}
+{<Recursive records and typed graph edges are established; this tuple and its Renown interpretation form a particular integration. ^novelty-basis>}
+{<No evidence establishes priority over annotation graph or recursive syntax representations. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<normative-and-code ^evidence-strength>}
+{<Shape validation alone cannot enforce acyclicity, correct parents, or the separation of text and rag nodes. ^limitation>}
+{<A graph accepted by the complete invariant checker that lets a meta edge masquerade as a text child would break the claim. ^falsifier>}
+{<The label review can carry confidence while remaining attached to one specific passage. ^example>}
+{<Two labels spelled review at different positions remain two occurrences. ^counterexample>}
+{<Show passage, label, and label-about-label as separate roles even when their inspector fields look similar. ^design-implication>}
+{<Two-colored graph with a shared three-slot record displayed beside the selected node. ^visual-model>}
+{<Select a node to reveal its parent edge, raw value, rag children, and source span. ^interaction>}
+{<A graph consists of nodes connected by edges; an identifier names one node. ^prerequisites>}
+{<Sequence: bounded passage record. Rag: annotation occurrence. Brand: compile-time distinction between otherwise similar values. ^glossary>}
+{<high ^confidence>}
+{<Feed deliberately malformed parent and rag edges through graph validation and verify that the inspector cannot present them as valid. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<specs/normative/renown-types-1.0.md:31-106 | Defines the normalized tuple and the Rag refinement. ^source>}
+{<packages/renown-core/src/types.ts:24-99 | Implements identifiers, tuple, modifiers, and graph records. ^source>}
+{<https://www.w3.org/TR/annotation-model/ | W3C annotations already separate bodies, targets, and properties; Renown adds its own tuple and inheritance rules. ^prior-art>}
+{<Sequence, Rag, RenownGraph from @soverain/renown-core; packages/renown-core/src/types.ts:35-99. ^type-reference>}
+{<Rag is represented using the Sequence tuple shape. ^test-fact>}
+{<Equal rag spellings do not imply equal occurrence identifiers. ^test-fact>}
+{<Graph invariants require checks beyond the tuple's field shape. ^test-fact>}
+>}
+
+{< ^insight ^id-rn-002
+{<rn-002 ^id>}
+{<Nested scopes have a unique outer boundary ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<Within one valid document forest, nested or disjoint sequence spans permit a unique maximal disjoint cover for scope-query results. ^claim>}
+{<When matching passages sit inside a larger matching passage, the scope view can show the outer passage once instead of repeating nested copies. ^plain-language>}
+{<Balanced delimiters create a laminar family: spans nest or stay disjoint. Removing selected descendants whose selected ancestors already cover them leaves a unique frontier. ^mechanism>}
+{<Readers need a stable answer to how much surrounding text a label selects. ^relevance>}
+{<Use for hierarchical scope previews and whole-passage retrieval. ^applicability>}
+{<Crossing annotations and arbitrary overlapping ranges do not satisfy this forest assumption. This is an encoding constraint, not a scientific claim that all linguistic constituency or human meaning is tree-shaped. ^non-applicability>}
+{<established-foundation ^novelty>}
+{<Laminar families and tree frontiers are standard mathematics; Renown applies them to inline prose scopes. ^novelty-basis>}
+{<The implementation choice is useful but does not establish a new covering theorem. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<normative-and-code ^evidence-strength>}
+{<Virtual document roots are excluded; they cannot create inheritance between separate top-level passages. ^limitation>}
+{<Two different maximal disjoint frontiers covering the same selected nodes in a valid forest would refute uniqueness. ^falsifier>}
+{<A marked paragraph inside a marked section is represented by the section in the maximal scope view. ^example>}
+{<Ranges covering characters 1–10 and 6–15 cross and cannot both be nodes in the same Renown sequence forest. ^counterexample>}
+{<Distinguish the maximal scope view from a flat list of direct occurrences. ^design-implication>}
+{<Nested rectangles with one highlighted outer frontier. ^visual-model>}
+{<Toggle direct occurrences and scope coverage to see why result counts differ. ^interaction>}
+{<A tree gives each non-root node one parent. ^prerequisites>}
+{<Laminar: any two sets nest or are disjoint. Frontier: retained outer boundary of a selection. ^glossary>}
+{<high ^confidence>}
+{<Generate nested forests and compare the displayed frontier against an independent interval-cover implementation. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<specs/normative/renown-spec-1.0.md:1038-1045 | States canonical maximal scope cover. ^source>}
+{<packages/renown-index/src/query.ts:1009-1059 | Groups scope contributions by the indexed top sequence. ^source>}
+{<design_questions/contributions-and-conjectures/contributions-and-conjectures.rn:1674-1685 | Derives the stronger constituency hypothesis from laminarity. ^source>}
+{<https://www.tei-c.org/release/doc/tei-p5-doc/en/html/NH.html | TEI documents crossing text structures and alternatives to single hierarchies; Renown deliberately chooses the simpler case. ^prior-art>}
+{<Renown sequence spans within a valid forest are nested or disjoint. ^test-fact>}
+{<Virtual roots do not merge independent top-level scopes. ^test-fact>}
+{<A scope result is different from a list of directly written occurrences. ^test-fact>}
+{<Renown's laminar encoding does not establish a general theory of linguistic constituency. ^test-fact>}
+{<R-01 ^prior-claim>}
+{<D-11 ^prior-claim>}
+>}
+
+{< ^insight ^id-rn-003
+{<rn-003 ^id>}
+{<Inheritance preserves every contributing annotation ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<A text sequence's inherited annotation bag combines its own written pairs with all descendant text pairs, preserving multiplicity and contribution provenance. ^claim>}
+{<A section collects labels written inside it. Repeated labels remain repeated evidence instead of silently replacing each other. ^plain-language>}
+{<The full view is a subtree fold using multiset union. Each inherited pair retains the source sequence and occurrence identifier; metadata stays in its separate tree. ^mechanism>}
+{<This makes a retrieved label explainable by the exact passage that contributed it. ^relevance>}
+{<Use for evidence summaries, ancestry views, and auditable retrieval. ^applicability>}
+{<It is not CSS-style downward inheritance, last-write-wins configuration, or probability aggregation. ^non-applicability>}
+{<distinctive-integration ^novelty>}
+{<Bag folds and provenance are established; preserving source occurrences through this particular upward prose scope is distinctive integration. ^novelty-basis>}
+{<Prior provenance algebras are broader, including database joins; this fold introduces no new general algebra. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<normative-and-code ^evidence-strength>}
+{<A large ancestor may inherit many labels, so compact syntax does not guarantee a small expanded view. ^limitation>}
+{<A duplicated descendant occurrence disappearing from fullTags(), or a contribution being attributed to the wrong sequence, violates the claim. ^falsifier>}
+{<Two child passages each marked risk contribute two risk occurrences to their parent. ^example>}
+{<A parent marked risk does not automatically write risk on an unmarked child. ^counterexample>}
+{<Show contribution counts and source links; avoid presenting a merged label as one authored occurrence. ^design-implication>}
+{<Child labels moving upward into a bag with separate source badges. ^visual-model>}
+{<Expand a parent label to reveal all contributing child occurrences. ^interaction>}
+{<A bag is a collection that counts duplicates. ^prerequisites>}
+{<Written: directly attached. Full: subtree aggregate. Provenance: where a contribution originated. ^glossary>}
+{<high ^confidence>}
+{<Compare fullTags() with a direct traversal on duplicate-heavy nested documents. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<specs/normative/renown-spec-1.0.md:422-450 | Defines upward pair-only bag inheritance. ^source>}
+{<packages/renown-core/src/graph.ts:147-191 | Implements written and full with source identities. ^source>}
+{<https://www.cs.ucdavis.edu/~green/papers/pods07.pdf | Green, Karvounarakis, and Tannen formalize bag/provenance algebra; Renown's subtree union is a narrower application. ^prior-art>}
+{<WrittenPair and InheritedPair; packages/renown-core/src/graph.ts:31-40. ^type-reference>}
+{<Repeated inherited pairs retain multiplicity. ^test-fact>}
+{<Inheritance travels from text descendants to ancestors. ^test-fact>}
+{<InheritedPair records the source sequence identifier. ^test-fact>}
+{<R-02 ^prior-claim>}
+>}
+
+{< ^insight ^id-rn-004
+{<rn-004 ^id>}
+{<Subtree totals can recover local counts ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<Given a text forest and the full multiset at every node, subtracting each immediate child's full multiset recovers the parent's directly written pair counts. ^claim>}
+{<If a folder total includes every child total, removing those child totals reveals what belonged directly to the folder. ^plain-language>}
+{<The forest zeta transform sums descendant multiplicities. Its local inverse is w(v)=full(v) minus the sum of immediate child full values, interpreted in integer counts. ^mechanism>}
+{<It provides an independent consistency check for stored inherited counts. ^relevance>}
+{<Use for index audits, incremental recomputation, and provenance summaries with known topology. ^applicability>}
+{<Counts alone cannot reconstruct source order, source spans, or the identities of indistinguishable duplicate occurrences. ^non-applicability>}
+{<established-foundation ^novelty>}
+{<This is Möbius inversion specialized to a forest, an established construction. ^novelty-basis>}
+{<The repository does not contribute a new general inversion theorem. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<normative-and-code ^evidence-strength>}
+{<Shared descendants in a general DAG can be subtracted twice; the local formula relies on disjoint child subtrees. ^limitation>}
+{<A valid forest with correct full values whose subtraction yields different written multiplicities would refute the formula. ^falsifier>}
+{<A parent has five risk occurrences in total; child totals two and one leave two written at the parent. ^example>}
+{<Knowing that two identical risk labels were written does not reveal their original byte positions. ^counterexample>}
+{<Label recovered values as counts; keep occurrence provenance separately accessible. ^design-implication>}
+{<A small tree with total, child subtotal, and recovered local count on each node. ^visual-model>}
+{<Change a local count and observe forward totals and inverse recovery. ^interaction>}
+{<rn-003; addition and subtraction of counts. ^prerequisites>}
+{<Zeta transform: summing over descendants. Möbius inversion: recovering local contributions from those sums. ^glossary>}
+{<high ^confidence>}
+{<Enumerate small forests and verify the identity componentwise; include a diamond DAG as the excluded case. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<specs/normative/renown-spec-1.0.md:1046-1059 | States the fold and forest inversion guarantees. ^source>}
+{<packages/renown-core/src/graph.ts:163-191 | Supplies the full values whose count projection obeys the identity. ^source>}
+{<https://www.cs.ucdavis.edu/~green/papers/pods07.pdf | The provenance paper develops established annotation algebra; inversion here is an elementary derived forest identity, not its new result. ^prior-art>}
+{<The inversion requires full values at every relevant node. ^test-fact>}
+{<Immediate-child subtraction recovers multiplicities in a forest. ^test-fact>}
+{<Multiplicity recovery does not recover occurrence identity. ^test-fact>}
+{<R-03 ^prior-claim>}
+{<D-05 ^prior-claim>}
+>}
+
+{< ^insight ^id-rn-005
+{<rn-005 ^id>}
+{<A label about a label does not label the passage ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<Erasing only the semantic meta-tree while retaining text nodes and top-level occurrences leaves text matching and scope membership unchanged. ^claim>}
+{<Confidence attached to a diagnosis describes that diagnosis. It does not assert that the whole paragraph is itself confidence. ^plain-language>}
+{<Top-level rag pairs participate in text inheritance. Recursive RagTree children are reached by inspection, not by ordinary text-label traversal. ^mechanism>}
+{<This prevents confidence, provenance, and interpretation notes from leaking into ordinary content search. ^relevance>}
+{<Use whenever statements need annotations about their evidence or intended meaning. ^applicability>}
+{<An inspection query is supposed to observe meta annotations and therefore is not invariant under their erasure. ^non-applicability>}
+{<distinctive-integration ^novelty>}
+{<Annotation of annotations has substantial prior art; the explicit erasure law within Renown query semantics is a distinctive contract. ^novelty-basis>}
+{<No evidence shows priority for stratified annotations or noninterference laws generally. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<normative-and-code ^evidence-strength>}
+{<An application can still misuse an inspection result; the language's separation does not guarantee correct downstream interpretation. Editing and reparsing source bytes can still shift byte-offset identifiers; the erasure law is about the semantic projection. ^limitation>}
+{<Adding a meta confidence occurrence changes an ordinary written confidence result without writing confidence on text. ^falsifier>}
+{<A diagnosis occurrence has confidence 0.7; inspection finds it, while an ordinary text confidence query does not. ^example>}
+{<Writing confidence directly on the passage legitimately changes text-query results. ^counterexample>}
+{<Draw attachment lines and label the target of every confidence or provenance badge. ^design-implication>}
+{<Two lanes: text scopes above and occurrence metadata below. ^visual-model>}
+{<Erase only the metadata lane and compare unchanged text matches with changed inspection results. ^interaction>}
+{<rn-001 and rn-003. ^prerequisites>}
+{<Meta annotation: label attached to an annotation occurrence. Erasure law: a specified view remains unchanged after removal. ^glossary>}
+{<high ^confidence>}
+{<Generate arbitrary meta trees and assert identical text written/scope answers before and after erasure. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<specs/normative/renown-spec-1.0.md:452-473 | Separates meta sorts and states erasure invariance. ^source>}
+{<packages/renown-core/src/graph.ts:195-218 | Builds occurrence meta trees separately. ^source>}
+{<packages/renown-index/test/query.test.ts:108-137 | Tests confidence absent from text results and present in inspection. ^source>}
+{<https://www.w3.org/TR/annotation-model/ | Web Annotation allows annotations to be targets; it does not impose Renown's text-query erasure contract. ^prior-art>}
+{<Meta annotations do not enter text inheritance. ^test-fact>}
+{<Inspection can retrieve metadata that ordinary text queries omit. ^test-fact>}
+{<Erasing metadata may change inspection results. ^test-fact>}
+{<R-06 ^prior-claim>}
+>}
+
+{< ^insight ^id-rn-006
+{<rn-006 ^id>}
+{<Host-aware annotation is a conditional preservation guarantee ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<Renown parses only host-declared prose, preserves opaque and exempt bytes during stripping, and requires a suitable host profile before stronger source-preservation claims apply. ^claim>}
+{<The same characters can be a real annotation in a comment and ordinary code inside a string. The host reader decides first. ^plain-language>}
+{<A total partition marks prose, exempt, and opaque regions; the Renown parser then scans prose and compilation removes annotation syntax with defined whitespace repair. ^mechanism>}
+{<This determines whether annotating source material is safe and why a raw text scan can disagree with canonical parsing. ^relevance>}
+{<Use with supported host profiles and source maps, especially comments and documentation blocks. ^applicability>}
+{<Opacity alone does not prove identical program behavior after arbitrary surrounding edits or changed observable docstrings. The soft-superset claim concerns lexically clean, directive-free prose under a conforming profile, not every natural-language file. ^non-applicability>}
+{<distinctive-integration ^novelty>}
+{<Host-language lexical partitioning and embedded languages are established; the specified cross-host annotation contract is an integration. ^novelty-basis>}
+{<There is no comparative evidence that Renown uniquely solves language embedding or round-trip editing. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<normative-and-code ^evidence-strength>}
+{<The Markdown profile deliberately differs from full CommonMark in documented cases. Compile output also loses annotations and is not a reversible archive. Natural delimiter frequency is unmeasured in the cited records. Inline storage reduces some offset drift, but ancestor inheritance can make edit effects nonlocal and provides no concurrency convergence proof. ^limitation>}
+{<A supported profile strips bytes classified opaque, or parses an active annotation in an exempt span. ^falsifier>}
+{<A caret in a quoted program string stays unchanged while a real annotation in a supported comment is removed. ^example>}
+{<Treating a Python docstring as an invisible comment can change an observable runtime value. ^counterexample>}
+{<Display the selected host profile and byte classifications when explaining parser disagreements. ^design-implication>}
+{<Source text colored by region kind, paired with compiled output and a source map. ^visual-model>}
+{<Switch between text and source-code profiles to reveal changed annotation boundaries. ^interaction>}
+{<A lexer classifies characters before a parser assigns structure. ^prerequisites>}
+{<Opaque: host-owned bytes. Exempt: prose bytes shielded from annotation syntax. Source map: correspondence between input and output positions. ^glossary>}
+{<high ^confidence>}
+{<Run host-specific parse/strip round trips on strings, comments, templates, and docstrings, comparing relevant host behavior. Measure per-document delimiter collisions using the actual host partition on representative corpora. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<specs/normative/renown-spec-1.0.md:133-245 | Defines the host partition and conditional source-code rules. ^source>}
+{<packages/renown-core/src/strip.ts:1-43 | Implements strict stripping after successful parse. ^source>}
+{<packages/renown-index/src/compile.ts:145-227 | Computes source-position erasures with meta-tree boundaries. ^source>}
+{<design_questions/contributions-and-conjectures/contributions-and-conjectures.rn:275-290 | States the qualified soft-superset claim and its stronger rhetorical reading. ^source>}
+{<design_questions/contributions-and-conjectures/contributions-and-conjectures.rn:435-446 | Records unmeasured delimiter frequency. ^source>}
+{<design_questions/contributions-and-conjectures/contributions-and-conjectures.rn:1609-1620 | Overstates locality and analogy to concurrent-editing algorithms. ^source>}
+{<packages/renown-profiles-code/src/host.ts:10-35 | Describes lexical comment extraction, core parsing, source remapping, and graph validation. ^source>}
+{<packages/renown-profiles-code/src/resolve.ts:143-169 | Routes supported code profiles through host-aware parsing and stripping. ^source>}
+{<https://www.w3.org/TR/REC-xml/ | XML distinguishes markup, character data, and protected sections; Renown's external host-profile contract is different. ^prior-art>}
+{<Host partitioning precedes Renown parsing. ^test-fact>}
+{<Opaque bytes are copied through compilation unchanged. ^test-fact>}
+{<Byte opacity is not a general proof of unchanged program behavior. ^test-fact>}
+{<Inline annotation storage does not prove CRDT-style convergence. ^test-fact>}
+{<R-09 ^prior-claim>}
+{<R-16 ^prior-claim>}
+{<R-26 ^prior-claim>}
+{<D-06 ^prior-claim>}
+>}
+
+{< ^insight ^id-rn-007
+{<rn-007 ^id>}
+{<Closing scopes determines complete-result latency ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<A deterministic stack parser can recognize Renown structure in linear syntax time, but a complete maximal scope result may wait for its closing delimiter and host partition availability. ^claim>}
+{<A reader can notice a matching label early while still needing more text to know the full passage it belongs to. ^plain-language>}
+{<One stack tracks open sequences and a modal lexer handles tags. Ancestor extent and inherited content are final only when the relevant scope closes. ^mechanism>}
+{<This separates early editor feedback from a complete, stable retrieval answer. ^relevance>}
+{<Use when designing incremental editors or streamed document ingestion. ^applicability>}
+{<The theorem does not prove that the shipped batch parseDocument API streams output or that every host profile has bounded lookahead. ^non-applicability>}
+{<established-foundation ^novelty>}
+{<Stack parsing and closure-based latency are established parsing principles. ^novelty-basis>}
+{<No benchmark establishes a novel latency advantage over existing structured-document parsers. ^prior-art-gap>}
+{<partial ^implementation>}
+{<normative-and-code ^evidence-strength>}
+{<Materializing every ancestor's inherited bag can cost occurrence-count times depth even when syntax recognition is linear. One-stack delimiter structure limits literal scope edges, not all meanings expressible in free prose. A deterministic parser decides formal validity; model agreement cannot replace that authority. ^limitation>}
+{<A claimed complete scope answer changes after its reported boundary, or a claimed streaming profile must inspect unbounded future text. ^falsifier>}
+{<A label near the opening of a long section is known before the section's final span is known. ^example>}
+{<A positive occurrence match can be detected before closing; that does not refute the latency of complete scope coverage. ^counterexample>}
+{<Mark results provisional until the relevant boundary closes; keep parser complexity separate from expanded output cost. ^design-implication>}
+{<Timeline with label seen, inner scope closed, and outer scope complete markers. ^visual-model>}
+{<Step through incoming characters and watch provisional boundaries become final. ^interaction>}
+{<rn-002, rn-003, and rn-006. ^prerequisites>}
+{<Pushdown parser: parser with a stack. Complete result: stable extent and contributions for the promised view. ^glossary>}
+{<medium ^confidence>}
+{<Build an incremental adapter and measure first-match latency separately from complete-scope latency across host profiles. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<specs/normative/renown-spec-1.0.md:960-983 | Gives parser and expanded-inheritance cost bounds. ^source>}
+{<specs/normative/renown-spec-1.0.md:1073-1093 | Conditions streaming and one-stack guarantees. ^source>}
+{<packages/renown-core/src/parse.ts:13-18 | Documents the deterministic batch parser implementation. ^source>}
+{<design_questions/contributions-and-conjectures/contributions-and-conjectures.rn:1583-1594 | Generalizes delimiter structure too far into all meaning. ^source>}
+{<specs/normative/renown-spec-1.0.md:1302-1327 | Makes the deterministic checker the arbiter of formal validity. ^source>}
+{<https://www.w3.org/TR/REC-xml/ | XML's nested structural grammar is longstanding; it does not verify Renown's implementation latency. ^prior-art>}
+{<Linear syntax recognition does not imply linear expanded inheritance size. ^test-fact>}
+{<A complete outer scope can require its closing delimiter. ^test-fact>}
+{<The current parseDocument surface is a batch API. ^test-fact>}
+{<A stack bound on delimiter syntax is not a bound on every meaning expressible in prose. ^test-fact>}
+{<R-07 ^prior-claim>}
+{<D-04 ^prior-claim>}
+{<R-25 ^prior-claim>}
+>}
+
+{< ^insight ^id-rn-008
+{<rn-008 ^id>}
+{<Exact decimals are strings with arithmetic rules ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<The Renown core canonicalizes and compares finite decimal values through digit strings, avoiding binary floating-point rounding at this boundary. ^claim>}
+{<The written number stays exact, even when an ordinary computer number would round it. ^plain-language>}
+{<Canonicalization removes redundant zeros and normalizes negative zero. Comparison uses signs, whole-part lengths, and padded fractional digits. ^mechanism>}
+{<This underpins dependable interval endpoints, declaration narrowing, and exact query identities. ^relevance>}
+{<Use for exact finite-decimal syntax and comparisons. ^applicability>}
+{<Finite decimals cannot represent every rational or real number, and exact core arithmetic does not guarantee that every downstream index supports the same range. ^non-applicability>}
+{<established-foundation ^novelty>}
+{<Arbitrary-precision decimal arithmetic is established; the particular canonical string convention is an interoperability choice. ^novelty-basis>}
+{<No new numerical representation or arbitrary-precision algorithm is established here. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<normative-and-code ^evidence-strength>}
+{<Comparison cost depends on digit count; calling it constant-time without a bounded-size assumption is misleading. ^limitation>}
+{<Distinct mathematically equal finite decimals receive different canonical values, or comparison reverses their exact order. ^falsifier>}
+{<0.100 and 0.1 canonicalize to the same value; integers beyond the safe binary integer range remain distinguishable. ^example>}
+{<The exact rational one third has no finite decimal spelling. ^counterexample>}
+{<Show original spelling and canonical value separately; do not format through a lossy Number conversion. ^design-implication>}
+{<Side-by-side original text, canonical digits, and a rounded binary approximation. ^visual-model>}
+{<Enter long decimals and inspect canonical equality and ordering. ^interaction>}
+{<A decimal is a base-ten positional number. ^prerequisites>}
+{<Canonical: one preferred spelling. Exact: preserving the represented mathematical value. Precision: available significant digits. ^glossary>}
+{<high ^confidence>}
+{<Compare canonical operations against an independent rational implementation over long positive and negative inputs. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<specs/normative/renown-types-1.0.md:14-19 | Pins the string representation over historical numeric examples. ^source>}
+{<packages/renown-core/src/types.ts:159-215 | Implements exact canonicalization and digit-string comparison. ^source>}
+{<https://speleotrove.com/decimal/daintro.html | Cowlishaw's decimal arithmetic specification predates Renown's exact-decimal boundary; its arithmetic context is broader. ^prior-art>}
+{<CanonicalDecimal and Modifier; packages/renown-core/src/types.ts:24-69. ^type-reference>}
+{<rn-019 qualifies end-to-end indexing of very large canonical decimals. ^relation>}
+{<CanonicalDecimal is represented as a string. ^test-fact>}
+{<Core comparison does not rely on converting values to binary Number. ^test-fact>}
+{<Finite decimal syntax cannot exactly spell one third. ^test-fact>}
+>}
+
+{< ^insight ^id-rn-009
+{<rn-009 ^id>}
+{<Exact matching and overlap answer different questions ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<Exact matching uses registry-independent canonical modifier identity; overlap tests whether the denoted numeric sets intersect and may depend on declared integer restrictions. ^claim>}
+{<Same notation and compatible value range are different questions. Two ranges can touch without being identical. ^plain-language>}
+{<Canonicalization equates scalar sugar such as 5, [5], [5,5], and {5}. Overlap decomposes intervals and sets, applies integer restriction, and tests endpoint inclusion exactly. ^mechanism>}
+{<Users otherwise mistake an overlap filter for an equality or deduplication rule. ^relevance>}
+{<Use exact mode for identity and stable keys; overlap for range-compatible retrieval. ^applicability>}
+{<Overlap is not transitive and cannot define equivalence classes. ^non-applicability>}
+{<established-foundation ^novelty>}
+{<Equivalence and interval intersection are established relations; their separate API contracts are careful engineering. ^novelty-basis>}
+{<This does not establish novelty for interval indexes or canonical forms. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<normative-and-code ^evidence-strength>}
+{<A missing modifier denotes no numeric set for overlap. Integer-only declarations do not rewrite exact syntax identity. Only single canonical-key equality forces an equivalence; a hash map storing exact neighbor lists or a multi-bucket candidate index can answer a nontransitive relation. ^limitation>}
+{<A=[0,1], B=[1,2], C=[2,3] are all collapsed into one exact-equivalence class merely because neighboring pairs overlap. ^falsifier>}
+{<An open interval (0,1) does not overlap scalar 1; [0,1] does. ^example>}
+{<On an integer dimension, [0,1) and [0] share a denotation but remain different exact canonical modifiers. ^counterexample>}
+{<Use explicit Same annotation and Intersects value range controls; show endpoint openness. ^design-implication>}
+{<Number lines paired with an identity badge and an overlap badge. ^visual-model>}
+{<Change brackets and integer-only status while comparing both answers. ^interaction>}
+{<rn-008; open and closed interval endpoints. ^prerequisites>}
+{<Denotation: represented set of values. Equivalence: reflexive, symmetric, transitive relation. Overlap: nonempty intersection. ^glossary>}
+{<high ^confidence>}
+{<Cross-check every scalar/set/interval pair on a small exact domain, with integer restriction toggled. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<specs/normative/renown-spec-1.0.md:708-755 | Defines exact equivalence and overlap separately. ^source>}
+{<packages/renown-core/src/canonical.ts:29-96 | Implements registry-blind canonical identity. ^source>}
+{<packages/renown-index/src/query.ts:202-239 | Converts numeric forms to intersection pieces. ^source>}
+{<packages/renown-index/src/query.ts:334-363 | Implements exact endpoint intersection. ^source>}
+{<design_questions/contributions-and-conjectures/contributions-and-conjectures.rn:1622-1633 | Overstates the limits of hashing beyond single-key equality. ^source>}
+{<https://linear.axler.net/LADR4e.pdf | Standard mathematical treatments distinguish equality and set relations; Renown supplies application-specific modifier canonicalization. ^prior-art>}
+{<Overlap is not transitive. ^test-fact>}
+{<Exact canonical identity is registry-independent. ^test-fact>}
+{<An absent modifier matches no numeric overlap query. ^test-fact>}
+{<Hash-based candidate generation can support a nontransitive relation. ^test-fact>}
+{<R-04 ^prior-claim>}
+{<D-07 ^prior-claim>}
+>}
+
+{< ^insight ^id-rn-010
+{<rn-010 ^id>}
+{<Declarations narrow by agreement, not precedence ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<Compatible registry layers combine restrictions conjunctively, so adding a constraint cannot silently loosen an existing declaration. ^claim>}
+{<If one rule allows scores from zero to one hundred and another allows zero to fifty, the combined rule allows zero to fifty. ^plain-language>}
+{<Domain bounds meet, allowed modifier kinds intersect, and required modifiers combine with logical OR. Conflicting scales, encodings, or dimensions produce errors instead of overrides. ^mechanism>}
+{<This makes policy layering predictable across a corpus and a user environment. ^relevance>}
+{<Use for gradual declaration adoption and independently maintained restrictions. Combinable rag descriptors and optional numeric dimensions also support an established faceted-classification view; gradual registries can move an ad hoc vocabulary toward controlled use. ^applicability>}
+{<This is not a general gradual-typing guarantee about runtime behavior, casts, or blame. Facet combination does not establish independent dimensions, complete classification, or vocabulary consistency without ongoing curation. ^non-applicability>}
+{<distinctive-integration ^novelty>}
+{<Constraint intersection is established; applying it uniformly to Renown declaration layers is distinctive integration. ^novelty-basis>}
+{<No evidence establishes new gradual type theory. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<normative-and-code ^evidence-strength>}
+{<Undeclared names remain syntactically valid. Validation can narrow supplied annotations without requiring every relevant fact to be annotated. ^limitation>}
+{<Two compatible layers accept a modifier rejected by either constituent layer, or swapping layer order changes acceptance. ^falsifier>}
+{<Intersecting domains [0,100] and [0,50] yields [0,50]. ^example>}
+{<Redeclaring probability as ordinal is a contradiction, not a more specific local interpretation. ^counterexample>}
+{<Show the contributing declarations and effective intersection rather than a winning configuration layer. ^design-implication>}
+{<Two allowed-value bands meeting in a narrower band. ^visual-model>}
+{<Add a restriction and see accepted examples only disappear; display conflicts explicitly. ^interaction>}
+{<rn-008 and rn-009. ^prerequisites>}
+{<Meet: conjunction of restrictions. Registry: declarations assigning dimensions and allowed numeric forms. ^glossary>}
+{<high ^confidence>}
+{<Property-test layer permutation and acceptance monotonicity, including incompatible declarations. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<specs/normative/renown-spec-1.0.md:493-514 | States gradual conjunctive narrowing. ^source>}
+{<packages/renown-index/src/registry.ts:435-519 | Implements domain meets and tag restriction intersections. ^source>}
+{<packages/renown-index/test/registry.test.ts:110-135 | Exercises narrowing and order-independent conflict rejection. ^source>}
+{<design_questions/contributions-and-conjectures/contributions-and-conjectures.rn:2038-2049 | Relates combinable descriptors to faceted classification and identifies vocabulary-curation costs. ^source>}
+{<https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.SNAPL.2015.274 | Siek and colleagues formalize gradual guarantees; Renown's acceptance antitonicity is a narrower constraint property. ^prior-art>}
+{<https://www.w3.org/TR/skos-reference/ | SKOS represents controlled vocabularies and concept relations; optional Renown declarations do not by themselves provide authority control or complete facet semantics. ^prior-art>}
+{<RegistryLayer and RegistryEnvironment; packages/renown-index/src/registry.ts:116-135. ^type-reference>}
+{<Compatible layer merging is independent of layer order. ^test-fact>}
+{<A later layer cannot override an incompatible scale. ^test-fact>}
+{<An undeclared rag name can remain syntactically valid. ^test-fact>}
+{<Combining facets does not guarantee long-term vocabulary consistency. ^test-fact>}
+{<R-08 ^prior-claim>}
+{<D-39 ^prior-claim>}
+>}
+
+{< ^insight ^id-rn-011
+{<rn-011 ^id>}
+{<A number's scale controls meaningful arithmetic ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<Renown declares seven numeric scale kinds to distinguish meaningful operations, but the current registry does not enforce every scale-to-pooling restriction claimed by later proposals. ^claim>}
+{<A postal code, a ranking, a temperature, and a probability may all look numeric while supporting different questions. ^plain-language>}
+{<Dimension declarations separate scale, domain, encoding, and integer restriction. Validation rejects nominal intervals and invalid values; registry@2 nevertheless accepts probability with sum and nominal-numeric with max. ^mechanism>}
+{<This prevents an interface from presenting mathematically invalid totals or comparisons as guaranteed safe. ^relevance>}
+{<Use scale declarations to guide available operations and explain why an operation needs extra assumptions. A proposed measurement catalog could attach disciplines, references, and transformation conditions to declarations. ^applicability>}
+{<Declaring a scale does not automatically implement all measurement-theoretic laws or physical-unit conversion. A schema can require a catalog citation without verifying that the citation establishes the claimed measurement structure. ^non-applicability>}
+{<distinctive-integration ^novelty>}
+{<The scale distinction is established measurement theory; Renown integrates it with annotations and gradual registries. ^novelty-basis>}
+{<A comprehensive operation-licensing checker remains a proposed improvement, not a verified invention. ^prior-art-gap>}
+{<partial ^implementation>}
+{<conflicting ^evidence-strength>}
+{<A public-API probe on 2026-09-08 accepted both incompatible scale/pool examples at parse and merge boundaries. Declaration coverage is documentation coverage, not a calibration certificate or metrological traceability: the latter requires documented calibration links and uncertainty contributions. ^limitation>}
+{<A claimed complete scale checker accepts an operation that changes meaning under an admissible recoding of that scale. ^falsifier>}
+{<An ordinal severity ordering can support comparison while not licensing an average as a meaningful distance. ^example>}
+{<A larger postal-code number does not imply a larger quantity of place. ^counterexample>}
+{<Show scale and operation permissions together; display unimplemented enforcement as a capability gap. ^design-implication>}
+{<Operation-by-scale matrix with separate normative and enforced indicators. ^visual-model>}
+{<Choose a scale and inspect allowed, assumption-dependent, and presently unchecked operations. ^interaction>}
+{<rn-010. ^prerequisites>}
+{<Scale: structure preserved by admissible measurement recodings. Domain: allowed values. Encoding: representation convention. ^glossary>}
+{<high ^confidence>}
+{<Build a matrix of every scale and pool choice, with executable positive and negative cases and explicit independence requirements. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<revised ^review-verdict>}
+{<specs/normative/renown-spec-1.0.md:564-626 | Specifies scales and their operation constraints. ^source>}
+{<packages/renown-index/src/registry.ts:164-192 | Registry@2 admits pool values without scale-dependent schema branches. ^source>}
+{<packages/renown-index/src/registry.ts:856-874 | Enforces nominal interval rejection. ^source>}
+{<proposals/scale-meta-rags-and-vector-frames.rn:175-197 | Identifies pooling and log-base concerns as proposed work. ^source>}
+{<proposals/measurement-theory-already-exists.rn:360-411 | Proposes a disciplinary catalog and authoring-time citation requirement. ^source>}
+{<design_questions/contributions-and-conjectures/contributions-and-conjectures.rn:1778-1789 | Equates registry coverage with a calibration certificate, exceeding the metrological evidence. ^source>}
+{<https://pages.gseis.ucla.edu/faculty/richardson/Courses/stevens1946.pdf | Stevens's original scale taxonomy supplies the established foundation; Renown adds specialized probability and log-odds declarations. ^prior-art>}
+{<https://jcgm.bipm.org/vim/en/2.41.html | The JCGM vocabulary requires calibration links with uncertainty contributions for metrological traceability; a registry declaration is not that chain. ^prior-art>}
+{<A scale and a domain are different declaration properties. ^test-fact>}
+{<Current registry@2 accepts probability paired with pool sum. ^test-fact>}
+{<Current declaration checking rejects interval modifiers on nominal-numeric dimensions. ^test-fact>}
+{<Declaration coverage is not a metrological calibration certificate. ^test-fact>}
+{<R-11 ^prior-claim>}
+{<D-19 ^prior-claim>}
+>}
+
+{< ^insight ^id-rn-012
+{<rn-012 ^id>}
+{<Probability labels are claims, not verified probabilities ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<Renown preserves probability annotations without asserting their calibration, truth, independence, or an automatic pooling rule. ^claim>}
+{<Writing confidence 0.9 records someone's confidence. It does not show that ninety percent of comparable claims will be right. ^plain-language>}
+{<The core stores numeric annotations without pooling. The separate calibrate package joins declared proposition handles to scalar predictions and consistent binary outcomes, then computes Brier score, log loss, and reliability bins; it excludes missing, conflicting, non-binary, and unsupported prediction cases from scoring. ^mechanism>}
+{<This is essential for honest confidence badges and evidence summaries in the atlas. ^relevance>}
+{<Use to record attributable uncertainty and evaluate resolved proposition forecasts against outcomes. This gives the proposed corpus-as-instrument analogy a limited operational meaning: an evaluable forecasting record. ^applicability>}
+{<A confidence interval spelling alone is not a probability distribution, and duplicate evidence cannot safely be treated as independent. Good forecast scores do not prove a measurement homomorphism, truth of unresolved claims, or reliability of a differently selected corpus. ^non-applicability>}
+{<established-foundation ^novelty>}
+{<Separating probability reports from calibration evidence is established statistics. ^novelty-basis>}
+{<Renown does not supply a new calibration estimator or a new theory of probability pooling. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<normative-and-code ^evidence-strength>}
+{<A syntactically valid probability can be unsupported or systematically miscalibrated. Scoring depends on supplied outcomes and which claims resolve; selective resolution and repeated predictions can bias apparent performance. Registry declarations alone are not calibration evidence. ^limitation>}
+{<The claimed no-default-pool contract fails if core inheritance silently replaces two probabilities with a combined probability. ^falsifier>}
+{<Two confidence 0.8 annotations remain two attributed reports. ^example>}
+{<Two reports copied from the same source do not become stronger independent evidence merely because there are two occurrences. ^counterexample>}
+{<Always attach confidence to a claimant, interpretation, and evidence context; distinguish reported from measured calibration. ^design-implication>}
+{<Separate tracks for reported confidence, observed outcomes, and optional explicit pooling. ^visual-model>}
+{<Duplicate one source and show that the raw bag grows while no default combined belief appears. ^interaction>}
+{<rn-003 and rn-011. ^prerequisites>}
+{<Calibration: agreement between probability forecasts and outcome frequencies. Independence: absence of the relevant statistical dependence. ^glossary>}
+{<high ^confidence>}
+{<Collect outcomes for a frozen confidence-producing procedure and evaluate proper scores and calibration with uncertainty intervals. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<specs/normative/renown-spec-1.0.md:595-626 | Disclaims automatic probabilistic guarantees. ^source>}
+{<specs/normative/renown-spec-1.0.md:650-675 | Requires explicit pooling while preserving original occurrences. ^source>}
+{<packages/renown-core/src/graph.ts:163-191 | Aggregates occurrences without numerical pooling. ^source>}
+{<packages/renown-calibrate/src/calibrate.ts:224-271 | Computes Brier score, log loss, and reliability-bin errors over selected samples. ^source>}
+{<packages/renown-calibrate/src/calibrate.ts:352-426 | Joins level-zero prediction/outcome occurrences and reports exclusions and resolution status. ^source>}
+{<design_questions/contributions-and-conjectures/contributions-and-conjectures.rn:1661-1672 | Derives the proposed corpus-as-measurement-instrument analogy. ^source>}
+{<https://sites.stat.washington.edu/raftery/Research/PDF/Gneiting2007jasa.pdf | Gneiting and Raftery study proper scoring of probabilistic forecasts; storing an annotation performs no such evaluation. ^prior-art>}
+{<A probability annotation does not certify calibration. ^test-fact>}
+{<Core inheritance does not pool numeric confidence values. ^test-fact>}
+{<An interval modifier does not itself specify a probability distribution. ^test-fact>}
+{<The calibrate package scores scalar predictions joined to consistent binary outcomes. ^test-fact>}
+{<R-12 ^prior-claim>}
+{<D-10 ^prior-claim>}
+>}
+
+{< ^insight ^id-rn-013
+{<rn-013 ^id>}
+{<Stored symbols can support many explicit interpretations ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<Renown stores free bags and recursive annotation trees; a caller may choose an algebra to interpret them, but the language does not supply a universal semantic evaluation. ^claim>}
+{<The same labeled passage can be counted, displayed, or analyzed using different declared rules without changing the original annotations. ^plain-language>}
+{<A symbol mapping extends additively over a free bag; a recursive tree fold combines child results with each labeled node. Modifier treatment remains an explicit interpretation choice. ^mechanism>}
+{<This explains extensibility while keeping source annotations separate from model-generated meanings. ^relevance>}
+{<Use for deterministic summaries, explicit embedding adapters, and alternative visual interpretations with preserved provenance. ^applicability>}
+{<Rags are not functions merely because they nest. A temperature-zero model is not thereby an invertible isomorphism or a mathematical constant function. ^non-applicability>}
+{<established-foundation ^novelty>}
+{<Free algebra and structural folds are established; Renown is an application, not a new functional-programming calculus. ^novelty-basis>}
+{<Semantic quality, compositionality, and reproducibility of a chosen interpretation require their own evidence. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<normative-and-code ^evidence-strength>}
+{<Mapping words to vectors may collapse distinct words; interval, set, absent, and duplicate modifiers require caller policies. ^limitation>}
+{<A claimed interpretation isomorphism maps two distinct stored structures to the same result or lacks a defined inverse. ^falsifier>}
+{<One consumer counts risk occurrences; another maps the same preserved occurrences into a declared feature space. ^example>}
+{<A model returning one label for two different passages is a many-to-one classifier, even when decoding is deterministic. ^counterexample>}
+{<Place an explicit interpretation box between source graph and computed meaning, with its version and losses. ^design-implication>}
+{<One source tree feeding several named interpretation functions. ^visual-model>}
+{<Switch interpreters while keeping the raw graph visible and compare what each discards. ^interaction>}
+{<rn-001 and rn-003. ^prerequisites>}
+{<Free structure: symbols before extra equations. Fold: recursive combination rule. Isomorphism: structure-preserving map with an inverse. ^glossary>}
+{<high ^confidence>}
+{<Specify one fold completely, including duplicate and missing-modifier behavior, and test its laws independently. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<specs/normative/renown-spec-1.0.md:855-944 | Gives free bag and tree interpretations with explicit caller choices. ^source>}
+{<packages/renown-core/src/graph.ts:31-47 | Exposes stored pair and tree structures. ^source>}
+{<design_questions/contributions-and-conjectures/contributions-and-conjectures.rn:390-403 | Records the stronger temperature-zero isomorphism claim requiring correction. ^source>}
+{<design_questions/contributions-and-conjectures/contributions-and-conjectures.rn:493-504 | Records the retracted functional-programming claim. ^source>}
+{<https://maartenfokkinga.github.io/utwente/mmf91m.pdf | Meijer, Fokkinga, and Paterson develop recursion schemes and algebraic laws; Renown's folds instantiate this established approach. ^prior-art>}
+{<The Renown core does not choose a universal embedding interpretation. ^test-fact>}
+{<A deterministic classifier can be many-to-one. ^test-fact>}
+{<Nested annotation data is not automatically executable functional code. ^test-fact>}
+{<R-13 ^prior-claim>}
+{<R-23 ^prior-claim>}
+{<R-30 ^prior-claim>}
+>}
+
+{< ^insight ^id-rn-014
+{<rn-014 ^id>}
+{<Rag names are opaque semantic atoms ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<A compound rag name is one exact annotation atom; its spelling does not mechanically entail annotations for its component words. ^claim>}
+{<The label data-loss does not automatically assert data and loss as separate labels. ^plain-language>}
+{<The scanner recognizes the whole name under the selected grammar. Query semantics use the complete RagName rather than splitting hyphens into logical assertions. ^mechanism>}
+{<This prevents search results from claiming meaning that the author did not write. ^relevance>}
+{<Use for exact vocabulary handles and explicit definitions of compound concepts. ^applicability>}
+{<This does not forbid a search adapter or language model from analyzing spelling, provided that analysis remains an explicit interpretation. It neither rejects productive morphology nor establishes a linguistic form/lemma/sense theory. ^non-applicability>}
+{<distinctive-integration ^novelty>}
+{<Opaque symbols are established; pairing them with immediately readable prose and exact annotation retrieval is a distinctive design choice. ^novelty-basis>}
+{<No evidence establishes a new theory of linguistic meaning or noncompositionality. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<normative-and-code ^evidence-strength>}
+{<Opaque compounds can proliferate near synonyms and reduce recall; a human-readable name can still mislead readers. ^limitation>}
+{<An exact query for data matches a data-loss occurrence solely because the name contains that substring. ^falsifier>}
+{<Risk-review and risk remain independent atoms until an explicit relationship is authored. ^example>}
+{<A tokenizer splitting one rag into several model tokens does not alter the canonical atom. ^counterexample>}
+{<Expose exact atom identity and any explicit family or synonym relation; do not invent part-of-word entailments. ^design-implication>}
+{<One sealed name tile beside a separately labeled optional interpretation panel. ^visual-model>}
+{<Try substring and exact queries, with clear badges identifying their different semantics. ^interaction>}
+{<rn-001. ^prerequisites>}
+{<Atom: indivisible symbol for a defined formal operation. Tokenization: model-specific division of text into input pieces. ^glossary>}
+{<high ^confidence>}
+{<Measure missed conceptual queries caused by opaque naming and compare explicit family links with inferred synonym expansion. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<specs/normative/renown-spec-1.0.md:475-491 | Forbids mechanical semantic decomposition of names. ^source>}
+{<packages/renown-core/src/parse.ts:369-378 | Scans one maximal-munch name through the shared scanner. ^source>}
+{<design_questions/contributions-and-conjectures/contributions-and-conjectures.rn:1687-1698 | Extends lexical lookup choices into an unsupported rejection of morphology. ^source>}
+{<https://www.w3.org/TR/skos-reference/ | SKOS separates concept identity from lexical labels; Renown's exact atom is not automatically a SKOS concept or synonym set. ^prior-art>}
+{<A compound rag name is one exact atom. ^test-fact>}
+{<Model token boundaries do not redefine Renown atom boundaries. ^test-fact>}
+{<Exact atom lookup does not provide semantic synonym recall. ^test-fact>}
+{<Opaque rag identity does not reject productive linguistic morphology. ^test-fact>}
+{<R-10 ^prior-claim>}
+{<D-12 ^prior-claim>}
+>}
+
+{< ^insight ^id-rn-015
+{<rn-015 ^id>}
+{<Case families add a view without erasing exact forms ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<Renown 1.1 preserves case-sensitive exact rag identity while offering a separate idempotent ASCII-lowercase family projection. ^claim>}
+{<HTTP and http can be found together when requested, while the record still remembers which spelling was written. ^plain-language>}
+{<base_ascii_v1 lowers ASCII letters only. Family keys are separately branded, and family query envelopes preserve writtenName, occurrence identity, and binding state. ^mechanism>}
+{<This supports convenient recall without silently rewriting author vocabulary or collapsing senses. ^relevance>}
+{<Use for explicit case-family browsing and optional sense cards. ^applicability>}
+{<The projection does not prove synonymy, sense identity, Unicode equivalence, or permission to merge exact occurrences. ^non-applicability>}
+{<distinctive-integration ^novelty>}
+{<Case folding and lexical families are established; the additive exact-plus-family API is a distinctive compatibility integration. ^novelty-basis>}
+{<No language-independent linguistic grouping theorem follows from ASCII lowercasing. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<normative-and-code ^evidence-strength>}
+{<Distinct meanings can share a lowercase family; Unicode case folding is intentionally outside the 1.1 profile. ^limitation>}
+{<Calling the exact query silently returns differently cased forms, or projecting a family key twice changes it. ^falsifier>}
+{<NASA and nasa share a family key while retaining their separate written names. ^example>}
+{<US and us may share a family key yet express different senses. ^counterexample>}
+{<Keep Exact form and Case family as explicit modes, and display unresolved meaning separately. ^design-implication>}
+{<Several written-form tiles connected to one family card, retaining all original spellings. ^visual-model>}
+{<Toggle family mode and inspect the added matches with their exact names. ^interaction>}
+{<rn-014 and rn-016. ^prerequisites>}
+{<Projection: derived view. Idempotent: applying twice equals applying once. Family key: normalized grouping identifier. ^glossary>}
+{<high ^confidence>}
+{<Test case collisions and migration preservation across exact, family, and scope queries. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<specs/normative/renown-spec-1.1.md:49-107 | Defines the additive family projection and query envelope. ^source>}
+{<packages/renown-core/src/family.ts:1-17 | Implements ASCII-only lowering. ^source>}
+{<specs/normative/renown-types-1.1.md:61-105 | Separates family brands and occurrence envelopes. ^source>}
+{<https://www.w3.org/TR/skos-reference/ | SKOS models labels and concepts separately; Renown's mechanical case family is weaker than a semantic concept scheme. ^prior-art>}
+{<Exact identity remains case-sensitive in Renown 1.1. ^test-fact>}
+{<base_ascii_v1 is idempotent. ^test-fact>}
+{<A shared case-family key does not establish a shared sense. ^test-fact>}
+{<R-14 ^prior-claim>}
+>}
+
+{< ^insight ^id-rn-016
+{<rn-016 ^id>}
+{<Grammar versions are explicit interpretation boundaries ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<The 1.1 overlay uses an exact first-line directive, keeps headerless documents on 1.0, and rejects unsupported declared grammar before delivering a graph. ^claim>}
+{<A document states which grammar should read it so that new naming rules do not silently change old files. ^plain-language>}
+{<Version inspection runs before scanning. The shared scanner receives the selected grammar; unsupported declarations produce RN103 instead of a partially accepted document. ^mechanism>}
+{<This is the authority boundary separating implemented Renown 1.1 from later speculative type and vector proposals. ^relevance>}
+{<Use for parser dispatch, migrations, and user-facing unsupported-version diagnostics. ^applicability>}
+{<A prose proposal's date, title, or use of new type names does not make it part of the governing grammar. ^non-applicability>}
+{<established-foundation ^novelty>}
+{<Explicit version negotiation and fail-closed parsing are established format-design practices. ^novelty-basis>}
+{<No scientific novelty follows from the directive syntax itself. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<normative-and-code ^evidence-strength>}
+{<The header must meet the exact byte-position rule; adding a blank line or other prefix can change how it is interpreted. ^limitation>}
+{<An unsupported declared grammar produces a successful graph or mutates the index as a supported partial parse. ^falsifier>}
+{<A first line naming renown/1.1 permits its ASCII case rules. ^example>}
+{<A headerless document remains 1.0 even if a reader informally calls it a 1.1 document. ^counterexample>}
+{<Display declared grammar and implementation capability together; mark proposals as proposals at the claim level. ^design-implication>}
+{<Document gate with headerless 1.0, declared 1.1, and unsupported branches. ^visual-model>}
+{<Edit the directive or prepend a blank line and observe exact dispatch behavior. ^interaction>}
+{<rn-006. ^prerequisites>}
+{<Overlay: amendments preserving the earlier specification except where explicitly changed. RN103: unsupported grammar diagnostic. ^glossary>}
+{<high ^confidence>}
+{<Test byte-zero, newline, unsupported-version, and wrapper-override cases across parse, strip, and indexing. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<specs/normative/renown-spec-1.1.md:9-47 | Defines directive dispatch and shared scanner requirements. ^source>}
+{<packages/renown-core/src/version.ts:1-66 | Implements grammar inspection and unsupported diagnostics. ^source>}
+{<specs/normative/renown-authority.json:1-22 | Names the governing documents. ^source>}
+{<https://www.w3.org/TR/REC-xml/ | XML also explicitly declares document versions; its recovery and version rules are not identical to Renown's. ^prior-art>}
+{<Headerless documents use the 1.0 grammar. ^test-fact>}
+{<The 1.1 directive must be at the prescribed first-line position. ^test-fact>}
+{<A later proposal is not automatically governing language authority. ^test-fact>}
+>}
+
+{< ^insight ^id-rn-017
+{<rn-017 ^id>}
+{<Unresolved meaning is a valid stored state ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<Family sense resolution is an explicit operation whose default leaves meaning unresolved; optional model guesses remain provisional and later corrections preserve binding history. ^claim>}
+{<The system can know exactly which word was written without pretending to know which meaning the author intended. ^plain-language>}
+{<Family cards separate forms, senses, and bindings. An explicit best-guess policy records ranked alternatives and resolver identity; failures return unresolved, and human resolutions append prior binding state. ^mechanism>}
+{<This permits useful exact search without forcing an unreliable semantic answer into the authoritative record. ^relevance>}
+{<Use for ambiguous vocabulary, background assistance, and correction-friendly interfaces. ^applicability>}
+{<A provisional top-ranked sense is not verified author intent, and a score is not automatically a calibrated probability. ^non-applicability>}
+{<distinctive-integration ^novelty>}
+{<Lexical senses, provenance, and human correction are established; keeping them off critical parsing paths is a distinctive integration. ^novelty-basis>}
+{<No comparative evaluation establishes better ambiguity resolution than existing lexical systems. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<normative-and-code ^evidence-strength>}
+{<The default avoids forced mistakes but leaves semantic recall incomplete; quality depends on explicit resolver and reviewer work. ^limitation>}
+{<Parser success requires the resolver, a timeout throws into ordinary parsing, or correcting a binding rewrites the authored atom. ^falsifier>}
+{<The family bank can retain financial and river senses while a particular occurrence stays unresolved. ^example>}
+{<A confident resolver output does not make an ambiguous occurrence human-confirmed. ^counterexample>}
+{<Use visibly different Unresolved, Provisional, and Resolved states; make alternatives and history discoverable. ^design-implication>}
+{<State machine beside unchanged source text and a binding-history rail. ^visual-model>}
+{<Simulate resolver timeout, accept a guess, and correct the sense while observing preserved spelling. ^interaction>}
+{<rn-015 and rn-012. ^prerequisites>}
+{<Sense binding: association between an occurrence/form and a meaning. Provisional: explicitly revisable proposed association. ^glossary>}
+{<high ^confidence>}
+{<Evaluate timeout, bad candidate, ambiguous tie, and human-correction flows with preserved history. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<specs/normative/renown-spec-1.1.md:109-153 | Defines family persistence and explicit unresolved semantics. ^source>}
+{<packages/renown-identity/src/family.ts:580-665 | Implements opt-in resolution and failure handling. ^source>}
+{<packages/renown-identity/src/family.ts:668-698 | Preserves prior binding state on human correction. ^source>}
+{<https://www.w3.org/TR/prov-dm/ | PROV-DM supplies established provenance concepts; Renown adds a concrete lexical-binding state machine. ^prior-art>}
+{<SenseBinding and FamilySenseResolver; packages/renown-identity/src/family.ts:32-90 and 580-594. ^type-reference>}
+{<Sense resolution defaults to unresolved. ^test-fact>}
+{<Best-guess resolver output is provisional. ^test-fact>}
+{<Human correction preserves prior binding history without rewriting source atoms. ^test-fact>}
+>}
+
+{< ^insight ^id-rn-018
+{<rn-018 ^id>}
+{<Query composition has a finite universe and explicit negation ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<Renown's query algebra composes occurrence predicates and sequence sets, distinguishing local predicate negation from set difference over an explicit indexed universe. ^claim>}
+{<A label that is not risk and a passage with no risk label are different queries. ^plain-language>}
+{<AlgebraPred describes one present occurrence. AlgebraSetExpr builds written, scope, carrier, all, union, intersection, and difference; all and difference classify as terminal. Forward occurrence inspection and reverse label retrieval are two projections of one incidence relation; the neither-row-nor-tag phrase adds no separate theorem. ^mechanism>}
+{<This avoids misleading absence claims and supports inspectable deterministic search plans. ^relevance>}
+{<Use for reproducible filters over one indexed corpus with known coverage. ^applicability>}
+{<Local not does not certify that an unannotated passage lacks the concept. The closed AST does not accept arbitrary model judgments or embeddings. ^non-applicability>}
+{<distinctive-integration ^novelty>}
+{<Relational and Boolean algebra are established; typed occurrence/sequence levels and provenance frontiers are distinctive integration. ^novelty-basis>}
+{<No new general query algebra or completeness theorem is established. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<code-and-tests ^evidence-strength>}
+{<An index can contain failed documents; negation is relative to the successfully represented universe, not all real-world knowledge. ^limitation>}
+{<A local negated occurrence predicate is reported as proof that its entire passage has no matching positive occurrence. ^falsifier>}
+{<A passage with risk and owner contains an owner occurrence satisfying not-risk, while still containing risk. ^example>}
+{<Subtracting risk passages from all indexed passages is a set operation, not the same local predicate. ^counterexample>}
+{<Name the negation level and universe in the query builder, with failures and coverage visible. ^design-implication>}
+{<Occurrence lane feeding sequence-set operations inside a labeled corpus boundary. ^visual-model>}
+{<Compare local not with all-minus-written on a passage containing several labels. ^interaction>}
+{<rn-003, rn-005, and rn-009. ^prerequisites>}
+{<Predicate: true/false test on one input. Difference: left set minus right set. Terminal: classification requiring completed set context. ^glossary>}
+{<high ^confidence>}
+{<Compare algebra results with an independent finite-set oracle, especially mixed direct and inherited results. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<packages/renown-algebra/src/ast.ts:46-95 | Defines both AST levels and excludes interpretation operators. ^source>}
+{<packages/renown-algebra/src/eval.ts:45-76 | Classifies all/difference as terminal. ^source>}
+{<packages/renown-algebra/src/eval.ts:762-818 | Preserves direct members and occurrence contributions. ^source>}
+{<design_questions/contributions-and-conjectures/contributions-and-conjectures.rn:292-303 | Frames the forward/reverse incidence duality. ^source>}
+{<https://www.seas.upenn.edu/~zives/03f/cis550/codd.pdf | Codd's relational model supplies established set-query foundations; Renown adds annotation scope and contribution semantics. ^prior-art>}
+{<AlgebraPred, AlgebraSetExpr, AlgebraAst; packages/renown-algebra/src/ast.ts:46-74. ^type-reference>}
+{<Local predicate negation tests one present occurrence. ^test-fact>}
+{<Set difference is distinct from local predicate negation. ^test-fact>}
+{<The closed query AST excludes arbitrary model-judgment operators. ^test-fact>}
+{<Forward annotation inspection and reverse label retrieval are distinct projections of stored incidence. ^test-fact>}
+{<R-28 ^prior-claim>}
+{<R-17 ^prior-claim>}
+>}
+
+{< ^insight ^id-rn-019
+{<rn-019 ^id>}
+{<Exact rechecking still needs a complete candidate filter ^title>}
+{<renown ^domain>}
+{<inferred ^origin>}
+{<The index uses approximate float candidates followed by exact decimal rechecking, but the current candidate representation does not support every grammar-valid finite decimal. ^claim>}
+{<A precise final check cannot recover a record that the earlier shortlist failed to store or include. ^plain-language>}
+{<Indexer and query convert decimal strings to Number and widen float bounds. At 10\^309 the conversion is Infinity; widening produces NaN and indexing throws a NOT NULL failure on lo_f. ^mechanism>}
+{<This qualifies the end-to-end exactness guarantee and identifies a reproducible reliability gap beyond passing ordinary tests. ^relevance>}
+{<Use filtered exact evaluation only with proved conservative bounds or an explicit fallback for unrepresentable values. ^applicability>}
+{<Do not advertise unrestricted decimal-range support merely because compareDecimal itself is exact. ^non-applicability>}
+{<contradicted-claim ^novelty>}
+{<Filtered exact computation is established; the inferred overflow counterexample contradicts the implementation comment's universal coverage claim. ^novelty-basis>}
+{<The finding is a local implementation defect, not a new numerical theorem. ^prior-art-gap>}
+{<partial ^implementation>}
+{<conflicting ^evidence-strength>}
+{<The 2026-09-08 public-API probe established the huge positive-scalar failure; other overflow and subnormal cases need separate testing. ^limitation>}
+{<For the current bytes, successfully indexing a scalar with one followed by 309 zeros without bypassing the float-mirror path would overturn this reproduction. ^falsifier>}
+{<Ordinary representable values can be shortlisted approximately and then checked using their exact stored lexemes. ^example>}
+{<A valid 10\^309 scalar caused SQLite NOT NULL constraint failed: modifier_intervals.lo_f during indexCorpus. ^counterexample>}
+{<Keep core exactness and index range support as separate evidence badges; surface index failures in coverage. ^design-implication>}
+{<Candidate funnel before an exact gate, with an overflow record visibly blocked upstream. ^visual-model>}
+{<Compare an ordinary long decimal with the recorded overflow probe and inspect the failing stage. ^interaction>}
+{<rn-008 and rn-009. ^prerequisites>}
+{<Conservative filter: never removes a true match. NaN: invalid floating result. Recheck: final exact decision on candidates. ^glossary>}
+{<high ^confidence>}
+{<Add a finite-range guard or non-float fallback, then test huge magnitudes, zero, tiny magnitudes, open endpoints, and sets. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<revised ^review-verdict>}
+{<packages/renown-index/src/indexer.ts:204-226 | Claims universally widened float mirrors and performs Number conversion. ^source>}
+{<packages/renown-index/src/query.ts:570-609 | Builds the approximate candidate set. ^source>}
+{<packages/renown-index/src/query.ts:738-751 | Rechecks only surviving candidates using canonical decimals. ^source>}
+{<packages/renown-core/src/types.ts:159-215 | Core accepts and compares finite decimal strings independently of Number range. ^source>}
+{<https://www.cs.cmu.edu/~quake/robust.html | Shewchuk's adaptive exact predicates exemplify established filtered exact computation; they do not validate this database filter. ^prior-art>}
+{<rn-008 remains valid for the core despite this downstream limitation. ^relation>}
+{<An exact final check cannot repair a missing candidate. ^test-fact>}
+{<The current index converts decimal strings to Number for candidate bounds. ^test-fact>}
+{<The 10\^309 scalar probe failed while building the index. ^test-fact>}
+>}
+
+{< ^insight ^id-rn-020
+{<rn-020 ^id>}
+{<Required currently means a required modifier ^title>}
+{<renown ^domain>}
+{<inferred ^origin>}
+{<In the current registry, required:true rejects a present bare rag; it does not require that the rag name appear somewhere in the document. ^claim>}
+{<A rule saying score needs a number is different from a rule saying every report needs a score. ^plain-language>}
+{<checkDeclarations iterates existing rag occurrences. violation reports RN006 when a declared required occurrence has no modifier; absent occurrences are never visited. ^mechanism>}
+{<The distinction changes whether a document-completeness gate can actually catch missing evidence. ^relevance>}
+{<Use the current flag to require numeric modifiers on authored occurrences. ^applicability>}
+{<Do not use required:true alone to enforce that a report contains a purpose, owner, score, or evidence label. ^non-applicability>}
+{<contradicted-claim ^novelty>}
+{<This is a code-backed correction of the proposal's description, not a new mechanism. ^novelty-basis>}
+{<A presence constraint is established schema functionality and requires its own implemented rule here. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<conflicting ^evidence-strength>}
+{<The public-API probe observed no issue for no score, RN006 for bare score, and no issue for score1. ^limitation>}
+{<Under the current code, a document with no occurrence of a declared required tag yields a missing-tag diagnostic from checkDeclarations alone. ^falsifier>}
+{<A present bare score fails when score requires a modifier. ^example>}
+{<A document containing no score at all passes that particular check. ^counterexample>}
+{<Label the current control Requires a value when present; reserve Required field for an actual presence constraint. ^design-implication>}
+{<Three report cards: absent label, bare label, valued label, with actual checker outcomes. ^visual-model>}
+{<Toggle the label and its value independently. ^interaction>}
+{<rn-010. ^prerequisites>}
+{<Presence constraint: requires an occurrence. Modifier constraint: constrains an occurrence that exists. ^glossary>}
+{<high ^confidence>}
+{<Add an explicitly named presence rule only through an approved schema change, with absent/present/bare test cases. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<revised ^review-verdict>}
+{<proposals/deterministic-checks-and-recursive-rags.rn:153-160 | Describes required as name presence, contrary to current implementation. ^source>}
+{<packages/renown-index/src/registry.ts:856-864 | Checks required only for a bare existing occurrence. ^source>}
+{<packages/renown-index/src/registry.ts:932-960 | Iterates existing graph.ragIds. ^source>}
+{<https://www.w3.org/TR/shacl/ | SHACL separates cardinality from value constraints; the current Renown flag implements only a value-presence obligation on an existing occurrence. ^prior-art>}
+{<Current required:true does not require a tag name to occur. ^test-fact>}
+{<A present bare required rag yields RN006. ^test-fact>}
+{<Missing tags require a separate presence check. ^test-fact>}
+>}
+
+{< ^insight ^id-rn-021
+{<rn-021 ^id>}
+{<Scoped completeness checks can remain deterministic ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<The deterministic-checks proposal would condition required annotations on document or sequence context, using existing query structure to detect missing declared evidence fields. ^claim>}
+{<A decision record could require a rationale while a casual note would not, without asking a model to judge whether the rationale is persuasive. ^plain-language>}
+{<A when-like applicability condition selects a scope; a presence obligation then checks that scope for named annotations. Additional restrictions narrow valid documents conjunctively. ^mechanism>}
+{<It targets the repository's observed retrieval debt: useful claims are hard to find when the needed structure was never written. ^relevance>}
+{<Use for explicit report contracts and mechanically checkable completeness requirements. ^applicability>}
+{<A required rationale label proves that a field exists, not that its content is a good reason. ^non-applicability>}
+{<distinctive-integration ^novelty>}
+{<Contextual schema validation is established; aligning it with Renown scope and algebra is distinctive integration. ^novelty-basis>}
+{<Exact scope semantics, schema changes, and measured false-positive rates remain unresolved. ^prior-art-gap>}
+{<proposed ^implementation>}
+{<design-only ^evidence-strength>}
+{<Incorrectly broad scope rules can demand irrelevant annotations and encourage empty boilerplate. ^limitation>}
+{<A proposed scoped rule accepts a selected record missing its mandatory annotation, or an added restriction widens the accepted set. ^falsifier>}
+{<Decision-shaped records require rationale; unrelated transcript passages do not. ^example>}
+{<A rationale field containing because I said so may satisfy presence while failing human review. ^counterexample>}
+{<Show the condition that triggered each requirement and separate Present from Substantively supported. ^design-implication>}
+{<Context selector feeding a small required-field checklist within the selected passage. ^visual-model>}
+{<Change record kind and observe which requirements activate. ^interaction>}
+{<rn-018 and rn-020. ^prerequisites>}
+{<Scoped obligation: requirement applicable only within a selected context. Completeness: presence relative to a specified contract. ^glossary>}
+{<medium ^confidence>}
+{<Prototype one contract, annotate a held-out corpus manually, and measure missing-field recall and irrelevant requirement rates. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<proposals/deterministic-checks-and-recursive-rags.rn:133-151 | Proposes scoped mandatory annotations and monotonic restriction. ^source>}
+{<proposals/deterministic-checks-and-recursive-rags.rn:181-192 | Identifies new schema/checking work. ^source>}
+{<proposals/deterministic-checks-and-recursive-rags.rn:305-311 | Leaves scope and kind granularity open. ^source>}
+{<https://www.w3.org/TR/shacl/ | SHACL already combines targeted nodes with cardinality and logical constraints; Renown would apply similar structure to prose scopes. ^prior-art>}
+{<Scoped presence checks are proposed functionality. ^test-fact>}
+{<Presence does not prove substantive adequacy. ^test-fact>}
+{<A requirement needs an explicit applicability context. ^test-fact>}
+>}
+
+{< ^insight ^id-rn-022
+{<rn-022 ^id>}
+{<Recursive annotation requirements need a declared stopping rule ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<The purpose-set proposal would require selected meta annotations recursively and terminate at declared empty purpose sets, with dependency cycles rejected. ^claim>}
+{<Some labels may need an explanation, and that explanation may need evidence; the rule must say where this chain stops. ^plain-language>}
+{<Each required annotation kind names purpose children. Validation recursively checks them; an empty requirement set is a leaf and an acyclic dependency graph gives finite maximum depth. ^mechanism>}
+{<It offers a checkable version of recursive accountability without demanding an endless explanation of every explanation. ^relevance>}
+{<Use for narrowly designed evidence schemas where required child meanings are explicit. ^applicability>}
+{<The base case does not establish that all claims are justified, and a depth metric does not measure reasoning quality. ^non-applicability>}
+{<distinctive-integration ^novelty>}
+{<Recursive schemas and inductive validation are established; purpose-specific meta obligations are distinctive integration. ^novelty-basis>}
+{<No empirical evidence establishes that this discipline improves reasoning or retrieval enough to offset annotation burden. ^prior-art-gap>}
+{<proposed ^implementation>}
+{<design-only ^evidence-strength>}
+{<Rejecting all dependency cycles is sufficient but restrictive; repeated boilerplate can satisfy shape while adding no useful evidence. ^limitation>}
+{<An accepted dependency cycle permits unbounded validation recursion, or a required child can be omitted without a diagnostic. ^falsifier>}
+{<A risk annotation requires evidence; evidence is declared a terminal purpose kind. ^example>}
+{<An explanation repeated verbatim at every permitted level can meet depth requirements without improving support. ^counterexample>}
+{<Display the requirement tree and its stopping rule; count missing obligations instead of celebrating depth. ^design-implication>}
+{<A finite requirement tree with explicit terminal leaves and a rejected cycle. ^visual-model>}
+{<Add a cycle or remove a child and inspect the corresponding structural error. ^interaction>}
+{<rn-005, rn-021, and ty-006. ^prerequisites>}
+{<Base case: recursion's stopping form. Dependency cycle: a chain that returns to its starting requirement. ^glossary>}
+{<medium ^confidence>}
+{<Evaluate small acyclic purpose schemas for authoring cost, semantic adequacy, and detectable missing evidence against an unstructured baseline. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<revised ^review-verdict>}
+{<proposals/deterministic-checks-and-recursive-rags.rn:208-245 | Defines purpose-set recursion, leaves, and cycle rejection. ^source>}
+{<proposals/deterministic-checks-and-recursive-rags.rn:260-265 | Identifies padding of recursive depth. ^source>}
+{<https://www.w3.org/TR/shacl/ | SHACL has shape-based constraints and explicitly discusses recursive shapes; Renown's proposed acyclicity policy is a specific choice. ^prior-art>}
+{<https://www.cs.cmu.edu/~rwh/pfpl/supplements/rico.pdf | Harper distinguishes recursive representations from termination guarantees, supporting an explicit base-case discipline. ^prior-art>}
+{<The proposed empty purpose set is a base case. ^test-fact>}
+{<Cycle rejection constrains the requirement graph. ^test-fact>}
+{<Greater annotation depth does not prove better reasoning. ^test-fact>}
+>}
+
+{< ^insight ^id-rn-023
+{<rn-023 ^id>}
+{<Read-time scale lenses could reduce duplicated metadata ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<The scale/meta-rag proposal would derive deterministic registry metadata at read time while keeping authored judgments separate, provided a provenance-aware round-trip rule prevents accidental deletion. ^claim>}
+{<A reader could see a number's scale and unit without authors copying the same metadata beside every occurrence. ^plain-language>}
+{<A pinned registry supplies a header or inline view. Derived fields carry machine provenance; stripping that view must restore the original authored graph without removing coincidentally similar authored labels. ^mechanism>}
+{<This addresses annotation repetition and drift while preserving interpretive context in exported fragments. ^relevance>}
+{<Prototype views for deterministic scale, encoding, and declaration-status metadata. ^applicability>}
+{<Confidence and other judgments cannot be synthesized from a scale declaration. The proposal is not current language semantics. ^non-applicability>}
+{<candidate-novel-mechanism ^novelty>}
+{<Computed views and lawful lenses are established. A provenance-aware Renown projection with explicit registry binding is a candidate mechanism. ^novelty-basis>}
+{<A working round-trip implementation and comparative authoring/comprehension study remain missing. ^prior-art-gap>}
+{<proposed ^implementation>}
+{<design-only ^evidence-strength>}
+{<The proposal's corpus percentages came from regex sweeps, not a reproduced canonical graph count; tokenizer splits do not imply semantic atom decomposition. ^limitation>}
+{<A project/strip round trip deletes a genuine authored meta annotation, or changing an unpinned registry silently changes a purportedly reproducible view. ^falsifier>}
+{<A probability occurrence displays unit encoding derived from the registry while retaining separately authored confidence about its source. ^example>}
+{<An author happens to write the same marker as the renderer; blindly stripping by spelling loses real content. ^counterexample>}
+{<Mark derived fields and their registry revision explicitly; give authored and computed metadata distinguishable attachment semantics. ^design-implication>}
+{<Stored graph plus pinned registry flowing into a derived view, with a tested return arrow. ^visual-model>}
+{<Switch plain, header, and inline views, then inspect which bytes and claims are actually authored. ^interaction>}
+{<rn-005, rn-011, rn-017, and ty-003. ^prerequisites>}
+{<Lens: controlled relation between source and view. Derived metadata: recomputable context. Round trip: returning to the original stored structure. ^glossary>}
+{<medium ^confidence>}
+{<Implement collision-aware view generation and round-trip tests; recount redundancy with the canonical parser and evaluate reader comprehension. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<revised ^review-verdict>}
+{<proposals/scale-meta-rags-and-vector-frames.rn:205-263 | Proposes read-time views and stripping. ^source>}
+{<proposals/scale-meta-rags-and-vector-frames.rn:303-358 | Separates derived metadata, judgments, and registry binding. ^source>}
+{<proposals/scale-meta-rags-and-vector-frames.rn:65-84 | States the regex/counting methodology behind preliminary estimates. ^source>}
+{<https://www.cis.upenn.edu/~bcpierce/papers/lenses-full.pdf | Foster and colleagues formalize round-trip view laws; a Renown display projection must establish its own provenance-aware laws. ^prior-art>}
+{<The proposed scale lens derives metadata from a registry. ^test-fact>}
+{<Authored judgments cannot be recovered from deterministic scale declarations. ^test-fact>}
+{<A safe round trip must distinguish authored content from generated markers. ^test-fact>}
+>}
+
+{< ^insight ^id-rn-024
+{<rn-024 ^id>}
+{<Named numeric frames need operation-specific contracts ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<Named coordinate frames may make multi-value interpretations safer, but names alone do not detect swapped same-domain values, and identical physical units are not a universal mathematical prerequisite for product spaces. ^claim>}
+{<Labeling width and height is better than an unexplained pair of numbers, but it cannot detect every mistake. ^plain-language>}
+{<The proposal supplies named coordinates and scale, encoding, unit, and interpretation rules outside core modifier syntax. Validity depends on the operation chosen and each coordinate's domain. ^mechanism>}
+{<This is the clearest path from scalar annotations to understandable multi-criteria displays without prematurely promising vector mathematics. ^relevance>}
+{<Prototype typed feature records with explicit coordinate meaning and validated operations. ^applicability>}
+{<Do not infer a meaningful Euclidean norm, dot product, or comparison from a list of named values alone. The impossibility of an ordered field structure on complex numbers does not forbid all selected orders or range-query conventions. ^non-applicability>}
+{<speculative-hypothesis ^novelty>}
+{<Dimension types and coordinate records are established. The proposed Renown frame's ergonomic advantage is still a hypothesis. ^novelty-basis>}
+{<No implementation or experiment establishes fewer errors, and several stronger mathematical claims need revision. ^prior-art-gap>}
+{<proposed ^implementation>}
+{<design-only ^evidence-strength>}
+{<Coordinates carrying different units can form a product with componentwise operations; cross-coordinate addition or norms need conventions. The later proposal incorrectly says no total order exists on real tuples of dimension above one: lexicographic order does, preserving addition and positive scalar multiplication. Whether that order is useful for the measured phenomenon is a separate question. ^limitation>}
+{<The claim that transposition always becomes a compile error fails when width and height share the same valid numeric domain. ^falsifier>}
+{<A screen-size record names width and height and specifies pixels. ^example>}
+{<Swapping width=800 and height=600 passes a schema allowing both coordinates in [1,10000]. Comparing real tuples by their first differing coordinate gives a total lexicographic order even though no natural geometric ranking was specified. ^counterexample>}
+{<Expose coordinate names, units, domains, and allowed operations; show undetectable transpositions as a limitation. ^design-implication>}
+{<Named coordinate table connected to operation-specific permission checks. ^visual-model>}
+{<Swap values, change units, and request a norm to see which errors are actually detectable. ^interaction>}
+{<rn-011, rn-013, and rn-025. ^prerequisites>}
+{<Coordinate: one named component. Frame: declared interpretation context. Product space: tuples with componentwise structure. ^glossary>}
+{<medium ^confidence>}
+{<Implement two frames with distinct and identical coordinate domains, then measure actual error detection under swaps and unit changes. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<revised ^review-verdict>}
+{<proposals/scale-meta-rags-and-vector-frames.rn:393-452 | Proposes frames and the too-strong transposition guarantee. ^source>}
+{<proposals/scale-meta-rags-and-vector-frames.rn:468-541 | Discusses scale structure and vector operations. ^source>}
+{<proposals/measurement-theory-already-exists.rn:309-358 | Correctly rules out ordered-field structure on complex numbers but overgeneralizes to all range queries and all real-tuple total orders. ^source>}
+{<https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-391.html | Kennedy's dimension types establish prior unit-checking work; measurement scales and frame semantics are related but distinct. ^prior-art>}
+{<https://linear.axler.net/LADR4e.pdf | Axler defines vector-space products and closure; coordinate labels alone do not supply a norm or application meaning. ^prior-art>}
+{<Named coordinates do not detect every value transposition. ^test-fact>}
+{<A product can retain distinct coordinate units. ^test-fact>}
+{<A meaningful cross-coordinate norm requires an explicit interpretation. ^test-fact>}
+{<Real coordinate tuples admit a lexicographic total order. ^test-fact>}
+>}
+
+{< ^insight ^id-rn-025
+{<rn-025 ^id>}
+{<Finite annotations are not automatically real vector spaces ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<The claims that arbitrary words or all scalar rag values form vector spaces are false without specified operations, a field, and closure; free vector interpretations remain possible. ^claim>}
+{<Putting numbers beside words does not make word meanings obey the rules of arrows in a mathematical vector space. ^plain-language>}
+{<A vector space needs addition, zero, inverses, and scalar multiplication satisfying laws. Bare labels provide none; finite decimals are not closed under division by three, and bounded probability values are not closed under ordinary addition. ^mechanism>}
+{<This prevents geometric visualizations from implying mathematical guarantees that the source annotations lack. ^relevance>}
+{<Use a separately declared free vector space or feature embedding when its operations and losses are explicit. ^applicability>}
+{<Do not assign a vector-space badge to an ordinal scale, a bounded allowed domain, or words considered only as meanings. ^non-applicability>}
+{<contradicted-claim ^novelty>}
+{<The necessary algebraic laws are established; the repository's broad claims are contradicted or already retracted. ^novelty-basis>}
+{<There is no verified meaning-preserving vector-space structure on arbitrary words in the inspected sources. ^prior-art-gap>}
+{<unverified ^implementation>}
+{<conflicting ^evidence-strength>}
+{<A representation can live inside a larger real vector space without the admitted values themselves forming that whole space. ^limitation>}
+{<To overturn the rejection, specify the claimed carrier, field, operations, and prove every vector-space axiom for that exact carrier. ^falsifier>}
+{<Formal finite linear combinations of word symbols form a free vector space after choosing a field. ^example>}
+{<0.8+0.8=1.6 leaves the probability domain [0,1]; one third leaves finite-decimal syntax. ^counterexample>}
+{<Label an embedding as an interpretation and display its carrier and operation assumptions beside the visualization. ^design-implication>}
+{<Raw symbol bag, finite-decimal domain, and interpreted vector space as three separate containers. ^visual-model>}
+{<Try addition and scaling inside each container and reveal closure failures. ^interaction>}
+{<rn-008, rn-011, and rn-013. ^prerequisites>}
+{<Field: scalars supporting the required arithmetic. Closure: an operation's result stays inside the carrier. Carrier: the set being structured. ^glossary>}
+{<high ^confidence>}
+{<Write a minimal algebra contract for one intended use and test closure and interpretation loss before visualizing it geometrically. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<revised ^review-verdict>}
+{<design_questions/contributions-and-conjectures/contributions-and-conjectures.rn:322-354 | Records word/vector and retracted rag-vector claims. ^source>}
+{<specs/normative/renown-spec-1.0.md:875-944 | Places vector and tree interpretation in explicit caller choices. ^source>}
+{<proposals/scale-meta-rags-and-vector-frames.rn:545-560 | Notes finite-decimal representational limits while making overbroad transformation claims. ^source>}
+{<https://linear.axler.net/LADR4e.pdf | Axler's vector-space axioms and product construction supply the established criteria used in these counterexamples. ^prior-art>}
+{<A bounded probability domain is not closed under ordinary addition. ^test-fact>}
+{<Finite decimals are not a field. ^test-fact>}
+{<An explicit free vector interpretation does not prove that word meanings themselves form a vector space. ^test-fact>}
+{<R-19 ^prior-claim>}
+{<R-20 ^prior-claim>}
+>}
+
+{< ^insight ^id-rn-026
+{<rn-026 ^id>}
+{<Bounded scores do not guarantee an attained best result ^title>}
+{<renown ^domain>}
+{<inferred ^origin>}
+{<The proposal's assertion that compactness gives a maximum for every selection function is false; attainment needs conditions on the function and on the actual domain. ^claim>}
+{<Scores can get closer and closer to a limit without any available option receiving that limiting score. ^plain-language>}
+{<A continuous real-valued function on a nonempty compact real domain attains a maximum. Arbitrary discontinuous functions need not; finite-decimal points inside a real interval are not themselves a compact real interval. ^mechanism>}
+{<This matters when claiming that a scoring system or optimizer must always return a mathematically best candidate. ^relevance>}
+{<Use the extreme-value theorem only after checking its hypotheses; a nonempty finite candidate set has a maximum for any real-valued score. ^applicability>}
+{<Do not infer optimizer convergence, computational tractability, or best-candidate existence from a bounded score range alone. ^non-applicability>}
+{<contradicted-claim ^novelty>}
+{<The corrected theorem is established analysis; the unrestricted repository claim is contradicted. ^novelty-basis>}
+{<The proposal does not define an objective class and domain that justify its universal attainment claim. ^prior-art-gap>}
+{<proposed ^implementation>}
+{<conflicting ^evidence-strength>}
+{<Even existence of a maximum does not specify an algorithm that finds it efficiently. ^limitation>}
+{<The universal claim fails for f(x)=x when x<1 and f(1)=0 on [0,1]: values approach one but never equal it. ^falsifier>}
+{<A continuous score over a closed real interval has an attained maximum. ^example>}
+{<The stated discontinuous f on [0,1] has supremum one and no maximizer. ^counterexample>}
+{<Distinguish Best among these finite candidates, Proven maximum exists, and Optimizer returned a candidate. ^design-implication>}
+{<A graph approaching an open endpoint value with a dropped filled point at x=1. ^visual-model>}
+{<Toggle the endpoint value or switch to finitely many candidates and observe attainment change. ^interaction>}
+{<rn-008 and rn-025. ^prerequisites>}
+{<Supremum: least upper bound. Maximum: upper bound attained by an element. Compact: a topological property, not just small-looking values. ^glossary>}
+{<high ^confidence>}
+{<Specify the actual candidate domain and score regularity, then test discontinuities and representational restrictions before invoking an existence theorem. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<revised ^review-verdict>}
+{<proposals/scale-meta-rags-and-vector-frames.rn:597-614 | Claims compactness guarantees maxima for arbitrary selection functions. ^source>}
+{<packages/renown-core/src/types.ts:159-215 | The actual core stores finite decimals rather than all real numbers. ^source>}
+{<https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/mit18_100af20_basic_analysis.pdf | Lebl's analysis text states the extreme-value theorem with continuity; those hypotheses are essential. ^prior-art>}
+{<A bounded score range alone does not imply an attained maximum. ^test-fact>}
+{<A continuous real-valued function on a nonempty compact domain attains its maximum. ^test-fact>}
+{<A nonempty finite candidate set has a maximum for any real-valued scoring function. ^test-fact>}
+>}
+
+{< ^insight ^id-rn-027
+{<rn-027 ^id>}
+{<Decidability is not equivalent to o-minimality ^title>}
+{<renown ^domain>}
+{<inferred ^origin>}
+{<The proposed equivalence between decidable queries and o-minimal structure is false; Renown's restricted interval/set fragment is decidable without such a universal characterization. ^claim>}
+{<A query language can be mechanically answerable for several different reasons. One mathematical simplicity property is not the definition of answerability. ^plain-language>}
+{<Renown's finite modifiers reduce to finite endpoint comparisons and integer restrictions. Presburger arithmetic is decidable yet defines the infinite alternating set of even integers, which is not a finite union of points and intervals. ^mechanism>}
+{<This keeps the rationale for a restricted query language sound without overstating what extensions are impossible. ^relevance>}
+{<Use an explicit decision procedure and complexity analysis for each proposed extension. ^applicability>}
+{<Do not claim every decidable numeric language has Renown's syntax, or that a geometric tameness property automatically supplies an effective algorithm. ^non-applicability>}
+{<contradicted-claim ^novelty>}
+{<Decidability and o-minimality are established, different concepts; the asserted equivalence is contradicted. ^novelty-basis>}
+{<The proposal has not proved necessity, sufficiency with effectiveness assumptions, or maximality of the current fragment. ^prior-art-gap>}
+{<proposed ^implementation>}
+{<conflicting ^evidence-strength>}
+{<The core does not express every finite union of real intervals or every definable set. Evaluation of the shipped finite query AST terminates, but this does not prove decidability of the first-order theory of every forest/rational structure or every extension. D-02's proposed combination argument needs a precise signature, semantics, interaction restrictions, and effective decision procedure; adding arithmetic is not automatically undecidable. ^limitation>}
+{<The iff claim is falsified by a decidable theory defining a one-dimensional set outside the stated finite-union form, such as even integers. ^falsifier>}
+{<Whether two explicitly written Renown intervals overlap is decided by comparing their endpoints. ^example>}
+{<Presburger arithmetic permits parity while retaining decidability. ^counterexample>}
+{<Present the supported fragment and its actual algorithm; mark stronger model-theoretic comparisons as limited analogies. ^design-implication>}
+{<Overlapping property circles for decidable, restricted interval syntax, and geometric tameness, without equating them. ^visual-model>}
+{<Compare interval overlap, parity, and an unspecified general computation by their actual decision procedures. ^interaction>}
+{<rn-009. ^prerequisites>}
+{<Decidable: an algorithm always returns the correct yes/no result. O-minimal: definable one-dimensional sets have a restricted interval/point form in an ordered structure. ^glossary>}
+{<high ^confidence>}
+{<For each desired numeric extension, specify syntax and semantics and prove or cite a decision procedure with its resource costs. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<revised ^review-verdict>}
+{<proposals/scale-meta-rags-and-vector-frames.rn:600-608 | Asserts the unsupported iff characterization. ^source>}
+{<specs/normative/renown-spec-1.0.md:1060-1072 | Correctly limits decidability to the chosen numeric fragment. ^source>}
+{<design_questions/contributions-and-conjectures/contributions-and-conjectures.rn:94-107 | Earlier census overstates identification with all o-minimal one-dimensional structure. ^source>}
+{<design_questions/contributions-and-conjectures/contributions-and-conjectures.rn:1557-1568 | Conjectures a decidable combined first-order fragment while admitting incomplete semantics. ^source>}
+{<https://arxiv.org/abs/2405.01183 | Haase and colleagues give quantifier elimination for Presburger arithmetic, a primary decidability counterexample to the necessity claim. ^prior-art>}
+{<Presburger arithmetic is decidable and can express parity. ^test-fact>}
+{<Renown's supported numeric fragment is decidable by explicit finite operations. ^test-fact>}
+{<Decidability does not imply o-minimality. ^test-fact>}
+{<Finite corpus query evaluation does not prove decidability of every combined first-order theory. ^test-fact>}
+{<R-05 ^prior-claim>}
+{<D-02 ^prior-claim>}
+>}
+
+{< ^insight ^id-rn-028
+{<rn-028 ^id>}
+{<A sequence forest can induce a nondistributive concept lattice ^title>}
+{<renown ^domain>}
+{<inferred ^origin>}
+{<The conjecture that Renown's forest and bag incidence force a distributive formal concept lattice is false under its stated general conditions. ^claim>}
+{<Simple nested document structure does not guarantee that every higher-level grouping of its labels obeys simple distributive logic. ^plain-language>}
+{<Take three disjoint passages X with a, Y with b, and Z with c. Their formal concept extents are empty, each singleton, and the whole set: the five-element diamond M3. ^mechanism>}
+{<This prevents a knowledge browser from promising special lattice algorithms or algebraic laws solely because source passages form a tree. ^relevance>}
+{<Use formal concept analysis for discovery while checking any stronger property on the actual incidence context. ^applicability>}
+{<Do not infer distributivity from laminar spans; separate top-level passages already realize arbitrary object-attribute incidence. ^non-applicability>}
+{<contradicted-claim ^novelty>}
+{<The counterexample uses established formal concept analysis. It corrects a repository conjecture rather than claiming a novel theorem. ^novelty-basis>}
+{<Additional incidence restrictions could define a useful distributive subclass, but the existing conjecture does not state them. ^prior-art-gap>}
+{<unverified ^implementation>}
+{<inference-only ^evidence-strength>}
+{<This refutes universal distributivity, not the usefulness of concept lattices or ordinary Boolean set operations over snapshots. ^limitation>}
+{<In the counterexample, X meet (Y join Z)=X while (X meet Y) join (X meet Z)=empty. A correct closure calculation confirms the inequality. ^falsifier>}
+{<The canonical parser accepted the three disjoint annotated passages on 2026-09-08; a direct closure calculation produced M3. ^example>}
+{<The three-object diamond is a valid forest-induced context whose lattice fails distributivity. ^counterexample>}
+{<Show concept closure separately from ordinary set union; do not draw union as a join unless closure is applied. ^design-implication>}
+{<Five-node diamond alongside the three passage/label pairs and the failed distributive equation. ^visual-model>}
+{<Select two singleton concepts and watch their lattice join close to all three passages. ^interaction>}
+{<rn-002, rn-003, and rn-018. ^prerequisites>}
+{<Formal concept: mutually closed object and attribute sets. Join: least concept above two inputs. Distributive: meet distributes over join. ^glossary>}
+{<high ^confidence>}
+{<Enumerate small incidence contexts and identify explicit additional conditions under which a distributive subclass exists. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<revised ^review-verdict>}
+{<design_questions/contributions-and-conjectures/contributions-and-conjectures.rn:461-474 | Suggests a special forest concept lattice. ^source>}
+{<design_questions/contributions-and-conjectures/contributions-and-conjectures.rn:1544-1555 | States the distributivity conjecture. ^source>}
+{<specs/normative/renown-spec-1.0.md:422-450 | Allows the independent top-level bags used in the counterexample. ^source>}
+{<https://arxiv.org/abs/2012.08268 | Tull develops formal-concept structures and complete lattices; no general distributivity law follows from an arbitrary context. ^prior-art>}
+{<Three disjoint single-label passages can induce M3. ^test-fact>}
+{<M3 is nondistributive. ^test-fact>}
+{<Concept-lattice join applies closure and need not equal ordinary set union. ^test-fact>}
+{<R-28 ^prior-claim>}
+{<D-01 ^prior-claim>}
+>}
+
+{< ^insight ^id-rn-029
+{<rn-029 ^id>}
+{<Versioned definitions localize recorded meaning changes ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<Versioned lexical cards and occurrence bindings can localize explicit definition changes, but matching a recorded definition version does not prove identical human understanding. ^claim>}
+{<Two people can consult the same dictionary entry and still use it differently. The system can record the entry they were shown. ^plain-language>}
+{<Cards store definition versions and identity classes. A resolver uses an explicit pin, introduction history, or current worktree context; service receipts record the handle, definition version, and served-context digest. ^mechanism>}
+{<This supports inspectable semantic drift while preventing a receipt from being presented as proof of comprehension. ^relevance>}
+{<Use for terminology revision review, pinned references, and identifying uses that need reassessment after a definition edit. ^applicability>}
+{<Do not infer universal meaning agreement, unchanged real-world referents, or repository-wide adoption from a demo's served-definition rate. ^non-applicability>}
+{<distinctive-integration ^novelty>}
+{<Ontology versioning and pinned terminology are established; binding authoring-time service receipts to occurrences is distinctive integration. ^novelty-basis>}
+{<The proposed reduction from pairwise semantic comparisons to per-edit review is only valid under explicitly controlled identity assumptions. ^prior-art-gap>}
+{<partial ^implementation>}
+{<conflicting ^evidence-strength>}
+{<The published audit reports 0.1875 for its demo corpus and null for its repository corpus. Those are historical artifact values, not measurements repeated in this review. ^limitation>}
+{<Two receipt-backed uses bound to one version disagree about the intended referent or application; this defeats the stronger semantic-identity interpretation. ^falsifier>}
+{<An explicit def-v2 pin survives later publication of def-v3. ^example>}
+{<Displaying the same definition to two authors does not guarantee that either understood or followed it. ^counterexample>}
+{<Show binding basis, definition revision, and Served separately from Understood or Confirmed. ^design-implication>}
+{<Definition timeline with occurrence pins and separately drawn service receipts. ^visual-model>}
+{<Advance the active definition, compare historical and worktree bindings, and inspect unmatched raw uses. ^interaction>}
+{<rn-015, rn-017, and ty-003. ^prerequisites>}
+{<Identity class: declared grouping of definition versions. Informed-use receipt: record that definition context was served under specified joining rules. ^glossary>}
+{<high ^confidence>}
+{<Measure current receipt coverage on a frozen real corpus and independently assess agreement among receipt-backed uses. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<revised ^review-verdict>}
+{<packages/renown-identity/src/cards.ts:39-98 | Defines versions, edit kinds, and identity classes. ^source>}
+{<packages/renown-identity/src/binding.ts:238-244 | Exposes binding outcomes and basis. ^source>}
+{<packages/renown-identity/src/binding.ts:346-375 | Implements pin, history, worktree, and unbound cases. ^source>}
+{<packages/renown-lsp/src/receipts.ts:75-98 | Defines served-definition receipts. ^source>}
+{<renown/docs/identity-audit.json:125-145 | Publishes demo scope, residuals, and null repository rate. ^source>}
+{<https://www.w3.org/TR/owl-syntax/ | OWL 2 already distinguishes ontology identity and version identity; a versioned definition still does not certify human comprehension. ^prior-art>}
+{<R-15 ^prior-claim>}
+{<An explicit definition-version pin can override history-based binding. ^test-fact>}
+{<A served-definition receipt does not prove comprehension. ^test-fact>}
+{<The published 0.1875 informed-use rate belongs to the demo corpus. ^test-fact>}
+>}
+
+{< ^insight ^id-rn-030
+{<rn-030 ^id>}
+{<Annotation persistence needs a valid filtration first ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<Scalar-threshold views could support zero-dimensional persistence over an annotation forest, but only after defining a nested family of valid subgraphs and how each node receives its scalar. ^claim>}
+{<Lowering a threshold may reveal separate groups that later join. A persistence view tracks those changes, but the construction must be specified. ^plain-language>}
+{<One possible design assigns each node a scalar, uses superlevel node sets as the threshold decreases, and includes an edge only when both endpoints are present. Connected components then give a merge summary. ^mechanism>}
+{<This could reveal structural patterns missed by a scalar histogram while keeping topology claims testable. ^relevance>}
+{<Prototype exploratory corpus views with a declared scale, node-value rule, edge rule, and threshold direction. ^applicability>}
+{<Do not call arbitrary level sets a filtration; different exact-value layers need not nest. A forest alone has no higher-dimensional cycles. ^non-applicability>}
+{<speculative-hypothesis ^novelty>}
+{<Persistent homology and merge trees are established. Their usefulness for Renown annotation structure remains speculative. ^novelty-basis>}
+{<No implemented filtration or comparative information-value study appears in the cited proposal. ^prior-art-gap>}
+{<proposed ^implementation>}
+{<design-only ^evidence-strength>}
+{<Multiple, missing, interval, and set modifiers require explicit policies; confidence metadata is not automatically a scalar on a text node. ^limitation>}
+{<For thresholds ordered in the claimed growth direction, an earlier graph is not contained in a later graph, or the purported persistence adds no useful information beyond simpler summaries. ^falsifier>}
+{<Two high-valued child nodes become connected when a lower-valued parent is admitted under a decreasing superlevel threshold. ^example>}
+{<Grouping nodes with value exactly 0.5 and then exactly 0.6 gives disjoint layers rather than a nested filtration. ^counterexample>}
+{<Show construction assumptions and the threshold direction before displaying a persistence diagram. ^design-implication>}
+{<Threshold slider over an induced forest and a connected-component lifetime chart. ^visual-model>}
+{<Move the threshold and inspect each component's birth and merge, with missing-value policy visible. ^interaction>}
+{<rn-002, rn-005, and rn-011. ^prerequisites>}
+{<Filtration: nested sequence of spaces. Zero-dimensional persistence: tracking connected components across that sequence. ^glossary>}
+{<medium ^confidence>}
+{<Build the minimal valid construction and compare its usefulness with histograms and ordinary tree views on a held-out annotation task. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<revised ^review-verdict>}
+{<design_questions/contributions-and-conjectures/contributions-and-conjectures.rn:1570-1581 | Proposes scalar-filtration topology. ^source>}
+{<renown-mathematical-review.rn:117-122 | Distinguishes value grading and filtration. ^source>}
+{<https://pub.ista.ac.at/~edels/Papers/2002-J-04-TopologicalPersistence.pdf | Edelsbrunner, Letscher, and Zomorodian define persistence over a growing complex; Renown must first specify such a construction. ^prior-art>}
+{<D-03 ^prior-claim>}
+{<A filtration requires nested spaces in its chosen parameter direction. ^test-fact>}
+{<Exact-value level sets need not form a filtration. ^test-fact>}
+{<A graph edge must not appear before its required endpoint vertices. ^test-fact>}
+>}
+
+{< ^insight ^id-rn-031
+{<rn-031 ^id>}
+{<A distinctive combination is not established historical priority ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<Renown combines a specific set of independently familiar constraints, but the claim that their exact conjunction is historically novel remains unverified. ^claim>}
+{<A recipe can be distinctive even when its ingredients are familiar. Establishing that nobody used that recipe before requires broader evidence. ^plain-language>}
+{<The claimed conjunction includes opt-in inline spans, laminar scopes, upward bags, separated metadata, opaque names, narrowing declarations, exact/overlap modes, explicit pooling, caller interpretations, and specified stripping. ^mechanism>}
+{<This is the appropriate scope for the atlas's systems-design novelty assessment. ^relevance>}
+{<Use the conjunction as a comparison checklist for annotation languages and document-query systems. ^applicability>}
+{<Do not treat a repository's own novelty verdict, a short search, or a unique spelling as proof of scientific or historical priority. ^non-applicability>}
+{<speculative-hypothesis ^novelty>}
+{<The individual foundations have verified prior art; the full combination is a bounded design hypothesis rather than a confirmed new calculus. ^novelty-basis>}
+{<The search inspected primary exemplars, not every predecessor or customizable combination of TEI, annotation graphs, registries, and query engines. ^prior-art-gap>}
+{<unverified ^implementation>}
+{<design-only ^evidence-strength>}
+{<The ten properties need operational definitions, and several implementation limits identified in other cards qualify the realized conjunction. ^limitation>}
+{<A prior system satisfying all ten explicitly defined properties refutes the exact-conjunction priority claim; incomplete comparison cannot establish it. ^falsifier>}
+{<A comparison matrix records which systems preserve duplicate occurrence provenance and keep exact matching separate from family projection. ^example>}
+{<A missing row in a small comparison table does not show that no predecessor exists. ^counterexample>}
+{<Use Distinctive integration and Unverified priority as separate statements with the actual comparison scope visible. ^design-implication>}
+{<Property-by-system matrix with Unknown entries and direct source links. ^visual-model>}
+{<Inspect each claimed property, its implementation caveat, and the prior system's supporting evidence. ^interaction>}
+{<rn-002 through rn-014. ^prerequisites>}
+{<Design novelty: a distinctive arrangement. Historical priority: evidence of being first. Comparison scope: systems and properties actually examined. ^glossary>}
+{<high ^confidence>}
+{<Define the conjunction precisely, recruit an independent prior-art review, and compare close predecessors property by property. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<revised ^review-verdict>}
+{<design_questions/contributions-and-conjectures/contributions-and-conjectures.rn:448-459 | States the exact-conjunction claim and cautious original framing. ^source>}
+{<specs/normative/renown-spec-1.0.md:1038-1126 | Lists the actual formal guarantees. ^source>}
+{<https://www.w3.org/TR/annotation-model/ | Web Annotation is a substantial primary predecessor for structured annotations, without this exact Renown scope contract. ^prior-art>}
+{<https://www.tei-c.org/release/doc/tei-p5-doc/en/html/NH.html | TEI provides another primary comparison family; configurable combinations require investigation rather than dismissal. ^prior-art>}
+{<R-27 ^prior-claim>}
+{<Familiar components can form a distinctive integration. ^test-fact>}
+{<A limited prior-art search does not establish historical priority. ^test-fact>}
+{<The exact-conjunction claim remains unverified. ^test-fact>}
+>}
+
+{< ^insight ^id-rn-032
+{<rn-032 ^id>}
+{<Deterministic selection can precede optional similarity ^title>}
+{<renown ^domain>}
+{<claimed ^origin>}
+{<The embedding adapter accepts a deterministic candidate filter before ranking and labels its output as similarity, while exact annotation queries remain useful without an embedding model. ^claim>}
+{<First choose passages that satisfy an explicit condition; then optionally order those passages by a separate similarity method. ^plain-language>}
+{<renown similar reads sequence ids or an algebra-result envelope, filters the candidate universe, ranks bag/prose channels, and emits an adapter-stamped similarity envelope. Similarity is excluded from the closed algebra. ^mechanism>}
+{<This separates reproducible selection from model- or adapter-dependent ranking in retrieval interfaces. ^relevance>}
+{<Use for exact corpus constraints followed by an explicitly configured similarity stage. A separate D-13 proposal would factor a rag-by-sequence count matrix to learn rag vectors without a text model; that is a possible additional adapter, not the inspected character-ngram implementation. ^applicability>}
+{<The seam does not prove filtering improves retrieval or that authors maintain labels. Proposed rag co-occurrence factors need their own evaluation: inherited tags across nested spans can recover an outline rather than semantic relatedness, and vector-coordinate alignment is required before direct comparison with another embedding space. ^non-applicability>}
+{<distinctive-integration ^novelty>}
+{<Hybrid retrieval, metadata filtering, and latent semantic matrix factorization are established; Renown's explicit stage boundary is distinctive integration. ^novelty-basis>}
+{<Quality must be evaluated per adapter, corpus, query distribution, and filter coverage; no universal benefit follows. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<normative-and-code ^evidence-strength>}
+{<A filter that excludes the best passage lowers recall. The inspected default reference embedder is a character-ngram implementation, not evidence of broad semantic understanding. ^limitation>}
+{<A similarity output is represented as an exact symbolic match, or a filtered-out candidate is ranked as if it passed the declared filter. ^falsifier>}
+{<Select passages explicitly marked decision and then rank their prose similarity to a question. ^example>}
+{<An untagged relevant decision is excluded by that filter even if an unfiltered retriever would find it. ^counterexample>}
+{<Show Selected by rule and Ranked by adapter as separate stages with their own provenance and coverage. ^design-implication>}
+{<Exact candidate gate followed by a labeled similarity sorter. ^visual-model>}
+{<Toggle the filter and adapter while displaying excluded relevant examples and ranking changes. ^interaction>}
+{<rn-013 and rn-018. ^prerequisites>}
+{<Retrieval: choosing relevant material. Similarity: adapter-defined ranking relation. Recall: fraction of relevant material retrieved. ^glossary>}
+{<high ^confidence>}
+{<Run paired filtered/unfiltered evaluations with identical corpus and adapter. Separately compare direct-only and inherited-bag co-occurrence factors against human relatedness judgments, outline-only baselines, and aligned text embeddings, measuring recall, precision, latency, and annotation cost. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<revised ^review-verdict>}
+{<packages/renown-embed/src/similar.ts:5-33 | Defines separate similarity semantics and accepted filter envelopes. ^source>}
+{<packages/renown-embed/src/similar.ts:667-714 | Filters before ranking and emits adapter-stamped output. ^source>}
+{<packages/renown-embed/src/manifest.ts:57-75 | Makes model and weighting choices explicit. ^source>}
+{<packages/renown-algebra/src/ast.ts:87-95 | Excludes similarity and embedding nodes from deterministic algebra. ^source>}
+{<packages/renown-embed/src/manifest.ts:320-333 | Exposes a provider interface and currently returns only the built-in character-ngram provider. ^source>}
+{<design_questions/contributions-and-conjectures/contributions-and-conjectures.rn:1700-1711 | Proposes rag co-occurrence factorization and explicitly notes the document-outline confound. ^source>}
+{<https://arxiv.org/abs/2005.11401 | Lewis and colleagues establish retrieval-augmented generation prior art; their results do not validate this annotation/filter adapter. ^prior-art>}
+{<https://www.microsoft.com/en-us/research/publication/indexing-by-latent-semantic-analysis/ | Deerwester and colleagues factor a term-document matrix for retrieval; replacing terms with rag counts is an established method applied to a different input, not a demonstrated new embedding theory. ^prior-art>}
+{<R-22 ^prior-claim>}
+{<D-13 ^prior-claim>}
+{<The embedding adapter can filter candidates before ranking. ^test-fact>}
+{<Similarity results are not exact annotation matches. ^test-fact>}
+{<A restrictive filter can reduce retrieval recall. ^test-fact>}
+{<Proposed rag co-occurrence embeddings can be confounded by nested document structure. ^test-fact>}
+>}
+
+{< ^insight ^id-ty-001
+{<ty-001 ^id>}
+{<Shared kernel shapes do not erase product sorts ^title>}
+{<types ^domain>}
+{<claimed ^origin>}
+{<Paper, Book, Rag, Note, and Print share a kernel representation and Boolean operations, while their nominal brands and surrounding product meanings remain distinct. ^claim>}
+{<Five tools use the same kind of rule card, but a permission card and a work-selection card still serve different jobs. ^plain-language>}
+{<FormExpr combines atoms containing noun, rule, and guidance. Compile-time brands distinguish five roles; same-brand combinators preserve those distinctions. ^mechanism>}
+{<This identifies exactly where implementation can be shared without claiming that whole systems are interchangeable. ^relevance>}
+{<Use for common form editing, evaluation machinery, and type-safe same-role composition. ^applicability>}
+{<Kernel shape equivalence does not make Scope, Desk, Renown, Spectacle, and Sprint semantically isomorphic or authorize cross-sort coercion. ^non-applicability>}
+{<distinctive-integration ^novelty>}
+{<Nominal wrappers and shared algebraic representations are established; this five-role kernel is distinctive integration. ^novelty-basis>}
+{<No new general theory of isomorphism or nominal typing is demonstrated. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<normative-and-code ^evidence-strength>}
+{<TypeScript brands are erased at runtime and can be bypassed by unchecked casts; validated boundaries and appropriate constructors still matter. ^limitation>}
+{<A sanctioned same-brand operation returns a different brand, or a claimed full-product inverse cannot recover discarded authority, ordering, or state. ^falsifier>}
+{<Two Paper forms can be intersected using the common evaluator while remaining Paper. ^example>}
+{<A set of work items does not recover the order and execution state of a Sprint. ^counterexample>}
+{<Show the common form editor alongside a persistent role badge and explicitly named conversions. ^design-implication>}
+{<Five colored shells around one common rule core. ^visual-model>}
+{<Compare equal-shaped forms across roles and inspect which conversions are unavailable. ^interaction>}
+{<A type describes admissible values; nominal types distinguish roles by name. ^prerequisites>}
+{<Brand: compile-time role marker. Isomorphism: reversible structure-preserving correspondence. Sort: semantic category. ^glossary>}
+{<high ^confidence>}
+{<Compile API examples that mix brands and verify rejections; separately test runtime decode boundaries. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<specs/normative/kernel-1.0.md:35-65 | Limits the common form isomorphism and excludes full primitives. ^source>}
+{<packages/soverain-kernel/src/types.ts:111-146 | Defines FormExpr and five branded forms. ^source>}
+{<packages/soverain-kernel/src/evaluate.ts:316-341 | Implements brand-preserving composition. ^source>}
+{<https://www.cs.cmu.edu/~rwh/pfpl/ | Harper's programming-language foundations cover established abstract and nominal type principles; the Soverain product mapping is specific. ^prior-art>}
+{<Paper, Book, Rag, Note, Print, FormExpr; packages/soverain-kernel/src/types.ts:111-146. ^type-reference>}
+{<The five kernel form brands share a runtime shape. ^test-fact>}
+{<Shared kernel representation does not imply full-product equivalence. ^test-fact>}
+{<Nominal TypeScript brands do not themselves provide runtime isolation. ^test-fact>}
+{<K-10 ^prior-claim>}
+>}
+
+{< ^insight ^id-ty-002
+{<ty-002 ^id>}
+{<Deterministic rules and prose guidance are separate ^title>}
+{<types ^domain>}
+{<claimed ^origin>}
+{<Kernel membership is determined by a closed Rule language; changing prose guidance alone does not change which WorkAtoms a form accepts. ^claim>}
+{<The machine checks an explicit rule. The accompanying explanation can help a person understand it, but cannot quietly add permissions or matches. ^plain-language>}
+{<Rule uses finite constructors such as equality, membership, prefix, glob, all, any, and not. evaluateForm reads rules and ignores the guidance field. ^mechanism>}
+{<This creates a clear boundary between executable selection and human or model interpretation. ^relevance>}
+{<Use for explainable filtering and deterministic validation over frozen work records. ^applicability>}
+{<Successful rule evaluation does not prove that guidance is truthful, complete, or equivalent to the rule. ^non-applicability>}
+{<distinctive-integration ^novelty>}
+{<Restricted DSLs and separation of declarative data from commentary are established; the explicit guidance contract is integration. ^novelty-basis>}
+{<No new decision procedure for arbitrary prose or programs is provided. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<normative-and-code ^evidence-strength>}
+{<Normalization performs useful local rewrites but is not a universal canonical form for logical equivalence. ^limitation>}
+{<Two forms differing only in guidance yield different evaluateForm verdicts on the same WorkAtom. ^falsifier>}
+{<Changing an explanation from temporary to reviewed leaves an unchanged resource-prefix rule's membership unchanged. ^example>}
+{<Writing allow everything in guidance does not make a never rule accept anything. ^counterexample>}
+{<Display What is checked separately from Why it was written, with a trace linking each deterministic verdict to rule nodes. ^design-implication>}
+{<Rule path entering the evaluator while guidance enters the explanation panel. ^visual-model>}
+{<Edit guidance and then edit a rule, observing which edit changes membership. ^interaction>}
+{<ty-001. ^prerequisites>}
+{<Closed DSL: fixed vocabulary of allowed operations. Membership: whether a work record satisfies a form. ^glossary>}
+{<high ^confidence>}
+{<Property-test guidance perturbations and explanation/verdict agreement over all rule constructors. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<packages/soverain-kernel/src/types.ts:79-122 | Defines the closed Rule and guidance-bearing FormAtom. ^source>}
+{<packages/soverain-kernel/src/evaluate.ts:76-124 | Evaluates rules without consulting guidance. ^source>}
+{<packages/soverain-kernel/src/evaluate.ts:142-190 | Normalizes selected structural patterns. ^source>}
+{<https://www.cs.cmu.edu/~rwh/pfpl/ | Programming-language semantics distinguishes formal evaluation from informal interpretation; Renown's prose does not extend the closed evaluator. ^prior-art>}
+{<Rule, FormAtom, WorkAtom; packages/soverain-kernel/src/types.ts:42-122. ^type-reference>}
+{<Kernel membership depends on the rule. ^test-fact>}
+{<Changing guidance alone preserves membership. ^test-fact>}
+{<Local normalization is not a proof of complete logical canonicalization. ^test-fact>}
+>}
+
+{< ^insight ^id-ty-003
+{<ty-003 ^id>}
+{<Canonical definitions bind references to recorded revisions ^title>}
+{<types ^domain>}
+{<claimed ^origin>}
+{<The Definition IR provides a nominal kind, closed expression, provenance, ordered guidance, and revision-bound references with canonical encoding and a content digest. ^claim>}
+{<A saved rule can say exactly which version of every referenced definition it meant, rather than following whatever version happens to be latest. ^plain-language>}
+{<DefinitionRef contains id, revision, and digest. The encoder validates the closed record, emits sorted object keys with significant array order, and hashes canonical bytes using SHA-256. ^mechanism>}
+{<This supports reproducible exchange and distinguishes identity, version, and content. ^relevance>}
+{<Use for cross-language definition handoff and verification against known imported records. ^applicability>}
+{<A well-shaped digest is not proof that referenced bytes are available or that an authoring source was actually read and verified. ^non-applicability>}
+{<distinctive-integration ^novelty>}
+{<Canonical serialization, hashes, and pinned references are established; the unified typed definition envelope is integration. ^novelty-basis>}
+{<The envelope alone does not prove complete dependency capture or reproducible execution. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<normative-and-code ^evidence-strength>}
+{<The IR encoder is pure. It validates structure and serialization, not filesystem contents, source truth, or authority grounding. ^limitation>}
+{<Equivalent validated records under the specified canonical conventions produce different bytes, or a reference does not change when its referenced content changes. ^falsifier>}
+{<A process stores a particular goal revision and digest even after a newer goal is published. ^example>}
+{<A stable definition id without revision and digest cannot identify the exact imported content. ^counterexample>}
+{<Show identity, revision, digest, and verified availability as distinct properties. ^design-implication>}
+{<Definition card connected to pinned input cards and a canonical-byte fingerprint. ^visual-model>}
+{<Change only guidance and observe a new content digest while rule membership can remain unchanged. ^interaction>}
+{<ty-001, ty-002. ^prerequisites>}
+{<IR: intermediate representation. Digest: content fingerprint. Revision-bound: attached to a specified version. ^glossary>}
+{<high ^confidence>}
+{<Round-trip golden vectors through both implementations and independently resolve each reference to matching bytes. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<specs/normative/definition-protocol-1.0.md:14-38 | Defines the persistent record. ^source>}
+{<packages/soverain-ir/src/types.ts:82-137 | Implements references, provenance, and definitions. ^source>}
+{<packages/soverain-ir/src/encode.ts:715-786 | Emits canonical records, hashes them, and constructs references. ^source>}
+{<https://www.rfc-editor.org/rfc/rfc8785 | RFC 8785 standardizes canonical JSON for cryptographic use; Soverain has its own numeric-string and array-order contract. ^prior-art>}
+{<Definition, DefinitionRef, ClosedExpr; packages/soverain-ir/src/types.ts:82-137. ^type-reference>}
+{<DefinitionRef includes identity, revision, and digest. ^test-fact>}
+{<Canonical definition hashing includes guidance. ^test-fact>}
+{<Pure IR validation does not itself read cited files. ^test-fact>}
+>}
+
+{< ^insight ^id-ty-004
+{<ty-004 ^id>}
+{<Rule equality depends on the frozen world being tested ^title>}
+{<types ^domain>}
+{<claimed ^origin>}
+{<Kernel extensional equality compares accepted WorkAtom identifiers within the same snapshot; equal extensions on one snapshot do not establish universally equivalent rules. ^claim>}
+{<Two filters can pick the same items today and disagree when a new item appears tomorrow. ^plain-language>}
+{<compileForm enumerates a finite WorkSnapshot into a member set plus snapshot id. sameExtension and subsetOf reject mismatched snapshot ids with KR010. ^mechanism>}
+{<This prevents a small test corpus from being presented as proof that two policies mean the same thing everywhere. ^relevance>}
+{<Use for frozen-world comparisons, differential review, and narrowing checks with trusted snapshot identity. ^applicability>}
+{<Do not infer future equivalence, semantic equality of guidance, or cross-snapshot safety from one equal result set. ^non-applicability>}
+{<established-foundation ^novelty>}
+{<Finite-model evaluation and extensional equivalence are established mathematics. ^novelty-basis>}
+{<No new algorithm for general program equivalence follows. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<normative-and-code ^evidence-strength>}
+{<The comparison checks snapshot identity, not an independent reconstruction of its bytes; snapshot producers must preserve identity/content integrity. ^limitation>}
+{<sameExtension accepts different snapshot ids, or reports equal member sets when they differ within the same snapshot. ^falsifier>}
+{<Always and resource starts with src/ agree on a snapshot containing only src/ items. ^example>}
+{<Adding a docs/ item makes those same two rules disagree. ^counterexample>}
+{<Place the snapshot identifier and coverage immediately beside every equivalence result. ^design-implication>}
+{<Two rule cards projecting onto one finite tray, then a second tray with a distinguishing item. ^visual-model>}
+{<Add a counterexample work item and watch equal-on-this-snapshot change. ^interaction>}
+{<ty-002. ^prerequisites>}
+{<Intension: selecting rule. Extension: selected members. Snapshot: frozen finite comparison universe. ^glossary>}
+{<high ^confidence>}
+{<Generate distinguishing atoms for rule pairs that agree on the current snapshot and verify the cross-snapshot guard. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<specs/normative/kernel-1.0.md:101-109 | Defines finite snapshot-relative extensions. ^source>}
+{<packages/soverain-kernel/src/evaluate.ts:198-249 | Implements compilation and snapshot-bound comparisons. ^source>}
+{<https://www.seas.upenn.edu/~zives/03f/cis550/codd.pdf | Relational operations evaluate against defined data instances; Renown's snapshot guard makes that comparison context explicit. ^prior-art>}
+{<CompiledForm and WorkSnapshot; packages/soverain-kernel/src/evaluate.ts:204-207 and src/types.ts:54-58. ^type-reference>}
+{<sameExtension rejects different snapshot identifiers. ^test-fact>}
+{<Equal extensions on one snapshot do not imply universal rule equivalence. ^test-fact>}
+{<Guidance can differ while extensions remain equal. ^test-fact>}
+>}
+
+{< ^insight ^id-ty-005
+{<ty-005 ^id>}
+{<Parameter debt makes missing context inspectable ^title>}
+{<types ^domain>}
+{<claimed ^origin>}
+{<The recursive-type proposal would compare the context a definition depends on with the context it records, reporting uncarried parameters as debt with explicit evidence grades. ^claim>}
+{<A result is difficult to reproduce when it depends on a registry, world, or version that its record never names. ^plain-language>}
+{<A closed DSL can expose syntactic free parameters; recorded references discharge matching obligations. Host-language scans yield conservative lower bounds, and prose citations support only weaker evidence. ^mechanism>}
+{<This unifies several reproducibility failures as missing context rather than unrelated missing fields. ^relevance>}
+{<Prototype it on closed rules, process references, registry environments, and frozen corpus measurements. ^applicability>}
+{<A generic scan of arbitrary TypeScript or prose cannot prove that every semantic dependency has been found. ^non-applicability>}
+{<candidate-novel-mechanism ^novelty>}
+{<Free-variable analysis and dependency provenance are established. The proposed cross-artifact debt accounting with evidence grades is a candidate integration mechanism. ^novelty-basis>}
+{<A formal soundness statement, worked adversarial corpus, and comparison with existing dependency systems are still required. ^prior-art-gap>}
+{<proposed ^implementation>}
+{<design-only ^evidence-strength>}
+{<Unioning dependencies is syntactically conservative, not always semantically minimal; Boolean cancellation can remove an apparent dependency. ^limitation>}
+{<The checker reports exact zero debt while a deliberately omitted external input can change the result, or reports unknown as verified complete. ^falsifier>}
+{<A measurement records its query but omits the corpus snapshot; the missing world reference is reported explicitly. ^example>}
+{<A prose sentence that happens to mention a file is not proof that every relevant input was captured. ^counterexample>}
+{<Show missing inputs and evidence grade separately; use Unknown rather than a green pass when extraction is incomplete. ^design-implication>}
+{<Required-context set minus recorded-context set, with each edge carrying an evidence grade. ^visual-model>}
+{<Remove a registry or snapshot reference and inspect which obligations become undischarged. ^interaction>}
+{<ty-003 and ty-004. ^prerequisites>}
+{<Parameter: contextual input. Debt: required context not explicitly carried. Lower bound: known missing items without claiming completeness. ^glossary>}
+{<medium ^confidence>}
+{<Specify one closed DSL's free-variable judgment and adversarial examples, then measure precision and missed dependencies against manual ground truth. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<revised ^review-verdict>}
+{<design/recursive-types/THE-THESIS.rn:18-32 | Proposes parameter closure and debt. ^source>}
+{<design/recursive-types/DEBT-ALGORITHM.rn:17-27 | Defines evidence grades and matching obligations. ^source>}
+{<design/recursive-types/DEBT-ALGORITHM.rn:41-55 | Gives restricted extraction algorithms. ^source>}
+{<https://www.w3.org/TR/prov-dm/ | PROV-DM already records entities and derivations; it does not itself supply this proposed missing-parameter checker. ^prior-art>}
+{<https://www.cs.cmu.edu/~rwh/pfpl/ | Static semantics already formalizes free variables and closed terms; repository-wide context debt needs additional definitions. ^prior-art>}
+{<Parameter-debt checking is proposed beyond the current IR envelope. ^test-fact>}
+{<A lower-bound dependency scan does not establish completeness. ^test-fact>}
+{<Unknown dependency evidence must not be reported as zero verified debt. ^test-fact>}
+>}
+
+{< ^insight ^id-ty-006
+{<ty-006 ^id>}
+{<Closing parameters does not prove termination ^title>}
+{<types ^domain>}
+{<inferred ^origin>}
+{<The thesis's implication from all parameters being supplied to well-founded recursion is invalid in general; termination needs an independent decreasing measure or a total language restriction. ^claim>}
+{<Knowing every input to a process does not guarantee that the process ever finishes. ^plain-language>}
+{<Closure rules out missing inputs. Well-foundedness rules out infinite descent. The implemented finite Rule tree terminates because evaluation follows finite structural children, not merely because its parameters are named. ^mechanism>}
+{<This prevents future recursive-type designs from certifying unsafe or nonterminating reference traversals. ^relevance>}
+{<Use structural induction, acyclic reference obligations, or a justified decreasing rank for each admitted recursion scheme. ^applicability>}
+{<Do not apply the criticism as if the existing finite kernel evaluator already permits arbitrary loops; it does not. ^non-applicability>}
+{<contradicted-claim ^novelty>}
+{<The distinction between closed terms and total computations is established; the claimed general implication is contradicted. ^novelty-basis>}
+{<The proposal still needs a precise well-founded relation for its intended graph and revision semantics. ^prior-art-gap>}
+{<proposed ^implementation>}
+{<conflicting ^evidence-strength>}
+{<Cryptographic reference checking and revision rules may constrain constructible cycles, but they require their own argument and are not a generic closure theorem. ^limitation>}
+{<A valid proof deriving termination from the proposal's explicitly stated restrictions would narrow this criticism; closure alone cannot supply it. ^falsifier>}
+{<A finite annotation tree terminates under a fold because every recursive call visits a smaller subtree. ^example>}
+{<A closed recursive program can call itself forever while having no free variables. ^counterexample>}
+{<Show Context complete and Recursion well-founded as separate checks. ^design-implication>}
+{<Two independent gates: inputs supplied and recursive step decreases. ^visual-model>}
+{<Compare a finite tree, a missing-reference graph, and a closed looping computation. ^interaction>}
+{<rn-013 and ty-005. ^prerequisites>}
+{<Closed: no unbound inputs. Well-founded: no infinite descending chain. Structural recursion: recursion on smaller constituent data. ^glossary>}
+{<high ^confidence>}
+{<Write an explicit rank or acyclicity condition and challenge it with cycles, same-revision references, and alternate recursive branches. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<revised ^review-verdict>}
+{<design/recursive-types/THE-THESIS.rn:24-32 | Connects carried parameters and recursive well-foundedness. ^source>}
+{<packages/soverain-kernel/src/types.ts:79-89 | Existing Rule is a finite closed constructor grammar. ^source>}
+{<packages/soverain-kernel/src/evaluate.ts:76-103 | Evaluation follows structural children. ^source>}
+{<https://www.cs.cmu.edu/~rwh/pfpl/supplements/rico.pdf | Harper explains how unrestricted recursive types admit divergent computations; recursive structure and totality require separate conditions. ^prior-art>}
+{<A closed computation can diverge. ^test-fact>}
+{<Finite structural recursion has a decreasing-substructure argument. ^test-fact>}
+{<Parameter closure and well-foundedness are different obligations. ^test-fact>}
+>}
+
+{< ^insight ^id-ty-007
+{<ty-007 ^id>}
+{<Cross-sort conversions should declare their losses ^title>}
+{<types ^domain>}
+{<claimed ^origin>}
+{<The proposed lifts layer would make conversions between semantic sorts explicit, including source and target faces, chosen reading, information loss, and revision binding. ^claim>}
+{<Turning a workflow into a set of work items throws away order. A trustworthy conversion should say that rather than pretending the two objects are interchangeable. ^plain-language>}
+{<Direction includes source and target sort plus intension or extension face and a named reading. Guidance is excluded as a deterministic lift source. ^mechanism>}
+{<This converts vague claims of system-wide sameness into reviewable contracts at conversion boundaries. ^relevance>}
+{<Use when distinct product types need carefully specified adapters. ^applicability>}
+{<Sharing a representation is not itself permission to convert, and a proposed interface is not an implemented adapter catalog. ^non-applicability>}
+{<distinctive-integration ^novelty>}
+{<Typed adapters and explicit lossy views are established; the named-face contract is a distinctive architecture integration. ^novelty-basis>}
+{<No executed cross-sort laws or complete loss taxonomy has been demonstrated for the proposed package. ^prior-art-gap>}
+{<proposed ^implementation>}
+{<design-only ^evidence-strength>}
+{<The normative protocol requires explicit lifts, but the inspected design is a proposal; individual product adapters need verification. ^limitation>}
+{<An adapter claims an inverse after discarding information required to reconstruct its input, or derives deterministic permission directly from guidance. ^falsifier>}
+{<A Sprint-to-worklist conversion declares the loss of order and execution state. ^example>}
+{<The worklist alone cannot reconstruct which step ran first. ^counterexample>}
+{<Put a conversion receipt between sorts, with lost information visible before accepting the result. ^design-implication>}
+{<Typed arrows labeled with interpretation, pinned inputs, and discarded fields. ^visual-model>}
+{<Follow a conversion forward and attempt the inverse to reveal the information deficit. ^interaction>}
+{<ty-001, ty-002, and ty-003. ^prerequisites>}
+{<Lift: explicit cross-sort interpretation. Face: rule/intension or realized extension. Loss: information unavailable after conversion. ^glossary>}
+{<medium ^confidence>}
+{<Implement one narrow adapter with round-trip or one-way preservation laws and adversarial examples. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<specs/normative/definition-protocol-1.0.md:53-89 | Names operations and forbids implicit cross-sort lifts. ^source>}
+{<design/recursive-types/LIFTS.rn:23-46 | Proposes endpoints, faces, and reading-specific direction. ^source>}
+{<https://www.cis.upenn.edu/~bcpierce/papers/lenses-full.pdf | Foster and colleagues formalize lawful view transformations; a lossy Soverain lift is not automatically a bidirectional lens. ^prior-art>}
+{<The normative protocol forbids implicit cross-sort lifts. ^test-fact>}
+{<The proposed Direction distinguishes the chosen reading. ^test-fact>}
+{<Discarding workflow order prevents an unconditional inverse. ^test-fact>}
+>}
+
+{< ^insight ^id-ty-008
+{<ty-008 ^id>}
+{<Evidence records need different truth conditions ^title>}
+{<types ^domain>}
+{<claimed ^origin>}
+{<The proposed witness, judgment, and measure sorts distinguish quoted bytes, attributable interpretation, and a computation over a frozen world, requiring different validation evidence. ^claim>}
+{<Someone said these words, someone concluded this, and this query counted that are three different kinds of claim. ^plain-language>}
+{<Witnesses bind quotation spans and digests; judgments record the interpreter and cited evidence; measures bind a query to its corpus snapshot. These would extend the current seven-kind Definition protocol. ^mechanism>}
+{<This is directly useful for explaining why an atlas source, assessment, and benchmark must not share an undifferentiated Verified badge. ^relevance>}
+{<Prototype distinct evidence cards and validators for quotations, readings, and reproducible measurements. ^applicability>}
+{<A verified quotation does not prove the quoted claim true; a typed judgment is not semantically verified. ^non-applicability>}
+{<candidate-novel-mechanism ^novelty>}
+{<Provenance and evidence distinctions are established. Integrating these truth conditions with the repository's typed, revision-bound corpus is a candidate mechanism. ^novelty-basis>}
+{<The kinds are not in the shipped closed union, and a validated compiler plus user studies remain absent. ^prior-art-gap>}
+{<proposed ^implementation>}
+{<design-only ^evidence-strength>}
+{<Current pure IR decoding cannot verify external source bytes. A moved quotation may match several spans, and finding a span digest still requires a search or index. ^limitation>}
+{<A checker certifies a measure after its world changes without detection, or labels a judgment true solely because its citations are intact. ^falsifier>}
+{<A witness quotes a test report; a measure records the test count against a snapshot; a judgment assesses whether those tests are adequate. ^example>}
+{<An intact quotation from an inaccurate report remains an intact quotation. ^counterexample>}
+{<Give the three evidence types different status explanations and validation paths. ^design-implication>}
+{<Three cards connected as evidence dependencies, each with a distinct checkable boundary. ^visual-model>}
+{<Change quoted bytes, change the measured world, or disagree with a judgment and see different failure states. ^interaction>}
+{<ty-003, ty-004, ty-005. ^prerequisites>}
+{<Witness: evidence of specified bytes. Judgment: attributable interpretation. Measure: computed observation against a named world. ^glossary>}
+{<medium ^confidence>}
+{<Compile a small mixed corpus, verify source digests externally, handle duplicate quotations, and compare diagnostics with one generic record type. ^next-experiment>}
+{<gpt-6-astra at max reasoning; Renown/type domain reviewer, 2026-09-08; same-context analytical review. ^reviewer>}
+{<revised ^review-verdict>}
+{<design/recursive-types/CORPUS-SORTS.rn:24-50 | Proposes witnesses, sealed quotation checks, judgments, and measures. ^source>}
+{<packages/soverain-ir/src/types.ts:17-24 | The shipped closed kind union contains seven kinds and excludes the three proposals. ^source>}
+{<packages/soverain-ir/src/encode.ts:12-14 | The current encoder/decoder boundary is pure and cannot read external citations. ^source>}
+{<https://www.w3.org/TR/prov-dm/ | PROV-DM provides entity/activity/agent and derivation distinctions; these proposed evidence truth conditions are a more specific design. ^prior-art>}
+{<Witness, judgment, and measure are proposed kinds. ^test-fact>}
+{<Verifying quoted bytes does not verify the quoted proposition. ^test-fact>}
+{<A reproducible measure must identify the world it measured. ^test-fact>}
+>}

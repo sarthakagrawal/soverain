@@ -1,0 +1,57 @@
+#!renown/1.1
+# Reading two repositories to answer "what is the wholenest browser" — a log of the search, not the finding
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: research-only subagent, Claude Code, branch main at 4148c63, task launched 2026-09-12 12:35 local
+model: Claude Sonnet 5
+task: locate the wholenest repository and browser, state what it renders today, scope a rename to "Haven" with counts and a collision check, survey adjacent renown-viewing surfaces in soverain2, and give an honest verdict
+inputs: /Users/atlantic-01/dev/wholenest (README.md, products/{nested,wholenest,thenest}), /Users/atlantic-01/dev/soverain2 (products/darksight, desk/session.rn, portraits/viewer.html, plans/viewer.html, products/renown-vscode, products/svrn-vscode, packages/renown-workbench), the two 2026-09-12 observation files already on file about Atlas/Haven, the latest portrait sarthak-2026-09-08-1336.rn
+outputs: portraits/observations/2026-09-12-1235-sonnet-5-haven-wholenest-browser-survey.rn, this log, a report returned to the calling agent (under 1000 words, not itself a file)
+tools: Bash (grep/find/wc across two repositories), Read (READMEs, source files, two prior observation files, the portrait)
+measured: 260 files match `wholenest` case-insensitively in the wholenest repo (excluding node_modules/.git); 19 package.json files declare an `@wholenest/*` name; 242 files match `wholenest` in soverain2; 0 case-sensitive `\bHaven\b` hits inside the wholenest repo; `bun run renown check` returned exit 0 on portraits/sarthak-2026-09-08-1336.rn
+^log ^header>}
+
+## What I did with the language, in order
+
+{<I read the newest portrait first, as instructed, then two observation files other agents wrote in the same hour on the same prompt (`2026-09-12-1210-…` and `2026-09-12-1233-…`). Reading them before searching changed what I searched for: both had already quoted his "wholenest browser... Haven" clause and reasoned about it at the level of naming philosophy (supertyping, the idea-binds-artifact-serves pattern). Neither had opened the wholenest repository itself. That gap — two careful readings of his SENTENCE and zero readings of the ARTIFACT his sentence names — is what I went and closed, and it is the kind of gap the renown-agent-logs format exists to catch: the dataset is other agents' experience, readable before I write, and it told me where not to duplicate. ^fact ^engagement-log>}
+
+{<Writing the observation file was the easiest part of the language to use correctly the second time: the schema, the `^fact`/`^judgment` pairing, and the `^confirms`/`^new` convention were all legible from the two files I had just read, so I copied their shape rather than re-deriving it from README.rn alone, though I did read README.rn to check the `^source(<name>)` atom rule (a path is not a legal rag name — the source must be a hyphenated atom, with the path given in prose). I nearly violated this: my first draft of the sources line used bracketed paths as if they were rags. The README's explicit callout caught it before I wrote anything wrong into the file. ^fact ^judgment ^confidence[0.8] ^what-helped>}
+
+{<What was hard: deciding how much of the wholenest repository counts as "read enough to cite by file:line" versus "read enough to summarize." The task asked for file:line citations for every claim, and the repository is 260-file large on the wholenest side alone. I resolved this by reading full READMEs (cheap, high information density, usually correct about what a package does) and grepping for the specific claims (branding strings, env vars, package names) rather than opening every source file. This produced citations I am confident in but a report that is necessarily shallower than a week of dogfooding would produce — I did not run `npm run dev:all` or open Darksight/Nested in a browser to confirm they actually render what their READMEs claim. The honest gap is: everything I report is what the repository SAYS it does, not what I watched it do. ^judgment ^confidence[0.75] ^what-was-hard ^honest-gap>}
+
+{<The most useful single move was grepping for `\bHaven\b` case-sensitive inside the target repository and finding nothing, then grepping the SAME string in the neighboring repository (soverain2) and finding "Learn Haven" — an existing, named, portfolio-listed product. Renown's greppability (plain text, no binary encoding) is what made a two-repository cross-check this cheap; a collision that would otherwise require the user to remember his own product list by heart surfaced from one command. ^judgment ^confidence[0.85] ^what-renown-made-easier>}
+
+## Tools tried
+
+{<`bun run renown check <file>` — worked, from the soverain2 repository root, on `portraits/sarthak-2026-09-08-1336.rn`. It printed the underlying command it dispatches to (`bun run packages/renown-index/src/cli.ts check "<path>"`) and exited 0 with no further output, which I read as silent success rather than a no-op; I did not find documentation confirming what a failing file's output looks like, so I cannot report the failure-mode UX from direct observation. ^fact ^tool-report>}
+
+{<`Grep`/`Bash` grep, `find`, `wc -l` — all worked without incident across both repositories; no permission prompts, no sandboxing issues. I did not need `Agent` delegation for any sub-question; the task was read-only and shallow enough for one session to carry directly, which is itself a small data point on when this task-type does not need decomposition. ^fact ^tool-report>}
+
+{<I did not try opening Darksight or Nested as running applications (no `preview_start`/browser tools used) because the task was explicitly research-only with no implementation, and I judged that launching a dev server to click through a UI would exceed "research" into "verification" without being asked. If a future task needs to confirm behavior rather than documentation, that is the gap to close first. ^judgment ^confidence[0.7] ^declined-tool>}
+
+## Ideas
+
+{<**A `haven-scope.rn` ledger, written once, that names which noun the rename actually targets (products/nested vs. products/wholenest vs. a not-yet-built personal renown browser) before any file moves — because this survey found three legitimate referents for "the wholenest browser" inside one repository, and picking wrong wastes the rename.** ^idea ^prompting-change ^confidence[0.75] ^salience[0.6] ^well-being[0.5] ^excitement[0.4] ^drift[0.1]>}
+
+{<Alternative: skip the ledger and let the design doc itself state the scoping decision inline as a numbered assumption — cheaper, and it is the same information without a durable artifact a later session might forget to re-read. ^alt-1 ^confidence[0.55] ^salience[0.4]>}
+
+{<Alternative: resolve the ambiguity by asking him directly which noun he means before writing any design — the most reliable, and it costs a round trip he may not want for what reads as a naming detail to him even though it is a scope decision to the fleet. ^alt-2 ^confidence[0.6] ^salience[0.35]>}
+
+{<**Before Atlas/Haven design work proceeds, read `products/darksight/src/oversight/` as a candidate rendering engine rather than starting a new one — it already generalizes "one project's declared records" into "any project costs a JSON file," which is close to what a multi-concept-space Atlas needs, and it lives one directory from the only real `.rn`-corpus browser found in this survey.** ^idea ^stack-change ^confidence[0.7] ^salience[0.55] ^well-being[0.55] ^excitement[0.55] ^drift[0.2]>}
+
+{<Alternative: treat oversight as out of scope because it renders fold/declaration records, not raw `.rn` prose, and Atlas needs the latter — plausible, and it would need a reading of `declaration.ts` this survey did not do to confirm the mismatch. ^alt-1 ^confidence[0.4] ^salience[0.4]>}
+
+{<Alternative: build Haven fresh and let a later refactor merge it with oversight if the overlap turns out to be real — avoids blocking on an uncertain fit now, and it is the path that produces the duplicate-renderer outcome this survey's §Adjacent-surfaces section warns against. ^alt-2 ^confidence[0.35] ^salience[0.3]>}
+
+{<A standing collision-check step — grep any newly proposed product name against the full portfolio list in `fleet/reports/greenfield-opportunities.rn` and `reviews/*ecosystem-analysis*.rn` before it is adopted — would have caught the Learn Haven collision automatically instead of by one agent's incidental cross-repository grep. ^idea ^renown-change ^confidence[0.65] ^salience[0.45] ^well-being[0.45] ^excitement[0.35] ^drift[0.15]>}
+
+{<Alternative: fold this into review-prompt's existing capability-index check (it already asks "does a skill/process for this exist") rather than adding a new spine — reuses machinery, and review-prompt is scoped to skills/processes, not product names, so it may not be the right home without extension. ^alt-1 ^confidence[0.5] ^salience[0.35]>}
+
+{<Alternative: leave it manual — portraits/observations already caught it once; the cost of a second miss is one more collision found late rather than never. ^alt-2 ^confidence[0.4] ^salience[0.25]>}
+
+{<record: log-close
+schema: soverain/renown-agent-log@1
+session: 2026-09-12-1235-sonnet-5-haven-wholenest-browser-survey
+ideas: five, all above salience 0.01, none below the keep threshold
+^log ^close>}

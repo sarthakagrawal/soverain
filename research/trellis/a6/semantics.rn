@@ -1,0 +1,92 @@
+#!renown/1.1
+# A6 semantics: graph, moment, evidence, effect
+
+{<This document specifies the implemented finite pilot and then proposes the obligations for a production Trellis language. Mathematical statements labeled proof targets are not machine-checked Lean theorems. Tests of the TypeScript interpreter provide bounded evidence only. ^scope ^formal-model ^prototype-boundary>}
+
+## Four objects that must not be conflated
+
+| Object | Question it answers | Pilot representation |
+| --- | --- | --- |
+| Program graph | What relationships and actions did the person define? | Typed nodes, named ports, connections, notes, rags, placement |
+| Evaluation | What follows for these inputs in this graph? | Values, unknown states, reasons, dependencies |
+| Moment | Which program and result existed at this point in the notebook? | Immutable graph snapshot, parent, logical tick, event |
+| Evidence | What warrants a claim about a particular subject? | Executed check trace and reproducible local transition; no Lean receipt |
+
+{<A display of readiness is an observation about an evaluated snapshot. It is not an authority that can be carried across arbitrary edits or passed to another runtime for spending a resource. Admission must use the current subject and the required evidence at the effects boundary. ^invariant ^admission>}
+
+## The implemented language fragment
+
+A graph G contains a finite node set V and a finite connection set E. Each node has a stable identifier, an operator, appropriate fields, presentation rags, a label, a plain note, and a position. Each connection names a source, target, and input port. The pilot admits 1–64 nodes and at most 192 connections. Inputs are exact bounded whole numbers or Booleans. Graph positions are bounded integer coordinates.
+
+{<The browser's seven operators are number, flag, compare, all, any, not, and action. The comparison operators are less than, at most, greater than, at least, and equal. The two action forms are consume and signal. These are explicit experimental bindings in a Renown document, not additions to governing Renown grammar. ^contract ^executable-fragment>}
+
+| Operator | Required incoming ports | Result |
+| --- | --- | --- |
+| number | none | Its bounded integer value and unit |
+| flag | none | Its chosen Boolean value |
+| compare | first number, second number, matching units | A Boolean comparison |
+| all | One or more conditions | True when every condition is known true |
+| any | One or more conditions | True when every input is known and at least one is true |
+| not | Exactly one condition | Its opposite when the input is known |
+| consume action | Guard, resource, positive amount, matching units | Readiness for a local decrement |
+| signal action | Guard | Readiness for a recorded local signal |
+
+The word “known” means the interpreter has a defined value, not that the premise has been formally proved or independently observed. An input switch can represent a chosen scenario. It does not turn an assumption into an observation.
+
+{<Unknown propagates conservatively through all, any, and not in this pilot. Thus true OR unknown remains unresolved here. This is a deliberate incomplete-draft policy, not standard three-valued disjunction or a claim that the true disjunct is insufficient in classical logic. Empty all and empty any remain unresolved rather than obtaining vacuous authorization. ^decision ^unknown-semantics>}
+
+This conservative policy keeps unfinished graph structure visible and prevents an incomplete requirement from appearing finished. A later productive-known-value semantics could allow more evaluation in drafts, provided a distinct completeness judgment remains visible. That alternative must be specified and tested rather than introduced accidentally through a short-circuit optimization.
+
+The interpreter validates IDs, supported fields, operator-specific values, connection identities, endpoints, port kinds, cardinality, and units. It diagnoses missing inputs. Interactive connection edits reject type errors and cycles; imports may preserve an incomplete graph as unresolved but cannot authorize an action through its invalid dependency path. A disconnected unfinished region does not block an otherwise complete action unless it contains a cycle, which the pilot treats as a graph-wide error.
+
+{<Acyclic graphs are evaluated in deterministic topological order, with available node IDs ordered lexically. Incoming dependencies use stable port/source ordering. The same graph and inputs produce the same result and dependency trace. The reference implementation recomputes the graph; it is not an incremental evaluator. ^invariant ^deterministic-evaluation>}
+
+## Local operational meaning
+
+Let r be an available resource, a the requested amount, and b the evaluated guard. The consume action is admitted exactly when its ports are valid, all required values are known, b is true, a is positive, and r is at least a. An admitted transition changes r to r − a; a rejected transition changes nothing. The action checks capacity even when a user edits the upstream policy from all to any.
+
+{<Evaluation and the local modeled mutation occur in one synchronous interpreter transition. A run records its before-graph, evaluated checks, admitted/waiting result, changed resource, and after-graph. Playback reads this record; it does not invoke the action again. No network resource, clock reservation, payment, filesystem effect, or external service is changed. ^invariant ^local-transition ^prototype-boundary>}
+
+For example, 90 available minutes and a 45-minute request with the quiet condition true produce 45, then 0, then an unchanged 0 on the next attempt. This is resource arithmetic inside a scenario, not integration with a calendar. The seats example uses 3 seats and a request for 2, producing 1 and then a wait.
+
+{<Proof target P1: for a valid consume transition with nonnegative starting resource, the resulting resource is nonnegative, and the difference is either exactly the requested amount or zero according to admission. Proof target P2: a waiting transition preserves the entire graph. Proof target P3: trace dependencies and checked values correspond to the actual evaluation used for admission. ^proof-target ^resource-preservation>}
+
+P1 needs the arithmetic and input bounds represented consistently in Lean and the runtime. P2 needs precise definitions of state and observable effects. P3 needs instrumentation correspondence; serializing a plausible trace after an unrelated computation would not satisfy it. The current bounded test explores 3,690 capacity/amount/condition combinations, which is useful regression evidence and not an unbounded proof of these targets.
+
+## A moment is a versioned explanation subject
+
+A session is an ordered sequence of records with IDs m0, m1, and so on. Each record after m0 references an earlier parent. A new edit can name an old parent while preserving later records. Local tick order records when entries were appended; parent links identify the chosen branch relationship. The currently selected cursor need not be the newest entry.
+
+{<Moment snapshots are immutable through the UI. Editing a historical graph appends a new moment; it does not overwrite that moment or erase the original future. Run playback uses the run's before-state and evaluation, then returns to the stored after-state. Compare highlights changed nodes and connections against the selected moment's parent. ^invariant ^time-indexed-explanation>}
+
+Exported notebooks store the program snapshots and action identity. On import, evaluations are recomputed. A claimed run is re-executed as a local model against its parent and must reproduce its recorded post-state. Forged success labels are replaced by computed admitted/waiting labels. This establishes reproducibility under this interpreter version; it does not authenticate a file's author or prove that the events historically occurred.
+
+{<Proof target P4: restoring an exported supported session preserves its graphs, parent relation, and reproduced outcomes. Proof target P5: replay is observational and cannot consume the resource twice. Future native history must distinguish append ordering, causal ordering, event time, and observation time explicitly. ^proof-target ^replay>}
+
+## Renown as authority, with a closed executable profile
+
+The build and local server resolve the canonical public Renown parser through SOVERAIN2_ROOT. The browser bundle contains only this task's experimental interpreter and editor. The canonical parser implementation is not copied into the generated HTML.
+
+An executable program uses top-level sequences with one explicit role rag: trellis-program, trellis-node, or trellis-wire. A node has exactly one operator rag. A fenced trellis data block contains structured fields; the program sequence's prose supplies its title and a node sequence's prose supplies its note. The executable role and operator come from written rags. Other node rags are presentation metadata, not proof permissions.
+
+{<The pilot accepts a closed projection rather than silently consuming arbitrary research documents. Unbound document prose, unrepresented sequences, ambiguous operator roles, unsupported fields, and invalid payloads are rejected. Notes remain authored as Renown prose and survive graph/source round trips. Code fences and surrounding blank space are excluded from plain notes in this pilot. ^contract ^source-round-trip>}
+
+Canonical syntax acceptance does not establish the semantics of an operator. The adapter is an explicit additional interpretation with its own validation and correspondence obligations. A prose note explains an operator; arbitrary natural-language changes to the note do not synthesize new code. Changing the any/all operator rag does change the executable rule. Changing the prose alone changes the human explanation, which can still be inaccurate and needs review.
+
+{<Proof target P6: projection then elaboration preserves all supported graph fields and operator meaning. A stronger source editing contract would preserve source identities, comments, and formatting across arbitrary supported source edits. The pilot guarantees checked graph round trips for its closed profile, not lossless byte preservation of arbitrary Renown documents. ^proof-target ^projection-correspondence>}
+
+## Deeper guarantees need a subject and an ordering
+
+The proposed long-term type and proof projections should form a family of judgments, not a progress bar from “TypeScript safe” to “Lean safe.” A structural field check, a bounded example test, a theorem about all inputs, and a receipt authorizing one effect establish different propositions. Sometimes one logically implies another; sometimes they concern different dimensions.
+
+{<Represent a future guarantee as a proposition plus subject, assumptions, checker identity, semantics version, relevant toolchain, and evidence. A source hash identifies bytes; it does not establish truth. A nominal brand in a TypeScript API can help prevent accidental misuse, but a cast or a forged import cannot become runtime authority. ^recommendation ^guarantee-model>}
+
+For each deeper projection, state an actual preservation theorem. If a fast checker returns accepted for a restricted fragment, define the proposition that acceptance entails and prove the checker relation in Lean. If a deeper proof supports stronger behavior, state which added assumptions or verified structure justify it. Label erased information explicitly. A shallow view must not quietly inherit claims that depend on information it discarded.
+
+A useful future revision scheme separates semantic program revision, observation snapshot, presentation revision, and proof-toolchain revision. Moving a node should not invalidate a theorem about its arithmetic. Changing a guard should invalidate relevant semantic evidence. The pilot intentionally keeps full snapshots and does not implement this finer invalidation or proof reuse yet.
+
+## Beyond the acyclic pilot
+
+{<Proposed language growth order: finite typed acyclic rules; finite relations and joins; explicit retractions with reference parity; monotone recursion with a declared least fixed point; stratified negation or another separately specified semantics; controlled temporal protocols; external effects. Each step adds new proof and explanation obligations. ^recommendation ^language-roadmap>}
+
+Provenance for an OR gate is already different from a single necessary-cause story. Nonmonotone rules add explanations about absence and invalidation. Distributed operations add completeness and coordination questions. Cycles add termination or convergence questions. The future Athena engine should return structured witnesses appropriate to each case, with the visual layer choosing a clear view without changing the meaning of that witness.

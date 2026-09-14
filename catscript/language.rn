@@ -1,0 +1,183 @@
+#!renown/1.1
+# CatScript — the language, version 0
+
+{<record: specification
+schema: soverain/spec@1
+id: catscript-language-v0
+subject: the CatScript surface language, its semantics, its macro hygiene, and its compilation contract
+status: DRAFT — the contract every compiler workstream builds against; frozen for the build of 2026-09-11, amended only by the orchestrating session
+authored: Claude Fable 5.1 (Claude Code, worktree .worktrees/catscript), 2026-09-11, from 17:02 EDT
+companions: catscript/lean/CatScript/Syntax.lean (the syntax tree) | catscript/lean/CatScript/Poly.lean (the mathematics) | catscript/lean/CatScript/Prelude.lean (the prelude, in CatScript) | catscript/lean/CatScript/Builtins.lean (the native table) | catscript/examples/ (the acceptance corpus)
+^specification ^catscript ^contract>}
+
+## 0 — What it is
+
+{<CatScript is a statically typed, purely functional language with the surface feel of TypeScript, the type discipline of Haskell, the homoiconicity and hygienic macros of Julia, and one categorical construct at its center: the lens between polynomial interfaces, which is how a program is consumed. It is written in Lean 4, proved where the mathematics is load-bearing, and compiled to pure Rust with no runtime crate. A CatScript program depends on nothing but `rustc`. ^thesis ^definition>}
+
+{<The one idea: a producer writes a substrate — a machine `S y^S → P` — and never names its consumer. A consumer brings a lens `P → Q` into their own interface, and the system they experience is the composition. That is creative sovereignty over consumption, stated as the absence of a variable; Poly.lean proves what follows from it. ^thesis ^consumption-is-composition>}
+
+## 1 — Lexical structure
+
+{<Identifiers begin with a letter or underscore. A lowercase initial names a variable, function, field or macro; an uppercase initial names a constructor, a type, an interface or a namespace. Dotted names — `List.map`, `Person.parse`, `Lens.compose` — are single identifiers whose first segment is capitalized; `p.name` with a lowercase head is field access. ^rule ^identifiers>}
+
+{<Numbers are decimal literals with an optional fraction and exponent (`3`, `3.5`, `1e9`); every number is an IEEE double, as in TypeScript. Strings are double-quoted with the escapes `\n \t \r \\ \" \0`; `$` is a literal inside strings. `true`, `false` and `()` are the boolean and unit literals. Comments are `//` to end of line and `/* … */`. ^rule ^literals>}
+
+{<Reserved words: `fn let data type macro interface machine lens import from if else match quote escape true false`. Contextual words, ordinary identifiers everywhere else: `positions directions state readout update onPos onDir`. A reserved word may serve as a FIELD name — in a constructor's field list, a record type, a record literal or pattern, and after `.` — as a property name may in TypeScript; the prelude's `App(fn: Expr, args: List<Expr>)` relies on it. ^rule ^keywords ^fields-may-be-reserved>}
+
+{<Newlines separate statements and declarations. A newline is NOT a separator when the previous token is one of `( [ { , = => : | -> .` or a binary operator, or when the next token is one of `) ] } . else |` or a binary operator other than `-` and `!`. Semicolons are also separators. ^rule ^newlines>}
+
+## 2 — Declarations
+
+```
+program        := (declaration | newline)*
+declaration    := import | fnDecl | valDecl | dataDecl | typeDecl | macroDecl
+                | interfaceDecl | machineDecl | lensDecl
+import         := "import" "{" ident ("," ident)* "}" "from" string
+fnDecl         := "fn" name typeParams? "(" params? ")" (":" type)? ("=" expr | block)
+params         := param ("," param)*
+param          := ident (":" type)?
+typeParams     := "<" Ident ("," Ident)* ">"
+valDecl        := "let" ident (":" type)? "=" expr
+dataDecl       := "data" Ident typeParams? "=" ctorAlts
+ctorAlts       := "|"? ctor ("|" ctor)*
+ctor           := Ident ("(" field ("," field)* ")")?
+field          := ident ":" type
+typeDecl       := "type" Ident typeParams? "=" type
+macroDecl      := "macro" ident "(" (ident ("," ident)*)? ")" ("=" expr | block)
+interfaceDecl  := "interface" Ident "{" "positions" ":" ctorAlts "directions" ":" ctorAlts "}"
+machineDecl    := "machine" ident ":" Ident "{" "state" ":" type "=" expr
+                  ("readout" "(" pattern ")" "=" expr)+
+                  ("update" "(" pattern "," pattern ")" "=" expr)+ "}"
+lensDecl       := "lens" ident ":" Ident "->" Ident "{"
+                  ("onPos" "(" pattern ")" "=" expr)+
+                  ("onDir" "(" pattern "," pattern ")" "=" expr)+ "}"
+```
+
+{<A top-level `fn` annotates every parameter, as TypeScript under `noImplicitAny` does; its return type may be omitted and is inferred. Top-level functions may be mutually recursive. A `fn` name may be dotted, which is the namespace convention: `fn List.sum(xs: List<number>): number`. ^rule ^fn ^annotated-params>}
+
+{<`data` declares an algebraic type whose constructors are global names; two declarations may not share a constructor. Constructor fields are named in the declaration and positional in patterns and applications. A strictly positive `data` denotes a container (Poly.lean §data-as-container), whose fixpoint is the type; `show` and `==` are derived for every `data`, and no `map` is — a Functor abstraction is v1. ^rule ^data>}
+
+{<`type` declares an ArkType-style type: a static shape and a runtime validator in one declaration. Its body is a type expression in which a string literal is a type in the ArkType dialect of §5. The checker derives three globals from `type X = …`: `X.spec : TypeSpec`, `X.parse : (Value) => Result<X, TypeError>` and `X.toValue : (X) => Value`. ^rule ^type ^arktype ^derived>}
+
+{<`interface` declares a monomial polynomial: the positions a system can present and the directions a consumer can take. It desugars to `data <Name>Pos` and `data <Name>Dir`. `machine` desugars to a global of type `Machine<S, <I>Pos, <I>Dir>` whose `readout` and `update` are the clauses folded into one `match` each — over `s`, and over the tuple `(s, d)` — so the checker's exhaustiveness rule is what makes every machine total. `lens` desugars the same way to a global of type `Lens<<P>Pos, <P>Dir, <Q>Pos, <Q>Dir>`. ^rule ^interface ^machine ^lens ^desugar>}
+
+## 3 — Expressions
+
+```
+expr      := lambda | or
+lambda    := "(" params? ")" "=>" expr | ident "=>" expr
+or        := and ("||" and)*
+and       := cmp ("&&" cmp)*
+cmp       := concat (("==" | "!=" | "<" | "<=" | ">" | ">=") concat)?
+concat    := add ("++" add)*
+add       := mul (("+" | "-") mul)*
+mul       := unary (("*" | "/" | "%") unary)*
+unary     := ("!" | "-") unary | postfix
+postfix   := primary ("(" args? ")" | "." ident)*
+primary   := number | string | "true" | "false" | "()"
+           | ident                                   -- variable, or dotted global
+           | Ident ("(" args? ")")?                  -- constructor application
+           | "(" expr ")" | "(" expr ":" type ")"    -- grouping, annotation
+           | "(" expr ("," expr)+ ")"                -- tuple
+           | "[" args? "]"                           -- list
+           | "{" (ident ":" expr ("," ident ":" expr)*)? "}"   -- record
+           | block | ifExpr | matchExpr
+           | "quote" block | "$" primary | "$" "(" expr ")" | "escape" "(" expr ")"
+           | "@" ident "(" args? ")"                 -- macro call
+block     := "{" (stmt (sep stmt)*)? "}"
+stmt      := "let" ident (":" type)? "=" expr | expr
+ifExpr    := "if" expr block ("else" (block | ifExpr))?
+matchExpr := "match" expr "{" arm ((","|newline) arm)* ","? "}"
+arm       := pattern "=>" expr
+```
+
+{<A `{` in primary position opens a record when the token after it is an identifier followed by `:` or is `}`; otherwise it opens a block. A block's value is its last statement's value, or unit when the last statement is a `let` or the block is empty; `let` scopes over the rest of the block. `if` without `else` has type unit. ^rule ^blocks ^records>}
+
+{<Operators are the usual ones on numbers (`+ - * / %`, IEEE semantics: division by zero is infinity, `%` is remainder), `++` on strings and on lists, `== !=` on any type (structural; two functions are never equal), `< <= > >=` on numbers and on strings (code-point order), `&& ||` short-circuit on booleans, `!` and unary `-`. ^rule ^operators>}
+
+{<`e.m(args)` is method syntax. If `e` has a record type with a field `m` of function type, the field is called. Otherwise, when `e : T<…>` for a nominal `T` and a global `T.m` exists, it means `T.m(e, args)` — so `xs.map(f)`, `s.length()`, `o.unwrapOr(0)` and `m.through(l)` all read as TypeScript and mean the prelude. ^rule ^method-syntax ^type-directed>}
+
+## 4 — Patterns
+
+```
+pattern := "_" | ident | literal | Ident ("(" pattern ("," pattern)* ")")?
+         | "(" pattern ("," pattern)+ ")"                 -- tuple
+         | "[" (pattern ("," pattern)*)? ("," "..." pattern)? "]"   -- list, optional rest
+         | "{" ident ":" pattern ("," ident ":" pattern)* "}"       -- record
+```
+
+{<`match` must be exhaustive; the checker reports an uncovered example. A list pattern `[a, ...rest]` binds the tail; `[]` matches the empty list; `[x]` matches exactly one element. ^rule ^exhaustive ^patterns>}
+
+## 5 — Types
+
+```
+type      := fnType | union
+fnType    := "(" (type ("," type)*)? ")" "=>" type
+union     := inter ("|" inter)*
+inter     := atom ("&" atom)*
+atom      := Ident ("<" type ("," type)* ">")?         -- number string boolean unit Value Expr List<T> Option<T> Result<T, E> Person T
+           | "(" type ("," type)+ ")"                   -- tuple
+           | "{" ident ":" type ("," ident ":" type)* "}"
+           | string                                     -- ArkType dialect, below
+```
+
+{<The ArkType dialect inside a string literal: `string`, `number`, `integer`, `boolean`, `unknown`; bounded forms `number > 0`, `0 <= integer <= 120`, `string >= 3` (a bound on a string is a bound on its length); literals `'red'`, `42`, `true`; arrays `T[]`; unions with `|`; intersections with `&`; `T | undefined` for an optional field; parentheses. A union is admitted in v0 only between literals of one base type or as `T | undefined`. ^rule ^dsl ^arktype-dialect ^v0-unions>}
+
+{<Erasure gives the static meaning: bounded numbers are `number`, bounded strings are `string`, a literal union is its base type, `T | undefined` is `Option<T>`, `T[]` is `List<T>`, an object is a record, `unknown` is `Value`. The bounds survive only in the spec, where `parse` enforces them. The shape is proved by the checker, the bounds by the validator, and neither pretends to do the other's job. ^rule ^erasure ^two-meanings>}
+
+{<`A & B` on records merges fields, right over left, and conjoins the specs; on DSL types it conjoins bounds. `Lens<P, Q>` and `Machine<S, P>` with interface names expand to the four- and three-argument forms over `<P>Pos` and `<P>Dir`. ^rule ^intersection ^interface-sugar>}
+
+{<Inference is Hindley–Milner with nominal type constructors, structural records and tuples, and let-polymorphism for top-level functions only; a local `let` is monomorphic, as in TypeScript. There is no `null`, no `any`, no implicit coercion, no exception: a partial operation returns `Option` or `Result`. ^rule ^hm ^no-null ^no-any>}
+
+## 6 — Values and `show`
+
+{<`show(x)` is derived for every type and prints the same text in every backend: numbers with JavaScript's digits in fixed notation, never exponent notation, as Rust's `Display` for `f64` prints them (an integral value with no point, otherwise the shortest decimal that round-trips, `NaN`, `inf`, `-inf`; `show(1e21)` is `1000000000000000000000`); strings verbatim at top level and JSON-quoted inside a structure; `true`/`false`; `()`; lists `[1, 2]`; tuples `(1, "a")`; records `{a: 1, b: "x"}` with fields in name order; constructors `None`, `Some(3)`, `Circle(1.5)`; functions `<fn>`. `print(s)` writes `s` and a newline to stdout. ^rule ^show-format ^one-format>}
+
+{<`String.length` and indexing count Unicode scalar values, not UTF-16 units. Indices and counts given as numbers are truncated toward zero; a negative count is zero; an index out of range gives an empty string or `None`, never a crash; `String.codeAt` out of range gives `-1`, which no scalar value is. `min` and `max` propagate `NaN`, as JavaScript's do; `round` is half away from zero. `fail(message)` writes `error: message` to stderr and exits with status 1. ^rule ^strings ^total>}
+
+## 7 — Homoiconicity and hygiene
+
+{<`quote { e }` is an expression of type `Expr` whose value is the syntax tree of `e`, built from the prelude's `data Expr`. Inside a quote, `$x` and `$(e)` splice an `Expr` value into the tree. A macro is `macro m(p, q) = body`: a function whose parameters are bound, at expansion time, to the SYNTAX of its arguments and whose body — ordinary CatScript, evaluated by the compiler — returns the `Expr` that replaces the call `@m(a, b)`. `Expr` is an ordinary data type, so a macro may pattern-match its arguments, walk them, and build new trees; `Expr.render` prints any tree as source. ^rule ^quote ^macro ^homoiconic>}
+
+{<Hygiene, by default and in both directions. Every identifier that occurs literally in a quote template — a reference or a binder — is marked with the mark of the current expansion, written `name#k`. After the macro body returns, the expander resolves the tree: a marked identifier bound by a marked binder in scope keeps its marked name, which no user can write; a marked identifier bound by no marked binder must name a global — a top-level function, value, constructor or builtin — and it is an error if no global has that base name; it keeps its mark wherever the call site binds a local of the same base name, so that the reference reaches the global and never the local, and the evaluator, the checker and the emitter all read a marked name that no binder introduced as the global of its base. Identifiers that arrive through `$` are the caller's syntax and resolve at the call site. `escape(e)` inside a quote marks nothing in `e`, for the anaphoric macro that means to capture. `gensym(prefix)` returns a fresh marked name. So a binder the macro introduces cannot capture the caller's variables, and a name the macro references cannot be captured by the caller's, which is Julia's rule with Racket's treatment of arguments. ^rule ^hygiene ^both-directions ^marks>}
+
+{<Expansion is outermost-first, repeated until no `@` remains, with a fuel of one thousand expansions. Macro bodies are expanded before they run, so a macro may use other macros. `catscript expand` prints the fully expanded program, marks included, which is the homoiconicity made visible. ^rule ^expansion-order>}
+
+## 8 — Interfaces, machines, lenses: the categorical core
+
+{<`Lens<PP, PD, QP, QD>` is the prelude's `Lens(onPos: (PP) => QP, onDir: (PP, QD) => PD)`: forward on positions, backward on directions. `Machine<S, PP, PD>` is `Machine(state: S, readout: (S) => PP, update: (S, PD) => S)`. `Lens.compose`, `Lens.id`, `Machine.through`, `Machine.step`, `Machine.readout` and `Machine.run` are written in the prelude in CatScript and are, definition for definition, Poly.lean's `MonoLens.comp`, `MonoLens.id`, `MonoMachine.through`, `step`, `current` and `run` (the prelude's `Machine.readout(m)` reads the current state, which is Poly.lean's `current`, not its `readout` field); the theorems there — associativity, identity, `through_through`, `run_through`, `topBy_truncate` — are about these functions. ^rule ^lens ^machine ^proved-prelude>}
+
+{<A lens is a first-class value. A budget is a runtime number, so `truncate(n)` is a function returning a lens, and a consumer's renown profile can choose `n` at run time: that is the runtime metaprogramming the README asks for, and it needs no reflection beyond a value. ^rule ^first-class-lens ^runtime>}
+
+## 9 — Runtime metaprogramming through renown
+
+{<A renown rag `^name5(child, other[0.5])` is a tree of atoms with scalars — an S-expression. `std/renown` reads a renown 1.1 document into `RenownDoc(sequences: List<Sequence>)` where a sequence carries its text and its written rags, and a rag is `Rag(name: string, value: Option<number>, children: List<Rag>)`. A program interprets rags: a consumer's profile `{<^lens(audio) ^budget6 ^contrast[1.4]>}` selects the lens. The reader is a consumer-side subset of the canonical parser in `packages/renown-core`; its parity is checked against `renown ast --json` on the fixtures in `catscript/test/fixtures/`, and it claims nothing the receipt does not show. ^rule ^renown ^consumer-side-reader ^parity>}
+
+## 10 — Compilation to Rust
+
+{<One `.rs` file, no crates: `number` is `f64`, `string` is `String`, `boolean` is `bool`, `unit` is `()`, `List<T>` is `Vec<T>`, `Option` and `Result` are Rust's own, tuples are tuples, records are generic structs named by their field set, `data` is an `enum`, and a function value is `Rc<dyn Fn(A, B) -> C>`. Every generic parameter is bounded `Clone + Show + CatEq + 'static`, where `Show` and `CatEq` are the prelude traits `show` and `==` compile to. Values are immutable, so a variable is cloned at each use that is not provably its last; v0 clones at every use of a non-`Copy` value and leaves the affine analysis as the recorded next step. Marked names render `#` as `__h`; dotted names render `.` as `__`; Rust keywords gain a trailing underscore. ^rule ^rust-mapping ^clone-on-use>}
+
+{<The evaluator is the reference semantics; the Rust output is tested against it: for every example in `catscript/examples/`, `catscript run` and the compiled binary print the same bytes, and `examples/<name>.out` holds them. ^rule ^differential-test ^oracle>}
+
+## 11 — The command line
+
+```
+catscript check  <file.cat>            parse, expand, type-check; prints ok
+catscript expand <file.cat>            the fully expanded program
+catscript run    <file.cat>            interpret
+catscript build  <file.cat> -o out.rs  emit pure Rust
+catscript ast    <file.cat>            the syntax tree
+```
+
+{<`import { name } from "std/json"` resolves `std/json.cat` against `--std <dir>`, else `$CATSCRIPT_STD`, else `./std`. Imported names are checked to exist; the file's declarations are spliced before the program. ^rule ^imports>}
+
+## 12 — What v0 does not do, said plainly
+
+{<No effect system: `print` and `fail` are the only effects and they are unrestricted, as in TypeScript; Haskell's purity is not claimed for v0 and the IO type is the recorded next step. Interfaces are monomial — one direction set per interface — where Poly.lean's dependent form lets directions vary by position; the language grows into the formalization, not the other way. Unions are literal unions and `| undefined`; a union of two record types is an error. Records are closed shapes with no row polymorphism. Local `let` is monomorphic. A type variable the checker cannot determine — `print(show([]))`, `None == None` — defaults to `unit` rather than rejecting the program, and the emitter writes that choice into the Rust it emits. There is no type-class mechanism beyond the derived `show` and `==`. Each of these is a decision, not an omission, and each is priced in CATSCRIPT.rn. ^constraint ^honest-scope ^v0>}
+
+{<record: specification-close
+schema: soverain/spec@1
+id: catscript-language-v0
+binds: the parser, evaluator, macro expander, checker and emitter workstreams of 2026-09-11
+tests: catscript/examples/*.cat with their .out files; catscript/test/
+^specification ^close>}

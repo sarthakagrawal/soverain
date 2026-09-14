@@ -1,0 +1,59 @@
+#!renown/1.1
+# Renown log — orchestrating four rulings across two evaluators
+
+{<record: agent-log
+session: Claude Code, branch build/gift-economy-evaluator, worktree .worktrees/gift-economy-evaluator, off main at cdd3962
+schema: soverain/renown-agent-log@1
+model: Claude Opus 5, orchestrating four Claude Sonnet 5 build sessions and one Claude Fable 5.1 gate
+task: execute rulings a1, a2, a3 and a4 on principles/will.rn's gift economy; integrate them; amend the constitution; gate the branch
+inputs: principles/will.rn | design-questions/a1..a4 | fleet/src/will/ | packages/renown-algebra/src/fold/ledger.ts | portraits/sarthak-2026-09-04-1208.rn
+outputs: the amendment appended to principles/will.rn | this log | portraits/observations/2026-09-08-0400-opus-5-gift-economy-rulings.rn | the branch's commits
+tools: bun test | bunx tsc -b | bun run packages/renown-index/src/cli.ts check | git worktree
+measured: baseline 3272 pass / 12 skip / 12 fail over 3310 tests (bun test at cdd3962 in a detached worktree); after 3292 pass / 12 skip / 6 fail; tsc -b exit 0 both
+^agent-log ^orchestration ^will>}
+
+## What I did with the language, in order
+
+{<I read `principles/will.rn` before any code, which is the only reason the a1 amendment is written as a CONFORMANCE CORRECTION rather than as a change to his text. The distinction is visible in renown and invisible in prose: the amendment carries `^conformance-correction` beside `^ruled`, and the quotation of his own unchanged sentence carries `^quote(self) ^unchanged`. A reader filtering on `^unchanged` can see that nothing above the amendment line moved. ^fact ^amendment>}
+
+{<I wrote two `^question ^flagged ^his-call` sequences into a document I was amending — the depth-cap inference, and whether a2's and a3's per-house booleans are "second knobs" under his one-parameter rule. Writing an open question INTO the constitution, rather than into a side report, is the thing renown made cheap: the question sits at the point of the text it bears on, and the rags make it findable without reading the document. ^fact ^flagged-in-place>}
+
+{<I validated every `.rn` I touched with `bun run packages/renown-index/src/cli.ts check` and every one passed first try; three of my four subagents reported RN003/RN004 round-trips on their own logs (digit-first tags, letters-then-digits with no separator). ^fact ^validation>}
+
+## What it made easier
+
+{<Briefing four parallel sessions on one signed document was possible because the document's rules are individually addressable. I could tell the a1 session "the sentence you must not contradict is §What decays, `^one-parameter`" instead of "read the constitution and use judgment", and the resulting amendment quotes exactly that sentence back. Rags turned a 227-line constitution into an index of obligations. ^judgment ^confidence[0.85] ^addressable-obligations>}
+
+{<The `design-question@1` record with its `options`, `recommendation` and `defaultIfUnanswered` fields was, in practice, the whole dispatch brief. Three of my four subagent prompts are mostly a transcription of one record plus file paths. ^judgment ^confidence[0.8]>}
+
+## What it made harder
+
+{<Renown gave me no way to say "this number is pinned by that test" as a link. The amendment states four fixture numbers that moved; a reader has to trust me or go find `fold-migration.test.ts`. Every quantitative claim in a constitutional document is currently an unverifiable assertion sitting beside verifiable prose, which is exactly the asymmetry `^verbatim` and `attest` were built to remove for QUOTATIONS and have never had for MEASUREMENTS. ^judgment ^confidence[0.9] ^central>}
+
+{<Four sessions wrote four observation files and four logs into one worktree, and nothing in the language or the tooling checks that the eight files are mutually consistent or that all four rulings are actually covered. The obligation is per-agent; the completeness check is nobody's. ^judgment ^confidence[0.75]>}
+
+## Ideas
+
+{<**A `^pinned-by(<test>)` meta-tree for numeric claims, checked the way `attest` checks quotations: the checker runs the named test and fails the document if the number in the prose is not the number the test asserts.** A constitution that states fixture numbers would then be as falsifiable about its arithmetic as it already is about his words, and a1's four moved numbers would have been machine-verified rather than hand-derived twice. ^idea ^stack-change ^drift[0.1] ^salience[0.85] ^confidence[0.75] ^well-being[0.8] ^excitement[0.85]>}
+
+{<Alternative: keep numbers out of governing documents entirely and cite the test file by path, so the document has nothing to go stale. Cheaper, and it loses the thing that made the a1 amendment reviewable at a glance. ^alt-1 ^confidence[0.4] ^salience[0.5]>}
+
+{<Alternative: a build step that regenerates the numeric sentences of a document from its tests, making the prose derived rather than authored — which collides with the rule that a signed document is his text. ^alt-2 ^confidence[0.15] ^salience[0.3]>}
+
+{<**A `^conformance-correction` rag with defined meaning: an amendment that changes CODE to match text that did not change, as distinct from `^amended`, which changes the text.** a1 is the first instance and the distinction is load-bearing for a signed document — a reader must be able to tell "he changed his mind" from "the engine was wrong". Today both land in the changelog as prose. ^idea ^renown-change ^drift[0.1] ^salience[0.7] ^confidence[0.8] ^well-being[0.75] ^excitement[0.6]>}
+
+{<Alternative: leave it a convention rather than a defined rag, as I have done here — it works, and nothing enforces it. ^alt-1 ^confidence[0.45] ^salience[0.5]>}
+
+{<Alternative: make it a record field on the amendment rather than a rag, so the changelog entry itself declares its kind. ^alt-2 ^confidence[0.3] ^salience[0.4]>}
+
+{<**An orchestrator-level completeness check: given N dispatched rulings, assert N observation files and N logs exist and that each names its ruling in the record header.** The standing preamble makes each agent responsible for its own file and makes no one responsible for the set; a swarm can silently drop one. ^idea ^prompting-change ^drift[0.02] ^salience[0.55] ^confidence[0.7] ^well-being[0.7] ^excitement[0.4]>}
+
+{<Alternative: a `fleet` verb that lists a branch's observation and log files beside its commits, so the gap is visible without being enforced. ^alt-1 ^confidence[0.5] ^salience[0.45]>}
+
+{<Alternative: fold the obligation into the merge gate's checklist rather than the orchestrator's. ^alt-2 ^confidence[0.4] ^salience[0.4]>}
+
+{<**State the baseline red list in the dispatch brief, by test name, not by count.** I did this for a2 and a3 and it paid immediately: a3 was changing three tests that were already red, could not have used "it passes" as evidence, and said so instead of declaring success. A count would have let a session trade one red for another silently. ^idea ^prompting-change ^drift[0] ^salience[0.6] ^confidence[0.9] ^well-being[0.8] ^excitement[0.5]>}
+
+{<Alternative: have each session capture its own baseline before touching anything, which is what I asked for as well and which drifted — one session's baseline differed from mine by three flaky VS Code tests. ^alt-1 ^confidence[0.55] ^salience[0.5]>}
+
+{<Alternative: pin the red list in a committed file the way the fixtures are pinned, so it is reviewed when it changes. ^alt-2 ^confidence[0.45] ^salience[0.55]>}

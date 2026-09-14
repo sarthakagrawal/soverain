@@ -1,0 +1,1132 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data: blob:; media-src blob:; font-src 'none'; base-uri 'none'; form-action 'none'"><title>Trellis · Graph studio</title><style>/* {<The graph is the primary workspace. Stable source positions and redundant
+   shapes, words, and colors support visual navigation; motion is optional.
+   Rag appearance is separate from runtime evaluation and proof status. ^contract>} */
+*{box-sizing:border-box} :root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#29382d;background:#f7f8f2;font-size:14px;font-synthesis:none;--green:#315d3b;--line:#dce2d2;--muted:#687760;--paper:#fdfef8} body{margin:0} button,input,select,textarea{font:inherit;color:inherit} button,select{cursor:pointer} button{border:0} button:disabled{cursor:default;opacity:.45} a{color:inherit} :focus-visible{outline:2px solid #4f6eae;outline-offset:4px} [hidden]{display:none!important} ::selection{background:#d5e8c7} .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.skip{position:fixed;top:-100px;left:12px;z-index:100;padding:12px;background:white}.skip:focus{top:12px}
+.topbar{height:64px;padding:0 26px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:16px;background:#fafbf5}.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#285133}.brand svg{width:23px;height:28px;fill:none;stroke:currentColor;stroke-width:1.5}.brand span{font-family:Georgia,serif;font-size:26px;letter-spacing:-1px}.studio-word{font-size:9px;letter-spacing:.15em;color:#778569;border-left:1px solid #d6dfca;padding-left:18px;margin-left:2px}.header-spacer{flex:1}.save-status{font-size:10px;color:#678458;max-width:200px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.header-link,.subtle{font-size:11px;text-decoration:none;color:#556b49;background:transparent;padding:7px 3px}.subtle:hover,.header-link:hover{text-decoration:underline;text-underline-offset:4px}.icon-button{width:30px;height:30px;display:grid;place-items:center;border:1px solid #d8e0ce;border-radius:50%;background:transparent;color:#64755a;font-size:16px}.icon-button:hover{background:#eaf0e0}.scene-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:25px 28px 24px}.eyebrow{font-size:9px;letter-spacing:.13em;font-weight:650;color:#708063;text-transform:uppercase}.scene-heading h1{font-family:Georgia,serif;font-size:34px;line-height:1.1;letter-spacing:-1.15px;font-weight:400;margin:9px 0 0;color:#294830}.scene-actions{display:flex;align-items:center;gap:10px}.scene-picker select{max-width:200px;border:0;background:transparent;font-size:11px;color:#617457;padding:9px 20px 9px 5px}.primary{display:inline-flex;align-items:center;gap:9px;background:#315f3c;color:#fff;padding:12px 17px;border-radius:6px;font-size:12px;font-weight:550;box-shadow:0 2px 3px #29462b12}.primary:hover{background:#244c2e}.secondary{background:#fdfef8;border:1px solid #d6dfc9;padding:11px 14px;border-radius:6px;font-size:12px;color:#4b6740}.secondary:hover{background:#edf2e3}.notice{margin:0 28px 12px;padding:12px 16px;border-radius:5px;background:#f8efd9;color:#765820;border:1px solid #e5d5ac;font-size:12px;line-height:1.5}.notice.error{background:#faebe3;color:#8b4636;border-color:#e4c4b8}
+.studio-workspace{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:0;margin:0 24px;border:1px solid var(--line);border-radius:10px;background:#fafbf5;overflow:hidden}.graph-panel{min-width:0}.canvas-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 15px;border-bottom:1px solid #e1e7d7;height:48px;background:#fafcf5}.map-legend{display:flex;gap:15px;color:#6c7c5f;font-size:10px}.map-legend span{display:flex;align-items:center;gap:6px}.legend-dot{width:7px;height:7px;display:inline-block}.input-dot{background:#538776;border-radius:50%}.rule-dot{background:#8c7fac;transform:rotate(45deg);width:6px;height:6px}.action-dot{background:#4f7039;border-radius:2px}.canvas-tools{display:flex;align-items:center;gap:4px}.tool-button{background:transparent;border:1px solid transparent;border-radius:4px;padding:6px 8px;font-size:10px;color:#586d4b;white-space:nowrap;min-height:29px}.tool-button:hover{background:#e8efdd}.tool-button[aria-pressed=true]{background:#e3ecd8;border-color:#bed0ac;color:#3f612f}#zoom-label{font-size:9px;min-width:31px;text-align:center;color:#78886c}.canvas{position:relative;overflow:hidden;height:clamp(380px,53vh,660px);min-height:360px;touch-action:none;background-color:#f8faf2;background-image:radial-gradient(#cdd8c14d .9px,transparent .9px);background-size:19px 19px;cursor:grab}.canvas:active{cursor:grabbing}.world{position:absolute;top:0;left:0;width:3300px;height:2700px;transform-origin:0 0;will-change:transform}.connections{position:absolute;inset:0;overflow:visible;pointer-events:none}.wire-path{fill:none;stroke:#a7b99b;stroke-width:2;transition:stroke .15s;pointer-events:none}.wire-path.secondary-wire{stroke:#b8c4b3;stroke-dasharray:5 5;stroke-width:1.5}.wire-path.is-false{stroke:#c79a71}.wire-path.is-unknown{stroke:#b8b3c1;stroke-dasharray:4 5}.wire-path.in-focus{stroke:#769356;stroke-width:3}.wire-path.is-active{stroke:#60863b;stroke-width:4;stroke-dasharray:8 6;animation:flow .8s linear infinite}.wire-label{font-family:inherit;font-size:10px;fill:#6c805f;paint-order:stroke;stroke:#f8faf2;stroke-width:5;stroke-linejoin:round}.wire-path.is-changed{stroke:#b57b33;stroke-width:3}.wire-hit{fill:none;stroke:transparent;stroke-width:20;pointer-events:stroke;cursor:pointer}.arrow{fill:#a7b99b}.lane-labels{position:absolute;top:12px;left:55px;display:flex;gap:245px;font-size:10px;font-weight:600;letter-spacing:.15em;color:#89987a;white-space:nowrap}.lane-labels span:nth-child(2){margin-left:25px}.lane-labels span:nth-child(3){margin-left:220px}
+.graph-node{--node-accent:#7b8f6b;--node-surface:#fdfff8;position:absolute;width:222px;min-height:158px;border:1.4px solid #cdd9c1;border-top:3px solid var(--node-accent);border-radius:11px;background:var(--node-surface);box-shadow:0 4px 10px #2d44260b;cursor:default;transition:box-shadow .15s,border-color .15s,opacity .15s}.graph-node[data-kind=number],.graph-node[data-kind=flag]{--node-accent:#689a86;--node-surface:#fbfff9}.graph-node[data-kind=compare],.graph-node[data-kind=all],.graph-node[data-kind=any],.graph-node[data-kind=not]{--node-accent:#9182aa;--node-surface:#fdfbff}.graph-node[data-kind=action]{--node-accent:#5a7e3b;--node-surface:#f4f9e9;border-color:#c2d3af}.graph-node[data-rags~=assumption]{border-left-style:dashed;border-left-width:2px}.graph-node[data-rags~=risk]{border-top-color:#b57955}.graph-node[data-rags~=constraint] .node-shape{border-radius:2px}.graph-node.is-selected{outline:2px solid #749352;outline-offset:4px;box-shadow:0 6px 22px #47632b14}.graph-node.is-active{outline:3px solid #789d46;outline-offset:5px;box-shadow:0 0 0 10px #b4cf772a,0 8px 30px #6b893c15}.graph-node.is-dim,.wire-group.is-dim{opacity:.22}.graph-node.is-changed{box-shadow:0 0 0 4px #eac88880}.graph-node[data-state=false]{border-bottom:3px solid #c79463}.graph-node[data-state=unknown]{border-bottom:3px dotted #a095b7}.node-header{display:flex;align-items:center;gap:8px;padding:12px 14px 4px;cursor:grab;touch-action:none;min-height:37px}.node-header:active{cursor:grabbing}.node-shape{width:22px;height:22px;display:grid;place-items:center;border:1px solid #dae4d0;border-radius:6px;color:var(--node-accent);font-size:13px}.node-shape svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.node-type{font-size:9px;letter-spacing:.1em;color:#7d8c70;text-transform:uppercase}.node-grip{margin-left:auto;color:#acb99f;letter-spacing:-2px;font-size:13px}.node-label{padding:3px 15px 0;font-size:14px;font-weight:600;color:#354b31;line-height:1.35;max-width:210px;overflow-wrap:anywhere}.node-main{height:58px;display:flex;align-items:center;gap:7px;padding:4px 15px 1px}.node-number{border:0;background:transparent;min-width:0;width:92px;font-family:Georgia,serif;font-size:38px;color:#325f47;letter-spacing:-1px;padding:0;appearance:textfield;-moz-appearance:textfield}.node-number::-webkit-inner-spin-button{appearance:none}.node-unit{font-size:12px;color:#839078;margin-top:13px}.node-value{display:flex;align-items:center;gap:10px;color:#675c80;font-size:22px;font-family:Georgia,serif}.value-symbol{width:25px;height:25px;display:grid;place-items:center;border-radius:50%;font-family:inherit;font-size:14px;background:#eee8f6;color:#7f6c9a}.node-value[data-value=true]{color:#51713c}.node-value[data-value=true] .value-symbol{background:#e7f0dc;color:#658548}.node-value[data-value=false]{color:#9b7248}.node-value[data-value=false] .value-symbol{background:#f7ebd7;color:#aa7d4c}.node-foot{padding:3px 15px 10px;font-size:10px;color:#829173;min-height:22px}.node-run{background:#496f34;color:#fff;display:flex;align-items:center;gap:9px;padding:9px 15px;border-radius:5px;font-size:12px}.node-run:hover{background:#365827}.flag-toggle{display:flex;align-items:center;gap:10px;background:transparent;padding:0;font-size:13px;color:#6a8158}.switch-track{width:43px;height:24px;border-radius:20px;background:#dce1d4;position:relative}.switch-track:after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;background:#fff;border-radius:50%;box-shadow:0 1px 3px #273b2520}.flag-toggle[aria-pressed=true] .switch-track{background:#7b9c5d}.flag-toggle[aria-pressed=true] .switch-track:after{left:22px}.port{position:absolute;display:grid;place-items:center;width:15px;height:15px;border-radius:50%;padding:0;border:2px solid #96ad83;background:#fcfff6;color:#6e855c;z-index:3;cursor:crosshair}.port:after{content:"";position:absolute;inset:-11px;border-radius:50%}.port:hover,.port.can-connect{box-shadow:0 0 0 6px #b9d69765;background:#608245;border-color:#608245}.port.output{right:-8px;top:80px}.port.input{left:-8px}.port-name{position:absolute;left:9px;top:-1px;font-size:8px;color:#859976;background:#fcfff6c9;padding:0 2px;white-space:nowrap;transform:translateY(-12px);pointer-events:none}.connect-hint{position:absolute;top:16px;left:50%;transform:translateX(-50%);max-width:90%;z-index:10;padding:12px 17px;background:#355b38;color:#fff;border-radius:6px;font-size:12px;box-shadow:0 3px 15px #2c482730;line-height:1.5}.canvas-caption{position:absolute;bottom:13px;left:15px;right:15px;display:flex;justify-content:space-between;gap:12px;pointer-events:none;font-size:10px;color:#7d8d6d}.mode-chip{font-size:8px;letter-spacing:.12em;padding:4px 6px;background:#eef2e5;border:1px solid #dce4d1;border-radius:4px}.explanation-bar{min-height:89px;border-top:1px solid #dbe3cf;display:flex;align-items:center;gap:14px;padding:17px 19px;background:#f6f9ee}.explanation-icon{flex:0 0 34px;width:34px;height:34px;display:grid;place-items:center;color:#698748;background:#e7efda;border-radius:10px;font-size:20px}.explanation-title{font-size:14px;font-weight:550;color:#415b34;margin-top:6px}.explanation-detail{font-size:11px;color:#78876b;margin-top:5px;line-height:1.5}.explanation-bar>.subtle{margin-left:auto;white-space:nowrap;font-size:10px}
+.inspector{min-width:0;border-left:1px solid var(--line);padding:17px 20px;background:#f5f7ee;overflow-y:auto;max-height:calc(clamp(380px,53vh,660px) + 137px)}.inspector-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:21px}.inspector .eyebrow{font-size:8px}.inspector .icon-button{width:23px;height:23px;border:0;font-size:18px}.inspector h2{font-family:Georgia,serif;font-size:25px;font-weight:400;line-height:1.15;letter-spacing:-.55px;color:#364e2e;margin:11px 0 17px}.inspector p{font-size:11px;line-height:1.65;color:#738164}.inspector label{display:block;font-size:10px;color:#718360;margin:14px 0 6px}.inspector input[type=text],.inspector input[type=number],.inspector select,.inspector textarea{width:100%;border:1px solid #d6dfc8;background:#fefff8;border-radius:5px;font-size:12px;padding:9px;outline-offset:2px}.inspector textarea{min-height:63px;resize:vertical;line-height:1.5}.inspector .inline-field{display:flex;gap:8px}.inspector .inline-field>div{flex:1;min-width:0}.inspector .secondary,.inspector .primary{font-size:11px;margin-top:13px;padding:9px 12px}.inspector-rule{border-top:1px solid #dce4cf;margin-top:20px;padding-top:17px}.inspector-rule h3{font-size:10px;color:#667e54;margin:0 0 11px}.status-box{padding:11px 12px;border:1px solid #dbe4d0;border-radius:6px;background:#edf3e3;margin:13px 0;line-height:1.6;font-size:11px;color:#54703d}.status-box.false{background:#f8eedc;color:#947042;border-color:#ead7b4}.status-box.unknown{background:#f0ebf5;color:#7a6a8f;border-color:#e1d7ec}.cause-chip{display:flex;align-items:center;gap:8px;width:100%;background:#eaf0df;border:1px solid #d6e2c5;border-radius:5px;padding:8px;font-size:10px;text-align:left;margin:6px 0;color:#5b7646}.cause-chip .cause-state{margin-left:auto;font-size:13px}.edge-row{display:flex;align-items:center;justify-content:space-between;gap:5px;margin:7px 0;font-size:10px;color:#6c7f5d}.edge-row button{border:0;background:#e8eedd;color:#7b8e69;border-radius:4px;padding:3px 6px}.rag-pills{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}.rag-pills span{font-family:ui-monospace,monospace;font-size:9px;color:#678151;background:#e8eedc;border:1px solid #dbe5cd;border-radius:3px;padding:3px 5px}.welcome-symbol{height:65px;display:flex;align-items:center;gap:10px;color:#6f8d53;font-size:29px}.welcome-symbol span:nth-child(2){font-size:18px;color:#a1b28d}.inspector .welcome-list{display:grid;gap:15px;margin:25px 0}.welcome-list div{display:flex;gap:10px;align-items:center;font-size:11px;color:#6b805b;line-height:1.5}.welcome-list b{display:grid;place-items:center;font-weight:400;border:1px solid #cddbc0;background:#eaf0e0;border-radius:50%;width:22px;height:22px;flex-shrink:0;color:#78935c}.nudge-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:10px}.nudge-grid button{padding:7px;background:#e7eedc;color:#657e50;border-radius:4px}.danger-button{background:transparent;color:#956c50;font-size:10px;margin-top:17px;padding:7px 0}.historical-note{padding:9px 10px;background:#f3ead6;border-radius:5px;font-size:10px;color:#9b7844;margin-bottom:15px}.trace-note{font-size:10px;color:#8e7747;margin:10px 0}.empty-inspector{margin-top:20px}.inspector details{font-size:10px;color:#6b7d5a;margin-top:14px}.inspector summary{cursor:pointer}.inspector code{font-family:ui-monospace,monospace;font-size:9px;overflow-wrap:anywhere}.inspector .path-crumbs{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.path-crumbs button{background:#e3ecd5;padding:5px;border-radius:3px;color:#5d7b45;font-size:10px}
+.history-panel{margin:19px 24px 18px;border:1px solid var(--line);border-radius:9px;background:#fafbf5;padding:15px 17px 11px}.history-heading{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:13px}.history-label{display:flex;align-items:center;gap:18px}.history-label>span:last-child{font-size:10px;color:#879479}.transport{display:flex;align-items:center;gap:3px}.transport .tool-button{font-size:10px}.motion-label{display:flex;align-items:center;gap:5px;font-size:9px;color:#748766;margin-left:9px}.motion-label input{width:12px;height:12px;margin:0;accent-color:#729b4f}.speed-label select{font-size:9px;border:0;background:transparent;color:#748766;padding:4px;max-width:77px}.timeline{display:flex;gap:9px;overflow-x:auto;min-height:86px;padding:2px 3px 10px;scrollbar-width:thin;scrollbar-color:#d0dcc2 transparent}.moment-card{flex:0 0 132px;position:relative;text-align:left;display:flex;gap:8px;align-items:center;border:1px solid #dde5d2;border-radius:6px;background:#f6f9ef;padding:9px;cursor:pointer;min-height:70px}.moment-card:hover{border-color:#b0c69a;background:#f1f6e7}.moment-card[aria-current=true]{border-color:#8ba76b;background:#eef5e0;outline:1px solid #c7d9b2}.moment-mini{width:48px;height:41px;flex-shrink:0}.moment-tick{font-size:9px;color:#84996c;letter-spacing:.04em}.moment-name{font-size:10px;color:#597442;line-height:1.35;margin-top:5px;max-width:64px;overflow-wrap:anywhere}.moment-parent{font-size:8px;color:#a18856;margin-top:4px}.moment-card.blocked{border-bottom:2px solid #c39464}.history-footer{display:flex;align-items:center;gap:17px;font-size:9px;color:#859679;margin-top:2px}.history-footer>span:first-child{min-width:65px}.history-footer>span:last-child{white-space:nowrap}.scrubber{flex:1}.scrubber input{width:100%;height:3px;accent-color:#6e954d;cursor:pointer}
+dialog{width:630px;max-width:calc(100vw - 28px);border:1px solid #cddcbe;background:#fafdf3;padding:28px;border-radius:12px;color:#456036;box-shadow:0 25px 80px #243d1e22}dialog::backdrop{background:#29421f65;backdrop-filter:blur(3px)}.dialog-top{display:flex;align-items:center;justify-content:space-between}dialog h2{font-family:Georgia,serif;font-size:35px;font-weight:400;letter-spacing:-1px;line-height:1.15;margin:20px 0 23px}.dialog-note{font-size:11px;line-height:1.75;color:#7a8a6b;margin:20px 0}.node-library{display:grid;grid-template-columns:1fr 1fr;gap:10px}.library-item{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid #d3e0c5;background:#f1f7e7;padding:15px;border-radius:7px;color:#617e4b}.library-item:hover{border-color:#8fab73;background:#e9f2dc}.library-item .library-symbol{font-family:Georgia,serif;font-size:25px;min-width:35px;text-align:center;color:#7f9965}.library-item strong{display:block;font-size:12px;font-weight:550;margin-bottom:5px}.library-item small{font-size:10px;color:#8b9c78;line-height:1.5}.source-dialog{width:800px}.source-dialog p{font-size:11px;line-height:1.6}.source-dialog textarea{width:100%;height:45vh;border:1px solid #d2dec5;border-radius:6px;background:#f0f5e7;padding:15px;font-family:ui-monospace,monospace;font-size:11px;line-height:1.7;color:#5b7548;resize:vertical}.dialog-actions{display:flex;gap:10px;margin-top:15px}.guide-steps{display:grid;grid-template-columns:1fr 1fr;gap:24px}.guide-icon{display:block;font-size:28px;color:#849f63;letter-spacing:3px;margin-bottom:15px}.guide-steps h3{font-size:13px;font-weight:550;margin:0 0 8px}.guide-steps p{font-size:11px;line-height:1.7;color:#7c8d6d;margin:0}.no-motion .wire-path.is-active{animation:none;stroke-dasharray:none}.no-motion *{transition:none!important}@keyframes flow{to{stroke-dashoffset:-28}}
+@media(min-width:1600px){.studio-workspace{grid-template-columns:minmax(0,1fr) 315px}.inspector{padding:22px 26px}.canvas{height:57vh}.inspector{max-height:calc(57vh + 137px)}}
+@media(max-width:1100px){.studio-workspace{grid-template-columns:minmax(0,1fr) 245px;margin-inline:15px}.scene-heading{padding-inline:19px}.scene-heading h1{font-size:29px}.scene-picker select{max-width:145px}.topbar{padding-inline:19px;gap:12px}.studio-word,.save-status{display:none}.inspector{padding:14px}.history-label>span:last-child{display:none}.map-legend{gap:9px;font-size:9px}.canvas-toolbar{padding-inline:10px}.history-panel{margin-inline:15px}.scene-actions{gap:7px}.scene-actions .secondary{font-size:10px;padding-inline:10px}.primary{font-size:11px;padding-inline:12px}}
+@media(max-width:760px){.topbar{height:57px;padding-inline:15px;gap:10px}.brand span{font-size:24px}.brand svg{width:19px}.topbar .header-link{display:none}.topbar .subtle{font-size:10px}.topbar .icon-button{width:26px;height:26px}.scene-heading{align-items:flex-start;flex-direction:column;padding:21px 16px 17px;gap:17px}.scene-heading h1{font-size:31px}.scene-actions{width:100%;justify-content:space-between}.scene-picker select{max-width:155px;font-size:10px}.studio-workspace{display:flex;flex-direction:column;margin-inline:10px}.canvas{height:440px;min-height:330px}.canvas-toolbar{gap:4px}.map-legend{gap:8px;font-size:8px}.canvas-tools{gap:0}.tool-button{padding:6px;font-size:9px}#focus-button{font-size:8px}#zoom-label{font-size:8px;min-width:25px}.inspector{max-height:350px;border-left:0;border-top:1px solid var(--line);padding:17px 20px}.inspector-heading{margin-bottom:7px}.inspector h2{font-size:23px}.inspector .welcome-list{display:flex;gap:15px;margin:10px 0;flex-wrap:wrap}.welcome-symbol{display:none}.inspector label{margin-top:11px}.inspector-body{display:block}.explanation-bar{padding:14px 12px;gap:10px}.explanation-title{font-size:12px}.explanation-detail{font-size:10px}.explanation-bar>.subtle{font-size:9px;white-space:normal;max-width:75px}.explanation-icon{width:29px;height:29px;flex-basis:29px}.history-panel{margin:12px 10px;padding:12px}.history-heading{flex-direction:column;align-items:flex-start;gap:10px}.transport{width:100%;justify-content:space-between;flex-wrap:wrap}.motion-label{margin-left:4px}.history-footer>span:last-child{display:none}.node-library,.guide-steps{grid-template-columns:1fr}.notice{margin-inline:12px;font-size:11px}.lane-labels{font-size:11px}dialog{padding:23px}dialog h2{font-size:29px}}
+@media(prefers-reduced-motion:reduce){.wire-path.is-active{animation:none;stroke-dasharray:none}*{transition:none!important}}
+
+/* {<At narrow desktop widths the graph and its time controls keep priority.
+   The inspector follows them instead of shrinking the whole program. ^why>} */
+.studio-layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;grid-template-areas:"graph inspector" "history history";margin:0 24px}.studio-workspace{grid-area:graph;display:block;margin:0;border-radius:10px 0 0 10px}.inspector{grid-area:inspector;border:1px solid var(--line);border-left:0;border-radius:0 10px 10px 0}.history-panel{grid-area:history;margin:19px 0 18px}.node-label{font-size:18px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.node-type{font-size:11px}.node-foot{font-size:12px;color:#607354}.node-unit{font-size:15px;color:#637c57}.node-run{font-size:15px}.node-number{font-size:41px}.node-value{font-size:26px}.flag-toggle{font-size:16px}.graph-node{min-height:174px}.port-name{font-size:10px;color:#536c44}.node-header{padding-top:9px}.node-main{height:54px}.moment-card>span>span{display:block}.lane-labels{font-size:12px;gap:200px}.lane-labels span:nth-child(3){margin-left:165px}.wire-path{stroke-width:2.5}
+@media(max-width:1100px){.studio-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"graph" "history" "inspector";margin:0 15px}.studio-workspace{margin:0;border-radius:10px}.inspector{border:1px solid var(--line);border-radius:9px;max-height:none;margin:0 0 20px;padding:20px}.inspector .welcome-list{display:flex;gap:25px;margin:15px 0;flex-wrap:wrap}.inspector .welcome-symbol{height:35px}.inspector h2{margin:9px 0;font-size:25px}.inspector .inspector-rule{margin-top:15px;padding-top:12px}.history-panel{margin:13px 0}.canvas{height:clamp(350px,49vh,550px)}.inspector input[type=text],.inspector input[type=number],.inspector select,.inspector textarea{max-width:680px}.inspector .inline-field{max-width:680px}.cause-chip{max-width:680px}.nudge-grid{max-width:360px}}
+@media(max-width:760px){.studio-layout{margin-inline:10px}.studio-workspace{margin:0}.canvas{height:420px}.history-panel{margin:12px 0}.inspector{margin-bottom:15px}.inspector .welcome-symbol{display:none}.graph-node .port:after{inset:-15px}.canvas-caption{font-size:10px}}
+
+.port-name{left:auto;right:13px;top:-1px;transform:none;background:#f8faf2eb;padding:1px 3px}.pan-controls{display:flex;gap:0}.pan-controls .tool-button{font-size:13px;min-width:26px}.canvas-tools{flex-wrap:wrap}.canvas-toolbar{height:auto;min-height:48px}.moment-card:focus-visible{outline-color:#4f6eae}@media(max-width:760px){.canvas-toolbar{flex-wrap:wrap;padding-block:8px}.canvas-tools{margin-left:auto}.pan-controls .tool-button{min-width:27px;min-height:29px}.map-legend{width:100%;font-size:10px;margin-bottom:3px}.canvas-caption .mode-chip{font-size:8px}.inspector p{font-size:13px}.inspector label{font-size:12px}.inspector .status-box{font-size:13px}}
+</style></head>
+<body>
+<a class="skip" href="#canvas">Skip to the graph</a>
+<header class="topbar"><a class="brand" href="viewer.html" aria-label="Trellis research notebook"><svg viewBox="0 0 28 30" aria-hidden="true"><path d="M7 28V2M21 28V2M2 8H26M2 20H26M7 20L21 8M7 8L21 20"/></svg><span>Trellis</span></a><span class="studio-word">GRAPH STUDIO</span><div class="header-spacer"></div><span id="save-status" class="save-status">Local notebook</span><a class="header-link" href="viewer.html#doc=a6%2Fresearch.rn">Research ↗</a><button id="source-button" class="subtle">Renown</button><button id="export-button" class="subtle">Export ↓</button><button id="import-button" class="subtle">Import ↑</button><button id="help-button" class="icon-button" aria-label="How to use the graph">?</button></header>
+<section class="scene-heading"><div><div class="eyebrow">A6 / A PROGRAM YOU CAN SEE</div><h1 id="scene-title"></h1></div><div class="scene-actions"><label class="scene-picker"><span class="sr-only">Choose an example scene</span><select id="scene-picker" aria-label="Choose an example scene"></select></label><button id="add-button" class="secondary">＋ Add a node</button><button id="run-button" class="primary"><span aria-hidden="true">▶</span> Run & trace</button></div></section>
+<div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+<div class="studio-layout">
+<div class="studio-workspace">
+  <main class="graph-panel">
+    <div class="canvas-toolbar"><div class="map-legend"><span><i class="legend-dot input-dot"></i>Inputs</span><span><i class="legend-dot rule-dot"></i>Requirements</span><span><i class="legend-dot action-dot"></i>Actions</span></div><div class="canvas-tools"><button id="focus-button" class="tool-button" aria-pressed="false">Focus path</button><button id="zoom-out" class="tool-button" aria-label="Zoom out">−</button><span id="zoom-label">100%</span><button id="zoom-in" class="tool-button" aria-label="Zoom in">＋</button><span class="pan-controls"><button id="pan-left" class="tool-button" aria-label="Pan view left">←</button><button id="pan-right" class="tool-button" aria-label="Pan view right">→</button><button id="pan-up" class="tool-button" aria-label="Pan view up">↑</button><button id="pan-down" class="tool-button" aria-label="Pan view down">↓</button></span><button id="fit-button" class="tool-button">Fit</button></div></div>
+    <div id="canvas" class="canvas" tabindex="0" role="region" aria-label="Editable requirement graph. Select nodes to inspect. Connect an output to an input. Drag the canvas to pan."><div id="world" class="world"><div class="lane-labels"><span>WHAT IS TRUE</span><span>WHAT MUST HOLD</span><span>WHAT CAN HAPPEN</span></div><svg id="connections" class="connections" width="3300" height="2700" aria-label="Typed connections"></svg><div id="nodes"></div></div><div id="connect-hint" class="connect-hint" hidden></div><div class="canvas-caption"><span id="view-caption">Live scene</span><span class="mode-chip">LOCAL MODEL</span></div></div>
+    <section class="explanation-bar" aria-label="Visual explanation"><div id="explanation-icon" class="explanation-icon" aria-hidden="true">✳</div><div><div id="explanation-eyebrow" class="eyebrow">FOLLOW THE RELATIONSHIPS</div><div id="explanation-title" class="explanation-title">A requirement graph that runs.</div><div id="explanation-detail" class="explanation-detail">Change a value, follow an arrow, or run the scene.</div></div><button id="explain-button" class="subtle">Why this outcome? ↗</button></section>
+  </main>
+</div>
+
+<section class="history-panel" aria-label="Time-indexed execution history">
+  <div class="history-heading"><div class="history-label"><span class="eyebrow">TIME, MADE VISIBLE</span><span id="history-context">Every moment keeps its own graph.</span></div><div class="transport"><button id="previous-button" class="tool-button" aria-label="Previous moment">←</button><button id="play-button" class="tool-button" aria-label="Replay selected run">▷</button><button id="next-button" class="tool-button" aria-label="Next moment">→</button><button id="branch-button" class="tool-button">⑂ Try from here</button><button id="compare-button" class="tool-button" aria-pressed="false">Compare</button><label class="motion-label"><input id="motion-toggle" type="checkbox" checked>Motion</label><label class="speed-label"><span class="sr-only">Playback pace</span><select id="speed-picker" aria-label="Playback pace"><option value="1050">Slow</option><option value="700" selected>Gentle</option><option value="350">Quick</option></select></label></div></div>
+  <div id="timeline" class="timeline" role="group" aria-label="Recorded moments"></div>
+  <div class="history-footer"><span id="moment-label"></span><label class="scrubber"><span class="sr-only">Scrub history</span><input id="history-scrubber" type="range" min="0" max="0" value="0" step="1" aria-label="Scrub history"></label><span>Logical moments · no audio required</span></div>
+</section>
+  <aside id="inspector" class="inspector" aria-label="Selected node"><div class="inspector-heading"><span class="eyebrow">YOUR WORKING SPACE</span><button id="deselect-button" class="icon-button" aria-label="Clear selection">×</button></div><div id="inspector-body"></div></aside>
+</div>
+<dialog id="add-dialog" aria-labelledby="add-title"><div class="dialog-top"><span class="eyebrow">GIVE AN IDEA A PLACE</span><button class="icon-button" data-close="add-dialog" aria-label="Close node library">×</button></div><h2 id="add-title">Add to your graph.</h2><div id="node-library" class="node-library"></div><p class="dialog-note">New requirements can stay incomplete while you connect them. An incomplete requirement never authorizes an action.</p></dialog>
+<dialog id="source-dialog" class="source-dialog" aria-labelledby="source-title"><div class="dialog-top"><span class="eyebrow">THE SAME PROGRAM, IN RENOWN</span><button class="icon-button" data-close="source-dialog" aria-label="Close Renown view">×</button></div><h2 id="source-title">Your graph has a source.</h2><p id="source-status">Preparing the canonical projection…</p><textarea id="source-text" spellcheck="false" aria-label="Renown program source"></textarea><div class="dialog-actions"><button id="apply-source" class="primary">Apply Renown edits</button><button id="download-renown" class="secondary">Download .rn</button></div><p class="dialog-note">Operator rags carry explicit meaning. The other prose remains your explanation. Applying edits creates a new moment.</p></dialog>
+<dialog id="help-dialog" aria-labelledby="help-title"><div class="dialog-top"><span class="eyebrow">SPATIAL FIRST</span><button class="icon-button" data-close="help-dialog" aria-label="Close visual guide">×</button></div><h2 id="help-title">Think in relationships.</h2><div class="guide-steps"><div><span class="guide-icon">◉ → ◇</span><h3>Place & connect</h3><p>Move a node by its heading. Click an output dot, then an input port to connect an idea.</p></div><div><span class="guide-icon">▶ · · ✳</span><h3>Watch it happen</h3><p>Run an action. Its recorded checks light a path through the graph. Pause or change the pace.</p></div><div><span class="guide-icon">← ◷ →</span><h3>Hold a moment</h3><p>Select a timeline card to return to its exact graph. “Try from here” preserves the original future.</p></div><div><span class="guide-icon">⑂ ≠</span><h3>See the difference</h3><p>Edit a requirement, then compare the changed nodes and results with the prior moment.</p></div></div><p class="dialog-note">Built around your preference for ASL and visual communication: stable positions, visible state, controllable motion, and short labels. The graph is a visual programming interface; it is not an ASL translation.</p><p class="dialog-note">Keyboard: select a node and use arrow keys to move it. Connection ports, timeline cards, zoom, and playback also work by click or keyboard. State changes are local to this model; Lean and Rust integration is the next research stage.</p><button id="help-done" class="primary">Enter the graph</button></dialog>
+<input id="file-input" type="file" accept=".json,.rn" hidden>
+<script id="studio-data" type="application/json">{"version":1,"scenes":[{"id":"focus","summary":"A small program that protects a block of uninterrupted time.","title":"Make room for focus","graph":{"format":"trellis-a6/1","title":"Make room for focus","nodes":[{"id":"available","label":"Time available","note":"Keep the remaining time visible.","kind":"number","x":55,"y":45,"rags":["resource"],"value":90,"unit":"min"},{"id":"duration","label":"Focus session","note":"A session consumes exactly this much time.","kind":"number","x":55,"y":255,"rags":["request"],"value":45,"unit":"min"},{"id":"quiet","label":"Space is quiet","note":"I can choose whether my space is ready.","kind":"flag","x":330,"y":280,"rags":["assumption"],"value":true},{"id":"fits","label":"Enough time?","note":"The session must fit in the time available.","kind":"compare","x":330,"y":45,"rags":["constraint"],"operator":"lte"},{"id":"ready","label":"Both requirements","note":"Enough time and a quiet space are both required.","kind":"all","x":605,"y":170,"rags":["requirement"]},{"id":"begin","label":"Begin focus","note":"Use the requested time only when both requirements hold.","kind":"action","x":875,"y":170,"rags":["effect"],"effect":"consume"}],"wires":[{"id":"w-duration-fits-left","from":"duration","to":"fits","port":"left"},{"id":"w-available-fits-right","from":"available","to":"fits","port":"right"},{"id":"w-fits-ready-input","from":"fits","to":"ready","port":"input"},{"id":"w-quiet-ready-input","from":"quiet","to":"ready","port":"input"},{"id":"w-ready-begin-guard","from":"ready","to":"begin","port":"guard"},{"id":"w-available-begin-resource","from":"available","to":"begin","port":"resource"},{"id":"w-duration-begin-amount","from":"duration","to":"begin","port":"amount"}]}},{"id":"seats","summary":"See a reservation succeed, then watch the next request wait.","title":"Keep a place for everyone","graph":{"format":"trellis-a6/1","title":"Keep a place for everyone","nodes":[{"id":"seats","label":"Seats available","note":"","kind":"number","x":55,"y":45,"rags":["resource"],"value":3,"unit":"seats"},{"id":"request","label":"Seats requested","note":"","kind":"number","x":55,"y":255,"rags":["request"],"value":2,"unit":"seats"},{"id":"open","label":"Reservations open","note":"","kind":"flag","x":330,"y":280,"rags":["policy"],"value":true},{"id":"fits","label":"Everyone fits?","note":"","kind":"compare","x":330,"y":45,"rags":["constraint"],"operator":"lte"},{"id":"ready","label":"Both requirements","note":"","kind":"all","x":605,"y":170,"rags":["requirement"]},{"id":"reserve","label":"Reserve together","note":"Reserve the whole request or change nothing.","kind":"action","x":875,"y":170,"rags":["effect"],"effect":"consume"}],"wires":[{"id":"w-request-fits-left","from":"request","to":"fits","port":"left"},{"id":"w-seats-fits-right","from":"seats","to":"fits","port":"right"},{"id":"w-fits-ready-input","from":"fits","to":"ready","port":"input"},{"id":"w-open-ready-input","from":"open","to":"ready","port":"input"},{"id":"w-ready-reserve-guard","from":"ready","to":"reserve","port":"guard"},{"id":"w-seats-reserve-resource","from":"seats","to":"reserve","port":"resource"},{"id":"w-request-reserve-amount","from":"request","to":"reserve","port":"amount"}]}},{"id":"signal","summary":"Either a visual cue or a direct invitation can open the next step.","title":"Choose how to arrive","graph":{"format":"trellis-a6/1","title":"Choose how to arrive","nodes":[{"id":"cue","label":"Visual cue received","note":"","kind":"flag","x":90,"y":65,"rags":["input"],"value":true},{"id":"invite","label":"Invitation received","note":"","kind":"flag","x":90,"y":300,"rags":["input"],"value":false},{"id":"either","label":"Either path works","note":"","kind":"any","x":430,"y":180,"rags":["alternative"]},{"id":"continue","label":"Continue","note":"Produce a visible local signal when either path is ready.","kind":"action","x":800,"y":180,"rags":["effect"],"effect":"signal"}],"wires":[{"id":"w-cue-either-input","from":"cue","to":"either","port":"input"},{"id":"w-invite-either-input","from":"invite","to":"either","port":"input"},{"id":"w-either-continue-guard","from":"either","to":"continue","port":"guard"}]}}]}</script><script>(() => {
+  // research/trellis/viewer/studio/engine.ts
+  var KINDS = ["number", "flag", "compare", "all", "any", "not", "action"];
+  var PORTS = ["left", "right", "input", "guard", "resource", "amount"];
+  var OPERATORS = { lte: "≤", lt: "<", gte: "≥", gt: ">", eq: "=" };
+  var cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+  var idPattern = /^[a-z][a-z0-9-]{0,63}$/;
+  var clone = (value) => JSON.parse(JSON.stringify(value));
+  var object = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  function keys(value, allowed) {
+    for (const key of Object.keys(value))
+      if (!allowed.includes(key))
+        throw new Error(`Unsupported field: ${key}`);
+  }
+  function text(value, label, length, empty = false) {
+    if (typeof value !== "string" || value.length > length || !empty && !value.trim())
+      throw new Error(`Invalid ${label}.`);
+    return value;
+  }
+  var finiteInteger = (value) => typeof value === "number" && Number.isSafeInteger(value) && Math.abs(value) <= 1e6;
+  function readGraph(input) {
+    if (!object(input))
+      throw new Error("A graph must be an object.");
+    keys(input, ["format", "title", "nodes", "wires"]);
+    if (input.format !== "trellis-a6/1")
+      throw new Error("Unsupported graph format.");
+    const title = text(input.title, "graph title", 100);
+    if (!Array.isArray(input.nodes) || input.nodes.length < 1 || input.nodes.length > 64)
+      throw new Error("Use between 1 and 64 nodes.");
+    if (!Array.isArray(input.wires) || input.wires.length > 192)
+      throw new Error("Use at most 192 connections.");
+    const seen = new Set;
+    const nodes = input.nodes.map((value) => {
+      if (!object(value))
+        throw new Error("Invalid node.");
+      keys(value, ["id", "label", "note", "kind", "x", "y", "rags", "value", "unit", "operator", "effect"]);
+      const id = text(value.id, "node identity", 64);
+      if (!idPattern.test(id) || seen.has(id))
+        throw new Error(`Invalid or duplicate node: ${id}`);
+      seen.add(id);
+      if (!KINDS.includes(value.kind))
+        throw new Error(`Unknown node kind: ${value.kind}`);
+      if (!Array.isArray(value.rags) || value.rags.length > 12 || value.rags.some((rag) => typeof rag !== "string" || !/^[A-Za-z]+(?:[-_][A-Za-z0-9]+)*$/.test(rag) || rag.length > 64))
+        throw new Error(`Invalid rags on ${id}.`);
+      if (value.rags.some((rag) => [...KINDS, "trellis-node", "trellis-wire", "trellis-program"].includes(rag)))
+        throw new Error("Presentation rags cannot redefine the operator binding.");
+      if (!finiteInteger(value.x) || !finiteInteger(value.y) || value.x < 0 || value.y < 0 || value.x > 3000 || value.y > 2400)
+        throw new Error(`Position is outside the canvas: ${id}`);
+      const node = { id, label: text(value.label, "node label", 80), note: text(value.note ?? "", "node note", 1500, true), kind: value.kind, x: value.x, y: value.y, rags: [...new Set(value.rags)].sort(cmp) };
+      if (node.note !== node.note.trim() || node.note.includes("\r") || /^\s*(?:`{3}|~{3})/m.test(node.note))
+        throw new Error("Use a plain note without code fences or surrounding blank space.");
+      if (node.kind === "number") {
+        if (!finiteInteger(value.value))
+          throw new Error(`Use a whole number from -1000000 to 1000000 for ${id}.`);
+        node.value = value.value;
+        node.unit = text(value.unit ?? "", "unit", 24, true);
+      } else if (node.kind === "flag") {
+        if (typeof value.value !== "boolean")
+          throw new Error(`Use an on/off value for ${id}.`);
+        node.value = value.value;
+      } else if (node.kind === "compare") {
+        if (!Object.hasOwn(OPERATORS, value.operator))
+          throw new Error(`Choose a comparison for ${id}.`);
+        node.operator = value.operator;
+      } else if (node.kind === "action") {
+        if (value.effect !== "consume" && value.effect !== "signal")
+          throw new Error(`Choose a local action for ${id}.`);
+        node.effect = value.effect;
+      }
+      for (const key of ["value", "unit", "operator", "effect"]) {
+        if (key in value && !(key in node))
+          throw new Error(`${key} does not apply to ${node.kind}.`);
+      }
+      return node;
+    });
+    const wireIds = new Set;
+    const triples = new Set;
+    const wires = input.wires.map((value) => {
+      if (!object(value))
+        throw new Error("Invalid connection.");
+      keys(value, ["id", "from", "to", "port"]);
+      const id = text(value.id, "connection identity", 64);
+      if (!idPattern.test(id) || wireIds.has(id))
+        throw new Error("Connection identities must be unique.");
+      wireIds.add(id);
+      if (!seen.has(value.from) || !seen.has(value.to) || !PORTS.includes(value.port))
+        throw new Error(`Connection ${id} has an unknown endpoint or port.`);
+      const triple = `${value.from}:${value.to}:${value.port}`;
+      if (triples.has(triple))
+        throw new Error("This connection already exists.");
+      triples.add(triple);
+      return { id, from: value.from, to: value.to, port: value.port };
+    });
+    return { format: "trellis-a6/1", title, nodes, wires };
+  }
+  function ports(node) {
+    if (node.kind === "compare")
+      return ["left", "right"];
+    if (["all", "any", "not"].includes(node.kind))
+      return ["input"];
+    if (node.kind === "action")
+      return node.effect === "consume" ? ["guard", "resource", "amount"] : ["guard"];
+    return [];
+  }
+  function topological(graph) {
+    const remaining = new Set(graph.nodes.map((node) => node.id));
+    const order = [];
+    while (remaining.size) {
+      const ready = [...remaining].filter((id) => !graph.wires.some((wire) => wire.to === id && remaining.has(wire.from))).sort(cmp);
+      if (!ready.length)
+        return null;
+      ready.forEach((id) => {
+        remaining.delete(id);
+        order.push(id);
+      });
+    }
+    return order;
+  }
+  function issuesFor(graph) {
+    const issues = [];
+    const nodes = new Map(graph.nodes.map((node) => [node.id, node]));
+    if (!topological(graph))
+      issues.push({ node: null, message: "This connection creates a loop. Use the timeline for state changes; the pilot accepts acyclic requirement graphs." });
+    for (const node of graph.nodes) {
+      const incoming = graph.wires.filter((wire) => wire.to === node.id);
+      const allowed = ports(node);
+      for (const port of allowed) {
+        const count = incoming.filter((wire) => wire.port === port).length;
+        if (!count)
+          issues.push({ node: node.id, message: `Connect ${port} to ${node.label}.` });
+        if (count > 1 && !(["all", "any"].includes(node.kind) && port === "input"))
+          issues.push({ node: node.id, message: `${node.label} needs exactly one ${port} connection.` });
+      }
+      for (const wire of incoming) {
+        if (!allowed.includes(wire.port))
+          issues.push({ node: node.id, message: `${node.label} has no ${wire.port} port.` });
+        const from = nodes.get(wire.from);
+        const numeric = ["left", "right", "resource", "amount"].includes(wire.port);
+        if (numeric ? from.kind !== "number" : !["flag", "compare", "all", "any", "not"].includes(from.kind))
+          issues.push({ node: node.id, message: `${wire.port} needs ${numeric ? "a number" : "a condition"}, not ${from.label}.` });
+      }
+      const numericInputs = incoming.filter((wire) => ["left", "right", "resource", "amount"].includes(wire.port)).map((wire) => nodes.get(wire.from));
+      if (numericInputs.length === 2 && (numericInputs[0].unit ?? "") !== (numericInputs[1].unit ?? ""))
+        issues.push({ node: node.id, message: `Use the same units on both inputs to ${node.label}.` });
+    }
+    return issues;
+  }
+  function evaluate(graph) {
+    const issues = issuesFor(graph);
+    const order = topological(graph) ?? graph.nodes.map((node) => node.id).sort(cmp);
+    const nodes = new Map(graph.nodes.map((node) => [node.id, node]));
+    const values = {};
+    for (const id of order) {
+      const node = nodes.get(id);
+      const incoming = graph.wires.filter((wire) => wire.to === id).sort((a, b) => cmp(a.port, b.port) || cmp(a.from, b.from));
+      const parents = incoming.map((wire) => wire.from);
+      const ownIssues = issues.filter((issue) => issue.node === id || issue.node === null);
+      const result = { node: id, status: "known", value: null, reason: "", parents, wires: incoming.map((wire) => wire.id), blockers: [] };
+      values[id] = result;
+      if (ownIssues.length) {
+        result.status = "unknown";
+        result.reason = ownIssues[0].message;
+        result.blockers = [id];
+        continue;
+      }
+      const dependencies = parents.map((parent) => values[parent]);
+      if (dependencies.some((value) => !value || value.status === "unknown")) {
+        result.status = "unknown";
+        result.reason = "An input still needs a connection or a valid value.";
+        result.blockers = [...new Set(dependencies.flatMap((value) => value?.blockers ?? []))];
+        continue;
+      }
+      const at = (port) => values[incoming.find((wire) => wire.port === port).from].value;
+      if (node.kind === "number" || node.kind === "flag") {
+        result.value = node.value;
+        result.reason = `${node.label}: ${typeof node.value === "boolean" ? node.value ? "on" : "off" : `${node.value}${node.unit ? ` ${node.unit}` : ""}`}.`;
+      } else if (node.kind === "compare") {
+        const left = at("left"), right = at("right");
+        const op = node.operator;
+        result.value = op === "lte" ? left <= right : op === "lt" ? left < right : op === "gte" ? left >= right : op === "gt" ? left > right : left === right;
+        result.reason = `${left} ${OPERATORS[op]} ${right} → ${result.value ? "yes" : "no"}.`;
+      } else if (node.kind === "all" || node.kind === "any") {
+        const passed = dependencies.filter((value) => value.value === true).length;
+        result.value = node.kind === "all" ? passed === dependencies.length : passed > 0;
+        result.reason = node.kind === "all" ? `${passed} of ${dependencies.length} requirements hold.` : `${passed} of ${dependencies.length} alternatives hold.`;
+      } else if (node.kind === "not") {
+        result.value = at("input") === false;
+        result.reason = `The input is ${at("input") ? "on" : "off"}; its opposite is ${result.value ? "on" : "off"}.`;
+      } else {
+        result.value = at("guard") === true;
+        result.reason = result.value ? "Its requirement holds. Ready for a local run." : "Its requirement does not hold. This action will wait.";
+        if (node.effect === "consume" && result.value) {
+          const resource = at("resource"), amount = at("amount");
+          if (amount <= 0 || resource < amount) {
+            result.value = false;
+            result.reason = amount <= 0 ? "The amount must be greater than zero." : `Needs ${amount}; only ${resource} available.`;
+          }
+        }
+      }
+      if (result.value === false) {
+        result.blockers = node.kind === "all" || node.kind === "any" || node.kind === "action" ? [...new Set(dependencies.filter((value) => value.value === false).flatMap((value) => value.blockers.length ? value.blockers : [value.node]))] : [id];
+        if (!result.blockers.length)
+          result.blockers = [id];
+      }
+    }
+    return { values, order, issues };
+  }
+  function ancestors(graph, id) {
+    const result = new Set;
+    function visit(node) {
+      if (result.has(node))
+        return;
+      result.add(node);
+      graph.wires.filter((wire) => wire.to === node).forEach((wire) => visit(wire.from));
+    }
+    visit(id);
+    return result;
+  }
+  function runAction(input, actionId) {
+    const graph = readGraph(input);
+    const action = graph.nodes.find((node) => node.id === actionId && node.kind === "action");
+    if (!action)
+      throw new Error("Choose an action node to run.");
+    const evaluation = evaluate(graph);
+    const result = evaluation.values[actionId];
+    const admitted = result.status === "known" && result.value === true;
+    const after = clone(graph);
+    const changed = [];
+    let reason = result.reason;
+    if (admitted && action.effect === "consume") {
+      const resource = graph.wires.find((wire) => wire.to === action.id && wire.port === "resource").from;
+      const amount = graph.wires.find((wire) => wire.to === action.id && wire.port === "amount").from;
+      const target = after.nodes.find((node) => node.id === resource);
+      const old = target.value;
+      target.value = old - evaluation.values[amount].value;
+      changed.push(resource);
+      reason = `${action.label}: ${old} → ${target.value}${target.unit ? ` ${target.unit}` : ""}.`;
+    } else if (admitted)
+      reason = `${action.label} produced a local signal. No external system was called.`;
+    const needed = ancestors(graph, actionId);
+    return { action: actionId, admitted, before: graph, after, evaluation, trace: evaluation.order.filter((id) => needed.has(id)).map((id) => evaluation.values[id]), changed, reason };
+  }
+  function newSession(graph) {
+    const checked = readGraph(graph);
+    return { format: "trellis-session/1", cursor: "m0", moments: [{ id: "m0", tick: 0, parent: null, kind: "start", label: "Starting scene", graph: checked, evaluation: evaluate(checked), run: null }] };
+  }
+  function appendMoment(session, parent, graph, kind, label, run = null) {
+    if (!session.moments.some((moment2) => moment2.id === parent))
+      throw new Error("Unknown history point.");
+    if (session.moments.length >= 240)
+      throw new Error("This notebook has 240 moments. Export it, then start a new scene.");
+    const checked = readGraph(graph);
+    const tick = session.moments.length;
+    const moment = { id: `m${tick}`, tick, parent, kind, label: label.slice(0, 160), graph: checked, evaluation: evaluate(checked), run: run ? clone(run) : null };
+    return { format: "trellis-session/1", moments: [...session.moments, moment], cursor: moment.id };
+  }
+  function changeSet(before, after) {
+    const byId = new Map(before.nodes.map((node) => [node.id, node]));
+    const next = new Map(after.nodes.map((node) => [node.id, node]));
+    const nodes = [...new Set([...byId.keys(), ...next.keys()])].filter((id) => JSON.stringify(byId.get(id)) !== JSON.stringify(next.get(id)));
+    const oldWires = new Map(before.wires.map((wire) => [wire.id, wire]));
+    const nextWires = new Map(after.wires.map((wire) => [wire.id, wire]));
+    const wires = [...new Set([...oldWires.keys(), ...nextWires.keys()])].filter((id) => JSON.stringify(oldWires.get(id)) !== JSON.stringify(nextWires.get(id)));
+    return { nodes, wires };
+  }
+  function restoreSession(value) {
+    if (!object(value) || value.format !== "trellis-session/1" || !Array.isArray(value.moments) || !value.moments.length || value.moments.length > 240)
+      throw new Error("Invalid notebook.");
+    const seen = new Set;
+    const moments = value.moments.map((entry, tick) => {
+      if (!object(entry) || entry.id !== `m${tick}` || entry.tick !== tick || (tick === 0 ? entry.parent !== null : !seen.has(entry.parent)))
+        throw new Error("The notebook history is not ordered correctly.");
+      if (!["start", "edit", "input", "run", "branch"].includes(entry.kind) || (tick === 0 ? entry.kind !== "start" : entry.kind === "start"))
+        throw new Error("Unknown history event.");
+      const graph = readGraph(entry.graph);
+      let run = null;
+      if (entry.kind === "run") {
+        if (!object(entry.run) || typeof entry.run.action !== "string")
+          throw new Error("Missing action provenance.");
+        const parent = value.moments;
+        const previous = parent.find((item) => item.id === entry.parent);
+        run = runAction(readGraph(previous.graph), entry.run.action);
+        if (JSON.stringify(run.after) !== JSON.stringify(graph))
+          throw new Error("The recorded action does not reproduce its state.");
+      }
+      seen.add(entry.id);
+      return { id: entry.id, tick, parent: entry.parent, kind: entry.kind, label: run ? run.admitted ? "Action completed" : "Action waiting" : text(entry.label, "event label", 160), graph, evaluation: evaluate(graph), run };
+    });
+    if (!seen.has(value.cursor))
+      throw new Error("The selected moment is missing.");
+    return { format: "trellis-session/1", moments, cursor: value.cursor };
+  }
+
+  // research/trellis/viewer/studio/app.ts
+  var $ = (id) => document.getElementById(id);
+  var e = (value) => String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  var initial = JSON.parse($("studio-data").textContent);
+  var storagePrefix = "trellis-a6-studio-v1/";
+  var kindLabels = { number: "Number", flag: "On / off", compare: "Compare", all: "All required", any: "Any path", not: "Opposite", action: "Action" };
+  var symbols = { number: "#", flag: "◉", compare: "◇", all: "∧", any: "∨", not: "¬", action: "▶" };
+  var portLabels = { left: "first", right: "second", input: "needs", guard: "requires", resource: "uses", amount: "amount" };
+  var color = (result) => !result || result.status === "unknown" ? "#a294b6" : result.value === false ? "#c28b54" : typeof result.value === "number" ? "#72a48b" : "#7c9a58";
+  var importedScenes = [];
+  try {
+    const stored = JSON.parse(localStorage.getItem(`${storagePrefix}imports`) || "[]");
+    if (Array.isArray(stored))
+      importedScenes = stored.filter((item) => item && typeof item.id === "string" && /^import-\d+$/.test(item.id) && typeof item.title === "string").map((item) => ({ id: item.id, title: item.title.slice(0, 100) }));
+    if (localStorage.getItem(`${storagePrefix}custom`))
+      importedScenes.push({ id: "custom", title: "My earlier imported graph" });
+  } catch {}
+  var sceneId = initial.scenes[0].id;
+  try {
+    sceneId = localStorage.getItem(`${storagePrefix}current`) || sceneId;
+  } catch {}
+  var session;
+  try {
+    const stored = localStorage.getItem(`${storagePrefix}${sceneId}`);
+    session = stored ? restoreSession(JSON.parse(stored)) : newSession(initial.scenes.find((scene) => scene.id === sceneId)?.graph ?? initial.scenes[0].graph);
+  } catch {
+    session = newSession(initial.scenes[0].graph);
+    sceneId = initial.scenes[0].id;
+  }
+  var selected = null;
+  var focusPath = false;
+  var comparing = false;
+  var connecting = null;
+  var camera = { x: 20, y: 20, scale: 1 };
+  var traceIndex = -1;
+  var timer = null;
+  var motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  try {
+    const savedMotion = localStorage.getItem(`${storagePrefix}motion`);
+    if (savedMotion !== null)
+      motion = savedMotion === "true";
+  } catch {}
+  var sourceBase = null;
+  var current = () => session.moments.find((moment) => moment.id === session.cursor);
+  var last = () => session.moments.at(-1);
+  var displayingTrace = () => Boolean(current().run && traceIndex >= 0 && traceIndex < current().run.trace.length);
+  var graphNow = () => displayingTrace() ? current().run.before : current().graph;
+  var evaluationNow = () => displayingTrace() ? current().run.evaluation : current().evaluation;
+  var activeResult = () => displayingTrace() ? current().run.trace[traceIndex] : null;
+  var actionId = () => graphNow().nodes.find((node) => node.id === selected && node.kind === "action")?.id ?? graphNow().nodes.find((node) => node.kind === "action")?.id ?? null;
+  function notice(message, error = false) {
+    $("notice").textContent = message;
+    $("notice").hidden = !message;
+    $("notice").classList.toggle("error", error);
+  }
+  function portable(value) {
+    return { format: value.format, cursor: value.cursor, moments: value.moments.map(({ id, tick, parent, kind, label, graph, run }) => ({ id, tick, parent, kind, label, graph, run: run ? { action: run.action } : null })) };
+  }
+  function save() {
+    try {
+      localStorage.setItem(`${storagePrefix}${sceneId}`, JSON.stringify(portable(session)));
+      localStorage.setItem(`${storagePrefix}current`, sceneId);
+      localStorage.setItem(`${storagePrefix}imports`, JSON.stringify(importedScenes.filter((item) => item.id !== "custom")));
+      $("save-status").textContent = "Saved on this browser";
+    } catch {
+      $("save-status").textContent = "Export to keep this notebook";
+      notice("Browser storage is unavailable or full. Your changes remain in this tab; use Export to keep them.");
+    }
+  }
+  function stopTrace(finish = true) {
+    if (timer)
+      clearTimeout(timer);
+    timer = null;
+    if (finish)
+      traceIndex = -1;
+  }
+  function commit(graph, kind, label) {
+    try {
+      stopTrace();
+      connecting = null;
+      const checked = readGraph(graph);
+      if (!topological(checked))
+        throw new Error("That would create a loop. Keep this requirement path acyclic.");
+      session = appendMoment(session, session.cursor, checked, kind, label);
+      notice("");
+      save();
+      render();
+    } catch (error) {
+      notice(error.message, true);
+      render();
+    }
+  }
+  function editNode(id, patch, kind = "edit", label) {
+    if (displayingTrace()) {
+      notice("Finish the trace or choose a timeline moment before editing.");
+      return;
+    }
+    const graph = clone(current().graph);
+    const node = graph.nodes.find((node2) => node2.id === id);
+    if (!node)
+      return;
+    Object.assign(node, patch);
+    commit(graph, kind, label ?? `Changed ${node.label}`);
+  }
+  function select(id) {
+    selected = id;
+    render();
+  }
+  function gotoMoment(id) {
+    stopTrace();
+    connecting = null;
+    session = { ...session, cursor: id };
+    if (!current().graph.nodes.some((node) => node.id === selected))
+      selected = null;
+    save();
+    render();
+  }
+  function doRun(id = actionId()) {
+    if (!id) {
+      notice("Add an action and connect its requirement first.");
+      return;
+    }
+    if (displayingTrace()) {
+      stopTrace();
+      render();
+      return;
+    }
+    try {
+      const result = runAction(current().graph, id);
+      selected = id;
+      session = appendMoment(session, session.cursor, result.after, "run", result.admitted ? "Action completed" : "Action waiting", result);
+      save();
+      notice("");
+      traceIndex = 0;
+      render();
+      if (motion)
+        schedule();
+    } catch (error) {
+      notice(error.message, true);
+    }
+  }
+  function schedule() {
+    if (!current().run || !motion)
+      return;
+    timer = setTimeout(() => {
+      timer = null;
+      traceIndex++;
+      if (traceIndex >= current().run.trace.length) {
+        traceIndex = -1;
+        render();
+        return;
+      }
+      render();
+      schedule();
+    }, Number($("speed-picker").value));
+    $("play-button").textContent = "Ⅱ";
+    $("play-button").setAttribute("aria-label", "Pause trace playback");
+  }
+  function toggleReplay() {
+    if (!current().run)
+      return;
+    if (timer) {
+      stopTrace(false);
+      render();
+      return;
+    }
+    if (traceIndex < 0)
+      traceIndex = 0;
+    else if (!motion) {
+      traceIndex++;
+      if (traceIndex >= current().run.trace.length)
+        traceIndex = -1;
+    }
+    render();
+    if (motion && traceIndex >= 0)
+      schedule();
+  }
+  function bounds(graph = graphNow()) {
+    return { left: Math.min(...graph.nodes.map((node) => node.x)) - 25, top: Math.min(...graph.nodes.map((node) => node.y)) - 45, right: Math.max(...graph.nodes.map((node) => node.x + 222)) + 40, bottom: Math.max(...graph.nodes.map((node) => node.y + 164)) + 35 };
+  }
+  function updateCamera() {
+    $("world").style.transform = `translate(${camera.x}px,${camera.y}px) scale(${camera.scale})`;
+    $("zoom-label").textContent = `${Math.round(camera.scale * 100)}%`;
+  }
+  function fit(overview = false) {
+    const box = $("canvas").getBoundingClientRect(), b = bounds();
+    camera.scale = Math.min(1.15, (box.width - 45) / (b.right - b.left), (box.height - 38) / (b.bottom - b.top));
+    camera.scale = Math.max(box.width < 600 && !overview ? 0.7 : 0.18, camera.scale);
+    camera.x = box.width < 600 && !overview ? 25 - b.left * camera.scale : (box.width - (b.right - b.left) * camera.scale) / 2 - b.left * camera.scale;
+    camera.y = (box.height - (b.bottom - b.top) * camera.scale) / 2 - b.top * camera.scale;
+    updateCamera();
+  }
+  function zoom(factor) {
+    const rect = $("canvas").getBoundingClientRect();
+    const previous = camera.scale, next = Math.min(1.7, Math.max(0.18, previous * factor));
+    camera.x = rect.width / 2 - (rect.width / 2 - camera.x) * next / previous;
+    camera.y = rect.height / 2 - (rect.height / 2 - camera.y) * next / previous;
+    camera.scale = next;
+    updateCamera();
+  }
+  function portY(node, port) {
+    const ps = ports(node);
+    return ps.length === 1 ? 86 : 66 + ps.indexOf(port) * 33;
+  }
+  function wirePath(from, to, port) {
+    const x1 = from.x + 222, y1 = from.y + 87, x2 = to.x, y2 = to.y + portY(to, port) + 7;
+    if (["resource", "amount"].includes(port) && x2 - x1 > 400) {
+      const route = port === "resource" ? Math.min(from.y, to.y) - 30 : Math.max(from.y + 176, to.y + 185);
+      return `M${x1},${y1} C${x1 + 75},${y1} ${x1 + 15},${route} ${x1 + 85},${route} L${x2 - 85},${route} C${x2 - 20},${route} ${x2 - 70},${y2} ${x2},${y2}`;
+    }
+    const bend = Math.max(55, Math.abs(x2 - x1) * 0.5);
+    return `M${x1},${y1} C${x1 + bend},${y1} ${x2 - bend},${y2} ${x2},${y2}`;
+  }
+  function renderWires(graph = graphNow()) {
+    const ev = evaluationNow(), active = activeResult();
+    const needed = selected && focusPath ? ancestors(graph, selected) : null;
+    const parent = session.moments.find((moment) => moment.id === current().parent);
+    const changes = comparing && parent ? changeSet(parent.graph, graph).wires : [];
+    const map = new Map(graph.nodes.map((node) => [node.id, node]));
+    $("connections").innerHTML = `<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 Z" class="arrow"/></marker></defs>` + graph.wires.map((wire) => {
+      const from = map.get(wire.from), to = map.get(wire.to), result = ev.values[from.id];
+      const activeWire = active?.wires.includes(wire.id);
+      const dim = needed && !(needed.has(wire.from) && needed.has(wire.to));
+      const d = wirePath(from, to, wire.port);
+      const classes = ["wire-path", ["resource", "amount"].includes(wire.port) ? "secondary-wire" : "", result?.status === "unknown" ? "is-unknown" : result?.value === false ? "is-false" : "", activeWire ? "is-active" : "", needed && !dim ? "in-focus" : "", changes.includes(wire.id) ? "is-changed" : ""].join(" ");
+      return `<g class="wire-group ${dim ? "is-dim" : ""}"><path class="${classes}" d="${d}" marker-end="url(#arrow)"/><path class="wire-hit" d="${d}" data-wire="${wire.id}" role="button" tabindex="0" aria-label="Inspect connection: ${e(from.label)} to ${e(to.label)}, ${wire.port}"/></g>`;
+    }).join("");
+  }
+  function renderNodes() {
+    const graph = graphNow(), ev = evaluationNow(), active = activeResult();
+    const needed = selected && focusPath ? ancestors(graph, selected) : null;
+    const parent = session.moments.find((moment) => moment.id === current().parent);
+    const changed = comparing && parent ? changeSet(parent.graph, graph).nodes : [];
+    $("nodes").innerHTML = graph.nodes.map((node) => {
+      const result = ev.values[node.id];
+      const state = result.status === "unknown" ? "unknown" : result.value === false ? "false" : "true";
+      let main = "", foot = "";
+      if (node.kind === "number") {
+        main = `<input class="node-number" data-number="${node.id}" type="number" min="-1000000" max="1000000" step="1" aria-label="${e(node.label)} value" value="${node.value}" ${displayingTrace() ? "disabled" : ""}><span class="node-unit">${e(node.unit || "")}</span>`;
+        foot = "Edit this value";
+      } else if (node.kind === "flag") {
+        main = `<button class="flag-toggle" data-toggle="${node.id}" aria-label="Toggle ${e(node.label)}" aria-pressed="${node.value}" ${displayingTrace() ? "disabled" : ""}><span class="switch-track" aria-hidden="true"></span><span>${node.value ? "On" : "Off"}</span></button>`;
+        foot = "You choose this condition";
+      } else if (node.kind === "action") {
+        main = `<button class="node-run" data-run="${node.id}" aria-label="Run ${e(node.label)}" ${displayingTrace() ? "disabled" : ""}>▶ <span>${state === "true" ? "Run action" : "Try & see why"}</span></button>`;
+        foot = state === "true" ? "✓ Ready in this model" : state === "unknown" ? "? Needs a connection" : "Ⅱ Waiting on a requirement";
+      } else {
+        const title = state === "unknown" ? "Unresolved" : state === "true" ? "Yes" : "Not yet";
+        main = `<span class="node-value" data-value="${state}"><span class="value-symbol">${state === "unknown" ? "?" : state === "true" ? "✓" : "Ⅱ"}</span>${title}</span>`;
+        foot = result.reason;
+      }
+      const inbound = ports(node).map((port) => `<button class="port input ${connecting ? "can-connect" : ""}" style="top:${portY(node, port)}px" data-input="${node.id}" data-port="${port}" aria-label="Connect to ${e(node.label)} ${port}"><span class="port-name">${portLabels[port]}</span></button>`).join("");
+      const output = node.kind !== "action" ? `<button class="port output" data-output="${node.id}" aria-label="Connect from ${e(node.label)}"></button>` : "";
+      return `<div class="graph-node ${node.id === selected ? "is-selected" : ""} ${active?.node === node.id ? "is-active" : ""} ${needed && !needed.has(node.id) ? "is-dim" : ""} ${changed.includes(node.id) ? "is-changed" : ""}" data-node="${node.id}" data-kind="${node.kind}" data-rags="${e(node.rags.join(" "))}" data-state="${state}" style="left:${node.x}px;top:${node.y}px" role="group" aria-label="${e(node.label)}: ${state === "unknown" ? "unresolved" : String(result.value)}"><div class="node-header" data-drag="${node.id}" tabindex="0" role="button" aria-label="Select or move ${e(node.label)}"><span class="node-shape" aria-hidden="true">${symbols[node.kind]}</span><span class="node-type">${kindLabels[node.kind]}</span><span class="node-grip" aria-hidden="true">⠿</span></div><div class="node-label">${e(node.label)}</div><div class="node-main">${main}</div><div class="node-foot">${e(foot)}</div>${inbound}${output}</div>`;
+    }).join("");
+  }
+  function valueLabel(result) {
+    return !result || result.status === "unknown" ? "?" : typeof result.value === "boolean" ? result.value ? "✓" : "Ⅱ" : String(result.value);
+  }
+  function renderInspector() {
+    const graph = graphNow(), ev = evaluationNow();
+    const node = graph.nodes.find((node2) => node2.id === selected);
+    if (!node) {
+      $("inspector-body").innerHTML = `<div class="empty-inspector"><div class="welcome-symbol"><span>◉</span><span>→</span><span>◇</span><span>→</span><span>✳</span></div><h2>Your ideas have a place.</h2><p>Every connection says what an action depends on.</p><div class="welcome-list"><div><b>1</b>Change a number or a condition.</div><div><b>2</b>Run it. Watch the path.</div><div><b>3</b>Return to a moment. Try another way.</div></div><div class="inspector-rule"><h3>START WITH A QUESTION</h3><p>What should happen only when these requirements hold?</p><button class="secondary" data-select-action>Find the action ↗</button></div><div class="inspector-rule"><h3>YOUR VISUAL WORKSPACE</h3><p>Nodes stay where you place them. Motion has a pause button. Nothing depends on sound.</p></div></div>`;
+      return;
+    }
+    const result = ev.values[node.id];
+    const incoming = graph.wires.filter((wire) => wire.to === node.id);
+    const historical = current().id !== last().id;
+    const locked = displayingTrace();
+    const scalar = node.kind === "number" ? `<div class="inline-field"><div><label for="edit-value">Value</label><input id="edit-value" type="number" value="${node.value}" min="-1000000" max="1000000" step="1"></div><div><label for="edit-unit">Unit</label><input id="edit-unit" type="text" value="${e(node.unit ?? "")}" maxlength="24"></div></div>` : node.kind === "flag" ? `<label for="edit-flag">Condition</label><select id="edit-flag"><option value="true" ${node.value ? "selected" : ""}>On</option><option value="false" ${node.value ? "" : "selected"}>Off</option></select>` : node.kind === "compare" ? `<label for="edit-operator">Comparison</label><select id="edit-operator">${Object.entries(OPERATORS).map(([key, symbol]) => `<option value="${key}" ${node.operator === key ? "selected" : ""}>${symbol} ${key === "lte" ? "at most" : key === "lt" ? "less than" : key === "gte" ? "at least" : key === "gt" ? "greater than" : "equal to"}</option>`).join("")}</select>` : node.kind === "all" || node.kind === "any" ? `<label for="edit-rule">Required paths</label><select id="edit-rule"><option value="all" ${node.kind === "all" ? "selected" : ""}>All must hold ∧</option><option value="any" ${node.kind === "any" ? "selected" : ""}>At least one ∨</option></select>` : "";
+    const causes = result.parents.map((id) => {
+      const parent = graph.nodes.find((item) => item.id === id);
+      return `<button class="cause-chip" data-select="${id}"><span>${e(parent.label)}</span><span class="cause-state">${valueLabel(ev.values[id])}</span></button>`;
+    }).join("");
+    $("inspector-body").innerHTML = `${historical ? `<div class="historical-note">Viewing T${current().tick}. Editing here keeps the later history and creates a new path.</div>` : ""}<div class="eyebrow">${symbols[node.kind]} ${kindLabels[node.kind]}</div><h2>${e(node.label)}</h2><div class="status-box ${result.status === "unknown" ? "unknown" : result.value === false ? "false" : ""}">${e(result.reason)}</div>${locked ? `<p class="trace-note">Showing the recorded inputs for this run.</p><button class="secondary" data-finish-trace>Return to the resulting state</button>` : `<label for="edit-label">Name this idea</label><input id="edit-label" type="text" value="${e(node.label)}" maxlength="80">${scalar}<label for="edit-note">A short note</label><textarea id="edit-note" maxlength="1500">${e(node.note)}</textarea><button class="primary" data-apply-node="${node.id}">Keep this change</button>`}<div class="inspector-rule"><h3>${causes ? "WHAT THIS DEPENDS ON" : "WHERE THIS BEGINS"}</h3>${causes || `<p>${ports(node).length ? "This requirement still needs an input connection." : "This is a direct input. It can change in a later moment."}</p>`}<div class="rag-pills">${node.rags.map((rag) => `<span>^${e(rag)}</span>`).join("")}</div></div>${!locked ? `<details><summary>Connections & placement</summary>${incoming.map((wire) => `<div class="edge-row"><span>${e(graph.nodes.find((item) => item.id === wire.from).label)} → ${portLabels[wire.port]}</span><button data-remove-wire="${wire.id}" aria-label="Remove connection from ${e(wire.from)} to ${e(wire.to)} ${wire.port}">×</button></div>`).join("") || "<p>Use an output dot to start a connection.</p>"}<div class="nudge-grid"><button data-nudge="-20,0" aria-label="Move node left">←</button><button data-nudge="0,-20" aria-label="Move node up">↑</button><button data-nudge="0,20" aria-label="Move node down">↓</button><button data-nudge="20,0" aria-label="Move node right">→</button></div><label for="edit-rags">Presentation rags</label><input id="edit-rags" type="text" value="${e(node.rags.join(" "))}"><button class="secondary" data-apply-rags="${node.id}">Keep rags</button><button class="danger-button" data-remove-node="${node.id}">Remove this node</button></details>` : ""}`;
+  }
+  function mini(graph, values) {
+    const b = bounds(graph), width = b.right - b.left, height = b.bottom - b.top;
+    const sx = (node) => (node.x - b.left + 111) / width * 46 + 1;
+    const sy = (node) => (node.y - b.top + 79) / height * 37 + 2;
+    const byId = new Map(graph.nodes.map((node) => [node.id, node]));
+    return `<svg class="moment-mini" viewBox="0 0 48 41" aria-hidden="true">${graph.wires.map((wire) => `<line x1="${sx(byId.get(wire.from))}" y1="${sy(byId.get(wire.from))}" x2="${sx(byId.get(wire.to))}" y2="${sy(byId.get(wire.to))}" stroke="#b8c6a9" stroke-width=".8"/>`).join("")}${graph.nodes.map((node) => `<${node.kind === "number" || node.kind === "flag" ? "circle" : "rect"} ${node.kind === "number" || node.kind === "flag" ? `cx="${sx(node)}" cy="${sy(node)}" r="2.4"` : `x="${sx(node) - 2.5}" y="${sy(node) - 2.5}" width="5" height="5" rx="1"`} fill="${color(values[node.id])}"/>`).join("")}</svg>`;
+  }
+  function renderTimeline() {
+    const scroll = $("timeline").scrollLeft;
+    $("timeline").innerHTML = session.moments.map((moment2) => `<button class="moment-card ${moment2.run && !moment2.run.admitted ? "blocked" : ""}" data-moment="${moment2.id}" aria-current="${moment2.id === session.cursor}" aria-label="Moment ${moment2.tick}: ${e(moment2.label)}">${mini(moment2.graph, moment2.evaluation.values)}<span><span class="moment-tick">T${String(moment2.tick).padStart(2, "0")}</span><span class="moment-name">${e(moment2.label)}</span>${moment2.parent && moment2.parent !== `m${moment2.tick - 1}` ? `<span class="moment-parent">⑂ from ${moment2.parent.replace("m", "T")}</span>` : ""}</span></button>`).join("");
+    $("timeline").scrollLeft = scroll;
+    const range = $("history-scrubber");
+    range.max = String(session.moments.length - 1);
+    range.value = String(current().tick);
+    $("moment-label").textContent = `T${String(current().tick).padStart(2, "0")} / T${String(last().tick).padStart(2, "0")}`;
+    const moment = current();
+    $("history-context").textContent = moment.parent && moment.parent !== `m${moment.tick - 1}` ? `This path began at ${moment.parent.replace("m", "T")}.` : "Every moment keeps its own graph.";
+    $("previous-button").disabled = current().tick === 0;
+    $("next-button").disabled = current().tick === last().tick;
+    $("play-button").disabled = !current().run;
+    $("play-button").textContent = timer ? "Ⅱ" : !motion && traceIndex >= 0 ? "▹│" : "▷";
+    $("play-button").setAttribute("aria-label", timer ? "Pause trace playback" : !motion && traceIndex >= 0 ? "Next recorded check" : "Replay selected run");
+  }
+  function explain() {
+    const moment = current(), result = activeResult();
+    const graph = graphNow();
+    $("view-caption").textContent = displayingTrace() ? `Recorded path · check ${traceIndex + 1} of ${moment.run.trace.length}` : moment.id === last().id ? `Live scene · T${moment.tick}` : `Earlier scene · T${moment.tick}`;
+    if (result) {
+      $("explanation-eyebrow").textContent = `TRACE PLAYBACK / ${traceIndex + 1} OF ${moment.run.trace.length}`;
+      $("explanation-title").textContent = graph.nodes.find((node) => node.id === result.node).label;
+      $("explanation-detail").textContent = result.reason;
+      $("explanation-icon").textContent = result.status === "unknown" ? "?" : result.value === false ? "Ⅱ" : "✓";
+    } else if (moment.run) {
+      $("explanation-eyebrow").textContent = moment.run.admitted ? "ACTION COMPLETED / LOCAL STATE CHANGED" : "ACTION WAITING / STATE PRESERVED";
+      $("explanation-title").textContent = moment.run.reason;
+      $("explanation-detail").textContent = moment.run.admitted ? "Replay the path to inspect the checks that admitted this moment." : "Follow the highlighted requirements, change an input, then try again.";
+      $("explanation-icon").textContent = moment.run.admitted ? "✓" : "Ⅱ";
+    } else if (comparing && moment.parent) {
+      const before = session.moments.find((item) => item.id === moment.parent);
+      const changes = changeSet(before.graph, graph);
+      const outcomes = graph.nodes.filter((node) => JSON.stringify(before.evaluation.values[node.id]?.value) !== JSON.stringify(moment.evaluation.values[node.id]?.value));
+      $("explanation-eyebrow").textContent = `COMPARE / ${moment.parent.replace("m", "T")} → T${moment.tick}`;
+      $("explanation-title").textContent = `${changes.nodes.length} nodes changed · ${outcomes.length} values changed`;
+      $("explanation-detail").textContent = outcomes.map((node) => `${node.label}: ${valueLabel(before.evaluation.values[node.id])} → ${valueLabel(moment.evaluation.values[node.id])}`).join(" · ") || "The graph structure, layout, or description changed; the computed values stayed the same.";
+      $("explanation-icon").textContent = "⑂";
+    } else {
+      const issues = moment.evaluation.issues;
+      $("explanation-eyebrow").textContent = issues.length ? "ROOM TO COMPLETE THE IDEA" : "FOLLOW THE RELATIONSHIPS";
+      $("explanation-title").textContent = issues.length ? `${issues.length} ${issues.length === 1 ? "connection needs" : "connections need"} attention.` : "A requirement graph that runs.";
+      $("explanation-detail").textContent = issues[0]?.message ?? "Change a value, follow an arrow, or run the scene.";
+      $("explanation-icon").textContent = issues.length ? "?" : "✳";
+    }
+  }
+  function render() {
+    $("scene-title").textContent = current().graph.title;
+    $("focus-button").setAttribute("aria-pressed", String(focusPath));
+    $("compare-button").setAttribute("aria-pressed", String(comparing));
+    document.body.classList.toggle("no-motion", !motion);
+    $("motion-toggle").checked = motion;
+    $("connect-hint").hidden = !connecting;
+    if (connecting)
+      $("connect-hint").textContent = `Connect ${graphNow().nodes.find((node) => node.id === connecting)?.label} to an input dot. Esc cancels.`;
+    $("run-button").innerHTML = displayingTrace() ? "■ Finish trace" : '<span aria-hidden="true">▶</span> Run & trace';
+    renderWires();
+    renderNodes();
+    renderInspector();
+    renderTimeline();
+    explain();
+    updateCamera();
+  }
+  function connect(to, port) {
+    if (!connecting || displayingTrace())
+      return;
+    const graph = clone(current().graph);
+    const from = graph.nodes.find((node) => node.id === connecting), target = graph.nodes.find((node) => node.id === to);
+    const multiple = ["all", "any"].includes(target.kind) && port === "input";
+    if (!multiple)
+      graph.wires = graph.wires.filter((wire) => wire.to !== to || wire.port !== port);
+    const id = `w-${session.moments.length}-${graph.wires.length}`;
+    graph.wires.push({ id, from: from.id, to, port });
+    try {
+      const checked = readGraph(graph);
+      const problems = issuesFor(checked).filter((issue) => issue.node === null || issue.node === to && !issue.message.startsWith("Connect "));
+      if (problems.length)
+        throw new Error(problems[0].message);
+      commit(checked, "edit", "Connected two ideas");
+      selected = to;
+      render();
+    } catch (error) {
+      notice(error.message, true);
+    }
+  }
+  function add(kind) {
+    const graph = clone(current().graph);
+    let n = graph.nodes.length + 1;
+    while (graph.nodes.some((node2) => node2.id === `idea-${n}`))
+      n++;
+    const node = { id: `idea-${n}`, label: kindLabels[kind], kind, note: "", rags: kind === "compare" ? ["constraint"] : [], x: 440, y: 400 };
+    if (kind === "number") {
+      node.value = 1;
+      node.unit = "";
+    }
+    if (kind === "flag")
+      node.value = true;
+    if (kind === "compare")
+      node.operator = "lte";
+    if (kind === "action")
+      node.effect = "signal";
+    graph.nodes.push(node);
+    selected = node.id;
+    commit(graph, "edit", `Added ${kindLabels[kind]}`);
+    $("add-dialog").close();
+    fit();
+  }
+  function applyNode(id) {
+    const node = current().graph.nodes.find((node2) => node2.id === id);
+    const patch = { label: $("edit-label").value, note: $("edit-note").value.replace(/\r\n?/g, `
+`).trim() };
+    if (node.kind === "number") {
+      patch.value = $("edit-value").valueAsNumber;
+      patch.unit = $("edit-unit").value;
+    }
+    if (node.kind === "flag")
+      patch.value = $("edit-flag").value === "true";
+    if (node.kind === "compare")
+      patch.operator = $("edit-operator").value;
+    if (node.kind === "all" || node.kind === "any")
+      patch.kind = $("edit-rule").value;
+    editNode(id, patch);
+  }
+  function nudge(dx, dy) {
+    const node = current().graph.nodes.find((node2) => node2.id === selected);
+    if (node)
+      editNode(node.id, { x: Math.max(0, Math.min(3000, node.x + dx)), y: Math.max(0, Math.min(2400, node.y + dy)) }, "edit", "Moved an idea");
+  }
+  $("nodes").addEventListener("change", (event) => {
+    const input = event.target;
+    if (input.dataset.number)
+      editNode(input.dataset.number, { value: input.valueAsNumber }, "input", `Changed ${current().graph.nodes.find((node) => node.id === input.dataset.number).label}`);
+  });
+  document.addEventListener("click", (event) => {
+    const target = event.target;
+    const close = target.closest("[data-close]");
+    if (close) {
+      $(close.dataset.close).close();
+      return;
+    }
+    const run = target.closest("[data-run]");
+    if (run) {
+      doRun(run.dataset.run);
+      return;
+    }
+    const flag = target.closest("[data-toggle]");
+    if (flag) {
+      const node2 = current().graph.nodes.find((node3) => node3.id === flag.dataset.toggle);
+      editNode(node2.id, { value: !node2.value }, "input", `${node2.label} ${node2.value ? "off" : "on"}`);
+      return;
+    }
+    const output = target.closest("[data-output]");
+    if (output) {
+      if (!displayingTrace()) {
+        connecting = output.dataset.output;
+        render();
+      }
+      return;
+    }
+    const input = target.closest("[data-input]");
+    if (input) {
+      connect(input.dataset.input, input.dataset.port);
+      return;
+    }
+    const moment = target.closest("[data-moment]");
+    if (moment) {
+      gotoMoment(moment.dataset.moment);
+      return;
+    }
+    const addNode = target.closest("[data-add-kind]");
+    if (addNode) {
+      add(addNode.dataset.addKind);
+      return;
+    }
+    const selectNode = target.closest("[data-select]");
+    if (selectNode) {
+      select(selectNode.dataset.select);
+      return;
+    }
+    if (target.closest("[data-select-action]")) {
+      select(actionId());
+      return;
+    }
+    if (target.closest("[data-finish-trace]")) {
+      stopTrace();
+      render();
+      return;
+    }
+    const apply = target.closest("[data-apply-node]");
+    if (apply) {
+      applyNode(apply.dataset.applyNode);
+      return;
+    }
+    const rags = target.closest("[data-apply-rags]");
+    if (rags) {
+      editNode(rags.dataset.applyRags, { rags: $("edit-rags").value.trim().split(/\s+/).filter(Boolean).map((value) => value.replace(/^\^/, "")) });
+      return;
+    }
+    const removeWire = target.closest("[data-remove-wire]");
+    if (removeWire) {
+      const graph = clone(current().graph);
+      graph.wires = graph.wires.filter((wire2) => wire2.id !== removeWire.dataset.removeWire);
+      commit(graph, "edit", "Removed a connection");
+      return;
+    }
+    const removeNode = target.closest("[data-remove-node]");
+    if (removeNode) {
+      const graph = clone(current().graph);
+      const id = removeNode.dataset.removeNode;
+      graph.nodes = graph.nodes.filter((node2) => node2.id !== id);
+      graph.wires = graph.wires.filter((wire2) => wire2.from !== id && wire2.to !== id);
+      selected = null;
+      commit(graph, "edit", "Removed an idea");
+      return;
+    }
+    const move = target.closest("[data-nudge]");
+    if (move) {
+      const [x, y] = move.dataset.nudge.split(",").map(Number);
+      nudge(x, y);
+      return;
+    }
+    const wire = target.closest("[data-wire]");
+    if (wire) {
+      select(graphNow().wires.find((item) => item.id === wire.dataset.wire).to);
+      return;
+    }
+    const node = target.closest("[data-node]");
+    if (node && !target.closest("input,button,select"))
+      select(node.dataset.node);
+  });
+  var drag = null;
+  var suppressClick = false;
+  $("canvas").addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || event.target.closest("input,button,.port,.wire-hit"))
+      return;
+    const header = event.target.closest("[data-drag]");
+    const id = header?.dataset.drag ?? null;
+    if (id && displayingTrace())
+      return;
+    const node = id ? current().graph.nodes.find((item) => item.id === id) : null;
+    const capture = $("canvas");
+    drag = { id, startX: event.clientX, startY: event.clientY, x: node?.x ?? camera.x, y: node?.y ?? camera.y, moved: false, capture };
+    capture.setPointerCapture(event.pointerId);
+  });
+  $("canvas").addEventListener("pointermove", (event) => {
+    if (!drag)
+      return;
+    const dx = event.clientX - drag.startX, dy = event.clientY - drag.startY;
+    if (Math.abs(dx) + Math.abs(dy) > 5)
+      drag.moved = true;
+    if (!drag.moved)
+      return;
+    if (drag.id) {
+      const graph = clone(current().graph), node = graph.nodes.find((item) => item.id === drag.id);
+      node.x = Math.max(0, Math.min(3000, Math.round(drag.x + dx / camera.scale)));
+      node.y = Math.max(0, Math.min(2400, Math.round(drag.y + dy / camera.scale)));
+      const element = document.querySelector(`[data-node="${node.id}"]`);
+      element.style.left = `${node.x}px`;
+      element.style.top = `${node.y}px`;
+      renderWires(graph);
+    } else {
+      camera.x = drag.x + dx;
+      camera.y = drag.y + dy;
+      updateCamera();
+    }
+  });
+  $("canvas").addEventListener("pointerup", (event) => {
+    if (!drag)
+      return;
+    const previous = drag;
+    drag = null;
+    if (previous.capture.hasPointerCapture(event.pointerId))
+      previous.capture.releasePointerCapture(event.pointerId);
+    suppressClick = previous.moved;
+    if (previous.id && previous.moved) {
+      selected = previous.id;
+      editNode(previous.id, { x: Math.max(0, Math.min(3000, Math.round(previous.x + (event.clientX - previous.startX) / camera.scale))), y: Math.max(0, Math.min(2400, Math.round(previous.y + (event.clientY - previous.startY) / camera.scale))) }, "edit", "Moved an idea");
+    } else if (previous.id)
+      select(previous.id);
+  });
+  $("canvas").addEventListener("pointercancel", () => {
+    drag = null;
+    render();
+  });
+  $("canvas").addEventListener("click", (event) => {
+    if (suppressClick) {
+      event.stopPropagation();
+      suppressClick = false;
+    }
+  }, true);
+  $("canvas").addEventListener("wheel", (event) => {
+    if (!event.ctrlKey && !event.metaKey)
+      return;
+    event.preventDefault();
+    zoom(event.deltaY < 0 ? 1.08 : 1 / 1.08);
+  }, { passive: false });
+  document.addEventListener("keydown", (event) => {
+    const target = event.target;
+    if (target.closest("input,textarea,select,dialog"))
+      return;
+    if (event.key === "Escape") {
+      connecting = null;
+      stopTrace();
+      render();
+    }
+    const header = target.closest("[data-drag]");
+    if (header) {
+      selected = header.dataset.drag;
+      if (event.key === "Enter") {
+        event.preventDefault();
+        render();
+        return;
+      }
+      const move = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] };
+      if (move[event.key]) {
+        event.preventDefault();
+        nudge(...move[event.key]);
+        document.querySelector(`[data-drag="${selected}"]`)?.focus();
+      }
+    } else if (target.closest(".wire-hit") && event.key === "Enter")
+      target.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
+  $("run-button").addEventListener("click", () => doRun());
+  $("play-button").addEventListener("click", toggleReplay);
+  $("previous-button").addEventListener("click", () => gotoMoment(session.moments[Math.max(0, current().tick - 1)].id));
+  $("next-button").addEventListener("click", () => gotoMoment(session.moments[Math.min(last().tick, current().tick + 1)].id));
+  $("history-scrubber").addEventListener("input", () => gotoMoment(session.moments[Number($("history-scrubber").value)].id));
+  $("branch-button").addEventListener("click", () => commit(current().graph, "branch", `New path from T${current().tick}`));
+  $("compare-button").addEventListener("click", () => {
+    comparing = !comparing;
+    render();
+  });
+  $("focus-button").addEventListener("click", () => {
+    if (!selected)
+      selected = actionId();
+    focusPath = !focusPath;
+    render();
+  });
+  $("fit-button").addEventListener("click", () => fit(true));
+  for (const [id, dx, dy] of [["pan-left", 180, 0], ["pan-right", -180, 0], ["pan-up", 0, 140], ["pan-down", 0, -140]]) {
+    $(id).addEventListener("click", () => {
+      camera.x += dx;
+      camera.y += dy;
+      updateCamera();
+    });
+  }
+  $("zoom-in").addEventListener("click", () => zoom(1.18));
+  $("zoom-out").addEventListener("click", () => zoom(1 / 1.18));
+  $("deselect-button").addEventListener("click", () => select(null));
+  $("motion-toggle").addEventListener("change", () => {
+    motion = $("motion-toggle").checked;
+    if (!motion)
+      stopTrace(false);
+    try {
+      localStorage.setItem(`${storagePrefix}motion`, String(motion));
+    } catch {}
+    render();
+  });
+  $("speed-picker").addEventListener("change", () => {
+    if (timer) {
+      stopTrace(false);
+      schedule();
+    }
+  });
+  $("explain-button").addEventListener("click", () => {
+    selected = actionId();
+    focusPath = true;
+    render();
+  });
+  $("add-button").addEventListener("click", () => {
+    stopTrace();
+    render();
+    $("add-dialog").showModal();
+  });
+  $("help-button").addEventListener("click", () => $("help-dialog").showModal());
+  $("help-done").addEventListener("click", () => $("help-dialog").close());
+  $("node-library").innerHTML = KINDS.map((kind) => `<button class="library-item" data-add-kind="${kind}"><span class="library-symbol">${symbols[kind]}</span><span><strong>${kindLabels[kind]}</strong><small>${{ number: "A visible quantity", flag: "A condition you choose", compare: "Compare two quantities", all: "Every connected condition", any: "One or more connected paths", not: "Reverse a condition", action: "A visible local signal" }[kind]}</small></span></button>`).join("");
+  function fillScenes() {
+    $("scene-picker").innerHTML = initial.scenes.map((scene) => `<option value="${scene.id}">${e(scene.title)}</option>`).join("") + importedScenes.map((scene) => `<option value="${e(scene.id)}">${e(scene.title)} · ${e(scene.id.replace("import-", "import "))}</option>`).join("");
+    $("scene-picker").value = sceneId;
+  }
+  $("scene-picker").addEventListener("change", () => {
+    save();
+    stopTrace();
+    selected = null;
+    connecting = null;
+    sceneId = $("scene-picker").value;
+    const seed = initial.scenes.find((scene) => scene.id === sceneId)?.graph ?? initial.scenes[0].graph;
+    try {
+      const stored = localStorage.getItem(`${storagePrefix}${sceneId}`);
+      session = stored ? restoreSession(JSON.parse(stored)) : newSession(seed);
+    } catch {
+      session = newSession(seed);
+      notice("The saved scene could not be loaded; its original example is open.", true);
+    }
+    save();
+    render();
+    fit();
+  });
+  function download(name, content, type) {
+    const url = URL.createObjectURL(new Blob([content], { type }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+  $("export-button").addEventListener("click", () => download("trellis-notebook.json", JSON.stringify(portable(session), null, 2), "application/json"));
+  async function api(path, body) {
+    const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Trellis-Editor": "1" }, body: JSON.stringify(body) });
+    const result = await response.json();
+    if (!response.ok)
+      throw new Error(result.error || "The canonical Renown adapter could not complete this operation.");
+    return result;
+  }
+  $("source-button").addEventListener("click", async () => {
+    stopTrace();
+    render();
+    sourceBase = { moment: session.cursor, scene: sceneId };
+    const base = sourceBase;
+    $("source-dialog").showModal();
+    $("source-status").textContent = "Preparing the canonical projection…";
+    $("source-text").value = "";
+    $("apply-source").disabled = true;
+    try {
+      const result = await api("/api/project", { graph: current().graph });
+      if (sourceBase !== base)
+        return;
+      $("source-text").value = result.source;
+      $("source-status").textContent = `${result.grammar} · canonical parse checked · source ${result.sha256.slice(0, 12)} · T${current().tick}`;
+      $("apply-source").disabled = false;
+    } catch (error) {
+      $("source-status").textContent = `Renown source needs the local studio server. ${error.message}`;
+    }
+  });
+  $("apply-source").addEventListener("click", async () => {
+    const base = sourceBase;
+    $("apply-source").disabled = true;
+    try {
+      const result = await api("/api/parse", { source: $("source-text").value });
+      if (!base || base.scene !== sceneId || base.moment !== session.cursor)
+        throw new Error("The scene changed while this source was open. Reopen Renown for the current moment.");
+      if (!topological(result.graph))
+        throw new Error("This source creates a loop. The pilot accepts acyclic requirement graphs.");
+      commit(result.graph, "edit", "Applied Renown changes");
+      $("source-dialog").close();
+      fit();
+    } catch (error) {
+      $("source-status").textContent = error.message;
+    } finally {
+      $("apply-source").disabled = false;
+    }
+  });
+  $("download-renown").addEventListener("click", () => {
+    const source = $("source-text").value;
+    if (source)
+      download("trellis-program.rn", source, "text/plain;charset=utf-8");
+  });
+  $("import-button").addEventListener("click", () => $("file-input").click());
+  $("file-input").addEventListener("change", async () => {
+    const input = $("file-input"), file = input.files?.[0];
+    if (!file)
+      return;
+    try {
+      if (file.size > 24000000)
+        throw new Error("Import a notebook smaller than 24 MB.");
+      const source = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+      const imported = file.name.toLowerCase().endsWith(".rn") ? newSession(readGraph((await api("/api/parse", { source })).graph)) : restoreSession(JSON.parse(source));
+      if (!topological(imported.moments.find((moment) => moment.id === imported.cursor).graph))
+        throw new Error("The selected graph has a loop.");
+      save();
+      stopTrace();
+      session = imported;
+      let serial = 1;
+      while (importedScenes.some((scene) => scene.id === `import-${serial}`))
+        serial++;
+      sceneId = `import-${serial}`;
+      importedScenes.push({ id: sceneId, title: current().graph.title });
+      selected = null;
+      connecting = null;
+      fillScenes();
+      save();
+      notice("Opened as a new notebook. Your earlier notebooks are still saved.");
+      render();
+      fit();
+    } catch (error) {
+      notice(error.message, true);
+    } finally {
+      input.value = "";
+    }
+  });
+  fillScenes();
+  render();
+  fit();
+  save();
+  var width = $("canvas").clientWidth;
+  new ResizeObserver(() => {
+    const next = $("canvas").clientWidth;
+    if (Math.abs(next - width) > 30) {
+      width = next;
+      fit();
+    }
+  }).observe($("canvas"));
+})();
+</script>
+</body></html>

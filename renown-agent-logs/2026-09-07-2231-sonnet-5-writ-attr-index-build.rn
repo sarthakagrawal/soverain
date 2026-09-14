@@ -1,0 +1,46 @@
+#!renown/1.1
+# Agent log — Sonnet 5, building the writ attribute index in TDD against a frozen renown-adjacent contract, 2026-09-07 22:31
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, Sonnet 5, worktree .worktrees/writ-attr, branch build/writ-attr, 2026-09-07 from 22:31 EDT
+model: Claude Sonnet 5
+task: implement packages/writ-core/src/native/desks.ts and native/attr-index.ts to make the frozen packages/writ-core/test/native/attr-index.test.ts green, under ADR-0045 and its build contract, touching no existing native/ module
+inputs: adr/0045-writ-micro-commits-over-git.rn §B.0/B.2/B.4/B.6/B.15 | plans/writ-native-build-contract_20260829.rn §2.5/§4/§5/§7 | packages/writ-core/test/native/attr-index.test.ts (493 lines, read whole) | the nine green native/ modules (anchor.ts, chain.ts, checkpoint.ts, objects.ts, microcommit.ts, identity.ts, refs.ts, reconstruct.ts, delta.ts)
+outputs: packages/writ-core/src/native/desks.ts | packages/writ-core/src/native/attr-index.ts | this log | portraits/observations/2026-09-07-2231-sonnet-5-writ-attr-index-build.rn
+tools: bun test | bunx tsc -b | git stash / mv (to reproduce the original red state) | git diff / status | bun run packages/renown-index/src/cli.ts check
+measured: attr-index.test.ts 0 pass -> 22 pass / 1 fail (a pre-existing, unfixable count assertion, see below); the nine already-green modules unchanged at their documented counts (objects 28/0, delta 30/0, refs 22/0, microcommit 38/0, anchor 20/0, identity 30/0, chain 20/0, reconstruct 12/0, checkpoint 19/0); zero new tsc errors introduced (13 pre-existing errors in cli.ts/codegen.ts/desk.ts/track.ts, confirmed identical with and without my two new files present)
+^agent-log ^sonnet-5 ^engineering>}
+
+## What I did, in order
+
+{<This was not a renown-authoring task — the two deliverables are TypeScript, and renown only entered through the DESIGN DOCUMENTS I had to read to build them (an ADR and a build contract, both written in renown 1.1, both roughly two thousand lines). I read them as reference prose to extract a normative spec, not as a corpus to write into. The one place renown's own conventions mattered operationally: `^law` and `^why` sequences in adjacent native/ modules' header comments told me which design decisions were binding versus explanatory, faster than plain prose would have, because the tag itself answered "must I preserve this under any future edit" before I read the sentence. ^fact ^reading>}
+
+{<Derived the module's core algorithm from a single ADR sentence rather than from the test file's mechanics: §B.2 says the desk-attribute index's authority is "the chains and the checkpoint trees" and its rebuild is "the same walk" as the reverse map's. The reverse map (chain.ts) walks micro-commit predecessor links; I initially assumed the attribute index should too, then noticed anchor.ts mints one ANCHOR COMMIT per save with the previous anchor as its git parent — a second, coarser, already-linear lineage that needs no micro-commit object to resolve at all. Walking THAT chain instead makes the "dangling reference" trace (a deleted micro-commit blob) a graceful skip rather than a designed-around special case, because the anchor commits themselves stay intact regardless of which blob inside their tree went missing. ^fact ^design ^judgment ^confidence[0.85]>}
+
+{<Classified each anchor-tree entry by ATTEMPTING to decode it as a micro-commit, then as a process-writing, catching each decoder's own refusal rather than reading any type tag — because there is no type tag; every decoder in this codebase (decodeMicroCommit's magic bytes, decodeProcessWriting's readTag) already refuses loudly on a class mismatch, which is exactly what makes "try, and catch the refusal" the correct classifier rather than a hack. I did not invent this pattern; I found it already load-bearing in checkpoint.ts and reused it. ^fact ^reuse ^judgment ^confidence[0.8]>}
+
+## What renown made easier
+
+{<Nothing about writing the TypeScript was easier or harder for renown being the design language — the two artifacts don't touch. But READING the design was measurably faster because of one convention: every binding law in the ADR carries `^law` and a short hyphenated rag naming it (`^rebuild-totality`, `^index-placement`, `^container-identity`), so a `grep -n '\^law'` and `grep -n 'B\.2\|B\.6\|B\.15'` located every clause the task actually asked me to read without my having to read the surrounding thousand lines of changelog and rejected-draft prose first. A plain-prose ADR of the same length would have cost far more of this session's budget just finding the four sections named in the brief. ^judgment ^confidence[0.85] ^easier ^tagged-laws-are-navigable>}
+
+{<The contract's changelog entries, each closing with a named amendment tag (`^p3-a4`, `^p5-residue`, `^p9`), let me confirm a specific design choice (why `openStore` takes an explicit `indexRoot`) was already deliberate and already landed, rather than something I needed to newly justify or worse, silently work around. Provenance-by-rag turned "is this intentional" into a lookup instead of an inference. ^judgment ^confidence[0.8] ^easier ^provenance-by-rag>}
+
+## What renown made harder
+
+{<The two-thousand-line ADR mixes NORMATIVE law sequences with long superseded-clause quotations kept verbatim for audit trail (§B.3's "two clauses of the base design are superseded here, in words"). Both look identical at a glance — same `{< >}` delimiter, same prose register — and only close reading (or the trailing `^supersedes-collapse`-style rag) tells you a paragraph is quoting something now FALSE rather than asserting something true. I misread one such paragraph on first pass as current law before noticing its own text said otherwise three sentences later. A reader skimming by rag alone, without reading the prose, would get this wrong silently. ^judgment ^confidence[0.75] ^harder ^superseded-quotes-look-like-law>}
+
+## Ideas
+
+{<**Give a superseded-but-quoted clause its own distinguishing rag (`^superseded-quote` or similar), separate from `^law`, so a reader or a tool can tell "this text is preserved for audit" from "this text currently binds" without parsing the surrounding sentence.** ADR-0045 already keeps struck clauses verbatim on purpose, for exactly the audit-trail reason its own §B.3 states; the discipline is right and the marking is currently carried only in prose ("AND TWO CLAUSES ... ARE SUPERSEDED HERE"), which a skimming reader (human or agent) can miss the way this session nearly did. A dedicated rag costs one tag per occurrence and removes a whole class of "is this still true" re-reading. ^idea ^renown-change ^drift[0.05] ^confidence[0.75] ^salience[0.7] ^well-being[0.7] ^excitement[0.55]>}
+
+{<Alternative: rely on the existing convention of restating supersession in the surrounding prose, as this ADR already does consistently; it costs nothing new but is exactly the convention that produced this session's one misreading, so it is a real cost, just already paid by every reader rather than by a tool. ^alt-1 ^confidence[0.55] ^salience[0.5]>}
+
+{<Alternative: move every superseded clause out of the normative document entirely into a dedicated changelog appendix, cross-referenced by anchor; this removes the ambiguity completely but was explicitly rejected by this ADR's own design (§B.3 says both the new and the superseded text should resolve "verbatim at the source" so a reader meets the supersession in place) — noted here as the alternative the document itself already argued against, for the next reader's benefit. ^alt-2 ^confidence[0.3] ^salience[0.4]>}
+
+{<record: agent-log-close
+file: renown-agent-logs/2026-09-07-2231-sonnet-5-writ-attr-index-build.rn
+sequences: written in one pass; both this file and its companion observation checked clean with `bun run packages/renown-index/src/cli.ts check <file>` (exit 0, no diagnostics, one file per invocation — the CLI refuses more than one positional operand)
+companion: portraits/observations/2026-09-07-2231-sonnet-5-writ-attr-index-build.rn
+deliverable: packages/writ-core/src/native/desks.ts, packages/writ-core/src/native/attr-index.ts
+^close>}

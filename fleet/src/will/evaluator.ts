@@ -189,18 +189,15 @@ export function evaluateWill(raw: WillEvaluationInput): WillSnapshot {
     outgoing.set(key, group);
   }
 
-  const propagated = new Map<string, Map<number, ValueVector>>();
+  const propagated = new Map<string, ValueVector>();
   const principleComponents: ValueVector = {};
   const orderedWorks = [...workRefs.entries()].sort(([, left], [, right]) => right.revision - left.revision || left.workId.localeCompare(right.workId) || left.digest.localeCompare(right.digest));
 
   for (const [key] of orderedWorks) {
-    const vectorsByDepth = new Map<number, ValueVector>();
-    vectorsByDepth.set(0, directValues.get(key) ?? {});
-    for (const [depth, propagatedVector] of propagated.get(key) ?? []) {
-      const vector = vectorsByDepth.get(depth) ?? {};
-      addVector(vector, propagatedVector, rational(1));
-      vectorsByDepth.set(depth, vector);
-    }
+    const vector: ValueVector = {};
+    addVector(vector, directValues.get(key) ?? {}, rational(1));
+    const incoming = propagated.get(key);
+    if (incoming) addVector(vector, incoming, rational(1));
     const edges = outgoing.get(key) ?? [];
     const weights = attributionWeights(edges, policy, exclusions);
     for (const event of edges) {
@@ -208,19 +205,14 @@ export function evaluateWill(raw: WillEvaluationInput): WillSnapshot {
       if (!allocation) continue;
       if (event.target.kind === "principle") {
         if (samePrinciple(event.target.principle, raw.principle)) {
-          for (const vector of vectorsByDepth.values()) addVector(principleComponents, vector, allocation);
+          addVector(principleComponents, vector, allocation);
         }
         continue;
       }
       const target = workKey(event.target.work);
-      const targetDepths = propagated.get(target) ?? new Map<number, ValueVector>();
-      for (const [depth, vector] of vectorsByDepth) {
-        if (depth >= policy.maxDepth) continue;
-        const targetVector = targetDepths.get(depth + 1) ?? {};
-        addVector(targetVector, vector, multiply(allocation, policy.hopAttenuation));
-        targetDepths.set(depth + 1, targetVector);
-      }
-      propagated.set(target, targetDepths);
+      const targetVector = propagated.get(target) ?? {};
+      addVector(targetVector, vector, allocation);
+      propagated.set(target, targetVector);
     }
   }
 

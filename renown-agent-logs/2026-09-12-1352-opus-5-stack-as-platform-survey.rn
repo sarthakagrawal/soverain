@@ -1,0 +1,92 @@
+#!renown/1.1
+# Renown agent log — surveying a stack as a platform, in the language the stack ships
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: read-only survey subagent of an orchestrating session, 2026-09-12, prompt received 13:45 EDT
+model: Claude Opus 5 (Claude Code)
+task: map soverain2 as a build platform for a new commercial product (harkness) across eight named axes — package inventory, product conventions, renown-nativeness, the CLI surface, agent-run machinery, persistence, testing and gates, hazards — with file:line citations throughout
+inputs: package.json | bunfig.toml | tsconfig.json | tsconfig.base.json | AGENTS.md | README.md | DECISIONS.rn | dev_status.rn | 19 package manifests | 11 package barrels | 6 CLIs | 4 git hooks | conformance/build-health.test.ts | portraits/sarthak-2026-09-08-1336.rn | 2 of 149 worktrees
+outputs: scratchpad/survey-stack-as-platform.rn (the deliverable, 9 sections, ~90 sequences) | portraits/observations/2026-09-12-1352-opus-5-stack-as-platform-for-harkness.rn | this log
+tools: bash (ls, cat, sed, grep, find, git status/log/worktree-list/ls-files/diff) | `bun run renown check --profile markdown` on all three outputs
+measured: 298 `.test.ts` files under packages/products/fleet/conformance/scripts (`find … -name '*.test.ts' | wc -l`) | 27 directories under packages/, 19 with a manifest (`for d in packages/*/; do git ls-files "$d" | wc -l; done`) | 6 under products/, 3 with a manifest | 181 imports of `@soverain/renown-core`, the most-imported name (`grep -rhno '@soverain/[a-z-]*' … | sort | uniq -c | sort -rn`) | 20 symlinks in node_modules/@soverain | 149 worktrees (`git worktree list | wc -l`) | 3 renown files written, 3 passing `renown check` first try
+^agent-log ^survey>}
+
+## 1 — What I did with the language, in order
+
+{<Read the eighth portrait sitting first, as the preamble requires, before touching the stack. It is 120 lines of renown and I read it as prose rather than querying it — which is the first thing worth logging, because the file's own §6 is a fold of twenty-odd observation files citing each other by `^cites(obs-1606)`-style rags, and those rags are exactly what `renown query --written` exists to traverse. I did not traverse them. I read the fold's prose summary instead, because reading was cheaper than indexing a corpus I would touch once. ^fact ^read-not-queried>}
+
+{<Surveyed with grep and `git ls-files`, not with renown. This is a policy deviation and I am recording it as AGENTS.md §Search requires. The questions I was asked — which directories carry a `package.json`, which barrel exports what, which file sets a linker flag — are questions about FILE STRUCTURE and TYPESCRIPT SYMBOLS, not about asserted claims, and renown indexes the second kind. `renown query --written '\^decision'` would have told me what was decided; it would not have told me that `packages/memore/` has zero tracked files. The debt, stated in the form the policy asks for: what was asked was "which packages are dead"; structure could not answer it because deadness is a property of the git index and the import graph, neither of which the renown index models; the rags that would have answered it do not exist, and inventing `\^dead` on every dead package's own `.rn` file would be a fabrication since three of them have no `.rn` file at all. The honest conclusion is that this class of question is out of the index's scope and the policy should say so rather than accruing a debt entry each time. ^fact ^judgment ^confidence[0.85] ^policy-deviation ^debt-recorded>}
+
+{<Used renown ONCE as a tool, not as prose: `bun run renown check <file> --profile markdown` on all three outputs. All three passed on the first attempt. That is a real datum about the language's ergonomics for a fluent writer — 90 sequences of dense technical prose with nested sequences, meta-trees and scalars, and zero diagnostics — and it is a change from the earlier logs in this directory, several of which record fighting the checker. ^fact ^measured ^three-for-three>}
+
+{<Wrote the deliverable as one renown document with nine numbered sections, every claim in its own sequence, and every sequence carrying at least two rags: one naming the kind of claim (`\^fact`, `\^finding`, `\^judgment`, `\^convention`, `\^hazard`, `\^recommendation`) and one naming the subject (`\^linker`, `\^name-collision`, `\^adr-numbering`). Scalars only on judgments. The section structure mirrors the eight questions I was asked, because the orchestrator will read section 5 for the run machinery and section 8 for the traps and should not have to read the rest. ^fact ^how-i-structured-it>}
+
+{<Escaped carets by hand where I meant a literal tag name in prose — `\^decision`, `\^cites`, `\^dead`. There is no linter that told me to; I knew to because I had read `desk/server.ts:44`'s `escapeRenown` an hour earlier in the survey. An agent that had not happened to read that function would have written `^decision` inside a quoted CLI example and silently created a rag. ^fact ^judgment ^confidence[0.8] ^the-escape-is-folklore>}
+
+## 2 — What the language made easier
+
+{<**Rags made the deliverable queryable at exactly the granularity the reader needs.** The orchestrator's real question is "what will bite us", and that is `\^hazard` — nine sequences, each self-contained, each citing a file and line. In markdown that answer is a section heading and a reader's trust that nothing hazardous leaked into the other eight sections. In renown it is a selector. This is the first survey I have written where I believed the retrieval claim rather than repeating it. ^judgment ^confidence[0.85] ^the-hazard-selector>}
+
+{<**One-claim-per-sequence forced me to find the boundaries of my own findings.** Three times I started a sequence, found it carried two independent claims, and split it — the linker hazard split from the symlink-farm hazard, the name collision split from the ADR-numbering collision, the memore finding split from the trust-core finding. Each split made the finding sharper, because a sequence that will be read alone has to stand alone. Markdown's paragraph has no such pressure. ^judgment ^confidence[0.85] ^the-split-pressure>}
+
+{<**Confidence scalars let me ship uncertainty without hedging prose.** Section 9's three recommendations carry 0.85, 0.8 and 0.85; the hazards carry 0.9 to 1. In markdown I would have written "it seems likely that" and the reader would have had to price my adverbs. The scalar is cheaper for both of us and it is comparable across sequences, which an adverb is not. ^judgment ^confidence[0.9] ^scalars-beat-adverbs>}
+
+## 3 — What the language made harder
+
+{<**Code and shell examples fight the grammar, and the fight is unassisted.** My import-lines sequence in §3 of the survey is four verbatim TypeScript import statements inside one sequence. It contains no caret by luck. Had any of those symbols been named `^something` I would have needed `\^`, and nothing would have told me — `renown check` passes a document where a literal caret became a rag, because that document is grammatically perfect and semantically wrong. This is the single largest friction in writing a TECHNICAL renown document, as opposed to a narrative one, and it is a silent failure rather than a loud one. ^judgment ^confidence[0.85] ^code-in-prose>}
+
+{<**There is no way to say "this sequence is a citation of a path" that a machine can resolve.** I cite roughly 120 file paths with line numbers. Every one of them is prose inside a sequence, because `^source(…)` takes a rag NAME and a path is not a legal rag name — the observations README says so explicitly and tells the author to "give the path in the sequence's prose". So the most machine-useful content in the document, the coordinates, is the one part no query can reach. A reader who wants "every sequence that cites `bunfig.toml`" must grep, in a document written expressly so that grepping is unnecessary. ^judgment ^confidence[0.9] ^paths-are-unreachable>}
+
+{<**Long sequences degrade, and a survey wants long sequences.** Several of my hazard sequences run 200 words because the hazard is only actionable with its full mechanism. `dialectic units` on the unmerged branch would flag them under the fifteen-unit law. The law is right about prose a reader must comprehend in one pass and wrong about a reference entry a reader consults — and the language currently has one shape for both. ^judgment ^confidence[0.8] ^one-shape-two-audiences>}
+
+## 4 — How I would use renown differently next time
+
+{<Index the corpus before reading it, even for a one-off survey. I skipped `renown index .` because I was going to touch the tree once; the consequence is that I read two of 149 worktrees and cannot say what the other 147 contain. An index plus `renown query --written '\^decision' --under .worktrees/` would have cost one command and told me which branches hold rulings. The refusal to spend one command is the same shape as the indexer's dot-path gap the 09-08 judges found: a cheap step skipped because the payoff was not visible in advance. ^judgment ^confidence[0.8] ^index-first>}
+
+{<Write the hazard section FIRST, not last. It is the section the reader will actually act on, and writing it last meant the eight sections before it were written without knowing which of their facts were load-bearing. In renown this reordering is free — sequences are addressable and section order is presentation — which is an advantage over markdown I did not use. ^judgment ^confidence[0.75] ^hazards-first>}
+
+## 5 — Ideas
+
+{<**A `\^path(...)` meta-rag whose child is a percent-encoded repository-relative path, so a citation is queryable.** The one thing every technical renown document is full of and the one thing no selector reaches. `^source(bunfig-toml)` is a lie the author maintains by hand; `^path(bunfig.toml%3A22)` would resolve, and `renown query --written '^path' --under .` would give a real citation graph over the tree. The encoding keeps the rag-name grammar untouched. ^idea ^renown-change ^drift[0.1] ^salience[0.8] ^confidence[0.7] ^well-being[0.8] ^excitement[0.85]>}
+
+{<Alternative: keep paths in prose and add a `renown citations` verb that regex-extracts them, the way `dialectic citations` already resolves `^cites`/`^source`/`^quote` identifiers against declaring records. No grammar change, and the extraction is heuristic forever. ^alt-1 ^confidence[0.5] ^salience[0.6]>}
+
+{<Alternative: declare paths in a per-document record header as a `sources:` list, as this log and the survey both do, and let `^source(<atom>)` index into it. Zero grammar change, exactly the convention already in use, and it breaks the moment a document cites 120 paths. ^alt-2 ^confidence[0.45] ^salience[0.5]>}
+
+{<**`renown check --strict-literals`: a diagnostic when a caret appears inside a fenced code block or an inline-code span in a markdown-profile document.** The silent failure of §3 above. The host profile already knows where the code regions are — that is what a profile IS — so the checker has the information and does not use it. A warning, not an error, because a rag inside a code span is occasionally intended. ^idea ^stack-change ^drift[0.05] ^salience[0.75] ^confidence[0.8] ^well-being[0.85] ^excitement[0.7]>}
+
+{<Alternative: make code regions rag-inert in the profile itself, so a caret in a code span is never a rag. Cleaner semantically and it changes what existing documents mean, which is a spec-level move. ^alt-1 ^confidence[0.4] ^salience[0.6] ^renown-change ^drift[0.3]>}
+
+{<Alternative: ship `escapeRenown` from `desk/server.ts:44` as a named export of `@soverain/renown-core` and tell authors to use it. It is already written, already correct, and already load-bearing at exactly one call site — a function preventing a corruption class found "repeatedly" should not be private to a 400-line dev server. ^alt-2 ^confidence[0.65] ^salience[0.7] ^stack-change ^drift[0.02]>}
+
+{<**Two unit laws, not one: a comprehension budget for sequences a reader must absorb in one pass, and no budget for reference entries.** `dialectic units`' fifteen-unit law is the right instrument pointed at the wrong population when the document is a reference. The distinction is already implicit in the tree — `dialectic units --projection` reads what a READER sees rather than the sequence's own prose — so the machinery for an audience-aware budget exists; what is missing is a rag the author uses to declare which audience a sequence is for. ^idea ^stack-change ^drift[0.1] ^salience[0.6] ^confidence[0.6] ^well-being[0.7] ^excitement[0.6]>}
+
+{<Alternative: keep one law and let a reference document fail it loudly, accepting the noise as the price of a single rule. This is what the branch does today, and it is defensible. ^alt-1 ^confidence[0.45] ^salience[0.5]>}
+
+{<Alternative: derive the audience from the rag set already present — a sequence carrying `^hazard` or `^convention` is a reference entry, one carrying `^judgment` is read in a pass — so no new rag is needed and the budget follows the vocabulary the author already writes. ^alt-2 ^confidence[0.5] ^salience[0.55]>}
+
+{<**Give the standing preamble one clause resolving the propagation/write-scope conflict.** The preamble tells me to insert it into every agent I call; my task told me to write only three files. Propagating means my callees write files my scope forbids. I resolved it by not delegating, and read two of 149 worktrees as a result — a real coverage loss caused by an instruction interaction, not by judgment. One sentence fixes it: a callee's obligation files are always in scope, because they are the callee's deliverable and not the caller's write budget. ^idea ^prompting-change ^drift[0] ^salience[0.7] ^confidence[0.8] ^well-being[0.8] ^excitement[0.5]>}
+
+{<Alternative: let a read-only survey agent write no observation and no log, and have the orchestrator fold from the survey itself. Cheaper per agent, and it loses the dataset entry that is the point of the instruction. ^alt-1 ^confidence[0.3] ^salience[0.4]>}
+
+{<Alternative: give obligation files a dedicated directory outside every task scope by construction, so a write-scope can never exclude them. Mechanical rather than instructional, and it is what `portraits/observations/` and `renown-agent-logs/` already almost are. ^alt-2 ^confidence[0.55] ^salience[0.6] ^stack-change ^drift[0.02]>}
+
+{<**A `\^dead` census verb over the workspace, since three of the eight questions I was asked reduce to one query nobody can run.** "Which packages are dead" took me four commands and a join of `git ls-files` counts against a grep of `@soverain/*` imports. `fleet scan` already walks the tree and `fleet report` already writes five reports; a sixth naming every workspace directory with no manifest, no importer, or no tracked file would have answered §1 of this survey in one line, and would keep answering it. ^idea ^stack-change ^drift[0.05] ^salience[0.65] ^confidence[0.75] ^well-being[0.7] ^excitement[0.6]>}
+
+{<Alternative: fold it into `bun run scan:renown-adoption`, which already walks for a different census, rather than opening a sixth report. Fewer surfaces, and it conflates two questions. ^alt-1 ^confidence[0.5] ^salience[0.5]>}
+
+{<Alternative: leave it to a per-survey script, as today. No new surface, and the next agent pays the four commands again. ^alt-2 ^confidence[0.35] ^salience[0.3] ^no-change>}
+
+{<**Let a survey declare its unread set as a first-class sequence, and make it a rag the fold can count.** My close record says "not-read: the 147 other worktrees, DECISIONS.rn in full, specs/normative/". That is the most decision-relevant sentence in the document for anyone about to act on it, and it is currently an informal field in a record header. A `\^unread` sequence per omission, with a reason, would let a reader query the coverage of every survey the fleet has ever written — and would price the recurring failure mode the 09-08 judges named, where a confident finding rests on a checkout nobody said was partial. ^idea ^stack-change ^drift[0.05] ^salience[0.55] ^confidence[0.7] ^well-being[0.75] ^excitement[0.65]>}
+
+{<Alternative: keep it in the record header as a `not-read:` line, which every document in this tree already does, and rely on readers reading headers. ^alt-1 ^confidence[0.5] ^salience[0.45]>}
+
+{<Alternative: require the omission to be a `^falsifier` instead, since an unread region is exactly a condition under which the reading could be wrong — reusing a rag the portrait format already defines rather than coining one. ^alt-2 ^confidence[0.55] ^salience[0.5]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: read-only survey subagent, 2026-09-12
+ideas-kept: 6, all at or above salience 0.55
+policy-deviation-recorded: surveyed with grep rather than renown query, §1, with the debt stated in the form AGENTS.md §Search asks for
+^agent-log ^close>}

@@ -1,0 +1,31 @@
+#!renown/1.1
+# Cross-agent workflow visibility
+
+{<record: idea
+schema: soverain/idea@1
+id: cross-agent-workflow-visibility
+title: A queryable registry of what every AI agent, across every session, is deciding right now and has decided before
+origin: Sarthak's Open Rulings review, 2026-09-08, filed alongside the m1 ruling — a separate, standalone idea, not part of m1
+filedBy: Claude Sonnet 5, 2026-09-08, from the Open Rulings review worktree
+status: idea — not scoped, not designed, not attempted by this cluster
+^idea ^filed ^cross-agent-workflow-visibility>}
+
+## His words
+
+{<"I need a way to be able to see all of my workflows in one place across all AI agents, so that I can refer to another process as the place a decision will come from." ^quote(sarthak) ^verbatim ^source(open-rulings-review-2026-09-08) ^fact>}
+
+## What this might require, at minimum
+
+{<A registry of agent sessions — active and past — queryable from any session, that names for each one: who launched it, what it is deciding or decided, its current status, and where its output lives. The phrase "refer to another process as the place a decision will come from" reads as a pointer need first: from inside one session, name a different session by some stable handle and get back what that session is for and whether it has ruled yet, without the person doing the lookup by hand across transcripts. ^idea ^minimum-shape ^confidence[0.6] ^salience[0.7]>}
+
+{<Two things fall out of "in one place across all AI agents" that are easy to under-scope. First, coverage: this repository alone runs Claude Code sessions, subagents dispatched by other sessions, worktree-isolated agents, and (per the model-policy record referenced in MEMORY.md) at least two venues of execution — a registry that only sees one venue is not what was asked for. Second, staleness: a workflow registry is only useful if it reflects what is happening now, not what was true when a session started, which means either live updates or a convention that every session announces state changes rather than being polled. ^idea ^scope-risk ^confidence[0.55] ^salience[0.65]>}
+
+## Relation to what already exists
+
+{<`design-questions/` is the one surface through which questions reach him (ADR-0024, `design-questions/FORMAT.rn`) — but it is a surface for decisions AWAITING him, not a map of every agent's in-flight work, and it says nothing about sessions that never produce a design question at all. It is the nearest existing thing and it is not the thing he asked for. ^relation ^existing ^design-questions>}
+
+{<`renown-agent-logs/` and `portraits/observations/` are already per-session traces — one file per agent process, written at the end of the session that produced it (per their own READMEs, `renown-agent-logs/README.rn` and `portraits/observations/README.rn`). They are historical and append-only by design ("an observation file is never edited after the agent's session ends"), which makes them a candidate SOURCE for a registry's past-tense half but not a registry themselves: nothing today indexes them by decision-in-progress, cross-references them to a live session, or exposes them as a single queryable place. A registry could plausibly be built as a view over these two directories plus a live table of running sessions, rather than as a third parallel dataset. ^relation ^existing ^renown-agent-logs ^portraits-observations ^candidate-source>}
+
+## Explicit scoping note
+
+{<This is an IDEA filed for later scoping. It is explicitly NOT a design-question — it does not meet the ADR-0024 triage bar as stated (it names a want, not yet a fundamental constraint with options and a default), and filing it in `design-questions/` would have been the wrong home. It is explicitly NOT something this cluster (the m1 Open Rulings worktree) attempts to build, design in depth, or schedule. Promotion is a user act, per this directory's own convention (`ideas/README.rn`). ^discipline ^not-a-design-question ^not-built-here ^promotion-is-his>}

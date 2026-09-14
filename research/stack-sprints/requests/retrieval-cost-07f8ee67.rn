@@ -1,0 +1,85 @@
+#!renown/1.1
+# Judgment request — retrieval-cost, key 07f8ee67
+
+{<record: judgment-request
+schema: soverain/stack-sprints-request@1
+sprint: retrieval-cost
+key: 07f8ee678b8d6e6225cfc608fd9e2f4be2b194f348e77f0bc8e565979cf471ff
+ordinal: 0
+evidence: doc-path-index-absent hit-path-over-1-second measured miss-path-over-5-seconds sequence-mass-concentrated
+tissue-digest: cdcdc861eccdac2e6489344ddedff9c92bc2e59512073f9037c1a1ef4303bf49
+inputs-digest: e80d215a9a1c1f02401861a2a783c038551d5822f236687364b875f952f74d1c
+spine-digest: 1ec40b13c1011f1737ba80793760e8b1aae662027161a22f8917d59f31776671
+exit-code: 0
+answer: write research/stack-sprints/judgments/retrieval-cost-07f8ee67.json as one JSON object {"key": "<the key above>", "verdict": "pass" | "fail" | "abstain", "rationale": "<text>"}; fail is a finding; a rationale line beginning SPRINT-COMMISSION: names a brief you wrote under research/stack-sprints/commissions/ (schema.rn, record commission, fenced prompt); a rationale line beginning SPRINT-PROPOSAL: is a spine improvement
+^judgment-request ^open>}
+
+## The prompt, as sprint-core renders it
+
+```
+# Sprint tissue judgment
+
+Judge whether the deterministic step result satisfies the authored tissue. Judgment may reject or abstain; it cannot override the deterministic gate.
+
+## Tissue
+
+#!renown/1.1
+# Tissue — retrieval-cost
+
+{<What the spine measured. The corpus chosen, by a three-tier rule (an explicit --corpus-root, else --root when it is itself an indexed corpus, else the corpus with the most documents, since a worktree is never indexed while the primary checkout is) and recorded under corpus-choice; its document and sequence counts; the concentration of sequences across documents as a Herfindahl-Hirschman index and its numbers-equivalent effective-documents, and the top-3 share by sequence count; whether any index on `sequences` names `document_path`, read from sqlite_master rather than assumed; the index's age against `args.now`; and one hit query and one guaranteed miss, timed warm against the already-open handle — the index is never rebuilt here. The metric value is the miss path's cost in milliseconds. ^measured>}
+
+{<The question you answer. Is the structured lane priced so that a rational agent uses it — the miss path is the LIVED price, not a claim: an agent that tries recall first and eats a multi-second stall before falling back to grep learns, correctly, to stop trying, and every one of those quiet abandonments is invisible until a number makes it not. Is the index current, so a rational agent is reading against the tree actually on disk rather than a stale snapshot of it. Does the sequence mass concentrate in a handful of documents — generated census artifacts and leaderboards are the recurring shape here — that inflate every scan's denominator without carrying anything a query is likely to want, and should be a budget line the corpus excludes rather than a cost every query pays silently. ^question>}
+
+{<Fail when miss-path-ms clears the registry's bar (2000 ms), or when doc-path-index-absent fires and the reading's own document count says the corpus is large enough for that absence to matter — judge that from the number in front of you, not from a threshold pinned here. Pass needs miss-ms under the bar AND a document-path index in place AND the top-3 share under its concentration bar, together — a fast miss path over a heavily concentrated corpus is fast for the wrong reason and is not a pass. Abstain when corpus-choice is largest rather than root or explicit: a run that fell through to the biggest corpus by default is measuring something true but possibly not what the caller meant, and the honest verdict names --corpus-root as the fix rather than passing judgment on the number it happened to read. ^bar ^fail ^pass ^abstain>}
+
+{<Experiments worth commissioning on a fail. The document-path index as migration 3 in packages/renown-index/src/schema.ts's INDEX_MIGRATIONS (a CREATE INDEX naming sequences(corpus_id, document_path, …), where migrations 1 and 2 name no such index today), measured by this spine's miss-ms before and after — with the one correction this program's own limits already name: another session owns that change today, so the commission here is not to MAKE the index but to MEASURE it landing. Rerun this spine once that session's work reaches the live database and record the before/after pair as a record: result, exactly the falsifiable delta the ratchet needs. A corpus budget line that excludes generated census artifacts from the indexed corpus, or scores them apart from written prose, measured by this spine's top-3 share falling and effective-documents rising. Folding an index refresh inside whatever stopwatch already times recall in production, so a stale index is never the kind of multi-day blind spot the miss-path tax report found — measured by this spine's index-age bucket falling to under-an-hour after every reindex. ^experiments>}
+
+{<Propose a spine change when the hit query or the miss query stop being representative — a corpus reshaped enough that "decision hazard" no longer resolves to a real hit, or small enough that "zzqqxx" collides with something actually written. Begin such lines with SPRINT-PROPOSAL. Name any brief you write with a line beginning SPRINT-COMMISSION and the brief's path. ^propose ^commission>}
+
+
+## Evidence
+
+doc-path-index-absent
+hit-path-over-1-second
+measured
+miss-path-over-5-seconds
+sequence-mass-concentrated
+
+## Process result
+
+- Exit code: 0
+- Signal: none
+- Timed out: false
+
+Emit exactly one JSON object with keys verdict and rationale, and nothing else. The verdict must be pass, fail, or abstain. Emit verdict abstain when the evidence does not settle the question.
+
+To suggest a spine improvement, begin a line of the rationale with `SPRINT-PROPOSAL: `.
+```
+
+## The spine's summary — the last 4096 bytes of its stdout, which the rendered prompt omits
+
+```
+SPRINT-EVIDENCE: doc-path-index-absent
+SPRINT-EVIDENCE: hit-path-over-1-second
+SPRINT-EVIDENCE: measured
+SPRINT-EVIDENCE: miss-path-over-5-seconds
+SPRINT-EVIDENCE: sequence-mass-concentrated
+{<record: reading-summary
+sprint: retrieval-cost
+metric: miss-path-ms
+value: over-5-seconds
+unit: ms
+direction: lower
+corpus-choice: largest
+doc-path-index: no
+documents: 1300
+effective-documents: 8
+hit-path: under-5-seconds
+index-age: under-a-day
+miss-path: over-5-seconds
+miss-resolved: no
+sequences: 79000
+top-3-share: 0.580
+evidence: doc-path-index-absent hit-path-over-1-second measured miss-path-over-5-seconds sequence-mass-concentrated
+^reading-summary>}
+```

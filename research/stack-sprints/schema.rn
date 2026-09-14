@@ -1,0 +1,665 @@
+#!renown/1.1
+# Schema — the records this program writes and reads, and the field specs the linter loads
+
+{<record: schema
+schema: soverain/stack-sprints@1
+id: stack-sprints-schema
+program: research/stack-sprints/program.rn
+defines: record: sprint | record: reading | record: reading-summary | record: commission | record: result | record: ratchet-candidate | record: standing | record: ratchet | record: declined-candidate | record: ratchet-declined | record: finding
+authored: Claude Fable 5.1, 2026-09-08
+status: frozen for cycle 1; extended only by appending field-spec records, never by renaming or removing one
+^schema ^frozen>}
+
+{<The linter does not transcribe this file; it loads it. Every `record: field-spec` below names one field of one record kind, its allowed values or its shape, and whether it is required. harness/lint.ts reads these records and validates every record the program writes against them, so the law and the bailiff are one text. This takes the 2026-09-08 13:26 gate reviewer's finding — a schema legislating fields its own linter never enforced — as the design, not as a repair. ^rationale ^schema-is-the-linter ^source(gate-log-1326)>}
+
+## record: sprint — one per probe, in registry.rn
+
+{<A sprint entry names the probe and what it measures. `noun` is a sprint-core compound noun (lowercase, hyphen-separated, digits in their own segment). `spine` and `tissue` are repository-relative paths; harness/registry.ts checks they exist for a `live` entry, and an `owed` entry names a spine nobody has written yet. `metric` names the number the reading's `value` carries; `unit` its unit; `direction` says which way is better. `bar` is the value at which a reading is a finding on its own, or `none`. `cadence` is per-commit, daily or weekly. `timeout-ms` bounds the spine. `fail-on` (appended below) names the evidence set the gate fails on. `example` names the example in program.rn §2 the sprint answers. `status` is live or owed. ^record ^sprint>}
+
+{<record: field-spec
+kind: sprint
+field: noun
+values: noun
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: sprint
+field: spine
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: sprint
+field: tissue
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: sprint
+field: metric
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: sprint
+field: unit
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: sprint
+field: direction
+values: lower | higher
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: sprint
+field: bar
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: sprint
+field: cadence
+values: per-commit | daily | weekly
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: sprint
+field: timeout-ms
+values: int
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: sprint
+field: example
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: sprint
+field: status
+values: live | owed
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: sprint
+field: fail-on
+values: *
+required: no
+^field-spec>}
+
+{<Appended 2026-09-08 by the first cycle: `fail-on` is one space-separated evidence set (or `none`). The deterministic gate fails the step, before any judge is asked, when every tag in the set is present together — a conjunction, because that is exactly what a standing FAIL judgment was drawn on; a single tag is the common case and reads the same either way. It is how the ratchet promotes a standing FAIL into the spine's own gate — harness/ratchet.ts proposes the line, a reviewed edit to registry.rn takes it, and chains.ts builds the rule. ^field ^fail-on ^appended ^ratchet-promotion ^conjunction>}
+
+## record: reading — one per spine run, appended to readings/<noun>.rn
+
+{<A reading is the spine's report. `sprint` is the noun; `at` the ISO time the spine finished; `metric`, `value`, `unit`, `direction` restate the registry so a ledger reads alone; `inputs-digest` is a sha256 over whatever the spine declares as its inputs, so two readings of different states are distinguishable; `evidence` is the space-separated evidence tags the spine printed; every other line is a spine-specific field and must be `kebab-name: value`. ^record ^reading>}
+
+{<record: field-spec
+kind: reading
+field: sprint
+values: noun
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: reading
+field: at
+values: iso-time
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: reading
+field: metric
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: reading
+field: value
+values: num
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: reading
+field: unit
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: reading
+field: direction
+values: lower | higher
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: reading
+field: inputs-digest
+values: sha256
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: reading
+field: evidence
+values: *
+required: yes
+^field-spec>}
+
+## record: reading-summary — the spine's canonical stdout, never written to a file
+
+{<The summary is what the judge sees and what keys the judgment: the same fields as a reading minus `at` and minus anything that varies between two runs over the same state. Values are rounded to the precision the spine declares. It is printed, not stored; the reading is the store. ^record ^reading-summary ^no-timestamp>}
+
+## record: commission — an experiment brief the judge writes under commissions/
+
+{<A commission is a self-contained prompt for the swarm. `id` is `<noun>-<slug>`; `sprint` the noun that measures it; `finding` the judgment key it answers; `hypothesis` one sentence; `change` what to try; `predicted-delta` the expected movement of the sprint's metric with sign and unit; `executor` opus-5 or sonnet-5; `touches-code` yes or no, and yes means a merge gate. The fenced block after the record is the prompt to dispatch as-is. ^record ^commission ^self-contained-prompt>}
+
+{<record: field-spec
+kind: commission
+field: id
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: commission
+field: sprint
+values: noun
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: commission
+field: finding
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: commission
+field: hypothesis
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: commission
+field: change
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: commission
+field: predicted-delta
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: commission
+field: executor
+values: opus-5 | sonnet-5 | fable-5.1 | human
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: commission
+field: touches-code
+values: yes | no
+required: yes
+^field-spec>}
+
+## record: result — what the swarm measured, appended to results/<commission-id>.rn
+
+{<A result carries the commission id, the reading value before and after from the same spine, the two inputs digests, the delta, the executor, and where the change lives (a branch, a commit, or `unchanged` when the experiment refuted its own hypothesis — a valid outcome). ^record ^result ^refutation-is-valid>}
+
+{<record: field-spec
+kind: result
+field: commission
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: result
+field: sprint
+values: noun
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: result
+field: before
+values: num
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: result
+field: after
+values: num
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: result
+field: delta
+values: num
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: result
+field: executor
+values: opus-5 | sonnet-5 | fable-5.1 | human
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: result
+field: lives-at
+values: *
+required: yes
+^field-spec>}
+
+## record: ratchet-candidate — written by harness/ratchet.ts to ratchet.rn
+
+{<A candidate names the sprint, the spine it would gate (always the one the chain pins today), the evidence tag set, the verdict drawn every time, the count of decisions, the count of distinct states those decisions covered (the threshold is on states, since three decisions over one unchanged tree are one state), and the gate rule that would decide it. Taking a candidate is a reviewed edit to the spine and the registry, never an automatic one. ^record ^ratchet-candidate ^reviewed-not-automatic ^states-not-decisions>}
+
+{<record: field-spec
+kind: ratchet-candidate
+field: sprint
+values: noun
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: ratchet-candidate
+field: spine
+values: sha256
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: ratchet-candidate
+field: evidence
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: ratchet-candidate
+field: verdict
+values: pass | fail
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: ratchet-candidate
+field: count
+values: int
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: ratchet-candidate
+field: states
+values: int
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: ratchet-candidate
+field: rule
+values: *
+required: yes
+^field-spec>}
+
+## record: standing — written by harness/ratchet.ts to ratchet.rn
+
+{<A standing verdict is one evidence set of one spine with at least one original judgment: the sprint, the spine digest (`legacy` for requests that predate the field), the tags, every original verdict drawn on them, how many carries rode on those originals, and how many distinct states the set has been seen over. A changed spine is a new instrument and starts a new standing. ^record ^standing ^per-spine>}
+
+{<record: field-spec
+kind: standing
+field: sprint
+values: noun
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: standing
+field: spine
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: standing
+field: evidence
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: standing
+field: originals
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: standing
+field: carried
+values: int
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: standing
+field: states
+values: int
+required: yes
+^field-spec>}
+
+## record: ratchet — the header harness/ratchet.ts writes to ratchet.rn
+
+{<The ratchet header carries the judged fraction and its four counts, the threshold, and the counts of standing verdicts and candidates. ^record ^ratchet>}
+
+{<record: field-spec
+kind: ratchet
+field: schema
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: ratchet
+field: generated
+values: iso-time
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: ratchet
+field: min-count
+values: int
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: ratchet
+field: judged-fraction
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: ratchet
+field: judged
+values: int
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: ratchet
+field: carried
+values: int
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: ratchet
+field: blocked
+values: int
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: ratchet
+field: gate-only
+values: int
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: ratchet
+field: standing
+values: int
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: ratchet
+field: candidates
+values: int
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: ratchet
+field: declined
+values: int
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: ratchet
+field: rule
+values: *
+required: yes
+^field-spec>}
+
+## record: declined-candidate — a reviewer's refusal, in declined.rn
+
+{<A candidate the ratchet offered and a reviewer declined: the sprint, the evidence set, the reason, who declined and when. While the record stands the ratchet reports the set under `record: ratchet-declined` and never offers it. Declining keeps the judge in the loop; taking a candidate removes the judge, and only the second is irreversible in effect. ^record ^declined-candidate ^reviewed>}
+
+{<record: field-spec
+kind: declined-candidate
+field: sprint
+values: noun
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: declined-candidate
+field: evidence
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: declined-candidate
+field: reason
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: declined-candidate
+field: by
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: declined-candidate
+field: on
+values: *
+required: yes
+^field-spec>}
+
+## record: ratchet-declined — a declined set, as the ratchet reports it
+
+{<The ratchet's report of a standing FAIL a reviewer declined: the candidate's own fields plus the reason, the reviewer and the date from declined.rn. ^record ^ratchet-declined>}
+
+{<record: field-spec
+kind: ratchet-declined
+field: sprint
+values: noun
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: ratchet-declined
+field: spine
+values: sha256
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: ratchet-declined
+field: evidence
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: ratchet-declined
+field: verdict
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: ratchet-declined
+field: count
+values: int
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: ratchet-declined
+field: states
+values: int
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: ratchet-declined
+field: rule
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: ratchet-declined
+field: reason
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: ratchet-declined
+field: by
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: ratchet-declined
+field: on
+values: *
+required: yes
+^field-spec>}
+
+
+## Appended 2026-09-09 — the judge route's provenance and the ratchet's own ledger
+
+{<Two additions, both by appending only. First, the ratchet's rendered record gains `by-judge`, a space-separated list of `<adapter>=<count>` pairs over every judgment file, so the fraction names WHO ruled and not only how many did; a file with no provenance object counts under `unattributed`, which is what all nineteen of cycle one's files read as. Second, harness/ratchet.ts appends one `record: reading` per run to readings/ratchet.rn, in the same shape a spine's ledger uses — sprint `ratchet`, metric `judged-fraction`, value the fraction itself — so the number has a history a later sitting can read without re-running anything. `run-store` is the field that keeps it honest: `gate-only` comes from the git-ignored run store, so a reading taken without one says `absent` rather than reporting an unmeasured zero as a measured one. The reading kind is open to spine-specific fields, so these specs add value checking where there was only a kebab-case check. ^rationale ^appended ^by-judge ^ratchet-ledger>}
+
+{<record: field-spec
+kind: ratchet
+field: by-judge
+values: *
+required: yes
+^field-spec>}
+
+{<record: field-spec
+kind: reading
+field: judged
+values: int
+required: no
+^field-spec>}
+
+{<record: field-spec
+kind: reading
+field: carried
+values: int
+required: no
+^field-spec>}
+
+{<record: field-spec
+kind: reading
+field: blocked
+values: int
+required: no
+^field-spec>}
+
+{<record: field-spec
+kind: reading
+field: gate-only
+values: int
+required: no
+^field-spec>}
+
+{<record: field-spec
+kind: reading
+field: standing
+values: int
+required: no
+^field-spec>}
+
+{<record: field-spec
+kind: reading
+field: candidates
+values: int
+required: no
+^field-spec>}
+
+{<record: field-spec
+kind: reading
+field: declined
+values: int
+required: no
+^field-spec>}
+
+{<record: field-spec
+kind: reading
+field: by-judge
+values: *
+required: no
+^field-spec>}
+
+{<record: field-spec
+kind: reading
+field: run-store
+values: present | absent
+required: no
+^field-spec>}
+
+## Value shapes
+
+{<`noun` is sprint-core's compound noun pattern. `path` is a repository-relative path that must exist. `int` is a non-negative integer; `num` any finite number; `sha256` sixty-four hex characters; `iso-time` an ISO 8601 UTC timestamp; `*` free text; a pipe-separated list is an enumeration. ^shapes ^values>}
+
+{<record: schema-close
+schema: soverain/stack-sprints@1
+id: stack-sprints-schema
+field-specs: 85
+^schema ^close>}

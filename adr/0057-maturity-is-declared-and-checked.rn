@@ -1,0 +1,38 @@
+#!renown/1.1
+# ADR-0057: Maturity is declared and checked
+
+## Status
+
+Proposed.
+
+## Context
+
+{<A project name and a README can make a draft look shipped. The clean-main survey instead measured each named project at one commit, recorded its owned suite, gates, consumers and README state, and assigned one of four levels from that evidence. A reader still has to find the 61-row survey before learning whether the first directory they opened is a product, an unfinished implementation or a research artifact. ^context ^maturity ^evidence>}
+
+{<The survey defines the vocabulary in these exact words: "complete requires a green owned suite, an approving gate, a direct valid README, a consumer or documented workflow, and no governing Proposed ADR; beta has green suite and gate but misses one complete criterion or remains Proposed; alpha has a red or absent owned suite, a failed build, an uncured gate, or no approving gate; experiment is a research program, one-shot, dataset, proposal, or draft corpus without a product commitment". The definition is copied verbatim from reviews/clean-main/maturity-survey.rn so this record does not improve, soften or re-remember the classifier. ^context ^definition ^verbatim-survey>}
+
+{<Maturity is perishable. A green suite from before the project's latest result-changing change is not evidence about the present project, and a label that survives such a change without becoming visibly stale is a hope written as a fact. ^context ^risk ^staleness>}
+
+## Decision
+
+**1 — Four levels, one measured vocabulary.** {<The only maturity values are `complete`, `beta`, `alpha` and `experiment`, with the evidence requirements in the survey definition quoted above. No synonym, numeric rank or confidence score is a fifth level. ^decision ^vocabulary ^closed>}
+
+**2 — A level is a dated evidentiary claim, never a hope.** {<Every declaration cites one survey row, carries the measured commit and time, preserves that row's suite totals and command, gates, consumers and README boolean, and names one fact that would move the project up. A desired future state belongs only in that move-up fact; it cannot raise the present level. ^decision ^claim ^evidence ^date ^never-a-hope>}
+
+**3 — The registry is the machine authority.** {<The repository root carries `maturity.json`, schema `soverain/maturity-registry@1`, with exactly one entry for every path in reviews/clean-main/maturity-survey.json. fleet/schemas/maturity.schema.json closes the root, entry, evidence, suite, measured-at and optional status-line exemption objects with `additionalProperties: false`; it restricts the level to the four values and the measured commit to a full Git object name. The exemption is exactly `exempt: true` with a non-empty reason, and it does not replace the required level or evidence. Survey evidence is copied, not recomputed while the registry is authored. ^decision ^registry ^closed-schema ^survey-row ^status-line-exemption>}
+
+**4 — The first screen projects the registry.** {<Unless an entry carries the closed status-line exemption, the first paragraph after each project's H1 is its Status line. A Renown README uses `{<Status: <level> — <one-line evidence>, measured <date> at <commit>. ^maturity ^status-line>}`. A Markdown README uses `**Status:** <level> — <one-line evidence>, measured <date> at <commit>.` The evidence phrase is the canonical summary of suite pass, fail and skip totals, gate count, consumer count and whether a direct README existed at measurement time. The line is a projection; changing it never changes the registry. An exemption names why an owner-governed README cannot carry that projection and skips only the paragraph comparison. ^decision ^readme ^first-screen ^status-line ^status-line-exemption>}
+
+**5 — The maturity spine rejects drift.** {<`bun run fleet maturity check` exits 1 and prints one line per defect when a surveyed path has no registry entry, its README is absent, its non-exempt first-screen Status line is not the registry's canonical projection, its entry cites no survey row, its registry shape is invalid, or its measured commit predates the last commit touching the project path after its own README.rn and README.md are excluded. The last applicable project commit is derived with `git log -1 --format=%H -- <path> ":(exclude)<path>/README.rn" ":(exclude)<path>/README.md"`, and freshness means that commit is an ancestor of or equal to the measured commit. `--report` prints every surveyed path with its level, freshness, measured-at commit and latest commit after those exclusions, then exits zero so stale state remains inspectable. ^decision ^spine ^staleness ^report ^readme-exclusion>}
+
+**6 — The check is part of the repository proof.** {<The spine is a one-shot Fleet verb, a per-commit stack sprint named `maturity` with metric `maturity-defects` and bar zero, and a doctor step. The fixture suite proves missing and disagreeing projects, a fresh project changed later only through its README, a stale project changed later through source, and a governed Status-line exemption before the implementation is accepted. ^decision ^fleet ^sprint ^doctor ^red-first>}
+
+## Consequences
+
+{<A reader sees a bounded claim before product prose and can follow the survey-row path to its source evidence. `complete` becomes deliberately expensive: no amount of README confidence substitutes for a suite, a gate, a consumer or workflow, and the absence of a governing Proposed ADR. ^consequence ^honesty ^findability>}
+
+{<Any substantive commit under a project path can make its declaration stale. The repair is a new measurement and registry update, not changing the date or copying the previous label forward. The resulting friction is the cost of making maturity decay visible instead of silently preserving a once-true claim. ^consequence ^maintenance ^staleness>}
+
+{<The prompt dataset presents a governed collision for the implementation: the survey includes `prompts`, while the clean-main scope says never to edit `prompts/`. This record does not grant an exception to that prohibition. Its registry entry instead carries a closed Status-line exemption with the reason, while approvals/items.rn card `prompts-readme-status-line` carries the exact paragraph Sarthak may paste into his dataset contract. The check still requires the project's level, evidence, survey row, README and freshness. ^consequence ^constraint ^status-line-exemption ^owner(sarthak)>}
+
+{<Status-only README commits occur after the survey measurement, but the two exclusion pathspecs keep those projections from invalidating their own evidence. Other files under a project path, including standing observations and agent logs in their respective dataset projects, remain result-changing project work under this rule. Only a new measurement can refresh evidence after such work. A green pre-commit run does not establish that the committed tree is green. ^consequence ^hazard ^self-application ^readme-exclusion>}

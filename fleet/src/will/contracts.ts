@@ -105,8 +105,10 @@ export interface WillPolicy {
   readonly signalWeights: Readonly<Record<ValueKind, Rational>>;
   readonly componentCaps: Readonly<Partial<Record<ValueKind, Rational>>>;
   readonly unitScales: Readonly<Record<string, Rational>>;
-  readonly hopAttenuation: Rational;
-  readonly maxDepth: number;
+  /** Ruling a2 (option A, 2026-09-08): a like adds the same potential as a view (r³), converting only at a confirmed outcome; ADR-0036's zero-allocation rule for likes is untouched. True is the ruled default for new houses (see `shadowTidePolicy`); every historical fixture pins this false explicitly to reproduce its numbers byte for byte. */
+  readonly likesFeedPotential: boolean;
+  /** Ruling a3 (option A, 2026-09-08): unconverted potential on a work carries across tide boundaries, decaying at the same rate r as will, and converts additively at the next confirmed outcome on that work -- one decay law for both quantities, no second clock (principles/will.rn's "What decays" §, one-parameter rule). True is the ruled default for new houses (see `shadowTidePolicy`); every historical fixture pins this false explicitly to reproduce its numbers byte for byte -- reversal is just this flag, a pinned input, so nothing recorded is ever lost. */
+  readonly potentialCarries: boolean;
   readonly cutoff: string;
   readonly eligibleEvidenceClasses: readonly EvidenceClass[];
   readonly prohibitedUses: readonly string[];
@@ -250,21 +252,21 @@ export function validateWillPolicy(value: unknown): WillPolicy {
   const issues: string[] = [];
   const item = record(value, "policy", issues);
   if (!item) throw new WillValidationError(issues);
-  exactKeys(item, ["schema", "policyId", "version", "sourceSeed", "attributionBudget", "materialityWeights", "signalWeights", "componentCaps", "unitScales", "hopAttenuation", "maxDepth", "cutoff", "eligibleEvidenceClasses", "prohibitedUses"], [], "policy", issues);
+  exactKeys(item, ["schema", "policyId", "version", "sourceSeed", "attributionBudget", "materialityWeights", "signalWeights", "componentCaps", "unitScales", "likesFeedPotential", "potentialCarries", "cutoff", "eligibleEvidenceClasses", "prohibitedUses"], [], "policy", issues);
   if (item["schema"] !== WILL_SCHEMAS.policy) issues.push(`policy.schema must be ${WILL_SCHEMAS.policy}`);
   text(item["policyId"], "policyId", issues);
   text(item["version"], "version", issues);
-  if (!Number.isInteger(item["maxDepth"]) || Number(item["maxDepth"]) < 0) issues.push("maxDepth must be a non-negative integer");
+  if (typeof item["likesFeedPotential"] !== "boolean") issues.push("likesFeedPotential must be a boolean");
+  if (typeof item["potentialCarries"] !== "boolean") issues.push("potentialCarries must be a boolean");
   if (!isUtcTimestamp(item["cutoff"])) issues.push("cutoff must be an RFC3339 UTC timestamp");
   stringList(item["prohibitedUses"], "prohibitedUses", issues, false);
   stringList(item["eligibleEvidenceClasses"], "eligibleEvidenceClasses", issues, false);
   const parsedScalars = new Map<string, Rational>();
-  for (const [path, candidate] of [["sourceSeed", item["sourceSeed"]], ["attributionBudget", item["attributionBudget"]], ["hopAttenuation", item["hopAttenuation"]]] as const) {
+  for (const [path, candidate] of [["sourceSeed", item["sourceSeed"]], ["attributionBudget", item["attributionBudget"]]] as const) {
     try { parsedScalars.set(path, parseRational(candidate as Rational)); } catch (error) { issues.push(`${path}: ${error instanceof Error ? error.message : String(error)}`); }
   }
   if (parsedScalars.get("sourceSeed") && compare(parsedScalars.get("sourceSeed")!, ZERO) < 0) issues.push("sourceSeed must be non-negative");
   if (parsedScalars.get("attributionBudget") && (compare(parsedScalars.get("attributionBudget")!, ZERO) <= 0 || compare(parsedScalars.get("attributionBudget")!, { numerator: "1", denominator: "1" }) > 0)) issues.push("attributionBudget must be greater than zero and at most one");
-  if (parsedScalars.get("hopAttenuation") && (compare(parsedScalars.get("hopAttenuation")!, ZERO) < 0 || compare(parsedScalars.get("hopAttenuation")!, { numerator: "1", denominator: "1" }) > 0)) issues.push("hopAttenuation must be between zero and one");
   const parsedWeights = new Map<string, Rational>();
   for (const [path, keys] of [["materialityWeights", ["primary", "substantial", "supporting"]], ["signalWeights", ["realized-net-revenue", "qualified-usage", "explicit-acceptance", "verified-reuse", "deployment", "downstream-citation", "subscription", "rsvp", "tool-download", "refund", "revert", "correction"]]] as const) {
     const weights = record(item[path], path, issues);

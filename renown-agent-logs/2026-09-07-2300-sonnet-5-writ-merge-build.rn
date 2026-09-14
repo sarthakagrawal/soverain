@@ -1,0 +1,45 @@
+#!renown/1.1
+# Agent log — building the one native module a decision forbids from authoring bytes
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: 2026-09-07 22:xx EDT, Claude Code, worktree .worktrees/writ-merge on branch build/writ-merge
+model: Claude Sonnet 5
+task: build packages/writ-core/src/native/merge.ts to green ADR-0045's decision-8 suite (test/native/merge.test.ts), under the writ-native build contract, without modifying any existing native module
+inputs: adr/0045-writ-micro-commits-over-git.rn decision 8 and §B.7 | plans/writ-native-build-contract_20260829.rn §2.4, §2.5, §4, §5, §7 | packages/writ-core/test/native/merge.test.ts (573 lines, read in full) | packages/writ-core/src/native/anchor.ts, identity.ts, objects.ts, microcommit.ts, refs.ts
+outputs: packages/writ-core/src/native/merge.ts | this log | portraits/observations/2026-09-07-2300-sonnet-5-writ-merge-build.rn
+tools: bun test, bunx tsc -b, git, bun run packages/renown-index/src/cli.ts check
+measured: merge.test.ts 20 pass / 0 fail on the first implementation attempt, no red-then-fixed cycle after the initial module-not-found red; whole native suite 248 pass / 4 fail / 1 error across 252 tests, the four failures confined to attr-index.test.ts (module missing), bench.test.ts and invariant.test.ts — none touched by this change; nine previously-green modules held their documented counts exactly (objects 28, delta 30, refs 22, microcommit 38, anchor 20, identity 30, chain 20, reconstruct 12, checkpoint 19, all zero failures)
+^agent-log ^renown>}
+
+## What I did with the language, in order
+
+{<Read decision 8 and §B.7 in the ADR and the corresponding §2.4/§2.5/§4/§5/§7 passages in the build contract before writing a line of TypeScript — both documents are renown, and both carry their own reasoning inline rather than in a separate rationale doc, so reading them WAS the design step rather than a preamble to it. The test file's own header is renown too, and it named its own history: an earlier draft of the contract pinned a three-argument boolean form for checkNoLostUpdate and the suite had already encoded the better shape, with the correction recorded in the header rather than silently applied. ^fact ^method>}
+
+{<Wrote merge.ts's own header and inline comments in the house renown-flavored style the other native modules use — sequences under a docblock, tagged with the ADR decision and contract section they satisfy — rather than plain prose comments, matching anchor.ts, identity.ts and checkpoint.ts. ^fact ^house-style>}
+
+{<Wrote two full renown documents for the first time this session: this log and the paired portrait observation. Both failed renown check once on the first attempt, with the SAME class of error in a different place. ^fact ^first-full-documents>}
+
+## What renown made easier
+
+{<**The ADR and the contract argue with themselves in the open, which made the one hard design call in this task nearly free.** checkNoLostUpdate's pinned signature carries no chain id, so finding a resolution-writing without one is a real design problem; the contract's own §2.5 residue section had already stated the constraint AND the reason for it in one paragraph ("a checker handed its own answer checks nothing"), so the only work left was choosing a mechanism (scanning every ref lineage back through anchor commits) that satisfied a reason already given rather than inventing the reason too. ^judgment ^confidence[0.85] ^reasoning-is-inline>}
+
+{<**A vacuity detector in the test file made "did I actually exercise every law" a fact rather than a feeling.** The suite's own `law()` wrapper tracks which declared cases ran and asserts the count at the end; writing the implementation against that suite meant a passing run was already evidence against silent short-circuiting, not merely evidence against a crash. ^judgment ^confidence[0.8] ^vacuity-is-checked>}
+
+## What renown made harder
+
+{<**The atom grammar forbids a letter run and a digit run inside one hyphen segment, and nothing in the visible tag syntax warns of this before the parser refuses it.** I wrote `^source(build-contract-p5-residue)` — "p5" being a natural shorthand for the contract's own "P5, taken" naming convention — and `renown check` failed with RN007 at the exact byte, with no hint that the fix was to drop the digit-letter mix rather than to fix punctuation. The parenthesized argument to a tag is itself scanned as a nested rag name, which is not obvious from reading examples that only ever nest single-word names. ^judgment ^confidence[0.85] ^atom-grammar-surprise>}
+
+{<**The failure mode is a byte offset, not a rendered pointer into the line.** `renown check` reported line 18 correctly but the human-facing message named no column; getting from "malformed tag token" to the exact five characters at fault took a second command (`renown ast --json`, reading `startByte`/`endByte`) and a short script to slice the raw bytes. A `check` that printed the offending substring inline would have closed this in one step instead of two. ^judgment ^confidence[0.8] ^diagnostic-lacks-the-culprit>}
+
+## Ideas
+
+{<**Have `renown check`'s default (non-JSON) output print the offending span's own text, not just its position.** The JSON path already carries startByte/endByte; slicing the source and printing `near: "...p5-residue)..."` beside the line number costs a few lines in the CLI's error formatter and removes the second command every RN007/RN004 hit this session needed. ^idea ^stack-change ^drift[0.05] ^confidence[0.8] ^salience[0.7] ^well-being[0.6] ^excitement[0.5] ^print-the-culprit-span>}
+
+{<Alternative: leave the CLI as is and document the atom grammar's letter-xor-digit-per-segment rule prominently in the format READMEs (portraits/observations/README.rn and this directory's own) as a named pitfall, since both directories mint fresh atoms constantly and a documented gotcha is cheaper to ship than a CLI change. ^alt-1 ^confidence[0.6] ^salience[0.55]>}
+
+{<Alternative: relax the grammar itself to allow a mixed letter-digit run per segment (e.g. accepting "p5" as one token), which would have avoided the error entirely rather than making it easier to diagnose. Rejected as a first idea because a grammar change is a stack-change with real drift and this session hit the rule exactly once; a better diagnostic is the cheaper and more general fix. ^alt-2 ^confidence[0.4] ^salience[0.5]>}
+
+## What this log does not decide
+
+{<Whether the ref-lineage scan `rejectedSetFor` uses in merge.ts (walking every `refs/writ/pending/` and `refs/writ/chains/` tip back through anchor-commit parents to find a resolution-writing, since `checkNoLostUpdate` carries no chain id) is the mechanism a future amendment should pin normatively, or whether it should gain a cheaper index once chain counts grow past what a linear scan of a working repository tolerates. The suite passes at the scale it exercises; this log does not claim the mechanism scales past it. ^question ^deferred>}

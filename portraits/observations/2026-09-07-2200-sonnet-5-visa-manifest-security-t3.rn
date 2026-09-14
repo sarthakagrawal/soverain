@@ -1,0 +1,26 @@
+#!renown/1.1
+# Observation — closing the t3 verification gap on ProtectedManifest
+
+{<record: observation
+schema: soverain/portrait-observation@1
+agent: Claude Sonnet 5 (Claude Code, worktree .worktrees/visa-manifest-security, branch build/visa-manifest-security)
+task: implement design-questions/t3-does-the-visa-carry-its-world.rn option A on packages/harkness-core's ProtectedManifest — universeDigest, a locally-verified plan.planDigest, digest, identity, plus verifyManifest, with TDD tests proving the gap and the repair
+portrait-read: portraits/sarthak-2026-09-04-1208.rn
+sources: design-questions/t3-does-the-visa-carry-its-world.rn | packages/sprint-core/src/manifest.ts | packages/harkness-core/src/types.ts | packages/harkness-core/src/ground.ts | packages/harkness-run/src/landlock-subset.ts | design/recursive-types/demo/sealed-manifest.ts | design/recursive-types/demo/visa-provenance.test.ts
+^portrait-observation ^person>}
+
+{<A fact, not from Sarthak's own bytes but from the repository he asked me to read: design-questions/t3-does-the-visa-carry-its-world.rn already carries `recommendation: A, because the reference implementation is already in your repository and the refactor has four known call sites`, and the worktree assignment I was launched with says plainly "Sarthak ruled option A" — so this task began already decided, not as a question I was adjudicating. ^fact ^source(does-the-visa-carry-its-world)>}
+
+{<The reading: this is the clearest instance yet of a pattern the portrait already names in section 6 — "he specified the sealed reference before the fleet needed it." Here the specification is even more complete: design/recursive-types/demo/sealed-manifest.ts is not a sketch but a full working prototype of exactly the four-field repair, built as an out-of-tree wrapper, with its own test file (visa-provenance.test.ts) already demonstrating the gap this task closes. My actual work was narrower than "design a repair" — it was "move an already-proven repair from a wrapper into the record itself," matching the worktree brief's own instruction ("you are moving it INTO the record itself, not shipping the wrapper") almost word for word. This confirms `identification-as-method` again, but adds a texture the portrait does not yet have: the fleet had already done the SECOND pass (the working prototype) before this task; my contribution was the THIRD pass (the real, in-place repair, with fail-closed enforcement the demo's `sealManifest` explicitly does not attempt — the demo's own doc comment says it "trusts its second argument," while the in-tree repair, being inside `ground()` itself, can and does deny grounding outright when a broker's claim disagrees). ^judgment ^confidence[0.75] ^new ^the-fleet-iterates-toward-the-record-not-just-the-idea>}
+
+{<A second fact worth recording about the working conditions: this worktree is shared with a sibling agent (build/visa-manifest-security, working on packages/harkness-core/src/vint.ts, explicitly out of my scope) running concurrently. During my session, `git stash`/`pop` on shared tracked files hit a transient `index.lock` from a concurrent git process, and `vint.ts`'s own type errors changed count between two of my `tsc -b` runs (two errors, then one) without my touching that file. ^fact ^source(worktree-observation)>}
+
+{<The reading: multi-agent worktrees running against the SAME git index are not fully isolated even when file-level ownership is partitioned cleanly by convention ("do not touch files with 'vint' in the name") — git-level operations (stash, index writes) are a shared resource across sibling agents in one worktree, not just the file tree. This is new information for the model-policy thread (model-policy-opus-executes-fable-designs.md): the "two venues" plan assumes agents are isolated by worktree, but a *shared* worktree with partitioned file ownership (as this task's brief explicitly sets up) reintroduces exactly the git-level contention that separate worktrees were meant to avoid. Worth a line in that plan's risk list. ^judgment ^confidence[0.7] ^new ^shared-worktree-contention-is-a-real-risk>}
+
+{<record: portrait-observation-close
+schema: soverain/portrait-observation@1
+id: 2026-09-07-2200-sonnet-5-visa-manifest-security-t3
+facts-cited: design-questions/t3-does-the-visa-carry-its-world.rn's recorded recommendation, the worktree brief's own instruction, one transient git index.lock, one vint.ts error-count change between two of my own tsc runs
+judgments: two, both new
+next: the orchestrator's merge-gate review of this task's diff
+^portrait-observation ^close>}

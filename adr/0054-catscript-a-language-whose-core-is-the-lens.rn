@@ -1,0 +1,38 @@
+#!renown/1.1
+# ADR-0054: CatScript — a language whose core is the lens, built in Lean 4, compiled to pure Rust
+
+## Status
+
+Proposed (authored 2026-09-11 by Claude Fable 5.1 on the user directive of 16:38 EDT, captured verbatim in `prompts/2026-09-11-1638-execute-catscript-readme-one-shot.md`; ratification is his)
+
+## Context
+
+{<His brief, `catscript/README.md`, asked for a new language and set its properties in one paragraph: ^context ^fact>}
+
+{<"Use Lean 4 to build a new metaprogamming language that compiles into pure rust, name the language "CatScript", it will not have Lean 4 as a dependency, and it will have the same developer experience as someone writing Typescript using all arktype functionality. CatScript represents category theory as well as Haskell, has the same level of type safety as Haskell, and has the same level of homoiconicity as Julia, is hygienic by default like Julia. CatScript enables metaprogramming at compile time for developers, and at runtime through integration with the renown ecosystem (such as proposed systems like cromag (in this directory) and chromatic (elsewhere in this repo).)" ^quote(sarthak) ^verbatim ^source(catscript-readme)>}
+
+{<Beside the brief sat three documents he described as "wrong in many places", whose philosophy he asked to have taken as binding: a category-theoretic account of interfaces in which a substrate is projected into per-consumer perceptual targets and intent flows back. `catscript/mathematics.rn` reads them against the structure they reach for and records what is true, what is refuted, and what Lean checks. The stack this lands in already says "no lens is inherently privileged over another lens in its theory" (README §Hue) and "types are the interface" (README §Quickstart, ArkType); the language is where those two sentences become one construct. ^context ^judgment ^confidence[0.85]>}
+
+## Decision
+
+**1 — The core is the polynomial lens.** {<An `interface` is a polynomial `Pos × y^Dir`; a `machine` is a lens `S y^S → Pos × y^Dir` (a state, a readout, an update); a `lens` is a morphism between interfaces, forward on positions and backward on directions; consumption is composition. `catscript/lean/CatScript/Poly.lean` states this in Lean with the dependent form and proves the category laws, the functor laws for containers, `through_through`, `run_through`, and the corrected slot-budget naturality (`topBy_truncate`). The prelude's `Lens` and `Machine` are the monomial fragment of that formalization, written in CatScript. ^decision ^core ^poly>}
+
+**2 — Lean builds it; nothing ships with Lean.** {<The compiler — lexer, parser, macro expander, checker, evaluator, emitter — is a Lean 4 program with no dependency beyond core Lean, compiled to a native executable. Its output is one `.rs` file with no crates. A CatScript program depends on `rustc` alone; the compiler's own dependency on Lean is the forge's, not the artifact's. ^decision ^no-dependency ^pure-rust>}
+
+**3 — ArkType is the type layer.** {<A `type` declaration is one text with two meanings: a static shape for Hindley–Milner and a `TypeSpec` validator for `X.parse : Value → Result<X, TypeError>`, derived by the compiler with `X.spec` and `X.toValue`. The ArkType dialect inside string literals is the one in `language.rn` §5; bounds live only in the spec, shapes only in the checker. ^decision ^arktype ^two-meanings>}
+
+**4 — Homoiconic, hygienic by default.** {<`Expr` is a prelude data type in bijection with the compiler's syntax tree; `quote`/`$` build it; a `macro` is a CatScript function from syntax to syntax run by the compiler's evaluator; every identifier a template introduces is marked with the expansion's mark and resolves either to a marked binder or to a global, never to a caller's local, and argument syntax resolves at the call site; `escape` opts out. `catscript expand` prints the result. ^decision ^homoiconic ^hygiene>}
+
+**5 — Runtime metaprogramming is a lens built from rags.** {<`std/renown` reads a renown 1.1 document into sequences and rags; a rag is a tree of atoms with scalars, and a program interprets a consumer's profile to choose or parametrize a lens at run time. The reader is a consumer-side subset of `packages/renown-core`, and its parity with `renown ast --json` is a test, not a claim. ^decision ^runtime ^renown>}
+
+**6 — The evaluator is the reference; Rust is tested against it.** {<`catscript run` is the semantics; `catscript build` must print the same bytes on every example (`catscript/test/examples.test.ts`). No verified-compiler claim is made. ^decision ^differential>}
+
+**7 — The honest scope of v0.** {<No effect system (`print` and `fail` are unrestricted); monomial interfaces only; unions are literal unions and `| undefined`; closed records; monomorphic local `let`; derived `show` and `==` are the only type-class-like mechanism. Each is a decision recorded in `language.rn` §12 and priced in `CATSCRIPT.rn`. ^constraint ^v0>}
+
+**8 — Where it lives.** {<Under `catscript/` at the repository root, beside his four files unchanged, and not under `packages/`, which is a protected surface; promotion to a package is a separate ceremony. ^decision ^location>}
+
+## Consequences
+
+- {<`catscript/language.rn` is the contract; `catscript/mathematics.rn` is the reading of his sketch; `catscript/CATSCRIPT.rn` is the design record and the price list. The corpus under `catscript/examples/` with `.out` files is the acceptance. ^consequence>}
+- {<Reversal: user directive. The Lean formalization stands on its own even if the language is abandoned; the four source files under `catscript/` are his and untouched. ^consequence ^reversal>}
+- {<Next steps recorded, not taken: dependent interfaces (v1), an effect type, an affine-usage analysis in the emitter, verification of the prelude's lens functions against Poly.lean by reflection. ^consequence ^owed>}

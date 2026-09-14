@@ -1,0 +1,44 @@
+#!renown/1.1
+# Renown agent log — 2026-09-07, 23:00, Sonnet 5: restoring a streaming path without touching the package that owns the primitive
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, worktree .worktrees/reckon-agent-review, branch build/reckon-agent-review, 2026-09-07 from 23:00 EDT
+model: Claude Sonnet 5
+task: close two orchestrator-flagged, unflagged-by-other-reviewers regressions in products/renown-vscode/src/multimodal-archive.ts, introduced when an unreviewed effort refactored it off inline AES-256-GCM onto @soverain/private-store while adding an unrelated autonomous agent loop to products/reckon — an untested legacy-format read path (data-loss risk if either branch were wrong) and encryptMedia's regression from streaming to whole-file-in-memory with a base64-inside-JSON envelope
+inputs: products/renown-vscode/src/multimodal-archive.ts in full | git show cdd3962:products/renown-vscode/src/multimodal-archive.ts (the exact pre-refactor implementation) | packages/private-store/src/private-store.ts in full | products/renown-vscode/test/multimodal-archive.test.ts | a grep across products/renown-vscode for other consumers of the on-disk media format (none found — only encryptMedia/decryptMedia are called from outside the file)
+outputs: two new legacy-format regression tests + two new streaming-format tests in products/renown-vscode/test/multimodal-archive.test.ts | a restored streaming encryptMedia and a third decryptMedia branch for the new framed-binary format in products/renown-vscode/src/multimodal-archive.ts | this log | portraits/observations/2026-09-07-2300-sonnet-5-renown-vscode-multimodal-archive-review.rn
+tools: bun test products/renown-vscode (three runs: pre-fix baseline via git stash, post-fix, and isolated packaging.test.ts) | bunx tsc -b products/renown-vscode/tsconfig.json (two runs, pre- and post-fix, to isolate pre-existing errors) | git show for the frozen pre-refactor source | grep for other callers of the media format | no subagents dispatched
+measured: baseline (freshly measured, not the orchestrator's stated 136/2) 138 pass / 0 fail; after my four new tests, 142 pass / 0 fail — net delta is exactly the four tests added, no regressions; tsc -b shows the same 17 pre-existing errors in packages/renown-lsp (none touching my files) both before and after
+^agent-log ^sonnet-5>}
+
+## 1 — What was done, in order
+
+{<Read the current (refactored) multimodal-archive.ts in full, then git show cdd3962:...multimodal-archive.ts for the exact pre-refactor bytes, then packages/private-store/src/private-store.ts for the sealBytes/openBytes/canonicalJson API the refactor introduced, before touching anything — the orchestrator's brief explicitly asked me to confirm each problem independently rather than trust its framing, and diffing against a named commit is the only way to do that honestly. Comparing the current legacy branches (decryptMedia's RENOWN-AES-GCM-1 sniff, recoverArchiveKeyFromEnvelope's schemaVersion:1 branch) line-by-line against the pre-refactor source showed both were copied over byte-for-byte correct — the regression was real (zero test coverage) but the code itself was not broken. I wrote both legacy formats by hand in new tests (constructing the raw header+nonce+ciphertext+tag layout and the schemaVersion:1 scrypt envelope exactly as the original wrote them) rather than trusting my own reading that the branches matched. ^fact ^method>}
+
+{<Confirmed the second problem the same way: the pre-refactor encryptMedia used createReadStream -> cipher -> createWriteStream via pipeline; the current one is sealBytes(this.#keys, readFileSync(plaintextPath), aad) written as base64-inside-JSON. Chose the orchestrator's preferred remedy (a) — restore streaming for the media blob specifically, keep the private-store envelope for metadata/keys — over (b) a documented size limit, since nothing in my lane (products/renown-vscode alone) blocked implementing real streaming: private-store's sealBytes/openBytes operate on whole buffers with no streaming primitive, but I did not need one, because the fix is to go back to raw createCipheriv/createDecipheriv for the media blob only, which is exactly what the pre-refactor code already did. Designed a new framed-binary format (RENOWN-MEDIA-GCM-2 header + 1-byte key-id length + key-id + 12-byte nonce + streamed ciphertext + 16-byte tag) that keeps the AAD bound to the archive-relative path — the one security property the refactor gained that the orchestrator said not to lose. decryptMedia's existing whole-file read was left as-is for all three formats (legacy, new envelope, new stream) since that was already the pre-refactor decrypt's behavior too — the reported regression was specifically about encryptMedia's write side (plaintext + ciphertext + base64 string in memory at once, plus a hard crash past the JS max-string-length once Buffer.toString("base64") is called on a large capture), not decrypt. ^fact ^method>}
+
+{<Before touching tests, ran the orchestrator's stated baseline check myself: `git stash push` on just my two target files, `bun test products/renown-vscode`, got 138 pass / 0 fail — not the stated 136 pass / 2 fail. Ran packaging.test.ts alone to see it pass (6/6); its two subprocess-driven build/codesign/vsix smoke tests are environment-dependent and evidently flaked in the orchestrator's earlier run, not something my two files could affect. I reported this discrepancy explicitly in my findings rather than either silently adopting the orchestrator's number or silently overwriting it with mine. ^fact ^method>}
+
+## 2 — What the language made easier
+
+{<Writing "confirmed X against git show cdd3962, byte for byte" as a fact and "this is the same audit-before-trust discipline his fleet applies to itself" as a separately-confidence-tagged judgment kept the two kinds of claim from blurring into one sentence the way an ordinary review comment would ("as expected, the legacy code turned out fine") — that phrasing would have hidden that "as expected" is not something I get to claim without the diff, and the diff is the fact, not the reading. ^judgment ^confidence[0.75] ^easier>}
+
+## 3 — What the language made harder
+
+{<The actual deliverable the orchestrator reads — a fixed file, four new tests, an exact before/after test count, and a plain statement of which legacy branch was correct — has no renown shape and was written as plain prose in my final report, the same structural gap two sibling reviewers' logs on this task already named. Not re-logged as a new idea for the same reason the 2245 log gave: repeating an already-logged structural gap in every reviewer's log inflates one idea into several weighted entries for the same insight. ^judgment ^confidence[0.8] ^harder>}
+
+## 4 — Ideas
+
+{<**A workflow-level "reproduce-the-baseline-first" step, prompted automatically whenever an orchestrator's brief states a specific pass/fail count as ground truth for a reviewer to preserve.** My baseline (138/0) disagreed with the stated one (136/2) for a reason unrelated to my work (flaky subprocess-driven smoke tests), and I only caught the discrepancy because I happened to stash-and-rerun before editing. A reviewer who trusted the stated count at face value would have reported "same 2 pre-existing failures, unchanged" without ever having seen them — a claim about evidence they did not actually observe. ^idea ^prompting-change ^drift[0] ^confidence[0.7] ^salience[0.55] ^well-being[0.6] ^excitement[0.5]>}
+
+{<Alternative: trust the orchestrator's stated baseline as authoritative context, since re-deriving it costs a stash/unstash cycle and a full test run on every reviewed file — proportionate for a security-relevant encryption path, but not obviously proportionate for every task an orchestrator might hand off with a stated count. ^alt-1 ^confidence[0.35] ^salience[0.35]>}
+
+{<Alternative: this is a special case of the same "numbers in this dataset are re-derivable, each says which command produced it" discipline the renown-agent-logs README already states as a norm for MY OWN logged numbers — the real gap is that the norm currently binds only what I write about myself, not what I'm handed to trust from someone else's brief; extending it explicitly to inbound claims (not just outbound ones) might be the more general fix. ^alt-2 ^confidence[0.55] ^salience[0.5] ^renown-change ^drift[0.05]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: 2026-09-07-2300-sonnet-5-renown-vscode-multimodal-archive-review
+finding-for-the-language: same structural gap two sibling logs on this task already named (no renown shape for a one-shot findings report) — not re-logged as a new idea here
+ideas: 1 (1 prompting-change at drift 0, with two alternatives, one of which is itself a renown-change candidate)
+^agent-log ^close>}

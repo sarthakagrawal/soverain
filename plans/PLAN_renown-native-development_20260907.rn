@@ -1,0 +1,1528 @@
+#!renown/1.1
+# PLAN — renown-native development: the desk, the provenance gate and the vocabulary contract, buildable in one shot
+
+{<record: plan
+schema: soverain/plan@1
+authored: 2026-09-07 from 22:40 EDT (Claude Fable 5.1, Claude Code) — for a team of engineers with no further supervision and no access to the author; every behaviour is a test that can be written before the code, every file is named, every command carries its expected exit code
+status: DRAFT — executable on his word; the tasks marked his-act need him
+argument: proposals/renown-native-development-v2.rn — the proposal this plan executes; its claims are cited by handle (c-desk, c-invariant-is-the-gate, c-vocabulary-conforms, ...) and its falsifiers by handle (f-desk-seven-days, f-rnd-annotation-unit, ...)
+ruling: Sarthak, 2026-09-07 20:30 EDT, verbatim — "create a complete plan in renown to implement the technical solution in one shot in the level of depth that a team of google L5 engineers with no further supervision can implement the work in one shot"
+governs: fleet/src/ (ten new verb or library modules and one changed), fleet/test/, fleet/fixtures/, fleet/provenance/, vocabulary/design-exploration/ (one registry layer, one contract file, seven amendments), vocabulary/desk/, products/darksight/src/desk/, products/darksight/web/desk.js, products/darksight/test/, desk/ (his corpus's desk directory), agent-instructions-standing-preamble.rn (one token), scripts/renown-project.ts (retired into fleet project)
+does-not-touch: specs/normative/**, specs/contracts/**, conformance/**, packages/*/src/index.ts, packages/*/package.json, packages/renown-core/src/parse.ts, fleet/src/gate.ts, fleet/src/protected.ts — every one is a protected glob in fleet/config/protected-surface.manifest.json, and section 7 names the ceremony each would need
+measured-at: soverain2 main cdd3962, 2026-09-07; every path and line number below was read at that commit
+executes-as: an Opus 5 orchestrator dispatches; Sonnet 5 executes every task marked executor sonnet through the harness in subagent/ (section 9 carries a fully formed TaskRequest); Fable gates every merge in a fresh clone; Sarthak performs the tasks marked his-act
+^plan ^renown-native ^desk ^provenance ^one-shot>}
+
+## 0 — The shape, and why in this order
+
+{<Three tracks and one ceremony. Track P builds the provenance invariant as fleet verbs and one corpus test, so the gate that already runs `bun test` refuses an over-reaching origin claim without any protected file changing (proposal c-invariant-is-the-gate). Track V writes the vocabulary contract that section 3 of the proposal states, ships it as one registry layer, and amends the seven declaration files that contradict it. Track D completes Darksight into the desk: four screens and one fold over service methods that exist plus one new method family, with annotations written through the ratified reknown path (c-rnd-write-path). The ceremony, D0, is the workbench ratification — his act — and nothing in the three tracks waits on it; it unblocks direct `.rn` editing when it lands. ^decision ^shape ^confidence[0.9]>}
+
+{<Wave 0 is every task with no dependency, and it is deliberately wide: the contract file, the registry layer, the shared document reader, the projector, the fence checker, the lexicon exclusion, the preamble repair and the desk records can all be built at once by eight sessions that never read each other's work, because each one's interface is written here and each one's test is written here. The critic's finding that eight blind authors produced four inconsistent joins is answered by writing the joins first — section 2 and section 3 are the joins. ^decision ^wave-zero ^contract-first ^confidence[0.85]>}
+
+{<Nothing in this plan edits a document by machine. Every verb reports; no verb rewrites `expect:` lines, migrates `^alt-1` to `^instead`, or renumbers a handle. A corpus whose tools rewrite it has an audit trail that describes the tools. ^constraint ^report-only ^confidence[0.95]>}
+
+## 1 — What exists, by path, and what this plan does not build
+
+{<Darksight, `products/darksight/`: `src/service/runtime.ts` (595 lines, thirty-one JSON-RPC methods in one `switch`, lines 286–579), `src/service/corpus.ts` (`inventoryCorpus`, `CorpusDocument` with `kind` and `writable`), `src/service/protocol.ts` (`DarksightRequestError`, `requiredString`, `optionalString`, `paramsRecord`), `src/service/public-package.ts` (the allowlist: `@soverain/renown-core`, `renown-index`, `renown-lsp`, `renown-rnd`), `web/app.js` (1,355 lines; `rpc(method, params)` at line 146 is the one call path), `web/index.html` (the rail at line 32, the stage at 42, the document view at 65), `test/runtime.test.ts` (the pattern every service test copies: `handleLine(new DarksightRuntime(), request(id, method, params))` inside `isolatedHome`). `.rn` saves throw `-32040` (runtime.ts line 347); `.rnd` create and save succeed (lines 456–487) through `@soverain/renown-rnd`'s `createRnd`, `RndEngine.planPublish` and `publish`. ^fact ^exists ^darksight>}
+
+{<Fleet, `fleet/src/`: eighteen one-shot verbs registered in `cli.ts` lines 34–53 as `ONE_SHOT_VERBS`, each a module exporting `run(argv: readonly string[]): Promise<number>`; `attest.ts` is the model — it reads a document with `astDocument(source, path, nativeParser(markdownProfile), EMPTY_ENVIRONMENT)` (line 185), takes `--repo`, `--json`, exits 0 clean, 1 violations, 2 usage, and its test `fleet/test/attest.test.ts` builds a scratch git repository in `beforeAll` and captures stdout with a `captureStdout` helper (lines 52–65). `gate.ts` line 152 runs `bun test --max-concurrency 1 --timeout 120000` over the whole tree. Fixtures live under `fleet/fixtures/<verb>/`. ^fact ^exists ^fleet>}
+
+{<Renown packages: `@soverain/renown-index` exports `astDocument` (`src/ast.ts` line 113) returning `AstEnvelope` with `sequences: AstSequenceRow[]` (`id`, `parentId`, `virtualKind`, `span`, `value` — the compiled prose including nested children — and `rags`) and `occurrences: AstOccurrenceRow[]` (`id`, `targetId`, `targetKind` sequence or rag, `name`, `lexeme`, `modifier`, `metaRags`, `span`); `parseRegistryFile`, `mergeRegistryLayers`, `checkDeclarations`, `EMPTY_ENVIRONMENT` from `src/registry.ts`. `@soverain/renown-core` exports `parseDocument(source, { documentId, profile })` and `markdownProfile`. `@soverain/renown-rnd` exports `createRnd(path, title, sources)`, `openRnd(path)`, `project(snapshot)`, `RndEngine` with `openRnd`, `planPublish(token, text)`, `publish(plan)`; a reknown member is one canonical top-level sequence stored as a visible `.rn` head under `<manifest>.parts/` and pinned as a blob under `refs/renown/revisions`. ^fact ^exists ^packages>}
+
+{<Vocabulary: `vocabulary/memoir.rn` and its layer `conformance/memoir/records/renown-registry.json` (protected; read, never edited) declare `at` on `epoch-second`, `mem(<kind>)`, `moir`, `about`, `author`, `house`, `handle`, `influence`. `vocabulary/design-exploration/` holds eight declaration files and a README; no registry layer; `portraits/lexicon/sarthak.registry.json` (generated by `fleet lexicon`) declares `claim` on dimension `claim` and `evidence` on dimension `evidence`, which would collide with any layer declaring them elsewhere (RX006 on merge) if both were ever loaded — neither is on the root load path today because the repository root carries no `renown-registry.json`. ^fact ^exists ^vocabulary>}
+
+{<Not built by this plan, and named so nobody builds sideways: the network, harbors, nested privacy, will visibility, the fee (proposal section 4 — every one carries no falsifier and an owner); manifest rags, the sigil, the anchor rule, the address kind, the mention form and the file-root repair (q-language-phase — his ruling first); wholenest and Nested (c-wholenest-consumer — after the desk); the input lens beyond a demand record (c-input-lens — the multimodal boundary is protected); any new `packages/*` (both its manifest and its index are protected globs); any change to `renown check`'s flags or the seventeen-verb table (frozen by `specs/contracts/r1-interfaces.rn` §2.1); the parser fix that would make `^commit-3b7b7fc` an `RN003` (q-parser-rn-three — a normative change); migration of the one hundred and twelve `^cost` occurrences or the thirteen hundred `^alt-1`/`^alt-2` occurrences; any verb that rewrites a document. ^non-goals ^constraint>}
+
+## 2 — Conventions every task obeys
+
+{<Verb shape. A new fleet verb is one module `fleet/src/<verb>.ts` exporting `run(argv: readonly string[]): Promise<number>` and the pure functions its test imports; it is registered by adding one line to `ONE_SHOT_VERBS` in `fleet/src/cli.ts` (not a protected path). It prints one line per finding as `<file>:<line> <CODE> <message>`, then one summary line; with `--json` it prints exactly one JSON object `{ ok: boolean, results: FileResult[] }` where `FileResult` is `{ file, ok, findings: Finding[], parseError: string | null }` and `Finding` is `{ code, severity: "error" | "warning", line, sequenceId: string | null, message }`. Exit 0 when no error-severity finding, 1 when any, 2 on usage or an unreadable path. `--help` prints usage and exits 0. A warning never changes the exit code. ^convention ^verb-shape>}
+
+{<Reading a document. Every verb reads renown through `readRenownDocument(path)` from task P0's `fleet/src/renown-doc.ts` and never re-implements the parser call; that module constructs the parser exactly as `fleet/src/attest.ts` lines 176–185 do. A sequence's OWN prose is `ownText(doc, id)`: the sequence's `value` minus each direct child's `value` in span order, whitespace-collapsed. Record fields are read from own prose as lines matching `^([a-z][a-z0-9-]*):\s*(.*)$`. A sequence's level-0 names are the `occurrences` whose `targetId` is the sequence and `targetKind` is `sequence`; a meta-rag's name is looked up by id in `occurrences`. ^convention ^reading>}
+
+{<Tests. Every task's test is `bun test <path>` with the file named in the task, and the test source is the fenced block that follows the task record — the harness field `test_content` is that block byte for byte. Fleet tests import `run` and the library functions from `../src/<verb>.ts`, use `captureStdout` copied from `fleet/test/attest.test.ts` lines 52–65, and build scratch git repositories under `mkdtempSync(join(tmpdir(), "..."))` with `execFileSync("git", ["-C", repo, ...])` and a fixed author identity. Darksight tests use `handleLine(new DarksightRuntime(), request(id, method, params))` inside `isolatedHome`, copying `products/darksight/test/runtime.test.ts` lines 11–26. No test touches the development repository's own files except read-only fixture checks named in the task. ^convention ^tests>}
+
+{<Fixtures. `fleet/fixtures/<verb>/*.rn` are ordinary renown files beginning with `#!renown/1.1`; each is listed in its task with its full content so a builder types it rather than invents it. A fixture that must FAIL a check says so in its first heading. ^convention ^fixtures>}
+
+{<Imports. `products/darksight/src/desk/*.ts` may import `@soverain/renown-core`, `@soverain/renown-index` and `@soverain/renown-rnd` (the public allowlist) and the fleet library modules by relative path (`../../../../fleet/src/project.ts`, `origin.ts`, `evidence.ts`, `layers.ts`, `renown-doc.ts`); it never imports `products/renown-vscode/**` and never a protected file. Fleet modules import renown packages by the relative paths `fleet/src/attest.ts` uses and never import products. ^convention ^imports>}
+
+{<Names in rags. A handle, a record id or a meta-rag name is a renown 1.1 name: letters, then hyphen- or underscore-delimited segments each of which is letters or a pure digit run. `soverain2` lexes as `soverain` carrying 2; `d1` as `d` carrying 1; `rn003` as `rn` carrying 3. Task ids are written in record text (`id: P2`) and never as rags; a task's rag is `^task`. Builders name fixtures and handles with hyphenated words or hyphen-separated digit runs (`c-001`, `q-fee-reading`), never a letter glued to a digit. ^convention ^names ^atom-trap>}
+
+{<Gates and merges. Every task lands on its own branch from a worktree under `.worktrees/<task-id>` (the one-checkout-per-session rule of `plans/PLAN_clean-working-state_20260907.rn` C0), with `bun test <its test>` green, `bunx tsc -p fleet` or `bunx tsc -p products/darksight/tsconfig.json` green, `bun run renown check` green on every `.rn` it adds or edits, and `fleet examples` (task P8) green on every `.rn` it adds or edits once P8 has merged. Fable gates every merge in a fresh clone; the orchestrator commits with a conventional subject naming the task id in brackets. ^convention ^gate>}
+
+## 3 — The data model
+
+{<The registry layer, `vocabulary/design-exploration/renown-registry.json`, is the exact JSON below (task P1 writes it byte for byte). One carrier dimension `bare` for every name that admits no modifier; `epoch-second` and `at` copied byte for byte from `conformance/memoir/records/renown-registry.json` so a conjunctive merge with the memoir layer is a no-op; `settle-by` on `epoch-second`, required, scalar. `confidence` and `salience` are NOT declared here — the portrait lexicon declares them — and `claim` and `evidence` are declared on `bare`, which is why task P9 makes the lexicon generator omit names another layer declares. ^data ^registry-layer>}
+
+```json
+{
+  "schemaVersion": "renown/registry@2",
+  "dimensions": {
+    "bare": { "scale": "nominal-numeric", "integersOnly": true, "pool": "none" },
+    "epoch-second": { "scale": "interval", "integersOnly": true, "domain": { "lo": "0", "loClosed": true }, "pool": "none" }
+  },
+  "tags": {
+    "claim":        { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "because":      { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "evidence":     { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "attested":     { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "origin":       { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "searched":     { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "reach":        { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "instead":      { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "cost":         { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "carry":        { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "one-way":      { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "falsifier":    { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "no-falsifier": { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "settles":      { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "result":       { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "settle-when":  { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "unresolved":   { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "resolved":     { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "owner":        { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "house":        { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "blocks":       { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "default":      { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "answers":      { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "ruled-by":     { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "provisional":  { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "recorded":     { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "handle":       { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "decision":     { "dimension": "bare", "required": false, "modifierKinds": [] },
+    "at":           { "dimension": "epoch-second", "required": true, "modifierKinds": ["scalar"] },
+    "settle-by":    { "dimension": "epoch-second", "required": true, "modifierKinds": ["scalar"] }
+  }
+}
+```
+
+{<The closed sets, enforced by task P3 and never by the registry (a per-name declaration cannot close a set of names): `because` kinds `deduction`, `measurement`, `precedent`, `judgment` (and `judgment` must carry one child naming whose); `evidence` kinds `measurement`, `citation`, `commit`, `quotation`, `external`; `cost` and `carry` sizes `s`, `m`, `l`; `reach` ranks `document` < `corpus` < `repository` < `world`; `no-falsifier` kinds `private`, `unbuilt`, `normative`, `constitutive`; `result` values `refuted`, `survived`, `void`; `instead` relations `weaker`, `rival`, `cheaper`, `conditional`; a `falsifier` meta-tree carries exactly one of `settle-by[<epoch>]` or `settle-when(<handle>)`; `claim` carries no meta-tree. ^data ^closed-sets>}
+
+{<The attachment contract (proposal c-vocabulary-conforms). LAYERS nest inside a `claim` sequence (or inside a `because` or `instead` sequence) and carry no numeric modifier at level 0: `because(<kind>)`, `evidence(<kind>)`, `origin(<record-id>)`, `cost(<size>)`, `carry(<size>)`, `falsifier(<window>)` with a `handle`, `no-falsifier(<kind>)`. RECORDS are top-level and point: `instead(<handle>(<relation>))` with `confidence` and `salience`; `unresolved` with `handle`, `house`, `owner`, `at`, optional `blocks`, and one nested `default`; `resolved` with `answers`, `house`, `ruled-by`, `at`, optional `provisional` and `recorded`; `settles(<handle>)` with `result(<value>)`. A claim is a top-level sequence carrying `claim` and `handle`, its own sentence first; `confidence[x]` sits on the claim at level 0 and nowhere nested. `handle` is unique per document; a question's global identity is `(house, handle)`; `ask` and `by` are withdrawn. Records `record: origin` and `record: coverage` are top-level sequences with the fields task P4 lists. ^data ^attachment-contract>}
+
+{<The desk layout inside his corpus (`/Users/atlantic-01/dev/soverain2` when the desk opens it): `desk/README.rn` (task D1); `desk/annotations/YYYY-MM-DD.rnd` — one reknown document per calendar day, members are annotation sequences, heads under `desk/annotations/YYYY-MM-DD.rnd.parts/`; `desk/dispatch/YYYY-MM-DD-HHMM-<slug>.rn` — dispatch records; `desk/lessons.rn` and `desk/changes.rn` — GENERATED by `fleet lessons`, never edited by hand, header record says so; `desk/read.json` — his read marks, `{ "read": { "<path>": "<iso-time>" } }`, per-viewer state and not renown; `prompts/YYYY-MM-DD-HHMM-<slug>.md` — the existing prompt dataset, appended by `desk.dispatch` in the existing header-then-separator-then-verbatim format, never renown-annotated (prompts/README.md). ^data ^desk-layout>}
+
+{<The annotation sequence (task D1 composes it, D5 folds it). One canonical top-level sequence: a record head, a blank-free body carrying his text verbatim, and rags. `kind` maps rags to memoir kinds — `accept`, `reject`, `revise`, `direct-change` and `lesson` are `^mem(ruling)`; `like` is `^mem(like)`. `target:` is the annotated document's corpus-relative path; `target-span:` is `<startByte>-<endByte>` when the annotated sequence has no handle, and `^about(<handle>)` is written only when it has one; `quoted:` is the annotated bytes verbatim so a later fold can detect that the target moved. `^at` is required by the memoir layer. ^data ^annotation-shape>}
+
+```text
+{<record: annotation
+schema: soverain/desk-annotation@1
+target: proposals/renown-native-development-v2.rn
+target-span: 8842-9611
+quoted: "Annotations can be written TODAY, before the workbench ceremony"
+Yes — and make the daily file the default so I never choose a filename.
+^mem(ruling) ^about(c-rnd-write-path) ^author(sarthak) ^house(sarthak) ^at[1788840000] ^accept ^lesson>}
+```
+
+{<The dispatch record (task D2): a top-level sequence `record: dispatch` with `schema: soverain/desk-dispatch@1`, `prompt:` (the corpus-relative path of the `prompts/` capture written in the same call), `carries:` (comma-separated annotation handles or `path#span` references the prompt was composed from), and `^dispatch ^author(sarthak) ^house(sarthak) ^at[<epoch>]`. The orchestrator polls `desk/dispatch/` for records with no matching `^dispatched(<handle>)` acknowledgement; launching an agent is the orchestrator's act and not the desk's. ^data ^dispatch-shape>}
+
+{<The provenance baseline (task P7), `fleet/provenance/baseline.json`: `{ "asOf": "<commit>", "files": { "<path>": { "blob": "<sha>", "codes": ["RNO01", ...] } } }` — every tracked `.rn` that fails `fleet layers` or `fleet origin --no-git` at the commit the file was written, with its blob sha. The corpus test skips a listed file only while its blob is unchanged; editing a legacy file opts it into the invariant. ^data ^baseline>}
+
+## 4 — Tasks
+
+{<Every task is a record; the fenced block after it is the task's `test_content`, byte for byte. Executors: `sonnet` is a Sonnet 5 session under the harness; `orchestrator` is the Opus 5 session that dispatches; `his-act` is Sarthak. ^convention ^task-shape>}
+
+### Wave 0 — no dependencies; dispatch all eight at once
+
+{<record: task
+id: V1
+title: the vocabulary contract, written first
+executor: orchestrator
+wave: 0
+depends-on: none
+outputs: vocabulary/design-exploration/CONTRACT.rn — one renown file, under 400 words of sequences, stating verbatim the four rulings of proposal section 3 (attachment, identity, meta-tree, one layer), the closed sets of plan section 3, the two withdrawals (ask, by) and the three renames (settle-by, settle-when, ruled-by), each as one `^rule` sequence with a `^handle`, plus a header record `schema: soverain/vocabulary-contract@1` naming the eight files it governs and the proposal it derives from
+done-when: `bun run renown check vocabulary/design-exploration/CONTRACT.rn` exits 0; the file carries exactly seven `^rule` sequences with handles `r-attachment`, `r-identity`, `r-meta-tree`, `r-one-layer`, `r-closed-sets`, `r-withdrawn`, `r-renamed`; `bun run scripts/renown-project.ts vocabulary/design-exploration/CONTRACT.rn --rags rule --stats` reports `^rule: d0=7`
+acceptance: bun run renown check vocabulary/design-exploration/CONTRACT.rn → exit 0
+gate: fable
+^task ^wave-zero ^cost(s)>}
+
+```ts
+// fleet/test/design-exploration-contract.test.ts
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { readRenownDocument, level0Names } from "../src/renown-doc.ts";
+
+const ROOT = join(import.meta.dir, "..", "..");
+const FILE = join(ROOT, "vocabulary", "design-exploration", "CONTRACT.rn");
+
+describe("the design-exploration contract", () => {
+  test("parses, and carries exactly the seven rules the plan names", () => {
+    const read = readRenownDocument(FILE);
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    const rules = read.doc.ast.sequences.filter((s) => level0Names(read.doc, s.id).some((o) => o.name === "rule"));
+    const handles = rules.flatMap((s) => level0Names(read.doc, s.id).filter((o) => o.name === "handle").flatMap((o) => o.metaRags.map((m) => read.doc.ast.occurrences.find((x) => x.id === m)?.name)));
+    expect(handles.sort()).toEqual(["r-attachment", "r-closed-sets", "r-identity", "r-meta-tree", "r-one-layer", "r-renamed", "r-withdrawn"]);
+  });
+  test("names the withdrawals and renames in its own prose", () => {
+    const text = readFileSync(FILE, "utf8");
+    for (const word of ["settle-by", "settle-when", "ruled-by", "withdrawn"]) expect(text).toContain(word);
+  });
+});
+```
+
+{<record: task
+id: P0
+title: fleet/src/renown-doc.ts — the one document reader every verb shares
+executor: sonnet
+wave: 0
+depends-on: none
+outputs: fleet/src/renown-doc.ts exporting `readRenownDocument(path: string): { ok: true; doc: RenownDoc } | { ok: false; diagnostics: readonly { code: string; message: string; line: number | null }[] }` where `RenownDoc` is `{ path, source, ast: AstEnvelope, byId: Map<string, AstSequenceRow>, docId: string }`; `level0Names(doc, sequenceId): readonly AstOccurrenceRow[]` (occurrences with `targetId === sequenceId && targetKind === "sequence"`, in span order); `metaNames(doc, occurrenceId): readonly string[]` (the names of the occurrence's direct `metaRags`, in order); `metaTree(doc, occurrenceId): MetaNode[]` where `MetaNode` is `{ name, modifier, children: MetaNode[] }`; `depthOf(doc, sequenceId): number` (0 for a child of the document root); `children(doc, sequenceId): readonly AstSequenceRow[]` (span order); `ownText(doc, sequenceId): string` (value minus each direct child's value by first-substring in span order, `\s+` collapsed to one space, trimmed); `recordFields(doc, sequenceId): Map<string, string>` (from own text, lines `^([a-z][a-z0-9-]*):\s*(.*)$`, first line `record: <kind>` included under key `record`); `scalarModifier(occ): number | null`; `listRenownFiles(root, { tracked }): string[]` (`git -C root ls-files -- '*.rn'` when tracked, otherwise a walk skipping `.git`, `node_modules`, `.worktrees`, `dist`)
+behaviour: the parser is constructed exactly as fleet/src/attest.ts lines 176–185 construct it; a file that does not parse returns ok false with the diagnostics' codes and lines; `ownText` on the fixture below returns the parent's sentence without the child's; `depthOf` on the nested child is 1
+done-when: the test passes; `bunx tsc -p fleet` is green
+acceptance: bun test fleet/test/renown-doc.test.ts → exit 0
+gate: fable
+^task ^wave-zero ^cost(s)>}
+
+```ts
+// fleet/test/renown-doc.test.ts
+import { describe, expect, test } from "bun:test";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { readRenownDocument, level0Names, metaNames, depthOf, ownText, recordFields, children } from "../src/renown-doc.ts";
+
+const SRC = `#!renown/1.1
+# Fixture
+
+{<Outer claim sentence. {<Inner reason. ^because(deduction)>} {<\`act:\` \`ls\` \`state:\` \`x\` \`expect:\` \`y\` \`taken:\` now ^evidence(measurement)>} ^claim ^handle(c-one) ^confidence[0.8]>}
+
+{<record: coverage
+schema: soverain/coverage@1
+id: cov-a
+corpus: everything
+^searched ^reach(corpus) ^at[5]>}
+`;
+
+describe("renown-doc", () => {
+  const dir = mkdtempSync(join(tmpdir(), "renown-doc-"));
+  const file = join(dir, "f.rn");
+  writeFileSync(file, SRC, "utf8");
+  const read = readRenownDocument(file);
+  test("parses and exposes the containment forest", () => {
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    const doc = read.doc;
+    const top = doc.ast.sequences.filter((s) => s.parentId === doc.docId);
+    expect(top).toHaveLength(2);
+    const claim = top[0]!;
+    expect(level0Names(doc, claim.id).map((o) => o.name)).toEqual(["claim", "handle", "confidence"]);
+    const kids = children(doc, claim.id);
+    expect(kids).toHaveLength(2);
+    expect(depthOf(doc, kids[0]!.id)).toBe(1);
+    expect(ownText(doc, claim.id)).toBe("Outer claim sentence.");
+    const because = level0Names(doc, kids[0]!.id)[0]!;
+    expect(metaNames(doc, because.id)).toEqual(["deduction"]);
+  });
+  test("reads record fields from own text", () => {
+    if (!read.ok) return;
+    const rec = read.doc.ast.sequences.filter((s) => s.parentId === read.doc.docId)[1]!;
+    const fields = recordFields(read.doc, rec.id);
+    expect(fields.get("record")).toBe("coverage");
+    expect(fields.get("id")).toBe("cov-a");
+    expect(fields.get("corpus")).toBe("everything");
+  });
+  test("reports a parse failure with a code and a line", () => {
+    const bad = join(dir, "bad.rn");
+    writeFileSync(bad, "#!renown/1.1\n# t\n\n{<unclosed ^fact\n", "utf8");
+    const r = readRenownDocument(bad);
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.diagnostics[0]!.code).toMatch(/^RN\d{3}$/);
+  });
+});
+```
+
+{<record: task
+id: P1
+title: the registry layer, and proof that it loads and bites
+executor: sonnet
+wave: 0
+depends-on: none
+outputs: vocabulary/design-exploration/renown-registry.json — the JSON of plan section 3, byte for byte; fleet/fixtures/registry/clean.rn and fleet/fixtures/registry/violating.rn (contents in the test below, written by the test into a scratch corpus root beside a copy of the layer)
+behaviour: `bun run renown index <scratch-root> --json` over a root carrying the layer and clean.rn returns `ok: true`; over a root carrying violating.rn it returns one RN006 for `claim` (a scalar modifier outside the declared kinds) and one for `settle-by` (bare, but required); the layer's `epoch-second` and `at` entries are byte-identical to `conformance/memoir/records/renown-registry.json`'s; `mergeRegistryLayers` over the two layers succeeds
+done-when: the test passes
+acceptance: bun test fleet/test/design-exploration-registry.test.ts → exit 0
+gate: fable
+^task ^wave-zero ^cost(s)>}
+
+```ts
+// fleet/test/design-exploration-registry.test.ts
+import { describe, expect, test } from "bun:test";
+import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { mergeRegistryLayers, parseRegistryFile } from "../../packages/renown-index/src/registry.ts";
+
+const ROOT = join(import.meta.dir, "..", "..");
+const LAYER = join(ROOT, "vocabulary", "design-exploration", "renown-registry.json");
+const MEMOIR = join(ROOT, "conformance", "memoir", "records", "renown-registry.json");
+
+function indexJson(root: string): any {
+  const proc = Bun.spawnSync(["bun", "run", "packages/renown-index/src/cli.ts", "index", root, "--json"], { cwd: ROOT });
+  const out = proc.stdout.toString();
+  return JSON.parse(out.slice(out.indexOf("{")));
+}
+
+describe("design-exploration registry layer", () => {
+  test("declares at and epoch-second byte for byte as the memoir layer does", () => {
+    const layer = JSON.parse(readFileSync(LAYER, "utf8"));
+    const memoir = JSON.parse(readFileSync(MEMOIR, "utf8"));
+    expect(layer.dimensions["epoch-second"]).toEqual(memoir.dimensions["epoch-second"]);
+    expect(layer.tags.at).toEqual(memoir.tags.at);
+    expect(layer.dimensions.bare).toEqual({ scale: "nominal-numeric", integersOnly: true, pool: "none" });
+  });
+  test("merges with the memoir layer without RX006", () => {
+    const a = parseRegistryFile(readFileSync(LAYER, "utf8"), LAYER);
+    const b = parseRegistryFile(readFileSync(MEMOIR, "utf8"), MEMOIR);
+    expect(a.ok && b.ok).toBe(true);
+    if (!a.ok || !b.ok) return;
+    const merged = mergeRegistryLayers([a.value, b.value]);
+    expect(merged.ok).toBe(true);
+  });
+  test("a clean document indexes and a violating one raises RN006 on claim and settle-by", () => {
+    const clean = mkdtempSync(join(tmpdir(), "de-registry-clean-"));
+    copyFileSync(LAYER, join(clean, "renown-registry.json"));
+    writeFileSync(join(clean, "clean.rn"), "#!renown/1.1\n# clean\n\n{<A claim. {<Why. ^because(deduction)>} {<Test it. ^falsifier(settle-by[1793419200]) ^handle(f-a)>} ^claim ^handle(c-a) ^confidence[0.8]>}\n", "utf8");
+    expect(indexJson(clean).ok).toBe(true);
+    const bad = mkdtempSync(join(tmpdir(), "de-registry-bad-"));
+    copyFileSync(LAYER, join(bad, "renown-registry.json"));
+    writeFileSync(join(bad, "violating.rn"), "#!renown/1.1\n# violating — must fail\n\n{<A claim. ^claim[0.5] ^handle(c-b)>}\n\n{<Test. ^falsifier(settle-by) ^handle(f-b)>}\n", "utf8");
+    const report = indexJson(bad);
+    const text = JSON.stringify(report);
+    expect(text).toContain("RN006");
+    expect(text).toContain("claim");
+    expect(text).toContain("settle-by");
+  });
+});
+```
+
+{<record: task
+id: P2
+title: fleet project — the projector, promoted from scripts/renown-project.ts
+executor: sonnet
+wave: 0
+depends-on: P0
+inputs: scripts/renown-project.ts (the scratch form, whose output is pasted in proposal section 0 and must be reproduced line for line)
+outputs: fleet/src/project.ts exporting `projectDocument(doc: RenownDoc, rags: ReadonlySet<string>): readonly ProjectionLine[]` with `ProjectionLine = { depth: number; label: string; text: string; sequenceId: string | null; heading: boolean }`; `projectionStats(doc, rags): ProjectionStats` with `{ file, sequences, withNonRootParent, maxDepth, depthHistogram: Record<string, number>, ragsByDepth: Record<string, Record<string, number>>, selectedRags: string[], projectionWords, documentWords }`; `formatProjection(lines): string` (depth 0 lines bare, deeper lines prefixed by two spaces per depth then `↳ <label>: `, one blank line after each top-level item, headings verbatim); `run(argv)` for `fleet project <file> --rags a,b[,c] [--stats] [--json]`; one line added to ONE_SHOT_VERBS; scripts/renown-project.ts replaced by a three-line shim that prints "moved to fleet project" and exits 2
+behaviour: a sequence is selected when any of its level-0 names is in the rag set; selected descendants of an unselected top-level sequence still print, at their depth; an unselected descendant's prose is removed from its parent's own text; headings outside every sequence span print in document order; `--stats` over proposals/renown-native-development-v2.rn prints exactly the block pasted in that document's section 0 at commit cdd3962 (first three lines compared in the test, since later commits may add sequences); exit 2 on no file or empty rag set, 1 on a document that does not parse, 0 otherwise
+done-when: the test passes; `fleet project --help` exits 0
+acceptance: bun test fleet/test/project.test.ts → exit 0
+gate: fable
+^task ^wave-zero ^cost(s)>}
+
+```ts
+// fleet/test/project.test.ts
+import { describe, expect, test } from "bun:test";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { readRenownDocument } from "../src/renown-doc.ts";
+import { projectDocument, projectionStats, formatProjection, run } from "../src/project.ts";
+
+const FIX = `#!renown/1.1
+# Layered fixture
+
+## One
+
+{<First claim. {<Reason one. ^because(deduction)>} {<Reason two, nested under one? No — a sibling. ^because(precedent)>} ^claim ^handle(c-one)>}
+
+{<Second claim. {<A chain. {<Its link. ^because(precedent)>} ^because(deduction)>} ^claim ^handle(c-two)>}
+
+{<Alternative to two. ^instead(c-two(rival)) ^confidence[0.3] ^salience[0.5]>}
+`;
+
+async function captureStdout(fn: () => Promise<number>): Promise<{ code: number; out: string }> {
+  const original = process.stdout.write.bind(process.stdout);
+  let out = "";
+  process.stdout.write = ((chunk: string | Uint8Array) => { out += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"); return true; }) as typeof process.stdout.write;
+  try { return { code: await fn(), out }; } finally { process.stdout.write = original; }
+}
+
+describe("fleet project", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fleet-project-"));
+  const file = join(dir, "layered.rn");
+  writeFileSync(file, FIX, "utf8");
+  const doc = readRenownDocument(file);
+  test("the claim layer is the claims' own sentences, with headings", () => {
+    if (!doc.ok) throw new Error("fixture must parse");
+    const lines = projectDocument(doc.doc, new Set(["claim"]));
+    expect(lines.filter((l) => !l.heading).map((l) => l.text)).toEqual(["First claim.", "Second claim."]);
+    expect(lines.filter((l) => l.heading).map((l) => l.text)).toEqual(["# Layered fixture", "## One"]);
+  });
+  test("adding because shows a heap under one and a chain under two", () => {
+    if (!doc.ok) throw new Error("fixture must parse");
+    const lines = projectDocument(doc.doc, new Set(["claim", "because"])).filter((l) => !l.heading);
+    expect(lines.map((l) => [l.depth, l.label])).toEqual([[0, "claim"], [1, "because(deduction)"], [1, "because(precedent)"], [0, "claim"], [1, "because(deduction)"], [2, "because(precedent)"]]);
+    expect(formatProjection(lines)).toContain("    ↳ because(precedent): Its link.");
+  });
+  test("stats count nesting and depth", () => {
+    if (!doc.ok) throw new Error("fixture must parse");
+    const s = projectionStats(doc.doc, new Set(["claim", "because", "instead"]));
+    expect(s.sequences).toBe(7);
+    expect(s.withNonRootParent).toBe(4);
+    expect(s.maxDepth).toBe(2);
+    expect(s.ragsByDepth.claim).toEqual({ "0": 2 });
+    expect(s.ragsByDepth.because).toEqual({ "1": 3, "2": 1 });
+    expect(s.ragsByDepth.instead).toEqual({ "0": 1 });
+  });
+  test("exit codes: usage 2, parse failure 1, success 0", async () => {
+    expect((await captureStdout(() => run([]))).code).toBe(2);
+    expect((await captureStdout(() => run([file, "--rags", ""]))).code).toBe(2);
+    const bad = join(dir, "bad.rn");
+    writeFileSync(bad, "#!renown/1.1\n# t\n\n{<open ^fact\n", "utf8");
+    expect((await captureStdout(() => run([bad, "--rags", "claim"]))).code).toBe(1);
+    const ok = await captureStdout(() => run([file, "--rags", "claim", "--stats"]));
+    expect(ok.code).toBe(0);
+    expect(ok.out).toContain("with a non-root parent: 4");
+  });
+  test("reproduces the proposal's pasted structure", async () => {
+    const proposal = join(import.meta.dir, "..", "..", "proposals", "renown-native-development-v2.rn");
+    const r = await captureStdout(() => run([proposal, "--rags", "claim,because,evidence,origin,instead,cost,falsifier,unresolved", "--stats"]));
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("^claim: d0=25");
+    expect(r.out).toMatch(/max depth: [2-9]/);
+  });
+});
+```
+
+{<record: task
+id: P8
+title: fleet examples — fenced renown blocks checked as documents
+executor: sonnet
+wave: 0
+depends-on: none
+outputs: fleet/src/examples.ts exporting `extractRenownFences(source: string): readonly { startLine: number; body: string }[]` (fences whose opening line is three backticks followed by `renown`, optionally more info-string words; the body excludes the fence lines) and `checkExamples(path: string): FileResult` (each fence parsed with `parseDocument` after prepending `#!renown/1.1\n` when absent; every diagnostic reported with `line = fence.startLine + diagnostic line`; a fence whose first heading says it must fail is still reported — the verb reports, the caller decides); `run(argv)` for `fleet examples <file...> [--json]`; one ONE_SHOT_VERBS line
+behaviour: exit 1 when any fence carries an RN diagnostic, 0 when every fence parses or no fence exists, 2 on usage; `text` fences are never checked; vocabulary/design-exploration/origin.rn's fence at its line 61 (the deliberately malformed `commit-3b7b7fc` example) is reported — task V2 relabels that fence `text` so the file passes afterwards
+done-when: the test passes
+acceptance: bun test fleet/test/examples.test.ts → exit 0
+gate: fable
+^task ^wave-zero ^cost(s)>}
+
+```ts
+// fleet/test/examples.test.ts
+import { describe, expect, test } from "bun:test";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { extractRenownFences, checkExamples, run } from "../src/examples.ts";
+
+const GOOD = "#!renown/1.1\n# doc\n\n```renown\n{<fine ^fact>}\n```\n\n```text\n{<ignored ^^ not checked>}\n```\n";
+const BAD = "#!renown/1.1\n# doc\n\n{<prose ^fact>}\n\n```renown\n{<mixed segment ^commit-3b7b7fc>}\n{<glued ^ce29921 ^^ bad>}\n```\n";
+
+async function captureStdout(fn: () => Promise<number>): Promise<{ code: number; out: string }> {
+  const original = process.stdout.write.bind(process.stdout);
+  let out = "";
+  process.stdout.write = ((chunk: string | Uint8Array) => { out += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"); return true; }) as typeof process.stdout.write;
+  try { return { code: await fn(), out }; } finally { process.stdout.write = original; }
+}
+
+describe("fleet examples", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fleet-examples-"));
+  const good = join(dir, "good.rn");
+  const bad = join(dir, "bad.rn");
+  writeFileSync(good, GOOD, "utf8");
+  writeFileSync(bad, BAD, "utf8");
+  test("extracts only renown fences, with their start lines", () => {
+    const fences = extractRenownFences(GOOD);
+    expect(fences).toHaveLength(1);
+    expect(fences[0]!.startLine).toBe(4);
+    expect(fences[0]!.body).toBe("{<fine ^fact>}\n");
+  });
+  test("a malformed example is reported at the fence's own line", () => {
+    const result = checkExamples(bad);
+    expect(result.ok).toBe(false);
+    expect(result.findings.some((f) => f.code === "RN003" || f.code === "RN007" || f.code === "RN004")).toBe(true);
+    expect(result.findings.every((f) => f.line >= 6 && f.line <= 9)).toBe(true);
+  });
+  test("exit codes", async () => {
+    expect((await captureStdout(() => run([good]))).code).toBe(0);
+    expect((await captureStdout(() => run([bad]))).code).toBe(1);
+    expect((await captureStdout(() => run([]))).code).toBe(2);
+    const j = await captureStdout(() => run([bad, "--json"]));
+    expect(JSON.parse(j.out).ok).toBe(false);
+  });
+});
+```
+
+{<record: task
+id: P9
+title: fleet lexicon omits names another layer declares
+executor: sonnet
+wave: 0
+depends-on: none
+inputs: fleet/src/lexicon.ts lines 336–344 (where `tags` and `dimensions` are assembled)
+outputs: `fleet lexicon` gains `--exclude-declared <registry.json>` (repeatable); every tag name declared in an excluded layer is omitted from the generated `sarthak.registry.json`'s `tags` and `dimensions` (it stays in `sarthak.rags.txt`, which is a word list); the generated README.rn gains one sequence naming the excluded layers and the count omitted; exported `excludeDeclared(registry: GeneratedRegistry, layers: readonly RegistryLayer[]): GeneratedRegistry` for the test
+behaviour: with vocabulary/design-exploration/renown-registry.json excluded, the generated registry no longer declares `claim`, `evidence`, `owner` or `house`, and `mergeRegistryLayers([generated, layer])` succeeds; without the flag behaviour is byte-identical to today
+done-when: the test passes; `bun run fleet lexicon --help` mentions the flag
+acceptance: bun test fleet/test/lexicon-exclude.test.ts → exit 0
+gate: fable
+^task ^wave-zero ^cost(s)>}
+
+```ts
+// fleet/test/lexicon-exclude.test.ts
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { excludeDeclared } from "../src/lexicon.ts";
+import { mergeRegistryLayers, parseRegistryFile } from "../../packages/renown-index/src/registry.ts";
+
+const ROOT = join(import.meta.dir, "..", "..");
+const LAYER = join(ROOT, "vocabulary", "design-exploration", "renown-registry.json");
+
+describe("fleet lexicon --exclude-declared", () => {
+  test("drops names the layer declares, and the result merges cleanly", () => {
+    const layer = parseRegistryFile(readFileSync(LAYER, "utf8"), LAYER);
+    expect(layer.ok).toBe(true);
+    if (!layer.ok) return;
+    const generated = {
+      schemaVersion: "renown/registry@1",
+      dimensions: { claim: { scale: "probability" }, mood: { scale: "probability" } },
+      tags: { claim: { dimension: "claim" }, evidence: { dimension: "evidence" }, mood: { dimension: "mood", modifierKinds: ["scalar"] } },
+    } as any;
+    const out = excludeDeclared(generated, [layer.value]);
+    expect(Object.keys(out.tags).sort()).toEqual(["mood"]);
+    expect(Object.keys(out.dimensions).sort()).toEqual(["mood"]);
+    const parsedOut = parseRegistryFile(JSON.stringify(out), "generated.json");
+    expect(parsedOut.ok).toBe(true);
+    if (!parsedOut.ok) return;
+    expect(mergeRegistryLayers([parsedOut.value, layer.value]).ok).toBe(true);
+  });
+  test("is the identity when no layer is given", () => {
+    const generated = { schemaVersion: "renown/registry@1", dimensions: {}, tags: { x: { dimension: "x" } } } as any;
+    expect(excludeDeclared(generated, [])).toEqual(generated);
+  });
+});
+```
+
+{<record: task
+id: P10
+title: the standing preamble's unfollowable clause, repaired in one token
+executor: orchestrator
+wave: 0
+depends-on: none
+outputs: in agent-instructions-standing-preamble.rn's fenced block, `^source(<file>)` becomes `^source(<name>)` and the sentence gains "— a hyphenated atom such as prompt-2030; a path is not a legal name and goes in the sequence's prose"; the same fence gains one line after obligation 2: "When desk/lessons.rn exists, read it after the portrait: it is his standing instructions, folded from his own annotations." His quoted sentences are untouched; a `^repair` sequence at the file's end records the change and cites vocabulary/design-exploration/README.rn's finding
+done-when: `grep -c '\^source(<name>)' agent-instructions-standing-preamble.rn` prints 1; `grep -c '\^source(<file>)' agent-instructions-standing-preamble.rn` prints 0; `bun run renown check agent-instructions-standing-preamble.rn` exits 0; `fleet attest agent-instructions-standing-preamble.rn --sources prompts` reports every quote attested
+acceptance: bun run renown check agent-instructions-standing-preamble.rn → exit 0
+gate: fable
+^task ^wave-zero ^cost(s)>}
+
+```ts
+// fleet/test/preamble-repair.test.ts
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const FILE = join(import.meta.dir, "..", "..", "agent-instructions-standing-preamble.rn");
+
+describe("standing preamble", () => {
+  const text = readFileSync(FILE, "utf8");
+  test("no longer instructs a path inside a rag", () => {
+    expect(text).not.toContain("^source(<file>)");
+    expect(text).toContain("^source(<name>)");
+  });
+  test("points agents at the desk's folded lessons", () => {
+    expect(text).toContain("desk/lessons.rn");
+  });
+});
+```
+
+{<record: task
+id: D1
+title: desk records, the desk vocabulary, and the annotation store over the ratified reknown path
+executor: sonnet
+wave: 0
+depends-on: none
+outputs: vocabulary/desk.rn (declares `^lesson`, `^direct-change`, `^accept`, `^reject`, `^revise`, `^like`, `^dispatch`, `^dispatched`, all bare; reuses `^mem`, `^moir`, `^about`, `^author`, `^house`, `^at` from vocabulary/memoir.rn; states the annotation and dispatch shapes of plan section 3) and vocabulary/desk/renown-registry.json (the eight names on `bare`, `at` byte-identical to memoir); desk/README.rn (the layout of plan section 3, header record `schema: soverain/format@1`); products/darksight/src/desk/records.ts exporting the ArkType types `DeskAnnotation` (`{ schema: "soverain/desk-annotation@1", target: string, targetHandle?: string, targetSpan?: { startByte: number, endByte: number }, quoted: string, text: string, rags: ("accept" | "reject" | "revise" | "lesson" | "direct-change" | "like")[], at: number, author: string, house: string }`), `DeskDispatch`, `composeAnnotationSequence(a: DeskAnnotation): string` (the exact shape of section 3's example: record head lines, a blank-free body with his text, then `^mem(ruling)` or `^mem(like)`, `^about(<handle>)` only when `targetHandle` is present, `^author`, `^house`, `^at[<at>]`, then one bare rag per entry of `rags`; every `{<`, `>}` and word-initial `^` in his text escaped as `\{<`, `\>}`, `\^`), `parseAnnotationSequence(source: string): DeskAnnotation | null`; products/darksight/src/desk/store.ts exporting `annotationDocumentPath(root: string, date: Date): string` (`desk/annotations/YYYY-MM-DD.rnd`), `appendAnnotation(root: string, engine: RndEngineLike, sequence: string, date: Date): { ok: true; path: string; sequenceId: string } | { ok: false; message: string }` (creates the day's document with `createRnd(path, "Desk annotations <date>", [sequence])` when absent, otherwise `engine.openRnd` → `project(snapshot).text + "\n" + sequence` → `planPublish` → `publish`; refuses a sequence that does not parse as exactly one canonical top-level sequence with message `annotation is not one canonical sequence`)
+behaviour: the fixture below settles proposal falsifiers f-rnd-annotation-unit and f-annotation-is-mem — an annotation with a nested `^default` and a quotation is accepted by the reknown path as one member, and the head file parses with `^mem` and `^at` at level 0
+done-when: the test passes; `bunx tsc -p products/darksight/tsconfig.json` is green
+acceptance: bun test products/darksight/test/desk-records.test.ts → exit 0
+gate: fable
+^task ^wave-zero ^cost(m)>}
+
+```ts
+// products/darksight/test/desk-records.test.ts
+import { describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { composeAnnotationSequence, parseAnnotationSequence, DeskAnnotation } from "../src/desk/records.ts";
+import { annotationDocumentPath, appendAnnotation } from "../src/desk/store.ts";
+import { RndEngine, openRnd } from "../../../packages/renown-rnd/src/index.ts";
+import { markdownProfile, parseDocument } from "../../../packages/renown-core/src/index.ts";
+
+function git(repo: string, ...args: string[]): void {
+  execFileSync("git", ["-C", repo, ...args], { env: { ...process.env, GIT_AUTHOR_NAME: "T", GIT_AUTHOR_EMAIL: "t@example.org", GIT_COMMITTER_NAME: "T", GIT_COMMITTER_EMAIL: "t@example.org" } });
+}
+
+const annotation: DeskAnnotation = {
+  schema: "soverain/desk-annotation@1",
+  target: "proposals/x.rn",
+  targetHandle: "c-desk",
+  quoted: "The first product of renown-native development is the DESK",
+  text: "Yes — and make the daily file the default so I never choose a filename. {<Default holds. ^default>} He said \"^not-a-rag\" once.",
+  rags: ["accept", "lesson"],
+  at: 1788840000,
+  author: "sarthak",
+  house: "sarthak",
+};
+
+describe("desk records", () => {
+  test("composes one canonical sequence that round-trips", () => {
+    const seq = composeAnnotationSequence(annotation);
+    expect(seq.startsWith("{<record: annotation\nschema: soverain/desk-annotation@1\n")).toBe(true);
+    expect(seq).toContain("^mem(ruling) ^about(c-desk) ^author(sarthak) ^house(sarthak) ^at[1788840000] ^accept ^lesson>}");
+    expect(seq).toContain("\\^not-a-rag");
+    const parsed = parseDocument(`#!renown/1.1\n${seq}\n`, { documentId: "a.rn" as any, profile: markdownProfile });
+    expect(parsed.ok).toBe(true);
+    const back = parseAnnotationSequence(seq);
+    expect(back).not.toBeNull();
+    expect(back!.rags).toEqual(["accept", "lesson"]);
+    expect(back!.text).toContain("never choose a filename");
+  });
+  test("appends to the day's reknown document through the public package, twice", () => {
+    const root = mkdtempSync(join(tmpdir(), "desk-store-"));
+    git(root, "init", "-q");
+    writeFileSync(join(root, "README.md"), "# corpus\n", "utf8");
+    git(root, "add", "."); git(root, "commit", "-q", "-m", "init");
+    mkdirSync(join(root, "desk", "annotations"), { recursive: true });
+    const date = new Date("2026-09-08T03:00:00Z");
+    const path = annotationDocumentPath(root, date);
+    expect(path.endsWith("desk/annotations/2026-09-08.rnd")).toBe(true);
+    const engine = new RndEngine();
+    const first = appendAnnotation(root, engine, composeAnnotationSequence(annotation), date);
+    expect(first.ok).toBe(true);
+    const second = appendAnnotation(root, engine, composeAnnotationSequence({ ...annotation, targetHandle: undefined, targetSpan: { startByte: 10, endByte: 40 }, text: "Second.", rags: ["reject"] }), date);
+    expect(second.ok).toBe(true);
+    const opened = openRnd(path);
+    expect(opened.ok).toBe(true);
+    if (!opened.ok || opened.value.kind !== "v2") throw new Error("expected a v2 document");
+    expect(opened.value.members).toHaveLength(2);
+    const parts = join(root, "desk", "annotations", "2026-09-08.rnd.parts");
+    expect(existsSync(parts)).toBe(true);
+    const heads = readdirSync(parts).filter((f) => f.endsWith(".rn"));
+    expect(heads).toHaveLength(2);
+    const head = readFileSync(join(parts, heads[0]!), "utf8");
+    expect(head).toContain("^mem(");
+    expect(head).toMatch(/\^at\[\d+\]/);
+  });
+  test("refuses text that is not one canonical sequence", () => {
+    const root = mkdtempSync(join(tmpdir(), "desk-store-bad-"));
+    git(root, "init", "-q");
+    writeFileSync(join(root, "README.md"), "# corpus\n", "utf8");
+    git(root, "add", "."); git(root, "commit", "-q", "-m", "init");
+    mkdirSync(join(root, "desk", "annotations"), { recursive: true });
+    const r = appendAnnotation(root, new RndEngine(), "{<one ^fact>}\n\n{<two ^fact>}", new Date());
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toContain("one canonical sequence");
+  });
+});
+```
+
+### Wave 1 — after wave 0
+
+{<record: task
+id: P3
+title: fleet layers — the structural checker for the vocabulary contract
+executor: sonnet
+wave: 1
+depends-on: P0, P1
+parallel-with: P4, P5, P6, D2
+outputs: fleet/src/layers.ts exporting `LAYER_RAGS`, `KIND_SETS`, `checkLayers(doc: RenownDoc, options?: { strict?: boolean }): readonly Finding[]`, `run(argv)` for `fleet layers <file...> [--strict] [--json]`; one ONE_SHOT_VERBS line; fixtures under fleet/fixtures/layers/ as listed in the test
+behaviour, one code each: RND01 error — a sequence carrying one of because, evidence, origin, cost, carry, falsifier, no-falsifier has no ancestor carrying claim, instead or because (the orphan layer); RND02 warning — a claim sequence nested inside a claim sequence; RND03 error — a level-0 occurrence with a modifier on a sequence nested inside a claim; RND04 error — a meta-tree outside its closed set (plan section 3), a claim carrying any meta-tree, a because(judgment) with no child, a falsifier with zero or two windows; RND05 error — instead(<h>(<r>)) whose h matches no claim handle in the document; RND06 error — a claim with confidence below 1 and fewer than two inbound instead; RND07 warning (error under --strict) — a claim with confidence below 1 carrying neither falsifier nor no-falsifier in scope; RND08 warning — an instead whose confidence is at or above its target's; RND09 error — a handle written twice in one document; RND10 error — falsifier or no-falsifier without a handle, settles pointing at no falsifier handle, or a handle settled twice; RND11 error — unresolved lacking any of handle, house, owner, at, or a nested default; resolved lacking answers, house, ruled-by or at; provisional without recorded; RND12 error — an evidence sequence whose own text lacks any of the labels `act:`, `state:`, `expect:`, `taken:` in that order, or an evidence(quotation) with no quote occurrence; RND13 warning — a level-0 occurrence whose name is three letters or fewer carrying a bare integer of four or more digits (the `ce29921` shape); RND14 warning — the source byte immediately after an occurrence's span is a letter or digit (the `commit-3b7b7fc` shape); exit 1 on any error, 0 otherwise
+done-when: the test passes; `fleet layers proposals/renown-native-development-v2.rn --strict` exits 0
+acceptance: bun test fleet/test/layers.test.ts → exit 0; bun run fleet layers proposals/renown-native-development-v2.rn --strict → exit 0
+gate: fable
+^task ^wave-one ^cost(m)>}
+
+```ts
+// fleet/test/layers.test.ts
+import { describe, expect, test } from "bun:test";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { readRenownDocument } from "../src/renown-doc.ts";
+import { checkLayers, run } from "../src/layers.ts";
+
+const dir = mkdtempSync(join(tmpdir(), "fleet-layers-"));
+function fixture(name: string, body: string): string {
+  const file = join(dir, `${name}.rn`);
+  writeFileSync(file, `#!renown/1.1\n# ${name}\n\n${body}\n`, "utf8");
+  return file;
+}
+function codes(file: string, strict = false): string[] {
+  const read = readRenownDocument(file);
+  if (!read.ok) throw new Error("fixture must parse");
+  return checkLayers(read.doc, { strict }).map((f) => f.code).sort();
+}
+async function captureStdout(fn: () => Promise<number>): Promise<{ code: number; out: string }> {
+  const original = process.stdout.write.bind(process.stdout);
+  let out = "";
+  process.stdout.write = ((chunk: string | Uint8Array) => { out += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"); return true; }) as typeof process.stdout.write;
+  try { return { code: await fn(), out }; } finally { process.stdout.write = original; }
+}
+
+const CLEAN = `{<A finding. {<Why. ^because(deduction)>} {<\`act:\` \`ls\` \`state:\` \`c\` \`expect:\` \`x\` \`taken:\` t ^evidence(measurement)>} ^claim ^handle(c-one) ^decision>}
+
+{<A judgment. {<Why. ^because(judgment(fable))>} {<Test. ^falsifier(settle-by[1793419200]) ^handle(f-two)>} ^claim ^handle(c-two) ^confidence[0.7]>}
+
+{<Alt a. ^instead(c-two(rival)) ^confidence[0.3] ^salience[0.5]>}
+
+{<Alt b. ^instead(c-two(cheaper)) ^confidence[0.2] ^salience[0.4]>}
+
+{<Open. {<Default. ^default>} ^unresolved ^handle(q-one) ^house(soverain) ^owner(sarthak) ^at[1788833400] ^blocks(c-two)>}`;
+
+describe("fleet layers", () => {
+  test("a conforming document has no findings", () => {
+    expect(codes(fixture("clean", CLEAN))).toEqual([]);
+  });
+  test("RND01 orphan layer, RND03 nested scalar, RND04 bad kinds", () => {
+    expect(codes(fixture("orphan", "{<Reason of nothing. ^because(deduction)>}"))).toContain("RND01");
+    expect(codes(fixture("scalar", "{<C. {<R. ^because(deduction) ^confidence[0.5]>} ^claim ^handle(c-a)>}"))).toContain("RND03");
+    const bad = codes(fixture("kinds", "{<C. {<R. ^because(vibes)>} {<E. ^evidence(topic)>} {<F. ^falsifier ^handle(f-a)>} ^claim(kind) ^handle(c-b)>}"));
+    expect(bad.filter((c) => c === "RND04").length).toBeGreaterThanOrEqual(3);
+  });
+  test("RND05 dangling instead, RND06 arity, RND07 falsifier obligation, RND08 inversion", () => {
+    expect(codes(fixture("dangling", "{<C. ^claim ^handle(c-a)>}\n\n{<Alt. ^instead(c-zzz(rival)) ^confidence[0.2] ^salience[0.3]>}"))).toContain("RND05");
+    const arity = codes(fixture("arity", "{<C. {<T. ^falsifier(settle-by[1793419200]) ^handle(f-a)>} ^claim ^handle(c-a) ^confidence[0.8]>}\n\n{<Alt. ^instead(c-a(rival)) ^confidence[0.9] ^salience[0.3]>}"));
+    expect(arity).toContain("RND06");
+    expect(arity).toContain("RND08");
+    const obligation = fixture("obligation", "{<C. ^claim ^handle(c-a) ^confidence[0.8]>}\n\n{<A. ^instead(c-a(rival)) ^confidence[0.2] ^salience[0.3]>}\n\n{<B. ^instead(c-a(weaker)) ^confidence[0.2] ^salience[0.3]>}");
+    expect(codes(obligation)).toContain("RND07");
+    const read = readRenownDocument(obligation);
+    if (!read.ok) throw new Error();
+    expect(checkLayers(read.doc).find((f) => f.code === "RND07")!.severity).toBe("warning");
+    expect(checkLayers(read.doc, { strict: true }).find((f) => f.code === "RND07")!.severity).toBe("error");
+  });
+  test("RND09 duplicate handle, RND10 falsifier without handle, RND11 unresolved shape, RND12 evidence fields", () => {
+    expect(codes(fixture("dup", "{<A. ^claim ^handle(c-a)>}\n\n{<B. ^claim ^handle(c-a)>}"))).toContain("RND09");
+    expect(codes(fixture("nohandle", "{<C. {<T. ^falsifier(settle-by[1793419200])>} ^claim ^handle(c-a)>}"))).toContain("RND10");
+    expect(codes(fixture("unres", "{<Open. ^unresolved ^handle(q-a) ^house(soverain) ^at[1]>}"))).toContain("RND11");
+    expect(codes(fixture("evid", "{<C. {<\`act:\` \`ls\` \`expect:\` \`x\` ^evidence(measurement)>} ^claim ^handle(c-a)>}"))).toContain("RND12");
+  });
+  test("RND13 identifier-shaped scalar and RND14 glued continuation are warnings", () => {
+    const file = fixture("glued", "{<C. {<\`act:\` \`ls\` \`state:\` ^ce29921 \`expect:\` \`x\` \`taken:\` t ^evidence(measurement)>} cited ^commit-3b7b7fc here ^claim ^handle(c-a)>}");
+    const read = readRenownDocument(file);
+    if (!read.ok) throw new Error();
+    const f = checkLayers(read.doc);
+    expect(f.some((x) => x.code === "RND13" && x.severity === "warning")).toBe(true);
+    expect(f.some((x) => x.code === "RND14" && x.severity === "warning")).toBe(true);
+  });
+  test("exit codes and the proposal's own conformance", async () => {
+    expect((await captureStdout(() => run([fixture("ok", CLEAN)]))).code).toBe(0);
+    expect((await captureStdout(() => run([fixture("bad", "{<R. ^because(deduction)>}")]))).code).toBe(1);
+    expect((await captureStdout(() => run([]))).code).toBe(2);
+    const proposal = join(import.meta.dir, "..", "..", "proposals", "renown-native-development-v2.rn");
+    expect((await captureStdout(() => run([proposal, "--strict"]))).code).toBe(0);
+  });
+});
+```
+
+{<record: task
+id: P4
+title: fleet origin — the coverage rule, structurally and against git
+executor: sonnet
+wave: 1
+depends-on: P0, P1
+parallel-with: P3, P5, P6, D2
+outputs: fleet/src/origin.ts exporting `OriginRecord` (`{ id, term, searchTerm, originator, kind, witnessCommit, witnessPath, witnessDate, witnessKind, reach, searched: string[], sequenceId, line }`), `CoverageRecord` (`{ id, corpus, query, asOfCommit, asOfDate, found, notSearched, paths: string[], reach, sequenceId, line }`), `REACH_RANK` (`document` 0, `corpus` 1, `repository` 2, `world` 3), `collectRecords(doc): { origins, coverages, citations }` (citations are `origin(<id>)` occurrences on non-record sequences), `checkOriginStructure(doc): Finding[]`, `checkOriginAgainstGit(doc, records, repo): Finding[]`, `run(argv)` for `fleet origin <file...> [--repo <path>] [--no-git] [--json]`; one ONE_SHOT_VERBS line; records are read with `recordFields`; `searchTerm` is the `search-term:` field when present, else `term:`; `paths` is the `paths:` field split on commas, default `["."]`
+behaviour: RNO01 error — a sequence carrying bare `origin` with `record: origin` and no `searched(<id>)`; RNO02 error — an `origin(<id>)` citation or a `searched(<id>)` naming no record of the matching schema in the document; RNO04 error — an origin record whose `reach` outranks the minimum reach of its cited coverages; RNO06 error — an originator field naming two principals (a comma or the word "and"); RNO03 error (git only) — `git -C <repo> log --reverse --format=%H -S<searchTerm> <asOfCommit> -- <paths...>` returns an earliest commit that is a strict ancestor of `witnessCommit` (`git merge-base --is-ancestor earliest witness` exits 0 and the hashes differ); RNO05 warning (git only) — `git -C <repo> diff --name-only <asOfCommit>..HEAD -- <paths...>` is non-empty; RNO07 warning — a coverage cited by a record that has a witness but whose query is not runnable by the verb (the verb never runs the `query:` line; it runs its own canonical command, so RNO07 fires only when `asOfCommit` is not a commit in `repo`); a record without `witnessCommit` (kind ruling, or prompted with only a path) is counted `unverifiable`, never refuted; summary line `N origin record(s), M refuted, K stale, J unverifiable across F file(s)`; exit 0 clean, 1 any error, 2 usage
+done-when: the test passes; `fleet origin proposals/renown-native-development-v2.rn --no-git` exits 0
+acceptance: bun test fleet/test/origin.test.ts → exit 0; bun run fleet origin proposals/renown-native-development-v2.rn --no-git → exit 0
+gate: fable
+^task ^wave-one ^cost(m)>}
+
+```ts
+// fleet/test/origin.test.ts
+import { beforeAll, describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { run } from "../src/origin.ts";
+
+let repo: string;
+let first = "";
+let second = "";
+function git(...args: string[]): string {
+  return execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "T", GIT_AUTHOR_EMAIL: "t@example.org", GIT_COMMITTER_NAME: "T", GIT_COMMITTER_EMAIL: "t@example.org" } }).trim();
+}
+async function captureStdout(fn: () => Promise<number>): Promise<{ code: number; out: string }> {
+  const original = process.stdout.write.bind(process.stdout);
+  let out = "";
+  process.stdout.write = ((chunk: string | Uint8Array) => { out += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"); return true; }) as typeof process.stdout.write;
+  try { return { code: await fn(), out }; } finally { process.stdout.write = original; }
+}
+function doc(name: string, body: string): string {
+  const file = join(repo, "docs", `${name}.rn`);
+  writeFileSync(file, `#!renown/1.1\n# ${name}\n\n${body}\n`, "utf8");
+  return file;
+}
+function coverage(id: string, reach: string, asOf: string): string {
+  return `{<record: coverage\nschema: soverain/coverage@1\nid: ${id}\ncorpus: the repository\nquery: git log -S <term>\nas-of-commit: ${asOf}\nas-of-date: 2026-09-07\nfound: see origin\nnot-searched: nothing\npaths: notes\n^searched ^reach(${reach}) ^at[5]>}`;
+}
+function origin(id: string, reach: string, witness: string, extra = ""): string {
+  return `{<record: origin\nschema: soverain/origin@1\nid: ${id}\nterm: harbor\noriginator: sarthak\nkind: coinage\nwitness-commit: ${witness}\nwitness-path: notes/a.md\nwitness-date: 2026-07-22\nwitness-kind: built${extra}\n^origin ^searched(cov-a) ^reach(${reach}) ^at[5]>}`;
+}
+
+beforeAll(() => {
+  repo = mkdtempSync(join(tmpdir(), "fleet-origin-"));
+  git("init", "-q");
+  mkdirSync(join(repo, "notes")); mkdirSync(join(repo, "docs"));
+  writeFileSync(join(repo, "notes", "a.md"), "the harbor is calm\n", "utf8");
+  git("add", "."); git("commit", "-q", "-m", "first mention"); first = git("rev-parse", "HEAD");
+  writeFileSync(join(repo, "notes", "b.md"), "another harbor\n", "utf8");
+  git("add", "."); git("commit", "-q", "-m", "second mention"); second = git("rev-parse", "HEAD");
+});
+
+describe("fleet origin", () => {
+  test("structure: RNO01, RNO02, RNO04, RNO06", async () => {
+    const f = doc("structure", [
+      "{<Harbor is his. ^claim ^origin(o-missing) ^handle(c-a)>}",
+      "{<record: origin\nschema: soverain/origin@1\nid: o-bare\nterm: harbor\noriginator: sarthak\nkind: coinage\n^origin ^reach(corpus) ^at[5]>}",
+      origin("o-over", "world", first),
+      origin("o-two", "repository", first, "\nco-originator: nobody").replace("originator: sarthak", "originator: sarthak, fleet"),
+      coverage("cov-a", "repository", second),
+    ].join("\n\n"));
+    const r = await captureStdout(() => run([f, "--repo", repo, "--no-git", "--json"]));
+    expect(r.code).toBe(1);
+    const codes = JSON.parse(r.out).results[0].findings.map((x: any) => x.code).sort();
+    expect(codes).toContain("RNO01");
+    expect(codes).toContain("RNO02");
+    expect(codes).toContain("RNO04");
+    expect(codes).toContain("RNO06");
+  });
+  test("git: a witness later than the first occurrence is RNO03; an aged coverage is RNO05", async () => {
+    const f = doc("refuted", [origin("o-late", "repository", second), coverage("cov-a", "repository", first)].join("\n\n"));
+    const r = await captureStdout(() => run([f, "--repo", repo, "--json"]));
+    expect(r.code).toBe(1);
+    const findings = JSON.parse(r.out).results[0].findings;
+    expect(findings.some((x: any) => x.code === "RNO03")).toBe(true);
+    expect(findings.some((x: any) => x.code === "RNO05" && x.severity === "warning")).toBe(true);
+  });
+  test("git: a true witness at the first occurrence is clean", async () => {
+    const f = doc("clean", [origin("o-true", "repository", first), coverage("cov-a", "repository", second)].join("\n\n"));
+    const r = await captureStdout(() => run([f, "--repo", repo]));
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("1 origin record(s), 0 refuted");
+  });
+  test("a ruling with no witness is unverifiable, not refuted", async () => {
+    const f = doc("ruling", ["{<record: origin\nschema: soverain/origin@1\nid: o-rule\nterm: harbor\noriginator: sarthak\nkind: ruling\nwitness-kind: recalled\n^origin ^searched(cov-a) ^reach(repository) ^at[5]>}", coverage("cov-a", "repository", second)].join("\n\n"));
+    const r = await captureStdout(() => run([f, "--repo", repo]));
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("1 unverifiable");
+  });
+  test("usage", async () => {
+    expect((await captureStdout(() => run([]))).code).toBe(2);
+  });
+});
+```
+
+{<record: task
+id: P5
+title: fleet evidence — the re-derivability pass, with execution off by default
+executor: sonnet
+wave: 1
+depends-on: P0, P1
+parallel-with: P3, P4, P6, D2
+outputs: fleet/src/evidence.ts exporting `EvidenceSequence` (`{ sequenceId, line, kind, fields: { act, state, expect, taken, read? }, backticked: string[], handle? }`), `collectEvidence(doc): EvidenceSequence[]` (fields read from own text by the labels in backticks or bare, `act:` … `taken:`), `checkEvidenceStructure(doc): Finding[]`, `runEvidence(seq, options: { cwd, allowShell }): { outcome: "FRESH" | "DRIFT" | "DANGLE" | "UNCHECKABLE"; detail }`, `run(argv)` for `fleet evidence <file...> [--run] [--allow-shell] [--allow-uncheckable] [--json]`; one ONE_SHOT_VERBS line
+behaviour: RNE01 error — a required field missing; RNE02 error — fields present but out of order; RNE03 error — a kind outside the five; RNE04 error — an identifier-shaped token (`/\b[0-9a-f]{7,40}\b/` or a path with a dot extension) outside backticks in the sequence's own text; RNE05 error — kind quotation with no `quote` occurrence; RNE06 warning — a `state:` that names a 7-to-40-hex commit not present in `git cat-file -e` (when a git repo is at cwd); RNE07 error (DANGLE) — a backticked path with a slash that does not exist under cwd; without `--run`, that is the whole pass and the outcome per sequence is FRESH when no finding, else UNCHECKABLE (RNE01–03, 05) or DANGLE (RNE07); with `--run`, `act:` is executed only if its first token is one of `git`, `grep`, `ls`, `sed`, `wc`, `cat`, `head`, `tail`, `printf`, `bun` and the string contains none of `;`, `&`, `>`, `$`, and `|` only with `--allow-shell` (then `sh -c`); the outcome is FRESH when every backticked span of `expect:` is a substring of stdout, DRIFT otherwise, DANGLE when the command exits non-zero; one line per sequence `FRESH|DRIFT|DANGLE|UNCHECKABLE <file>:<line> <handle or sequenceId> <detail>`; summary counts each outcome and the `attested` total; exit 0 when every sequence is FRESH (or UNCHECKABLE under `--allow-uncheckable`), 1 otherwise, 2 usage
+done-when: the test passes; `fleet evidence proposals/renown-native-development-v2.rn` exits 0 without `--run`
+acceptance: bun test fleet/test/evidence.test.ts → exit 0
+gate: fable
+^task ^wave-one ^cost(m)>}
+
+```ts
+// fleet/test/evidence.test.ts
+import { describe, expect, test } from "bun:test";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { run } from "../src/evidence.ts";
+
+async function captureStdout(fn: () => Promise<number>): Promise<{ code: number; out: string }> {
+  const original = process.stdout.write.bind(process.stdout);
+  let out = "";
+  process.stdout.write = ((chunk: string | Uint8Array) => { out += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"); return true; }) as typeof process.stdout.write;
+  try { return { code: await fn(), out }; } finally { process.stdout.write = original; }
+}
+const dir = mkdtempSync(join(tmpdir(), "fleet-evidence-"));
+writeFileSync(join(dir, "present.txt"), "hello world\n", "utf8");
+function doc(name: string, body: string): string {
+  const file = join(dir, `${name}.rn`);
+  writeFileSync(file, `#!renown/1.1\n# ${name}\n\n${body}\n`, "utf8");
+  return file;
+}
+const fresh = "{<C. {<`act:` `printf hello` `state:` `none` `expect:` `hello` `taken:` t ^evidence(measurement) ^handle(e-fresh)>} ^claim ^handle(c-a)>}";
+const drift = "{<C. {<`act:` `printf hello` `state:` `none` `expect:` `goodbye` `taken:` t ^evidence(measurement) ^handle(e-drift)>} ^claim ^handle(c-b)>}";
+const dangle = "{<C. {<`act:` `cat missing/file.txt` `state:` `none` `expect:` `x` `taken:` t ^evidence(citation) ^handle(e-dangle)>} ^claim ^handle(c-c)>}";
+const uncheckable = "{<C. {<`act:` `printf hi` `expect:` `hi` ^evidence(measurement) ^handle(e-unc)>} ^claim ^handle(c-d)>}";
+const unfenced = "{<C. {<`act:` `git show` `state:` 8ffb232 `expect:` `x` `taken:` t ^evidence(commit) ^handle(e-sha)>} ^claim ^handle(c-e)>}";
+const shelly = "{<C. {<`act:` `printf hello; rm -rf /` `state:` `none` `expect:` `hello` `taken:` t ^evidence(measurement) ^handle(e-shell)>} ^claim ^handle(c-f)>}";
+
+describe("fleet evidence", () => {
+  test("without --run: structure only; missing fields are UNCHECKABLE, unfenced identifiers are RNE04, missing paths DANGLE", async () => {
+    const r = await captureStdout(() => run([doc("s", [fresh, uncheckable, unfenced, dangle].join("\n\n")), "--json"]));
+    expect(r.code).toBe(1);
+    const res = JSON.parse(r.out).results[0];
+    const codes = res.findings.map((x: any) => x.code);
+    expect(codes).toContain("RNE01");
+    expect(codes).toContain("RNE04");
+    expect(codes).toContain("RNE07");
+    expect(res.outcomes).toEqual({ "e-fresh": "FRESH", "e-unc": "UNCHECKABLE", "e-sha": "UNCHECKABLE", "e-dangle": "DANGLE" });
+  });
+  test("with --run: fresh, drift and dangle are decided by executing act", async () => {
+    const prior = process.cwd();
+    process.chdir(dir);
+    try {
+      const r = await captureStdout(() => run([doc("r", [fresh, drift, dangle].join("\n\n")), "--run", "--json"]));
+      expect(r.code).toBe(1);
+      expect(JSON.parse(r.out).results[0].outcomes).toEqual({ "e-fresh": "FRESH", "e-drift": "DRIFT", "e-dangle": "DANGLE" });
+      const only = await captureStdout(() => run([doc("f", fresh), "--run"]));
+      expect(only.code).toBe(0);
+      expect(only.out).toContain("FRESH");
+    } finally { process.chdir(prior); }
+  });
+  test("with --run: shell metacharacters are refused unless --allow-shell", async () => {
+    const r = await captureStdout(() => run([doc("sh", shelly), "--run", "--json"]));
+    expect(JSON.parse(r.out).results[0].outcomes["e-shell"]).toBe("UNCHECKABLE");
+  });
+  test("--allow-uncheckable turns uncheckable into a pass; usage is 2", async () => {
+    expect((await captureStdout(() => run([doc("u", uncheckable), "--allow-uncheckable"]))).code).toBe(0);
+    expect((await captureStdout(() => run([]))).code).toBe(2);
+  });
+});
+```
+
+{<record: task
+id: P6
+title: fleet unresolved — the fold over dated questions, and its two exit codes that matter
+executor: sonnet
+wave: 1
+depends-on: P0, P1
+parallel-with: P3, P4, P5, D2
+outputs: fleet/src/unresolved.ts exporting `AskRow` (`{ house, handle, owner, at, status: "open" | "closed" | "provisional", ageDays, firstSentence, file, line, blocks: string[], default: string | null, builtSince: number }`), `foldUnresolved(docs: RenownDoc[], now: Date): { rows: AskRow[]; errors: Finding[] }`, `run(argv)` for `fleet unresolved [<root>...] [--older-than <days>] [--owner <name>] [--house <name>] [--blocking] [--json]`; one ONE_SHOT_VERBS line
+behaviour: every sequence carrying `unresolved` or `resolved` is grouped by `(house, handle)` where a resolved sequence's handle is its `answers(<h>)`; within a group the greatest `at` decides — unresolved last is open, resolved last is closed, resolved-with-provisional last is provisional; ties resolve to open; `builtSince` counts files under the roots whose git first-commit date is after the ask's `at` and whose text contains any name the ask `blocks`; the trailer names each root and its file count; exit 2 on: two unresolved in one house with the same handle and different first sentences, a resolved whose `(house, answers)` matches no unresolved anywhere in the loaded roots, an unresolved with no owner, a provisional resolved against an ask whose owner is sarthak; exit 1 when any open ask is older than `--older-than` days (default 7); exit 0 otherwise; the default rows carry the nested `default` sequence's own text
+done-when: the test passes
+acceptance: bun test fleet/test/unresolved.test.ts → exit 0
+gate: fable
+^task ^wave-one ^cost(m)>}
+
+```ts
+// fleet/test/unresolved.test.ts
+import { describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { run } from "../src/unresolved.ts";
+
+async function captureStdout(fn: () => Promise<number>): Promise<{ code: number; out: string }> {
+  const original = process.stdout.write.bind(process.stdout);
+  let out = "";
+  process.stdout.write = ((chunk: string | Uint8Array) => { out += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"); return true; }) as typeof process.stdout.write;
+  try { return { code: await fn(), out }; } finally { process.stdout.write = original; }
+}
+function corpus(files: Record<string, string>): string {
+  const root = mkdtempSync(join(tmpdir(), "fleet-unresolved-"));
+  for (const [name, body] of Object.entries(files)) {
+    mkdirSync(join(root, "d"), { recursive: true });
+    writeFileSync(join(root, "d", name), `#!renown/1.1\n# ${name}\n\n${body}\n`, "utf8");
+  }
+  return root;
+}
+const OLD = 1780000000; // well over seven days before any 2026-09 run
+const ask = (h: string, at: number, owner = "sarthak") => `{<Should we? {<No, for now. ^default>} ^unresolved ^handle(${h}) ^house(soverain) ^owner(${owner}) ^at[${at}] ^blocks(c-x)>}`;
+const answer = (h: string, at: number, extra = "") => `{<Ruled yes. ^resolved ^answers(${h}) ^house(soverain) ^ruled-by(sarthak) ^at[${at}]${extra}>}`;
+
+describe("fleet unresolved", () => {
+  test("open, closed and reopened fold by the greatest at; an old open ask exits 1", async () => {
+    const root = corpus({ "q.rn": [ask("q-open", OLD), ask("q-closed", OLD), ask("q-reopened", OLD)].join("\n\n"), "a.rn": [answer("q-closed", OLD + 10), answer("q-reopened", OLD + 10)].join("\n\n"), "r.rn": ask("q-reopened", OLD + 20) });
+    const r = await captureStdout(() => run([root, "--json"]));
+    expect(r.code).toBe(1);
+    const rows = JSON.parse(r.out).rows;
+    const status = Object.fromEntries(rows.map((x: any) => [x.handle, x.status]));
+    expect(status).toEqual({ "q-open": "open", "q-closed": "closed", "q-reopened": "open" });
+    expect(rows.find((x: any) => x.handle === "q-open").default).toBe("No, for now.");
+  });
+  test("a fresh open ask exits 0 under the default threshold", async () => {
+    const now = Math.floor(Date.now() / 1000) - 3600;
+    const root = corpus({ "q.rn": ask("q-new", now) });
+    expect((await captureStdout(() => run([root]))).code).toBe(0);
+  });
+  test("corpus errors exit 2: no owner, a resolution with no ask, provisional against sarthak", async () => {
+    expect((await captureStdout(() => run([corpus({ "q.rn": "{<Open. {<D. ^default>} ^unresolved ^handle(q-a) ^house(soverain) ^at[5]>}" })]))).code).toBe(2);
+    expect((await captureStdout(() => run([corpus({ "a.rn": answer("q-nowhere", OLD) })]))).code).toBe(2);
+    expect((await captureStdout(() => run([corpus({ "q.rn": ask("q-his", OLD), "a.rn": answer("q-his", OLD + 5, " ^provisional ^recorded(adr-zero)") })]))).code).toBe(2);
+  });
+  test("a provisional ruling below the bar stands in its own class", async () => {
+    const root = corpus({ "q.rn": ask("q-agent", OLD, "fleet"), "a.rn": `{<Ruled. ^resolved ^answers(q-agent) ^house(soverain) ^ruled-by(fleet) ^at[${OLD + 5}] ^provisional ^recorded(adr-zero)>}` });
+    const r = await captureStdout(() => run([root, "--json"]));
+    expect(r.code).toBe(0);
+    expect(JSON.parse(r.out).rows[0].status).toBe("provisional");
+  });
+});
+```
+
+{<record: task
+id: D2
+title: the desk service methods
+executor: sonnet
+wave: 1
+depends-on: D1, P2
+parallel-with: P3, P4, P5, P6
+outputs: products/darksight/src/desk/service.ts exporting `DeskContext` (`{ root: string; trusted: boolean; rndEngine(): Promise<RndEngineLike>; refreshCorpus(): Promise<CorpusSnapshot>; now(): Date }`) and `handleDeskMethod(ctx: DeskContext, method: string, params: Record<string, unknown>): Promise<unknown>`; products/darksight/src/service/runtime.ts gains, inside its `switch`, one arm `case "desk.inbox": case "desk.project": case "desk.annotate": case "desk.dispatch": case "desk.markRead": return handleDeskMethod(this.#deskContext(), request.method, paramsRecord(params));` and a private `#deskContext()`; products/darksight/src/capabilities.json gains five rows with `kind: "command"`, `backend: "shared"`, `adapter: "native"`, operations `desk.inbox`, `desk.project`, `desk.annotate`, `desk.dispatch`, `desk.markRead`
+behaviour: `desk.inbox { since?: string }` → `{ entries: { path, kind, title, mtime: string, read: string | null, claims: number, unresolvedOpen: number }[] }` sorted by mtime descending, `read` from desk/read.json, `claims` and `unresolvedOpen` counted through `readRenownDocument` for `.rn` files and 0 otherwise; `desk.project { path, rags: string[] }` → `{ path, lines: ProjectionLine[], stats: ProjectionStats }` via fleet/src/project.ts; `desk.annotate { target, quoted, text, rags, targetHandle?, targetSpan? }` → `{ path, sequenceId, at }` — requires trusted (`-32050` otherwise), verifies that `quoted` occurs in the target at `targetSpan` when given (`-32051` `the annotated bytes moved`), composes through D1 and appends through D1's store with `ctx.now()`; `desk.dispatch { text, rags?: string[], carries?: string[] }` → `{ promptPath, dispatchPath }` — writes `prompts/YYYY-MM-DD-HHMM-<slug>.md` in the dataset's header format (`received:`, `session: desk`, `context:`, then `---`, then the text verbatim) and `desk/dispatch/YYYY-MM-DD-HHMM-<slug>.rn` with the record of section 3; refuses to overwrite an existing prompt path (`-32052`); `desk.markRead { path }` → `{ read: string }` writing desk/read.json; every write refreshes the corpus
+done-when: the test passes; `bunx tsc -p products/darksight/tsconfig.json` green; `bun test products/darksight/test/catalog.test.ts` still green (the catalog test counts commands — update its expected count by five and say so in the commit)
+acceptance: bun test products/darksight/test/desk-service.test.ts → exit 0
+gate: fable
+^task ^wave-one ^cost(m)>}
+
+```ts
+// products/darksight/test/desk-service.test.ts
+import { describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DarksightRuntime } from "../src/service/runtime.js";
+import { handleLine } from "../src/service/server.js";
+
+function request(id: number, method: string, params: unknown = {}): string {
+  return JSON.stringify({ jsonrpc: "2.0", id, method, params });
+}
+async function isolatedHome<T>(run: () => Promise<T>): Promise<T> {
+  const prior = process.env.SOVERAIN_HOME;
+  process.env.SOVERAIN_HOME = mkdtempSync(join(tmpdir(), "darksight-home-"));
+  try { return await run(); } finally { if (prior === undefined) delete process.env.SOVERAIN_HOME; else process.env.SOVERAIN_HOME = prior; }
+}
+function corpus(): string {
+  const root = mkdtempSync(join(tmpdir(), "desk-corpus-"));
+  const env = { ...process.env, GIT_AUTHOR_NAME: "T", GIT_AUTHOR_EMAIL: "t@example.org", GIT_COMMITTER_NAME: "T", GIT_COMMITTER_EMAIL: "t@example.org" };
+  execFileSync("git", ["-C", root, "init", "-q"], { env });
+  mkdirSync(join(root, "proposals")); mkdirSync(join(root, "desk", "annotations"), { recursive: true }); mkdirSync(join(root, "desk", "dispatch"), { recursive: true }); mkdirSync(join(root, "prompts"));
+  writeFileSync(join(root, "proposals", "p.rn"), "#!renown/1.1\n# P\n\n{<The desk is the product. {<Why. ^because(deduction)>} ^claim ^handle(c-desk)>}\n\n{<Open. {<D. ^default>} ^unresolved ^handle(q-a) ^house(soverain) ^owner(sarthak) ^at[1788833400]>}\n", "utf8");
+  execFileSync("git", ["-C", root, "add", "."], { env }); execFileSync("git", ["-C", root, "commit", "-q", "-m", "init"], { env });
+  return root;
+}
+type Res = { result?: any; error?: { code: number; message: string } };
+
+describe("desk service", () => {
+  test("inbox, project, annotate, markRead, dispatch", async () => {
+    await isolatedHome(async () => {
+      const root = corpus();
+      const rt = new DarksightRuntime();
+      await handleLine(rt, request(1, "workspace.open", { path: root }));
+      const inbox = (await handleLine(rt, request(2, "desk.inbox"))) as Res;
+      const entry = inbox.result.entries.find((e: any) => e.path === "proposals/p.rn");
+      expect(entry).toMatchObject({ kind: "rn", claims: 1, unresolvedOpen: 1, read: null });
+      const projected = (await handleLine(rt, request(3, "desk.project", { path: "proposals/p.rn", rags: ["claim"] }))) as Res;
+      expect(projected.result.lines.filter((l: any) => !l.heading).map((l: any) => l.text)).toEqual(["The desk is the product."]);
+      expect(projected.result.stats.withNonRootParent).toBe(2);
+      const annotated = (await handleLine(rt, request(4, "desk.annotate", { target: "proposals/p.rn", targetHandle: "c-desk", quoted: "The desk is the product.", text: "Yes.", rags: ["accept", "lesson"] }))) as Res;
+      expect(annotated.error).toBeUndefined();
+      expect(annotated.result.path).toMatch(/^desk\/annotations\/\d{4}-\d{2}-\d{2}\.rnd$/);
+      expect(existsSync(join(root, annotated.result.path))).toBe(true);
+      const moved = (await handleLine(rt, request(5, "desk.annotate", { target: "proposals/p.rn", targetSpan: { startByte: 20, endByte: 44 }, quoted: "not these bytes", text: "x", rags: ["reject"] }))) as Res;
+      expect(moved.error?.code).toBe(-32051);
+      const read = (await handleLine(rt, request(6, "desk.markRead", { path: "proposals/p.rn" }))) as Res;
+      expect(typeof read.result.read).toBe("string");
+      expect(JSON.parse(readFileSync(join(root, "desk", "read.json"), "utf8")).read["proposals/p.rn"]).toBe(read.result.read);
+      const dispatched = (await handleLine(rt, request(7, "desk.dispatch", { text: "Build the desk.\n\nUse ^claim where it fits.", carries: ["c-desk"] }))) as Res;
+      expect(dispatched.error).toBeUndefined();
+      const prompt = readFileSync(join(root, dispatched.result.promptPath), "utf8");
+      expect(prompt).toContain("session: desk");
+      expect(prompt.endsWith("---\n\nBuild the desk.\n\nUse ^claim where it fits.\n")).toBe(true);
+      const record = readFileSync(join(root, dispatched.result.dispatchPath), "utf8");
+      expect(record).toContain("record: dispatch");
+      expect(record).toContain("carries: c-desk");
+      expect(record).toContain("^dispatch ^author(sarthak) ^house(sarthak) ^at[");
+      expect(readdirSync(join(root, "prompts"))).toHaveLength(1);
+    });
+  });
+  test("annotate is refused in an untrusted workspace", async () => {
+    await isolatedHome(async () => {
+      const root = corpus();
+      const rt = new DarksightRuntime();
+      await handleLine(rt, request(1, "workspace.open", { path: root, trusted: false, allowedRoots: [root] }));
+      const r = (await handleLine(rt, request(2, "desk.annotate", { target: "proposals/p.rn", quoted: "x", text: "y", rags: ["accept"] }))) as Res;
+      expect(r.error?.code).toBe(-32050);
+    });
+  });
+});
+```
+
+### Wave 2 — after wave 1
+
+{<record: task
+id: P7
+title: the corpus provenance test — where the invariant lives
+executor: sonnet
+wave: 2
+depends-on: P3, P4, P5, P6
+parallel-with: V2, V3, D3, D4, D5
+outputs: fleet/provenance/baseline.json (the shape of plan section 3, generated once by running `fleet layers` and `fleet origin --no-git` over every tracked `.rn` at the task's base commit and listing every file with an error, with its blob sha from `git ls-files -s`); fleet/test/corpus-provenance.test.ts (below); fleet/src/provenance-baseline.ts exporting `loadBaseline(root): Baseline`, `isExempt(baseline, path, blobSha): boolean`, `writeBaseline(root, results): void` and `run(argv)` for `fleet provenance-baseline --write` (regenerates the file; a builder runs it once)
+behaviour: the test lists tracked `.rn` files through `git ls-files -- '*.rn'`, skips files whose baseline entry matches their current blob, runs `checkLayers` and `checkOriginStructure` in-process on the rest, and fails naming every file and code; the test's own fixture proves the direction — a document asserting an origin over-reaching its coverage, written into a temp copy of the checks, produces RNO04; the baseline may only shrink: a second test fails if any path in the baseline is no longer tracked or if the baseline's `asOf` is not an ancestor of HEAD
+done-when: `bun test fleet/test/corpus-provenance.test.ts` is green on the branch; proposal f-gate-refuses-overreach is then settleable by the experiment it describes
+acceptance: bun test fleet/test/corpus-provenance.test.ts → exit 0
+gate: fable
+^task ^wave-two ^cost(m)>}
+
+```ts
+// fleet/test/corpus-provenance.test.ts
+import { describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { readRenownDocument } from "../src/renown-doc.ts";
+import { checkLayers } from "../src/layers.ts";
+import { checkOriginStructure } from "../src/origin.ts";
+import { loadBaseline, isExempt } from "../src/provenance-baseline.ts";
+
+const ROOT = join(import.meta.dir, "..", "..");
+function git(...args: string[]): string { return execFileSync("git", ["-C", ROOT, ...args], { encoding: "utf8" }).trim(); }
+
+describe("corpus provenance invariant", () => {
+  test("every tracked renown document outside the baseline carries no structural error", () => {
+    const baseline = loadBaseline(ROOT);
+    const entries = git("ls-files", "-s", "--", "*.rn").split("\n").filter(Boolean).map((line) => { const [meta, path] = line.split("\t"); return { path: path!, blob: meta!.split(" ")[1]! }; });
+    const failures: string[] = [];
+    for (const { path, blob } of entries) {
+      if (isExempt(baseline, path, blob)) continue;
+      const read = readRenownDocument(join(ROOT, path));
+      if (!read.ok) { failures.push(`${path}: parse ${read.diagnostics[0]?.code ?? "?"}`); continue; }
+      const errors = [...checkLayers(read.doc), ...checkOriginStructure(read.doc)].filter((f) => f.severity === "error");
+      for (const f of errors) failures.push(`${path}:${f.line} ${f.code} ${f.message}`);
+    }
+    expect(failures).toEqual([]);
+  });
+  test("the baseline only shrinks and its asOf is an ancestor of HEAD", () => {
+    const baseline = loadBaseline(ROOT);
+    const tracked = new Set(git("ls-files", "--", "*.rn").split("\n"));
+    for (const path of Object.keys(baseline.files)) expect(tracked.has(path)).toBe(true);
+    expect(() => git("merge-base", "--is-ancestor", baseline.asOf, "HEAD")).not.toThrow();
+  });
+  test("an over-reaching origin is an error the checks catch", () => {
+    const dir = mkdtempSync(join(tmpdir(), "corpus-prov-"));
+    const file = join(dir, "over.rn");
+    writeFileSync(file, "#!renown/1.1\n# over — must fail\n\n{<record: origin\nschema: soverain/origin@1\nid: o-a\nterm: harbor\noriginator: fleet\nkind: coinage\nwitness-commit: abc\nwitness-path: p\nwitness-date: d\nwitness-kind: built\n^origin ^searched(cov-a) ^reach(world) ^at[5]>}\n\n{<record: coverage\nschema: soverain/coverage@1\nid: cov-a\ncorpus: prompts\nquery: grep\nas-of-commit: abc\nas-of-date: d\nfound: x\nnot-searched: y\n^searched ^reach(corpus) ^at[5]>}\n", "utf8");
+    const read = readRenownDocument(file);
+    if (!read.ok) throw new Error("fixture must parse");
+    expect(checkOriginStructure(read.doc).map((f) => f.code)).toContain("RNO04");
+  });
+});
+```
+
+{<record: task
+id: V2
+title: amend the seven declaration files to the contract, in place, with a change record each
+executor: sonnet
+wave: 2
+depends-on: V1, P3, P8
+parallel-with: P7, V3, D3, D4, D5
+inputs: vocabulary/design-exploration/CONTRACT.rn; reviews/design-exploration-critique.rn sections 2, 4, 5, 6, 10 (the paragraphs it names)
+outputs: claim.rn — the "other seven" paragraph rewritten to the five-layers-nest, two-records-point rule and the orphan-layer rule scoped to the five layers; the registry paragraph rewritten to a row on `bare` with the RX008 finding cited; instead.rn — one sequence noting that `^handle` is house-qualified for questions and that its section 6 merge claim was wrong (RX006 refuses; nothing narrows); unresolved.rn — `^ask` withdrawn for `^handle`, `^by` for `^ruled-by`, the identity paragraph rewritten to `(house, handle)`, the verb paragraph to task P6's flags; falsifier.rn — `by` and `when` renamed `settle-by` and `settle-when` throughout, the registry fence updated, `by` reserved against reuse; cost.rn — the "What IS licensed" paragraph corrected to nominal-numeric (equality, membership, bucket counts; no maximum), the §12.7/§14 citation fixed; evidence.rn — "seven times in sixteen" corrected to six, the name-grammar paragraph updated to 1.1, `search-term:` mentioned as origin's companion field; origin.rn — `search-term:` and `paths:` added to the record fields, `^searched` allowed to repeat, and the fence at line 60 relabelled ```text because it is deliberately malformed; README.rn — one sequence recording that the contract supersedes its "two identity schemes remain" and that the six carrier dimensions became one; every edited file ends with a `^change` sequence naming the contract handle it applies
+done-when: `bun run renown check` and `fleet examples` exit 0 on all nine files; `fleet layers --strict` exits 0 on every fenced example extracted from the nine files (the examples must obey the contract too)
+acceptance: for f in vocabulary/design-exploration/*.rn; do bun run renown check $f && bun run fleet examples $f; done → exit 0
+gate: fable
+^task ^wave-two ^cost(m)>}
+
+```ts
+// fleet/test/design-exploration-amendments.test.ts
+import { describe, expect, test } from "bun:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { checkExamples, extractRenownFences } from "../src/examples.ts";
+
+const DIR = join(import.meta.dir, "..", "..", "vocabulary", "design-exploration");
+const FILES = readdirSync(DIR).filter((f) => f.endsWith(".rn"));
+
+describe("design-exploration amendments", () => {
+  test("every declaration file's renown fences parse", () => {
+    for (const f of FILES) expect({ f, ok: checkExamples(join(DIR, f)).ok }).toEqual({ f, ok: true });
+  });
+  test("the withdrawn and renamed names are gone from the declarations", () => {
+    const unresolved = readFileSync(join(DIR, "unresolved.rn"), "utf8");
+    expect(unresolved).not.toMatch(/\^ask\(/);
+    expect(unresolved).toContain("^ruled-by(");
+    const falsifier = readFileSync(join(DIR, "falsifier.rn"), "utf8");
+    expect(falsifier).not.toMatch(/\^falsifier\(by\[/);
+    expect(falsifier).toContain("settle-by[");
+    const claim = readFileSync(join(DIR, "claim.rn"), "utf8");
+    expect(claim).toContain('"dimension": "bare"');
+    const evidence = readFileSync(join(DIR, "evidence.rn"), "utf8");
+    expect(evidence).not.toContain("seven times in sixteen");
+  });
+  test("each amended file records its change", () => {
+    for (const f of ["claim.rn", "instead.rn", "unresolved.rn", "falsifier.rn", "cost.rn", "evidence.rn", "origin.rn"]) {
+      expect(readFileSync(join(DIR, f), "utf8")).toMatch(/\^change/);
+    }
+  });
+  test("the deliberately malformed example is fenced as text", () => {
+    const origin = readFileSync(join(DIR, "origin.rn"), "utf8");
+    expect(extractRenownFences(origin).some((fence) => fence.body.includes("commit-3b7b7fc"))).toBe(false);
+  });
+});
+```
+
+{<record: task
+id: V3
+title: the contract on real material — manifest-rags section 5 rewritten under it
+executor: sonnet
+wave: 2
+depends-on: P3
+parallel-with: P7, V2, D3, D4, D5
+inputs: reviews/manifest-rags-evaluation.rn section 5 (lines 195–383 at cdd3962)
+outputs: fleet/fixtures/layers/manifest-section-five.rn — that section's claims, reasoning, evidence, alternatives and open questions rewritten under the contract, no sentence of the original omitted, every number carrying act/state/expect/taken with the original's commands; and one sequence at its end, `^report`, stating whether any number in the original had nowhere legal to sit
+done-when: `fleet layers fleet/fixtures/layers/manifest-section-five.rn --strict` exits 0; `fleet project ... --rags claim --stats` reports at least eight claims at d0; the `^report` sequence settles proposal falsifier f-contract-holds-on-real-material and a `^settles(f-contract-holds-on-real-material) ^result(survived)` or `^result(refuted)` sequence is written in reviews/settlements/2026-09-<dd>-contract.rn
+acceptance: bun run fleet layers fleet/fixtures/layers/manifest-section-five.rn --strict → exit 0
+gate: fable
+^task ^wave-two ^cost(m)>}
+
+```ts
+// fleet/test/layers-real-material.test.ts
+import { describe, expect, test } from "bun:test";
+import { join } from "node:path";
+import { readRenownDocument } from "../src/renown-doc.ts";
+import { checkLayers } from "../src/layers.ts";
+import { projectionStats } from "../src/project.ts";
+
+const FIX = join(import.meta.dir, "..", "fixtures", "layers", "manifest-section-five.rn");
+
+describe("the contract on real material", () => {
+  test("manifest-rags section 5 conforms strictly and keeps its structure", () => {
+    const read = readRenownDocument(FIX);
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    expect(checkLayers(read.doc, { strict: true }).filter((f) => f.severity === "error")).toEqual([]);
+    const s = projectionStats(read.doc, new Set(["claim", "because", "evidence", "instead", "unresolved"]));
+    expect(s.ragsByDepth.claim!["0"]).toBeGreaterThanOrEqual(8);
+    expect(s.withNonRootParent).toBeGreaterThan(0);
+    expect(s.ragsByDepth.instead!["0"]).toBeGreaterThanOrEqual(6);
+  });
+});
+```
+
+{<record: task
+id: D3
+title: the desk screens — inbox, depth, annotation gesture, dispatch composer
+executor: sonnet
+wave: 2
+depends-on: D2
+parallel-with: P7, V2, V3, D4, D5
+outputs: products/darksight/web/desk.js exporting pure functions `inboxViewModel(result)` (entries with `unread: boolean`, `age: string`, sorted unread first), `projectionViewModel(result, selectedRags)` (lines with `indent` in em and `label`), `composeAnnotationRequest({ target, selection: { text, startByte, endByte, handle } , note, rags })` (returns the `desk.annotate` params; throws `select some text first` on an empty selection and `choose at least one rag` on none), `composePromptDocument(paragraphs: string[], ragsByParagraph: string[][])` (returns the renown text the dispatch composer previews: each paragraph one sequence with its rags, delimiters and word-initial carets in his text escaped, paragraphs with no rags left bare), `dispatchRequest(text, carries)`; products/darksight/web/index.html gains a `desk` rail section (inbox list, a `depth` fieldset with one checkbox per rag of the eight plus `decision`), an annotation palette (`accept`, `reject`, `revise`, `lesson`, `direct-change`, `like`, a note field, `annotate`), and a dispatch composer (a textarea, a `structure` toggle that shows the paragraph list with per-paragraph rag chips, a preview pane showing `composePromptDocument`'s output, a `dispatch` button); web/app.js wires selection change in the projection pane to the palette and every button to `rpc`; styles in web/styles.css follow the monochrome rule of DESIGN_INFLUENCES.rn
+behaviour: opening a corpus renders the inbox; clicking an entry calls `desk.project` with the checked rags and renders lines with indentation; selecting text in the projection enables the palette; `annotate` calls `desk.annotate` and marks the entry read; the composer's preview is exactly `composePromptDocument`'s output and `dispatch` sends the raw text (never the preview) plus `carries`
+done-when: the view-model test passes; the browser story below passes with a Chromium at one of the paths `browser-story.test.ts` already probes
+acceptance: bun test products/darksight/test/desk-web.test.ts → exit 0; bun test products/darksight/test/desk-browser-story.test.ts → exit 0 (skips with a named reason when no Chromium is present, exactly as browser-story.test.ts does)
+gate: fable
+^task ^wave-two ^cost(m)>}
+
+```ts
+// products/darksight/test/desk-web.test.ts
+import { describe, expect, test } from "bun:test";
+// @ts-expect-error JavaScript web module intentionally has no generated declarations.
+import * as Desk from "../web/desk.js";
+import { markdownProfile, parseDocument } from "../../../packages/renown-core/src/index.ts";
+
+const { inboxViewModel, projectionViewModel, composeAnnotationRequest, composePromptDocument, dispatchRequest } = Desk;
+
+describe("desk web view models", () => {
+  test("inbox sorts unread first and derives an age", () => {
+    const vm = inboxViewModel({ entries: [
+      { path: "a.rn", kind: "rn", title: "A", mtime: "2026-09-07T00:00:00Z", read: "2026-09-07T01:00:00Z", claims: 2, unresolvedOpen: 0 },
+      { path: "b.rn", kind: "rn", title: "B", mtime: "2026-09-06T00:00:00Z", read: null, claims: 1, unresolvedOpen: 1 },
+    ] });
+    expect(vm.entries.map((e: any) => [e.path, e.unread])).toEqual([["b.rn", true], ["a.rn", false]]);
+    expect(typeof vm.entries[0].age).toBe("string");
+  });
+  test("projection lines carry indentation from depth", () => {
+    const vm = projectionViewModel({ path: "a.rn", lines: [{ depth: 0, label: "claim", text: "C.", sequenceId: "s", heading: false }, { depth: 1, label: "because(deduction)", text: "R.", sequenceId: "t", heading: false }], stats: {} }, ["claim", "because"]);
+    expect(vm.lines.map((l: any) => l.indent)).toEqual([0, 1.5]);
+  });
+  test("annotation requests need a selection and a rag", () => {
+    expect(() => composeAnnotationRequest({ target: "a.rn", selection: { text: "", startByte: 0, endByte: 0 }, note: "x", rags: ["accept"] })).toThrow("select some text first");
+    expect(() => composeAnnotationRequest({ target: "a.rn", selection: { text: "The desk", startByte: 4, endByte: 12, handle: "c-desk" }, note: "x", rags: [] })).toThrow("choose at least one rag");
+    expect(composeAnnotationRequest({ target: "a.rn", selection: { text: "The desk", startByte: 4, endByte: 12, handle: "c-desk" }, note: "Yes.", rags: ["accept", "lesson"] })).toEqual({ target: "a.rn", targetHandle: "c-desk", targetSpan: { startByte: 4, endByte: 12 }, quoted: "The desk", text: "Yes.", rags: ["accept", "lesson"] });
+  });
+  test("the prompt composer emits renown he never typed the delimiters of, and it parses", () => {
+    const text = composePromptDocument(["Build the desk.", "Keep {<this>} and ^that literal.", "No rags here."], [["claim"], ["lesson", "direct-change"], []]);
+    expect(text).toBe("{<Build the desk. ^claim>}\n\n{<Keep \\{<this\\>} and \\^that literal. ^lesson ^direct-change>}\n\nNo rags here.\n");
+    const parsed = parseDocument(`#!renown/1.1\n# prompt\n\n${text}`, { documentId: "p.rn" as any, profile: markdownProfile });
+    expect(parsed.ok).toBe(true);
+  });
+  test("dispatch sends raw text and carries", () => {
+    expect(dispatchRequest("raw\ntext", ["c-desk"])).toEqual({ text: "raw\ntext", carries: ["c-desk"] });
+  });
+});
+```
+
+{<record: task
+id: D4
+title: the provenance panel — origin, evidence and layers for the open document, rendered as words
+executor: sonnet
+wave: 2
+depends-on: D2, P3, P4, P5
+parallel-with: P7, V2, V3, D3, D5
+outputs: `desk.provenance { path }` in products/darksight/src/desk/service.ts → `{ path, layers: Finding[], origin: { findings: Finding[], records: number, refuted: number, unverifiable: number }, evidence: { outcomes: Record<string, string>, findings: Finding[] } }` computed in-process through the fleet library functions (`checkLayers`, `checkOriginStructure`, `checkOriginAgainstGit` when `desk/../.git` exists, `collectEvidence` + structure only — never `--run`); products/darksight/web/desk.js gains `provenanceViewModel(result)` returning rows `{ severity, code, line, message }` sorted errors first and a `words` field: `"N origin record(s): M refuted, K unverifiable"` and `"E evidence sequence(s): fresh F, uncheckable U, dangling D"` — never a percentage, never a score; index.html gains a `provenance` section in the right pane
+behaviour: an origin marked `unverified` or a record with `asserted-by` renders the literal words `unverified, asserted by <handle>`; an uncheckable evidence sequence is listed by handle every time and never folded into a pass count
+done-when: the test passes; a capabilities.json row `desk.provenance` exists
+acceptance: bun test products/darksight/test/desk-provenance.test.ts → exit 0
+gate: fable
+^task ^wave-two ^cost(s)>}
+
+```ts
+// products/darksight/test/desk-provenance.test.ts
+import { describe, expect, test } from "bun:test";
+// @ts-expect-error JavaScript web module intentionally has no generated declarations.
+import * as Desk from "../web/desk.js";
+
+const { provenanceViewModel } = Desk;
+
+describe("desk provenance panel", () => {
+  test("renders counts as words and lists uncheckable evidence by handle", () => {
+    const vm = provenanceViewModel({
+      path: "p.rn",
+      layers: [{ code: "RND07", severity: "warning", line: 3, sequenceId: "s", message: "no falsifier" }],
+      origin: { findings: [{ code: "RNO04", severity: "error", line: 9, sequenceId: "r", message: "over-reach" }], records: 2, refuted: 0, unverifiable: 1, asserted: [{ handle: "stranger", id: "o-x" }] },
+      evidence: { outcomes: { "e-a": "FRESH", "e-b": "UNCHECKABLE" }, findings: [] },
+    });
+    expect(vm.rows[0]).toMatchObject({ severity: "error", code: "RNO04" });
+    expect(vm.words).toContain("2 origin record(s): 0 refuted, 1 unverifiable");
+    expect(vm.words).toContain("2 evidence sequence(s): fresh 1, uncheckable 1, dangling 0");
+    expect(vm.words).toContain("unverified, asserted by stranger");
+    expect(vm.uncheckable).toEqual(["e-b"]);
+    expect(JSON.stringify(vm)).not.toMatch(/%|score/);
+  });
+});
+```
+
+{<record: task
+id: D5
+title: fleet lessons — the fold from his annotations to a standing instruction
+executor: sonnet
+wave: 2
+depends-on: D1
+parallel-with: P7, V2, V3, D3, D4
+outputs: fleet/src/lessons.ts exporting `collectAnnotations(root): Annotation[]` (every member of every `desk/annotations/*.rnd`, read through `openRnd` and the heads' own text via `readRenownDocument`, parsed with D1's `parseAnnotationSequence`), `foldLessons(annotations): { lessons: LessonRow[]; changes: ChangeRow[] }` (a lesson is an annotation carrying `lesson`; a change carries `direct-change`; rows keep `at`, `target`, `quoted`, `text`, the head path and the member sequence id), `renderLessons(rows): string` and `renderChanges(rows): string` (each a renown document: a header record `schema: soverain/desk-fold@1`, `generated-by: fleet lessons`, `edit: never — regenerate`, then one sequence per row carrying his text VERBATIM under `^quote(sarthak) ^verbatim ^source(desk-annotation)` with the head path, span and `at` in prose, newest last; byte-stable across runs), `run(argv)` for `fleet lessons [<root>] [--out desk/lessons.rn] [--changes desk/changes.rn] [--json]`; one ONE_SHOT_VERBS line
+behaviour: exit 0 after writing both files (creating `desk/` if absent), 1 if any annotation head fails to parse (nothing written), 2 usage; `fleet attest desk/lessons.rn --sources desk` then reports every quote attested, because the source bytes are the heads
+done-when: the test passes
+acceptance: bun test fleet/test/lessons.test.ts → exit 0
+gate: fable
+^task ^wave-two ^cost(s)>}
+
+```ts
+// fleet/test/lessons.test.ts
+import { beforeAll, describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { run } from "../src/lessons.ts";
+import { run as attest } from "../src/attest.ts";
+import { composeAnnotationSequence } from "../../products/darksight/src/desk/records.ts";
+import { appendAnnotation } from "../../products/darksight/src/desk/store.ts";
+import { RndEngine } from "../../packages/renown-rnd/src/index.ts";
+
+let root: string;
+async function captureStdout(fn: () => Promise<number>): Promise<{ code: number; out: string }> {
+  const original = process.stdout.write.bind(process.stdout);
+  let out = "";
+  process.stdout.write = ((chunk: string | Uint8Array) => { out += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"); return true; }) as typeof process.stdout.write;
+  try { return { code: await fn(), out }; } finally { process.stdout.write = original; }
+}
+beforeAll(() => {
+  root = mkdtempSync(join(tmpdir(), "fleet-lessons-"));
+  const env = { ...process.env, GIT_AUTHOR_NAME: "T", GIT_AUTHOR_EMAIL: "t@example.org", GIT_COMMITTER_NAME: "T", GIT_COMMITTER_EMAIL: "t@example.org" };
+  execFileSync("git", ["-C", root, "init", "-q"], { env });
+  writeFileSync(join(root, "README.md"), "# c\n", "utf8");
+  execFileSync("git", ["-C", root, "add", "."], { env }); execFileSync("git", ["-C", root, "commit", "-q", "-m", "init"], { env });
+  mkdirSync(join(root, "desk", "annotations"), { recursive: true });
+  const engine = new RndEngine();
+  const base = { schema: "soverain/desk-annotation@1" as const, target: "p.rn", quoted: "q", author: "sarthak", house: "sarthak" };
+  appendAnnotation(root, engine, composeAnnotationSequence({ ...base, text: "Always show me the claim layer first.", rags: ["lesson"], at: 1788840000 }), new Date("2026-09-08T00:00:00Z"));
+  appendAnnotation(root, engine, composeAnnotationSequence({ ...base, text: "Move the palette to the right pane.", rags: ["direct-change"], at: 1788840100 }), new Date("2026-09-08T00:00:00Z"));
+  appendAnnotation(root, engine, composeAnnotationSequence({ ...base, text: "Fine.", rags: ["accept"], at: 1788840200 }), new Date("2026-09-08T00:00:00Z"));
+});
+
+describe("fleet lessons", () => {
+  test("folds lessons and changes into two generated documents, byte-stable, attestable", async () => {
+    const first = await captureStdout(() => run([root]));
+    expect(first.code).toBe(0);
+    const lessons = readFileSync(join(root, "desk", "lessons.rn"), "utf8");
+    const changes = readFileSync(join(root, "desk", "changes.rn"), "utf8");
+    expect(lessons).toContain("generated-by: fleet lessons");
+    expect(lessons).toContain("Always show me the claim layer first.");
+    expect(lessons).not.toContain("Move the palette");
+    expect(changes).toContain("Move the palette to the right pane.");
+    expect(lessons).toContain("^quote(sarthak) ^verbatim ^source(desk-annotation)");
+    await run([root]);
+    expect(readFileSync(join(root, "desk", "lessons.rn"), "utf8")).toBe(lessons);
+    const attested = await captureStdout(() => attest([join(root, "desk", "lessons.rn"), "--repo", root, "--sources", join(root, "desk"), "--json"]));
+    expect(attested.code).toBe(0);
+  });
+  test("usage exits 2", async () => {
+    expect((await captureStdout(() => run(["--bogus"]))).code).toBe(2);
+  });
+});
+```
+
+### Wave 3 — measurement
+
+{<record: task
+id: D6
+title: fleet desk-volume — the observation that settles f-desk-seven-days
+executor: sonnet
+wave: 3
+depends-on: D2, D5
+outputs: fleet/src/desk-volume.ts exporting `deskVolume(repo: string, since: string): { annotationBytes: number; promptBytes: number; annotations: number; prompts: number; from: string; to: string }` (bytes added under `desk/annotations/` versus `prompts/` from `git -C repo log --since=<since> --numstat --format= -- <dir>` summed over added lines' byte lengths through `git show` of each added blob; counts are files touched) and `run(argv)` for `fleet desk-volume --since <iso-date> [--repo <path>] [--json]`; one ONE_SHOT_VERBS line
+behaviour: prints `annotations: N bytes in A file(s); prompts: M bytes in P file(s); ratio annotations/prompts: R` where R is a decimal with two places or `n/a` when M is zero, and one closing line `f-desk-seven-days: survived` when N ≥ M else `refuted`; exit 0 always on a readable repo, 2 usage
+done-when: the test passes
+acceptance: bun test fleet/test/desk-volume.test.ts → exit 0
+gate: fable
+^task ^wave-three ^cost(s)>}
+
+```ts
+// fleet/test/desk-volume.test.ts
+import { describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { deskVolume, run } from "../src/desk-volume.ts";
+
+async function captureStdout(fn: () => Promise<number>): Promise<{ code: number; out: string }> {
+  const original = process.stdout.write.bind(process.stdout);
+  let out = "";
+  process.stdout.write = ((chunk: string | Uint8Array) => { out += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"); return true; }) as typeof process.stdout.write;
+  try { return { code: await fn(), out }; } finally { process.stdout.write = original; }
+}
+
+describe("fleet desk-volume", () => {
+  test("compares bytes added under desk/annotations and prompts since a date", async () => {
+    const repo = mkdtempSync(join(tmpdir(), "desk-volume-"));
+    const env = { ...process.env, GIT_AUTHOR_NAME: "T", GIT_AUTHOR_EMAIL: "t@example.org", GIT_COMMITTER_NAME: "T", GIT_COMMITTER_EMAIL: "t@example.org" };
+    const git = (...a: string[]) => execFileSync("git", ["-C", repo, ...a], { env });
+    git("init", "-q");
+    mkdirSync(join(repo, "desk", "annotations"), { recursive: true }); mkdirSync(join(repo, "prompts"));
+    writeFileSync(join(repo, "desk", "annotations", "a.rn"), "x".repeat(300) + "\n", "utf8");
+    writeFileSync(join(repo, "prompts", "p.md"), "y".repeat(100) + "\n", "utf8");
+    git("add", "."); git("commit", "-q", "-m", "one");
+    const v = deskVolume(repo, "2020-01-01");
+    expect(v.annotationBytes).toBe(301);
+    expect(v.promptBytes).toBe(101);
+    expect(v.annotations).toBe(1);
+    const r = await captureStdout(() => run(["--since", "2020-01-01", "--repo", repo]));
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("f-desk-seven-days: survived");
+    expect((await captureStdout(() => run([]))).code).toBe(2);
+  });
+});
+```
+
+### His — the ceremony and the rulings
+
+{<record: task
+id: D0
+title: ratify @soverain/renown-workbench as the semantic owner of .rn saves
+executor: his-act, with the orchestrator preparing the candidate
+wave: any — nothing in waves 0–3 waits on it; it unblocks direct .rn editing in the desk
+preparation (orchestrator, on a branch): copy products/renown-vscode/src/workbench-document.ts to packages/renown-workbench/src/document.ts with its imports repointed at the public packages; add packages/renown-workbench/package.json (`@soverain/renown-workbench`, private, exports `.`) and src/index.ts re-exporting `saveWorkbenchDocument` and its types; move that transaction's existing tests beside it; `fleet protected-change verify --change renown-workbench-promotion`, then `freeze`, then `finalize` per fleet/src/protected-change.ts; draft adr/0050-renown-workbench-is-the-semantic-owner-of-rn-saves.rn with status Proposed
+his act: read the ADR and the demand record fleet/nativeization/demands/darksight-renown-workbench.rn; set the ADR to Accepted; run `fleet protected-change finalize`; then the orchestrator makes `document.save` for `.rn` in products/darksight/src/service/runtime.ts call the package's `saveWorkbenchDocument` and `desk.annotate` gain an `as: "rn"` option that writes an annotation as a sibling `.rn` file through the same operation
+done-when: `bun test products/darksight/test/rnd-workbench.test.ts products/darksight/test/editor-language.test.ts` exits 0 (the demand's own acceptance command); `bun run fleet darksight inventory` reports the `workbench.documentSave` operation as `shared`; `bun run fleet unresolved . --house soverain` no longer lists q-workbench-ratification
+acceptance: bun run fleet darksight inventory → the workbench.documentSave row reads shared
+gate: fable, after his signature
+^task ^his-act ^ceremony ^cost(m)>}
+
+{<record: task
+id: R0
+title: the six rulings the proposal files, answered through the fold
+executor: his-act
+wave: any
+inputs: proposals/renown-native-development-v2.rn section 6 — q-workbench-ratification, q-language-phase, q-parser-rn-three, q-fee-reading, q-a-two, q-co-invention, each with its default
+his act: for each, one `^resolved ^answers(<handle>) ^house(soverain) ^ruled-by(sarthak) ^at[<epoch>]` sequence written wherever he rules — the desk's dispatch composer, an ADR, or a reply captured under prompts/ and transcribed by the orchestrator with the capture cited
+done-when: `bun run fleet unresolved . --owner sarthak --older-than 30` exits 0
+acceptance: bun run fleet unresolved . --owner sarthak --older-than 30 → exit 0
+^task ^his-act ^rulings>}
+
+## 5 — Order, dependencies and parallelism
+
+| wave | tasks | unblocked by | can run beside |
+|---|---|---|---|
+| 0 | V1, P0, P1, P2 (needs P0 merged first — or the same session builds both), P8, P9, P10, D1 | nothing | all eight at once; P0 and P2 in one session |
+| 1 | P3, P4, P5, P6 (each needs P0, P1); D2 (needs D1, P2) | wave 0 | all five at once |
+| 2 | P7 (needs P3–P6); V2 (needs V1, P3, P8); V3 (needs P3); D3 (needs D2); D4 (needs D2, P3–P5); D5 (needs D1) | wave 1 | all six at once |
+| 3 | D6 (needs D2, D5) | wave 2 | — |
+| his | D0, R0 | nothing | any time; D0's finalize needs a Fable gate after his signature |
+
+{<The critical path is P0 → P3 → P7: the shared reader, the structural checker, the corpus test. Everything the desk needs is off that path except `fleet project`, which is one session's work. A team of eight can be inside wave 1 within a day of starting, and a team of one finishes in the order the table reads. ^judgment ^critical-path ^confidence[0.8]>}
+
+## 6 — Acceptance, all of it, in one place
+
+| task | command | expect |
+|---|---|---|
+| V1 | `bun run renown check vocabulary/design-exploration/CONTRACT.rn && bun test fleet/test/design-exploration-contract.test.ts` | exit 0 |
+| P0 | `bun test fleet/test/renown-doc.test.ts && bunx tsc -p fleet` | exit 0 |
+| P1 | `bun test fleet/test/design-exploration-registry.test.ts` | exit 0 |
+| P2 | `bun test fleet/test/project.test.ts && bun run fleet project proposals/renown-native-development-v2.rn --rags claim --stats` | exit 0; last line `projection {claim}: 1397 words of ...` at cdd3962 |
+| P8 | `bun test fleet/test/examples.test.ts` | exit 0 |
+| P9 | `bun test fleet/test/lexicon-exclude.test.ts` | exit 0 |
+| P10 | `bun test fleet/test/preamble-repair.test.ts && bun run renown check agent-instructions-standing-preamble.rn` | exit 0 |
+| D1 | `bun test products/darksight/test/desk-records.test.ts && bunx tsc -p products/darksight/tsconfig.json` | exit 0 |
+| P3 | `bun test fleet/test/layers.test.ts && bun run fleet layers proposals/renown-native-development-v2.rn --strict` | exit 0 |
+| P4 | `bun test fleet/test/origin.test.ts && bun run fleet origin proposals/renown-native-development-v2.rn --no-git` | exit 0 |
+| P5 | `bun test fleet/test/evidence.test.ts && bun run fleet evidence proposals/renown-native-development-v2.rn` | exit 0 |
+| P6 | `bun test fleet/test/unresolved.test.ts` | exit 0 |
+| D2 | `bun test products/darksight/test/desk-service.test.ts products/darksight/test/catalog.test.ts` | exit 0 |
+| P7 | `bun test fleet/test/corpus-provenance.test.ts` | exit 0 |
+| V2 | `bun test fleet/test/design-exploration-amendments.test.ts` | exit 0 |
+| V3 | `bun test fleet/test/layers-real-material.test.ts` | exit 0 |
+| D3 | `bun test products/darksight/test/desk-web.test.ts products/darksight/test/desk-browser-story.test.ts` | exit 0 |
+| D4 | `bun test products/darksight/test/desk-provenance.test.ts` | exit 0 |
+| D5 | `bun test fleet/test/lessons.test.ts` | exit 0 |
+| D6 | `bun test fleet/test/desk-volume.test.ts` | exit 0 |
+| whole tree, before any merge | `bun test --max-concurrency 1 --timeout 120000 && bunx tsc -b --force && bun test conformance/build-health.test.ts` | the same three steps `fleet gate` runs; no new failing test name against the baseline of reviews/gates/2026-09-07-clean-state.md |
+
+## 7 — Protected boundaries, and the ceremony each needs
+
+{<Nothing in waves 0–3 touches a protected glob; the list in the plan header was checked path by path against fleet/config/protected-surface.manifest.json at cdd3962. Three things this programme wants and cannot take without a ceremony, named so nobody takes them quietly: (1) D0, the workbench promotion — `packages/renown-workbench/package.json` and `src/index.ts` match `packages/*/package.json` and `packages/*/src/index.ts`; route: `fleet protected-change verify | freeze | finalize` plus ADR-0050 Accepted by him. (2) The parser fix for `^commit-3b7b7fc` — `packages/renown-core/src/parse.ts` and `specs/normative/renown-spec-1.0.md` rule 11's conformance; route: an ADR amending the byte-pinned `check` behaviour of `specs/contracts/m1-interfaces.rn`, his acceptance, then the same protected-change route; until then RND14 warns. (3) A `renown check --examples` flag or a `renown project` verb — `specs/contracts/r1-interfaces.rn` §2.1 freezes the table; route: contract amendment ADR; until then `fleet examples` and `fleet project` carry the behaviour. Also protected and read-only for this plan: `conformance/memoir/records/renown-registry.json` (copied from, never edited) and `fleet/src/gate.ts` (the corpus test rides its existing `bun test` step). ^constraint ^protected ^ceremonies>}
+
+{<Governance paths the orchestrator edits itself and never delegates: agent-instructions-standing-preamble.rn (P10, one token and one line), DECISIONS.rn and dev_status.rn (one entry each when the plan is accepted and when each wave lands), AGENTS.md (his; the plan proposes no change to it). ^constraint ^governance>}
+
+## 8 — Non-goals, restated as tests that must NOT exist
+
+{<No test in this plan asserts anything about a network, a harbor, a second house, will, a fee, a browser, an address rag, a sigil, a mention form, a real file root, or an ASL model. No verb in this plan writes into a document it did not generate. No task adds a verb to `packages/renown-index/src/cli.ts` or a flag to `check`. No task creates a directory under `packages/`. If a builder finds one of these necessary, the plan is wrong and the builder stops and says so rather than building sideways. ^non-goals ^constraint>}
+
+## 9 — Dispatch: one fully formed TaskRequest
+
+{<The harness (`subagent/orchestrator-commands/dispatch-task.ts`) validates `TaskRequest` from `subagent/schema.ts`: `file`, `subagent_instructions`, `subagent_definition`, `subagent_context`, and `subtasks[]` each with `name`, `instructions`, `test_suite`, `test_content`, `number_of_tests`, `evaluation_criteria`. Every subtask in this plan carries `test_content` — the fenced block after its task record. The request below is task P2, complete; the other tasks are formed the same way by pasting their fenced block into `test_content` and their record's `outputs` and `behaviour` into `instructions`. `number_of_tests` is the count of `test(` calls in the block. ^dispatch ^harness>}
+
+```json
+{
+  "file": "plans/PLAN_renown-native-development_20260907.rn",
+  "subagent_instructions": "Read plans/PLAN_renown-native-development_20260907.rn sections 2 and 3 first, then task P2. Build exactly the exported surface the task names in fleet/src/project.ts, register the verb in ONE_SHOT_VERBS in fleet/src/cli.ts, and make the test pass without editing it. Read scripts/renown-project.ts for the algorithm; its output over proposals/renown-native-development-v2.rn is pasted in that proposal's section 0 and must be reproduced. Do not touch any path listed in fleet/config/protected-surface.manifest.json.",
+  "subagent_definition": "A Sonnet 5 engineer executing one task of a plan written for L5 engineers with no supervision: TDD, the test is given, the interface is given, nothing is designed.",
+  "subagent_context": ["plans/PLAN_renown-native-development_20260907.rn", "proposals/renown-native-development-v2.rn", "scripts/renown-project.ts", "fleet/src/attest.ts", "fleet/src/renown-doc.ts", "packages/renown-index/src/ast.ts"],
+  "subtasks": [
+    {
+      "name": "P2 fleet project",
+      "instructions": "Implement fleet/src/project.ts exporting projectDocument, projectionStats, formatProjection and run as specified in task P2; add the ONE_SHOT_VERBS line; replace scripts/renown-project.ts with a shim that prints 'moved to fleet project' and exits 2.",
+      "test_suite": "fleet/test/project.test.ts",
+      "test_content": "<the fenced block after task P2, byte for byte>",
+      "number_of_tests": 5,
+      "evaluation_criteria": "bun test fleet/test/project.test.ts exits 0; bunx tsc -p fleet exits 0; bun run fleet project --help exits 0; no protected path changed."
+    }
+  ]
+}
+```
+
+{<record: plan-close
+schema: soverain/plan@1
+tasks: 21 — V1, P0, P1, P2, P8, P9, P10, D1 (wave 0); P3, P4, P5, P6, D2 (wave 1); P7, V2, V3, D3, D4, D5 (wave 2); D6 (wave 3); D0, R0 (his)
+tests-written-here: 20 test files, every one a fenced block beside its task, totalling 58 test cases
+new-verbs: project, layers, origin, evidence, unresolved, examples, lessons, desk-volume, provenance-baseline — all under fleet, none under renown
+new-service-methods: desk.inbox, desk.project, desk.annotate, desk.dispatch, desk.markRead, desk.provenance
+protected-touched: none in waves 0–3; D0 by ceremony
+falsifiers-settled-by-this-plan: f-rnd-annotation-unit and f-annotation-is-mem (D1), f-contract-holds-on-real-material (V3), f-gate-refuses-overreach (P7, by the experiment it enables), f-desk-seven-days (D6)
+what-the-plan-does-not-decide: the six rulings of R0; whether the desk's annotation `.rn` mode replaces the `.rnd` mode after D0 or sits beside it
+^plan ^close>}

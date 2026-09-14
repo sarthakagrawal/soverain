@@ -1,0 +1,77 @@
+#!renown/1.1
+# The mathematics of CatScript — what the proof sketch reached for, what is true, and what Lean checks
+
+{<record: analysis
+schema: soverain/analysis@1
+id: catscript-mathematics
+subject: catscript/mathematical_proof_sketch.md and catscript/catscript_proposal.md, read against category theory and against catscript/lean/CatScript/Poly.lean, which checks every claim this document calls a theorem
+author: Claude Fable 5.1 (Claude Code, worktree .worktrees/catscript), 2026-09-11
+status: DRAFT — every theorem named here compiles under Lean 4.33.1 with no Mathlib; every claim marked refuted is his to dispute
+sources: catscript/README.md | catscript/mathematical_proof_sketch.md | catscript/catscript_proposal.md | catscript/cromag_cromagic.md | README.md §Hue | Niu and Spivak, Polynomial Functors: A Mathematical Theory of Interaction | Abbott, Altenkirch and Ghani, Containers: constructing strictly positive types | Foster et al., Combinators for bidirectional tree transformations (lenses)
+^analysis ^mathematics ^catscript>}
+
+## 0 — His claim, and the reading this document takes
+
+{<"The files in this folder are wrong in many places, the technical issues are numerous, but the underlying philosophy they try to express is extraordinarily beautiful, profound, and will be extremely easy and simple to build when the math is understood." ^quote(sarthak) ^verbatim ^source(catscript-readme)>}
+
+{<Taken literally, and it holds. The sketch names the right objects with the wrong words: it wants a functor from a substrate to a perceptual target, a naturality square between two consumers, and an adjunction carrying intent back into the substrate. The structure that has all three properties at once, with nothing invented, is the polynomial functor and its morphisms — Spivak's lens — and once that is said the language's core is a data type of two fields and the theorems are `rfl`. ^judgment ^confidence[0.9] ^thesis ^the-math-understood>}
+
+## 1 — One object, three readings
+
+{<A polynomial functor `p` is a set of positions `p.Pos` and, over each position `i`, a set of directions `p.Dir i`. As a functor it sends a set `X` to `Σ i : p.Pos, (p.Dir i → X)`. Poly.lean's `Poly` is exactly this structure, and `Poly.map` with `map_id` and `map_comp` are the functor laws, proved. ^definition ^poly ^theorem(map-id,map-comp)>}
+
+{<Reading one, data. A strictly positive `data` declaration denotes a container: its positions are the constructor tags with their non-recursive payloads, its directions are the recursive holes. `data List<T> = Nil | Cons(head: T, tail: List<T>)` is the polynomial with positions `Option T` and one direction at every `Cons`; Poly.lean's `listShape` is that polynomial and its W-type is `List T` (`toList_listToW`, `listToW_toList`). What `map_id` and `map_comp` prove is that the polynomial's extension is a functor in its hole — the functoriality of the base functor `X ↦ 1 + T × X` — which is not Haskell's `Functor` in the element type `T`: that functoriality is nowhere stated in Lean, the compiler does not derive a `map`, and the correspondence between a `data` declaration and its polynomial is drawn by hand for `List` and not by the checker. So "represents category theory as well as Haskell" is met in part: the objects Haskell's category theory is usually about — functors of data types — are here only the base functor and the fixpoint; the objects this language is about — lenses and machines — are the ones with laws proved. The gate of 2026-09-11 found the earlier version of this sequence claimed the derivation was a proof; it was not. ^reading ^data-as-container ^theorem(w-type-list,map-id,map-comp) ^functor-of-the-hole ^corrected-by-the-gate>}
+
+{<Reading two, interfaces. A polynomial is what a system can present — its positions — and, from each presentation, what a consumer can do — its directions. This is Niu and Spivak's reading, and it is the reading the sketch calls `Lens_u`, "bounded sensory configuration spaces", without the directions. The README's `interface` declaration writes down a polynomial whose direction set is constant, a monomial `Pos × y^Dir`. ^reading ^interface ^monomial>}
+
+{<Reading three, morphisms. A lens `p → q` is a forward map on positions and, for each position, a backward map on directions: `onPos : p.Pos → q.Pos` and `onDir : (i : p.Pos) → q.Dir (onPos i) → p.Dir i`. Presentation flows out; intent flows back. Poly.lean's `Lens`, `Lens.id`, `Lens.comp` and the three laws `comp_assoc`, `id_comp`, `comp_id` are the statement that Poly is a category. All three are `rfl`. ^reading ^lens ^theorem(category-laws)>}
+
+## 2 — The sketch's four steps, each one read against the structure
+
+{<Step 1 defines `Sub` with objects "pre-allocated continuous memory spaces" and morphisms "in-place state transformations", and `Lens_u` with objects "bounded sensory configuration spaces". As categories these are underspecified — no identities, no composition, no laws — but the intent is a state space and a presentation space. The structure that carries both is the machine: a state `S` and a lens `S y^S → p`, whose forward map is `readout : S → p.Pos` and whose backward map is `update : (s : S) → p.Dir (readout s) → S`. Poly.lean's `Machine`, `selfInterface`, `readout`, `update`. The "in-place delta" the sketch keeps returning to is `update`; the "continuous memory DAG" is an implementation of `S`. ^step-1 ^judgment ^confidence[0.85] ^qualified ^machine>}
+
+{<Step 2 makes presentation "an indexed functor `F_u : Sub → Lens_u`" with `F_u(M) = arg-top_{N_u}(σ(M))`. The object is right and the word is wrong: what is indexed by the consumer `u` is not a functor between two fixed categories but a lens `p → q_u` out of the producer's interface into the consumer's own, and the consumer's experience of the system is the composite `S y^S → p → q_u`. Poly.lean's `Machine.through` is that composite; `through_through` says composing two consumer lenses is one lens, and `through_id` says the trivial consumer changes nothing. The salience-culled top-N is one particular lens, `topBy`, and it is written as a value. ^step-2 ^judgment ^confidence[0.85] ^qualified ^consumption-is-composition>}
+
+{<Step 3 claims a natural isomorphism `η : F_visual ⟹ F_audio` between a 500-slot visual lens and a 6-slot audio lens, proved by the assertion that pairwise distances are preserved by both. This is refuted on two counts. There is no isomorphism between a frame of at most 500 slots and a frame of at most 6, because the sets differ in cardinality; and no map from 500 points onto 6 can preserve every pairwise distance, so `d_visual ≅ d_audio` is false whenever more than six items are in play. What is true, and what Poly.lean proves as `topBy_truncate`, is a prefix relation: when both consumers take the top of one salience order, the smaller budget is the larger budget followed by truncation, `(topBy key m).comp (truncate n) = topBy key n` for `n ≤ m`. The square the sketch drew commutes with a truncation lens on one side where it wrote an isomorphism. Order is the invariant that survives the change of modality; distance is not. ^step-3 ^judgment ^confidence[0.95] ^refuted ^theorem(topby-truncate,truncate-comp) ^prefix-not-iso>}
+
+{<Step 4 says TypeScript "collapses category to monoid" and is "the degenerate 1-category limit" of CatScript, and that CatScript "generalizes to an adjunction `F_u ⊣ G_u`". Both are refuted as stated. A monoid is a one-object category; TypeScript's types form a category with many objects, so the first phrase is not a mathematical statement. The adjunction is asserted without unit or counit and nothing in the sketch would supply them. What is true and worth saying is modest: in TypeScript a presentation is a function `State → VNode` — a morphism inside one category, with the consumer's target fixed in the producer's code — whereas in CatScript the producer's term is the machine `S y^S → p` and the consumer's lens `p → q` is a separate value the producer's code does not contain. The "right adjoint pulling intent back" the sketch wanted is the backward half of the lens, `onDir`; it is not adjoint to anything, it is the other coordinate of one morphism. ^step-4 ^judgment ^confidence[0.9] ^refuted ^the-modest-truth>}
+
+## 3 — The theorem that says what creative sovereignty over consumption is
+
+{<"CatScript actually fulfills the promise of the Creative Sovereignty essay because it actually furthers it by claiming that the way in which we interact is something we should have sovereignty as well, that creation is not just an act of producing, but actually consuming as well." ^quote(sarthak) ^verbatim ^source(catscript-readme)>}
+
+{<Stated as mathematics: the producer's machine `m : S y^S → p` is a closed term that does not mention `q`, the consumer's interface; the consumer's lens `l : p → q` is a closed term that does not mention `S`, the producer's state; and the system either party experiences is `m.through l`. Poly.lean's `readout_through` says what the consumer sees is their lens applied to what the producer presents; `update_through` says what the consumer does reaches the substrate only through their own backward map; and in the monomial fragment the language compiles, `MonoMachine.run_through` says that along any sequence of the consumer's own actions, what they see is their lens applied pointwise to the producer's trajectory under the backward-translated actions. Sovereignty is the absence of a variable, and it is decidable by inspection of a term. Hue's principle — "no lens is inherently privileged over another lens in its theory" — is the same absence read from the producer's side: every guarantee the producer makes is stated on `p`, and every consumer reaches `p` by a lens of their own. ^theorem(readout-through,update-through,run-through) ^judgment ^confidence[0.85] ^creative-sovereignty ^no-lens-privileged>}
+
+## 4 — What the language emits and what the proofs cover
+
+{<The formalization is dependent: `p.Dir` varies with the position. The language's v0 `interface` is monomial: one direction set for every position. Poly.lean carries both, and `MonoLens.toLens_comp`, `toLens_id` say the monomial fragment embeds functorially into the dependent one. The prelude's `Lens.compose`, `Lens.id`, `Machine.through`, `Machine.step` and `Machine.run` are `MonoLens.comp`, `MonoLens.id`, `MonoMachine.through`, `step` and `run` written in CatScript, definition for definition; Haskell's concrete lens `(s → a, s → b → t)` is the same fragment. The dependent case is what the language grows into, and the theorems are already waiting for it. ^decision ^monomial-fragment ^theorem(tolens-comp,tolens-id) ^honest-scope>}
+
+{<What the proofs do not cover, said plainly. Nothing here is a proof about the compiler: the evaluator is the reference semantics and the Rust output is tested against it by a differential test, not proved equal to it. Nothing here proves a CatScript program terminates or is total; `match` exhaustiveness is checked by the type checker, not by Lean. The truncation theorem is about `List.take`; the salience order in a real profile is a run-time value. ^constraint ^proof-boundary ^not-a-verified-compiler>}
+
+## 5 — The type layer, and why ArkType belongs here
+
+{<A `type` declaration denotes two things from one text: a container shape for the checker and a refinement predicate for the validator. The refinement is a subobject of the shape's carrier — `0 <= integer <= 150` is the subset of the doubles that are integral and bounded — and ArkType's proposition, which Soverain's README adopts as "types are the interface", is that the predicate and the static type are one declaration, with the predicate checked at the boundary where untyped data enters. In CatScript the boundary is `X.parse : Value → Result<X, TypeError>`, derived by the compiler, and past it the shape is proved and the bounds are attested. The two meanings do not pretend to do each other's job: the checker never sees a bound and the validator never sees a type variable. ^judgment ^confidence[0.85] ^arktype ^two-meanings ^boundary>}
+
+{<Rags are the same idea at run time. A renown rag `^budget6(kind,friendly[0.9])` is a tree of atoms with scalars — an S-expression — and a consumer's renown profile is data a program can interpret to build a lens. That is the runtime metaprogramming the README asks for, and it needs no mechanism beyond a data type of rags and a function from rags to lenses; the compile-time metaprogramming is the same shape over `Expr`. One tree at compile time, one tree at run time, and a lens is a value in both. ^judgment ^confidence[0.8] ^rags-as-sexpressions ^runtime-metaprogramming>}
+
+## 6 — Ideas, in his convention
+
+{<**Make positions dependent in v1: `interface I { Showing(v) { Increment | Decrement } | Idle { Restart } }`, so directions vary by position, and compile the per-position direction sets to per-variant enums with a total `step` that the checker proves cannot receive an invalid pair.** The formalization already has it; the emitter needs a total function where Rust has none for free. ^idea ^stack-change ^drift[0.2] ^salience[0.85] ^confidence[0.75] ^well-being[0.85] ^excitement[0.9]>}
+
+{<Alternative: keep monomial interfaces and encode a position-dependent direction as `Option<Dir>` returned by `onDir`, with `None` meaning "not available here" — cheap, and it moves totality from the type to a runtime check. ^alt-1 ^confidence[0.5] ^salience[0.6]>}
+
+{<Alternative: dependent interfaces compiled to Rust traits with associated types per position — the most idiomatic Rust and the largest emitter. ^alt-2 ^confidence[0.3] ^salience[0.5]>}
+
+{<**Prove the differential test's claim once: an evaluator-to-Rust simulation theorem for the typed core.** Today the oracle is a test; the formalization stops at Poly. A verified compiler for a language of this size is a program of months, not a session, and would make "the same level of type safety as Haskell" a theorem about the toolchain rather than a property of the source. ^idea ^stack-change ^drift[0.3] ^salience[0.5] ^confidence[0.6] ^well-being[0.6] ^excitement[0.7]>}
+
+{<Alternative: grow the differential corpus and mutation-test the emitter instead — the repository's own discipline, and it scales with the examples. ^alt-1 ^confidence[0.6] ^salience[0.7]>}
+
+{<Alternative: verify only the prelude's lens and machine functions against Poly.lean by reflecting them into Lean — small, exact, and it covers the part of the language that carries the philosophy. ^alt-2 ^confidence[0.55] ^salience[0.65]>}
+
+{<record: analysis-close
+schema: soverain/analysis@1
+id: catscript-mathematics
+theorems: Poly.map_id, Poly.map_comp, Lens.comp_assoc, Lens.id_comp, Lens.comp_id, Machine.through_through, Machine.through_id, Machine.readout_through, Machine.update_through, MonoLens.toLens_comp, MonoLens.toLens_id, MonoLens.comp_assoc, MonoLens.id_comp, MonoLens.comp_id, MonoMachine.through_through, MonoMachine.through_id, MonoMachine.step_through, MonoMachine.run_through, truncate_comp, topBy_truncate, toList_listToW, listToW_toList
+refuted: the natural isomorphism of Step 3; the distance preservation of Step 3; "collapses category to monoid" and "degenerate 1-category limit" of Step 4; the adjunction of Step 4
+qualified: Step 1's categories, Step 2's indexed functor
+^analysis ^close>}

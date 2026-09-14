@@ -1,0 +1,49 @@
+#!renown/1.1
+# Agent log — recording a ruling that changes the question's own topology
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: 2026-09-08, ~14:30-15:10 EDT, Claude Code, soverain2 worktree .worktrees/open-rulings-docs
+model: Claude Sonnet 5
+task: rewrite design-questions/m2-mesh-membership-and-jurisdiction.rn's answer line per its ruling grammar, given a ruling that names no lettered option and instead states a two-tier design (an open trust system, then networks built on it, his own first) that reframes the question above the level it was asked at; judge and justify the status line
+inputs: design-questions/m2-mesh-membership-and-jurisdiction.rn | design-questions/FORMAT.rn | design-questions/m1-operator-default-view.rn (the sibling ruling in the same review, for grammar and tone precedent) | renown-replaces-html-proposal.rn (full, especially §3 the ladder and §8 the precedents) | reviews/nested-harbors-and-rag-expressibility.rn (full, especially §3 nested privacy) | reviews/manifest-rags-evaluation.rn §6-7 | plans/PLAN_soverain-mesh_20260903.rn (skimmed for the tiers/harbor/registry-layer vocabulary, §3 in full) | prompts/2026-09-07-1947-nested-harbors-rag-expressibility-and-the-wholenest-browser.md | portraits/sarthak-2026-09-04-1208.rn | portraits/observations/2026-09-07-1947-opus-5-nested-harbors.rn
+outputs: design-questions/m2-mesh-membership-and-jurisdiction.rn (answer line rewritten, status left open) | this log | portraits/observations/2026-09-08-1445-sonnet-5-m2-open-ruling.rn
+tools: renown-index CLI (`check`), Read, Edit, Write, Bash (grep for section headers, git diff for a byte-preservation check)
+measured: none — no scripts run this session; the work is a close reading of a ~15-line question record against roughly 1,800 lines of prior design and evaluation documents, plus one directive prompt
+^agent-log ^renown>}
+
+## What I did with the language, in order
+
+{<Read the question record and the ruling-grammar amendment first, then every named source in full before writing anything, because the ruling itself is two sentences and is only legible against the mesh plan's tier vocabulary (registry, harbor, house) and the renown-as-HTML proposal's L4 finding (a second network, never a competitor to the first) that it silently reuses. The task instructions specified this reading order and it was necessary: without renown-replaces-html-proposal.rn §3 and §8 in hand, "allow others to create their own networks on the trust system" reads as a throwaway permission rather than as the deliberate generalization of an already-argued design principle. ^fact ^method>}
+
+{<Wrote the synthesis as a single long `answer:` line, citing sources by path and section number inline (`renown-replaces-html-proposal.rn §6.8`, `plans/PLAN_soverain-mesh_20260903.rn §3`), matching both the sibling m1 record's citation style and the source documents' own convention of citing by path in prose rather than through a typed reference. ^fact ^citation-convention>}
+
+{<Left `status: open` rather than `answered`. The task instructions explicitly offered both options and asked for the choice to be justified in the answer text itself and in this log. The reasoning: m2's `whyFundamental` line names jurisdiction, membership, and "what the operator is legally in each place" as the things only he can decide: the ruling addresses none of them directly. It answers a question one level up — is there one mesh or can there be many networks on a shared substrate — and that answer is real and load-bearing, but it does not choose among A, B, or C for the jurisdiction question the record was actually filed to ask. Marking this `answered` risked the record being read as settled when its central `whyFundamental` is still open; marking it `open` keeps the record honest and names the follow-up question explicitly, so the queue does not lose the thread. ^fact ^status-left-open>}
+
+## What renown made easier
+
+{<**The `soverain/design-question@1` record's separation of `question`, `options`, `recommendation`, and `answer` into distinct fields made it possible to write a ruling that partially reframes the question without having to touch or contradict the fields that describe what was originally asked.** The ruling text explains which part of the original A/B/C framing is now moot and which survives, but `options` and `recommendation` stay exactly as filed — a later reader sees the full arc (what was asked, what was recommended, what was actually ruled, and how the ruling relates to the original ask) without any field needing to be rewritten to stay consistent with another. ^judgment ^confidence[0.85] ^field-separation-survives-a-reframe>}
+
+{<**The mesh plan's own rag-tagged vocabulary (`^design`, `^decision`, `^his-to-rule`, tier names written as capitalized nouns — REGISTRY, HARBOR, HOUSE) made it possible to check, quickly, exactly which existing primitive his ruling maps onto and which it does not.** Grepping the plan's section headers and then reading section 3 in full was enough to establish that "harbor" in the existing vocabulary means a transport-and-jurisdiction tier still subordinate to one registry, which is a materially narrower thing than "their own networks" in the ruling — a distinction that would have been easy to blur without the plan's own precise tier definitions to check against. ^judgment ^confidence[0.8] ^precise-tier-vocabulary-prevents-a-blur>}
+
+## What renown made harder
+
+{<**Writing prose that discusses rag and layer vocabulary at length, inside a plain `key: value` field with no sequence delimiters, while making sure none of the discussion accidentally reads as a live rag occurrence.** The answer line uses words like "trust system," "registry," "harbor," and "network" as ordinary prose nouns describing a design, not as rag names, and the file has no `{<` `>}` delimiters at all — so there was no actual token-collision risk here, but the discipline of checking for it (scanning the drafted text for a stray `^word` before writing) is now the same habit named in the sibling m1 log and in the 2026-09-07 nested-harbors evaluation's finding that renown cannot yet mention its own tokens safely inside a live document. ^judgment ^confidence[0.7] ^mention-cost-again>}
+
+{<**No field for "which part of a prior recommendation this ruling supersedes, and which part it leaves standing."** The answer line has to state, in prose, that the A/B/C framing's exclusivity assumption is moot while the specific jurisdiction/membership content of A/B/C survives as an unanswered question about a narrower scope (his own network, not "the mesh"). This is exactly the same gap the sibling m1 log named for citations — the record format has one prose field carrying the ruling, the ruling's relationship to what was asked, and a forward pointer to the follow-up question, all three doing different jobs inside one line. ^judgment ^confidence[0.75] ^one-field-three-jobs>}
+
+## Ideas
+
+{<**A `supersedes-scope:` field on `soverain/design-question@1`, distinct from `answer:`, naming which part of the original `options` a ruling moots versus leaves standing.** Would let a ruling like this one say "A/B/C survive, rescoped from `the mesh` to `Sarthak's own network`" as structured data rather than as a clause buried in a long prose answer, and would make it mechanically checkable whether a follow-up question, when filed, actually inherits the right rescoped options rather than being freehanded from scratch. ^idea ^stack-change ^drift[0.05] ^confidence[0.7] ^salience[0.7] ^well-being[0.6] ^excitement[0.5]>}
+
+{<Alternative: leave this in prose, on the same ground the m1 log gave for citations — a design-question is meant to be read closely, twice, by a human and by whoever folds it into an ADR, and a small record type should not accumulate fields for every distinct kind of thing a ruling might need to say. ^alt-1 ^confidence[0.55] ^salience[0.65]>}
+
+{<Alternative: this is exactly what a follow-up design-question record's own `question` field should do on its own — restate the surviving scope of A/B/C when it is filed — so no new field on the original record is needed, only discipline in whoever files the follow-up. ^alt-2 ^confidence[0.5] ^salience[0.6]>}
+
+{<**The m1 and m2 rulings, read together, suggest the "Open Rulings" review itself is producing a recognizable ruling shape worth naming: a reframe-and-defer, where the ruling changes the axis of the question and names a live thread or a narrower follow-up rather than choosing among the filed options.** If this recurs a third time on a design question with no live companion conversation to point at, it would be worth a short note in DECISIONS.rn or dev_status.rn about how the queue should handle a ruling of this shape by default — but that is exactly the kind of material-decision note this task's hard rules forbid me from writing myself, so it is named here as an idea rather than acted on. ^idea ^prompting-change ^drift[0] ^confidence[0.6] ^salience[0.65] ^well-being[0.5] ^excitement[0.55]>}
+
+{<Alternative: no new convention needed; two instances in one evening is too small a sample, and the existing `alternative` case in the SVRN three-way grammar (ADR-0041) already covers this shape without a name. ^alt-1 ^confidence[0.6] ^salience[0.75]>}
+
+## What this log does not decide
+
+{<Whether the follow-up jurisdiction-and-membership question, once filed, should be a new record (`m2b` or similar) or a rewrite of m2 itself once it too is answered. I named the follow-up's content in m2's own answer line but did not create it, per the task's explicit instruction, and did not judge which filing shape is more consistent with how m1's own open thread (also left for a future session to close) is eventually expected to resolve. ^question ^deferred>}

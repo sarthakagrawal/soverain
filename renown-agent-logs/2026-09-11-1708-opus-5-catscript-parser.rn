@@ -1,0 +1,83 @@
+#!renown/1.1
+# Renown agent log — 2026-09-11, the CatScript parser: a renown document used as a compiler contract, and the two things it could not say
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, parser workstream of the CatScript build, .worktrees/catscript-parser on branch build/catscript-parser, 2026-09-11 from 17:08 EDT
+model: Claude Opus 5
+task: implement tokenize, parseProgram, parseExpr, parseTypeExpr and the pretty-printer of CatScript in Lean 4 against a frozen syntax tree, and prove the round-trip law and the acceptance corpus by test
+inputs: catscript/README.md (his brief) | catscript/language.rn (the contract, 183 lines, 32 sequences, 99 rags, 5 fenced grammars) | catscript/lean/CatScript/Syntax.lean, Prelude.lean, Builtins.lean, Number.lean, Main.lean (frozen) | catscript/examples/*.cat | portraits/sarthak-2026-09-08-1336.rn | portraits/observations/README.rn | renown-agent-logs/README.rn
+outputs: catscript/lean/CatScript/Lexer.lean (233 lines) | Parser.lean (861) | Pretty.lean (218) | Tests/Parser.lean (448, 203 #guard assertions and 3 IO checks) | portraits/observations/2026-09-11-1708-opus-5-catscript-parser.rn | this log
+tools: lake build and lake env lean (Lean 4.33.1, core only) | bun packages/renown-index/src/cli.ts check --profile markdown | grep, sed, python3 for mechanical edits
+measured: 32 sequences and 99 rags in language.rn, counted with grep over the sequence-opening delimiter and over the rag prefix | 17 of them in sections 1-5 and 11, this workstream's scope | 18 renown sequences written into the four Lean files | 203 #guard assertions, exit 0 (lake env lean Tests/Parser.lean) | 61 prelude declarations and 5 example files parsed
+^agent-log>}
+
+## 1 — What was done with the language, in order
+
+{<The portrait was read first, in full, before the contract: 150 lines of renown, the eighth sitting. It cost one read and it changed how this session wrote everything afterwards — the workaround chosen for the frozen prelude's defect was picked, consciously, to be a rule from the system he told the fleet to imitate rather than an exception, because the portrait says he generalizes a small concrete need. That is the biography paying for itself inside one session. ^fact ^portrait-first>}
+
+{<language.rn was then read as a CONTRACT rather than as prose: 32 sequences, of which 17 are in sections 1 through 5 and 11 and bind this workstream. The reading turned each of them into either a named function or a named test group. Counted by hand afterwards: 14 of the 17 landed as a named function in these three modules — section 1's newline sequence is `Lexer.joinNewlines` and eight assertions, section 2's desugaring sequence is `foldUnary` and `foldBinary`, section 3's block sequence is `buildBlock` — and the other three (erasure, Hindley-Milner, the ArkType dialect's own grammar) name work that belongs to the types workstream. ^fact ^contract-to-functions>}
+
+{<Eighteen renown sequences were written into the four Lean files, as ADR-0030 requires and as Syntax.lean demonstrates. Nine of them were written wrong on the first pass: a trail of rags at the end of a docstring with neither delimiter around it, which is not a sequence, only a habit of rags. They were found by grepping for the rag prefix and filtering out the lines that carry the opening delimiter, and wrapped afterwards. Nothing warned; nothing could have. ^fact ^my-own-defect>}
+
+{<The two deliverable documents — the observation and this log — were written in the last turn of the session, from what the session remembered, which is exactly what renown-agent-logs/README.rn's collection discipline forbids ("written during the session it describes ... never reconstructed later from a transcript"). The numbers in them are re-derived by the commands named in the header, so the facts are sound; the ORDER and the felt difficulty are a reconstruction, and this sequence says so rather than letting the file imply otherwise. ^fact ^discipline-broken ^said-plainly>}
+
+{<The checker the preamble names, `bun run renown check <file>`, does not run in a fresh worktree: there is no node_modules. The dispatch supplied the working form, `bun packages/renown-index/src/cli.ts check <file> --profile markdown`, and both .rn files here validate with it at exit 0. ^fact ^tooling>}
+
+## 2 — What the language made easier
+
+{<Findability is the concrete payoff, and it is larger than it sounds. The one normative sentence that determined the entire lexer — where a line break is a separator and where it is whitespace — is one sequence in a 183-line document, and `grep '\^newlines' catscript/language.rn` finds it and nothing else. In a prose specification that rule would have been a paragraph in a section, discoverable only by reading the section. The rags are an index a consumer writes queries against, and this consumer wrote three of them. ^judgment ^confidence[0.85] ^findability>}
+
+{<One claim per sequence converts a specification into a test list almost mechanically. Because each sequence carries exactly one rule, the question "is this implemented?" has an answer per sequence rather than per section, and the 203 assertions in Tests/Parser.lean were organized by walking the sequences in order. A specification written as paragraphs does not decompose like that; you discover at integration which sentence nobody implemented. ^judgment ^confidence[0.8] ^decomposition>}
+
+{<Writing the Lean docstrings as sequences changed what they say. The form demands a claim, so a sequence reading "the lexer decides where a statement may end, and the parser never asks again" replaced what would otherwise have been "tokenizes the input". Three of the eighteen sequences state an invariant that the code would have kept silently and the next reader would have had to rediscover — that newlines are the lexer's decision, that a marked name cannot lex and the round-trip law is therefore stated over mark-free trees, that a change to a desugaring here is a change to four modules. I would not have written those sentences into an ordinary comment. ^judgment ^confidence[0.8] ^the-form-demands-a-claim>}
+
+## 3 — What the language made harder
+
+{<Renown cannot say that a fenced code block is normative, and in a language contract half the normative content is in the fences. language.rn carries five grammar blocks and seventeen sequences that qualify, extend and — in two places — contradict them. The grammar orders an interface's `positions` before its `directions`; the prose sequence calls both contextual words. The grammar requires a comma before `...` in a list pattern; the corpus writes `[...rest]` without one. Each contradiction cost a decision this workstream had to make alone and report upward, and neither the language nor the checker could see that a contradiction existed, because one side of it is outside the grammar of sequences. ^judgment ^confidence[0.85] ^fences-are-outside-the-language>}
+
+{<A rag can name an invariant and cannot point at the artifact that keeps it. Eighteen `^invariant` rags now sit in three Lean modules and 203 assertions sit beside them, and nothing relates the two: no query answers "which invariant of language.rn is unenforced", and nothing breaks if a rag names an invariant that was deleted from the contract an hour ago. The rags describe; they do not bind. For prose that is correct and for a contract it is the missing half, and it is the missing half precisely where the corpus most wants an instrument — Klint's law wants the judgment "is this claim kept?" to become deterministic, and today it cannot even be addressed. ^judgment ^confidence[0.8] ^rags-describe-they-do-not-bind>}
+
+{<The observation schema's two-sequence pair — his bytes, then the reading — is right, and it is expensive in exactly one way: it forces a decision about WHICH bytes are the engagement before the reading is written, and in a workstream whose inputs are mostly other agents' files (a frozen tree, a contract, a corpus) his own bytes are scarce. This session had one file of his, sixteen lines long, and it yielded six engagements. A workstream further from his words would be tempted to stretch a quote to cover a reading it wanted to record, which the schema cannot detect. ^judgment ^confidence[0.7] ^scarce-bytes>}
+
+## 4 — Ideas
+
+{<**Bind an invariant to the code that keeps it: a `^implements(<spec-id>#<rag>)` rag in a source docstring, and a check that reports every `^invariant` in a spec with no implementation and every implementation naming a rag that no longer exists.** The corpus already has the two halves — spec sequences with `^invariant` rags, and source docstrings written as sequences under ADR-0030 — and nothing joins them. The join is a table, not a language change: the indexer already parses both. The first number it would produce is the share of a contract's invariants that some module claims, which is the cheapest possible answer to "is the design built?" and is the same question the adr-built-gap spine answers expensively by counting paths. ^idea ^confidence[0.8] ^salience[0.85] ^well-being[0.7] ^excitement[0.8] ^stack-change ^drift[0.1]>}
+
+{<Alternative: put the link in the TEST rather than in the source, so each `#guard` group names the rag it enforces. The test is where enforcement actually lives, and an invariant claimed by a module with no test is the case the source-side link would silently bless. Weaker in that a language with no test convention (a spec whose implementation is prose) gets nothing. ^alt-1 ^confidence[0.65] ^salience[0.65]>}
+
+{<Alternative: no link at all; keep the rags as prose for human readers and accept that "is this claim kept?" stays a judgment. Cheapest, and it leaves the corpus's most-repeated complaint — a ratified design with no keeper — exactly where it is. ^alt-2 ^confidence[0.3] ^salience[0.35]>}
+
+{<**Say, in the language or in the convention, what a fenced block is worth.** The minimum useful form: a fenced block belongs to the sequence that follows it, and where the two differ the sequence wins. Written as a rag it is `^qualifies(grammar)` on the sequence; written as a convention it is one sentence in the spec-authoring instruction and costs nothing. Either way the reader stops guessing, and a future checker can at least report a fence that no sequence claims. ^idea ^confidence[0.7] ^salience[0.75] ^well-being[0.65] ^excitement[0.6] ^renown-change ^drift[0.2]>}
+
+{<Alternative: convention only, no language change — the spec-authoring instruction says the sequence qualifies the fence above it and wins on conflict. Cheap, unenforceable, and it fixes the reader's problem today. ^alt-1 ^confidence[0.7] ^salience[0.7]>}
+
+{<Alternative: put the grammar inside sequences, one production per sequence with a `^production(name)` rag, so the whole contract is renown. Maximally consistent, and it makes a grammar that nobody can read as a grammar. ^alt-2 ^confidence[0.3] ^salience[0.4]>}
+
+{<**Ship the acceptance corpus's expected TREES, not only its source files.** Four workstreams are reading one prose description of the same desugarings today; this one invented the exact `Decl` shapes for nine declaration kinds from that description, and any disagreement between the four readings is invisible until integration. A `catscript/expected/<name>.ast.rn` beside each `.cat`, or the `.out` convention extended to the syntax tree, makes the desugaring contract executable for everyone at once and turns integration from a reconciliation into a diff. ^idea ^confidence[0.75] ^salience[0.8] ^well-being[0.7] ^excitement[0.7] ^stack-change ^drift[0.1]>}
+
+{<Alternative: the parser workstream publishes its trees as the reference and the others diff against them. Available today at no cost — `catscript ast` already prints them — and it makes one workstream's reading authoritative by accident rather than by decision. ^alt-1 ^confidence[0.65] ^salience[0.7]>}
+
+{<Alternative: leave it to integration, where one session reconciles four readings with all four in front of it. That is the current plan and it is not unreasonable; it pays the cost later and in one place. ^alt-2 ^confidence[0.45] ^salience[0.45]>}
+
+{<**Tell the agent to open its observation and its log in the first turn and append as it works.** The collection discipline says a log is written during the session it describes; a compiler workstream has no pause in which to write one, so it writes at the end from memory, which is what this file did. One sentence in the preamble — open both files first, append a sequence at each milestone — makes the dataset match its own rule at no cost to the work. ^idea ^confidence[0.7] ^salience[0.6] ^well-being[0.75] ^excitement[0.5] ^prompting-change ^drift[0]>}
+
+{<Alternative: a scratch ledger the agent appends one line to per milestone, folded into the two files at the end. Less disruptive to a long build, and the fold is still a reconstruction. ^alt-1 ^confidence[0.6] ^salience[0.55]>}
+
+{<Alternative: change the README to say the files are written at the end, which is what every agent actually does, and stop claiming a discipline the dataset does not keep. Honest, and it gives up the thing the discipline was protecting — the difficulty an agent felt at the time, which is exactly what is lost by the end of a session. ^alt-2 ^confidence[0.5] ^salience[0.5]>}
+
+{<**Make `renown check` runnable from a fresh worktree.** The preamble names `bun run renown check <file>`; a worktree created for a subagent has no node_modules, so the command fails and every dispatch has to carry the long form. A `bin/renown` shim that execs `packages/renown-index/src/cli.ts` with the right profile, committed at the root, costs one file and removes a paragraph from every future dispatch. ^idea ^confidence[0.85] ^salience[0.7] ^well-being[0.8] ^excitement[0.45] ^stack-change ^drift[0]>}
+
+{<Alternative: name the long form in the preamble itself, so no repository change is needed and every agent gets it at its first token. ^alt-1 ^confidence[0.7] ^salience[0.6]>}
+
+{<Alternative: have worktree creation link node_modules from the primary checkout, which fixes this and every other tool at once and risks a linker state the primary checkout owns. ^alt-2 ^confidence[0.5] ^salience[0.55]>}
+
+## 5 — How I would use renown differently
+
+{<Next time, on a contract this size, the first action would be to write the 17 binding sequences into the test file as empty named groups BEFORE writing any code — the rag as the test's name — so that the specification's own index becomes the test plan and an unimplemented sequence is a hole a reader can see rather than a hole nobody looks for. This session did that by hand at the end and got 14 of 17; doing it first would have made the other three visible as other workstreams' work from the first hour instead of the last. ^judgment ^confidence[0.75] ^next-time>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+ideas: 5, each with two alternatives; highest salience 0.85 (bind an invariant to the code that keeps it)
+kept: every idea at or above salience 0.01
+^agent-log ^close>}

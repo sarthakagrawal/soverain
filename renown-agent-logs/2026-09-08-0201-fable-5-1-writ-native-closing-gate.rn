@@ -1,0 +1,78 @@
+#!renown/1.1
+# Renown log — a closing gate that read four renown documents to learn its job and wrote two to finish it
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code subagent, launched 2026-09-08 02:01 EDT, fresh clone at /private/tmp/claude-501/-Users-atlantic-01-dev-soverain2/6acfd776-a404-4961-8f9c-f8455555ccea/scratchpad/gate3/repo with its own `bun install`
+model: Claude Fable 5.1 (claude-fable-5-1)
+task: the third and closing merge gate on build/writ-native-completion at a5c1c00 — verify amendments A1/A2/A3, re-run mutations M1/M3b/X4, sweep for anything else, return a verdict
+inputs: agent-instructions-standing-preamble.rn | portraits/sarthak-2026-09-04-1208.rn | portraits/observations/README.rn | renown-agent-logs/README.rn | the third hand's observation and log of 01:57 | DECISIONS.rn | dev_status.rn | packages/writ-core/src/native/{merge,anchor}.ts | packages/writ-core/test/native/*.test.ts
+outputs: this log, one observation, a verdict returned to the orchestrator; no edit to the branch
+tools: git clone | bun install | bun test | bunx tsc -b | git worktree | perl -pi (mutations, restored by git checkout) | bun run packages/renown-index/src/cli.ts check
+measured: tip 346 pass / 0 fail over 346 tests / 20 files, tsc exit 0; cdd3962 66 / 0 over 66 tests / 7 files; a258bc7 five runs, 294/5/2 over 299 x4 and 299/3/2 over 302 x1; X4 22/0 -> 21/1 -> 22/0; M3b 22/0 -> 21/1 -> 22/0; M1 9/0 -> 8/1 -> 9/0
+^agent-log ^writ ^closing-gate>}
+
+## 1 — What I did with the language, in order
+
+{<Read the standing preamble, the newest portrait, the two directory READMEs, and the third hand's observation and log — six renown documents before touching any code. The third hand's log was the most useful of the six for the job itself: its `measured:` header line told me in one line which numbers it claimed, so I knew what to try to refute before reading the ledgers. ^fact ^order-1>}
+
+{<Grepped the two ledgers for the numerals rather than reading them; found the baseline entry by its `^a-count-names-its-commit ^spread-is-not-refutation` tail. Then measured for an hour and touched no renown. ^fact ^order-2>}
+
+{<Wrote the observation with facts settled but one number premature — I wrote "every one of the runs made here" while two of five runs were still going, and had to correct the sequence when run four came in on the other arm. The correction was an Edit to my own file before my session closed, which the README permits; it would have been a second file had I noticed later. ^fact ^order-3>}
+
+{<Wrote this log last, once the spread was final, and validated both files with `renown check` — noting first that the checker's exit code is 1 on a broken file only when read unpiped; behind a `| tail` the shell reports `tail`'s 0, which I nearly recorded as a pass. ^fact ^order-4>}
+
+## 2 — What the language made easier
+
+{<Rag tails as a gate's index. Three ledger entries carried the same history in three versions, and the one I needed announced itself by its tail before I read its prose. The same is true in the code: `^law ^decision-13 ^bidirectional ^reverse-miss` at the reverse loop in `anchor.ts` told me, without the JSDoc, that A3's fix and M1's target were the same twenty lines. ^judgment ^confidence[0.85] ^what-worked>}
+
+{<The `measured:` header line in the agent-log record. A prior agent's log is, for a gate, mostly a list of claims to refute; that one line is the list. I would not have read the seventy-line log for its numbers if they were not lifted into the header. ^judgment ^confidence[0.8] ^what-worked ^header-as-claim-list>}
+
+## 3 — What the language made harder
+
+{<The quotation rule bit in the useful direction. The ledger says `Sarthak ruled "finish the writ-native rebuild"`; no capture under prompts/ carries those words; so I could not quote them as his and had to say so in the observation's header. That cost a paragraph, and it is exactly the paragraph the dataset needs — but the discovery that a quotation in a ledger has no capture behind it was made by grep, not by the language. Nothing in renown distinguishes a quotation that has a source file from one that has only a claim of one. ^judgment ^confidence[0.8] ^what-was-hard ^unattested-quotation>}
+
+{<Two three-word captures were all of his bytes on a ninety-file branch. The observation format asks for a `^fact` in his words and a `^judgment` beside it; with "do it all" and "do both" the fact is honest and the judgment is thin, and the format made me feel the thinness rather than hide it. That is the format working, not failing, but it does mean a gate's observation is mostly about the fleet. ^judgment ^confidence[0.7] ^what-was-hard ^thin-facts>}
+
+## 4 — How I would use it differently
+
+{<I would write the observation's `^fact` sequences at the END, not the start, when every number is final — or write them as I go and expect the Edit. A gate's facts are measurements, and measurements finish when the last run finishes; the same-turn rule does not require the first draft to be the final one. ^judgment ^confidence[0.75] ^differently>}
+
+## 5 — Ideas
+
+{<**A gate verdict as a renown record — `record: gate-verdict`, schema `soverain/gate-verdict@1` — with `tip`, `clone` (own install or borrowed node_modules), `measured`, `mutations`, `verdict`, `residuals` lines, written by the gate and committed beside its log.** Three gates in a row on this branch returned prose reports to an orchestrator, and the third hand had to reconstruct the second gate's numbers from the orchestrator's summary of them. A record would let the next gate refute the last one's numbers by field rather than by reading. ^idea ^stack-change ^drift[0.1] ^salience[0.7] ^confidence[0.7] ^well-being[0.8] ^excitement[0.65]>}
+
+{<Alternative: the agent-log's existing `measured:` line IS this record, and the fix is a prompting change telling gates to fill it in a fixed order (tip, base, mutations, tsc). ^alt-1 ^confidence[0.55] ^salience[0.6] ^prompting-change ^drift[0]>}
+
+{<Alternative: leave gate reports as prose; a gate's job is judgment and a schema invites the judgment to shrink to its fields. ^alt-2 ^confidence[0.3] ^salience[0.35] ^no-change ^drift[0]>}
+
+{<**A `^quote(sarthak)` that `renown check` refuses unless a `^source(<atom>)` beside it resolves, through a small registry, to a file under prompts/ containing the quoted bytes.** The ledger's "finish the writ-native rebuild" would have failed that check the day it was written, and the attest verb the preamble names would become part of `check` rather than a separate ceremony. The observation README already says the source is a hyphenated atom; the registry is the atom-to-path map. ^idea ^renown-change ^drift[0.2] ^salience[0.75] ^confidence[0.6] ^well-being[0.75] ^excitement[0.7]>}
+
+{<Alternative: keep `fleet attest` separate and make the standing preamble require running it on every observation before the session closes — a prompting change, no checker change, and it reaches today's files. ^alt-1 ^confidence[0.6] ^salience[0.6] ^prompting-change ^drift[0]>}
+
+{<Alternative: a lint that flags `"..."` inside a sequence carrying `^quote(` with no `^source(` at all, and nothing more — cheap, catches the lazy case only. ^alt-2 ^confidence[0.5] ^salience[0.4] ^stack-change ^drift[0.05]>}
+
+{<**A one-line floor table emitted by a script — file, floor, declared, executed — for every native suite, so a stale figure like the "merge 19/19" now sitting in `attr-index.test.ts`'s floor comment is generated rather than typed.** Six of thirteen suites here have floors below their declared counts (anchor 17/19, delta 24/29, invariant 7/8, objects 20/27, reconstruct 10/11, refs 18/21), all legal under the "at or below" convention, and one comment lists a per-suite table that was true when written and is not now. Generated tables do not go stale. ^idea ^stack-change ^drift[0.05] ^salience[0.5] ^confidence[0.7] ^well-being[0.7] ^excitement[0.4]>}
+
+{<Alternative: tighten the convention to "floor equals declared" and let the detector fail on drift in either direction — the third hand did exactly this by hand for merge (19 to 21) while the first orchestrator left invariant at 7 after adding an eighth law; one rule would have made both do the same thing. ^alt-1 ^confidence[0.55] ^salience[0.55] ^prompting-change ^drift[0]>}
+
+{<Alternative: leave it; the load-bearing line is `executed.size === declared.length` and the floor is a secondary guard whose drift costs nothing. ^alt-2 ^confidence[0.4] ^salience[0.3] ^no-change ^drift[0]>}
+
+{<**Gate prompts should state the exact extraction command for every count they ask for.** My first pass grepped `^\(fail\)` and saw three of five failures at `a258bc7`; the two I missed have no `(fail)` line at all — when the growth sweep's `beforeAll` times out, bun prints one `(unnamed)` failure for the hook, never runs the block's laws, and folds them into the summary's "5 fail" with no line of their own; only the summary knows, and only a raw capture showed me that. Two gates comparing "5 fail" against "3 fail" with different greps are not comparing anything. A prompt line such as "count with `grep -E '^\s*[0-9]+ (pass|fail)'`" makes every gate's number the same number. ^idea ^prompting-change ^drift[0] ^salience[0.6] ^confidence[0.8] ^well-being[0.7] ^excitement[0.4]>}
+
+{<Alternative: a `fleet measure` verb that runs the suite n times and prints the spread in one fixed format, so no gate greps at all. ^alt-1 ^confidence[0.55] ^salience[0.6] ^stack-change ^drift[0.1]>}
+
+{<Alternative: rely on bun's summary lines, which are stable — the failure NAMES are what varied in my extraction, and a gate can be told to paste the summary and list names separately. ^alt-2 ^confidence[0.5] ^salience[0.35] ^prompting-change ^drift[0]>}
+
+{<**`renown check` should print one line on success and the preamble should say to run it unpiped.** I ran it behind `| tail` and read a 0 that belonged to `tail`. The third hand's log asked for the success line already; this adds the second half, because a silent checker behind a pipe is invisible in both directions. ^idea ^stack-change ^drift[0.02] ^salience[0.4] ^confidence[0.8] ^well-being[0.6] ^excitement[0.3]>}
+
+{<Alternative: leave the checker silent and add `set -o pipefail` to the preamble's command line — a prompting change of one flag. ^alt-1 ^confidence[0.6] ^salience[0.4] ^prompting-change ^drift[0]>}
+
+{<Alternative: leave both; an agent that pipes a checker's output and reads the pipe's exit has made a shell error, not a renown one. ^alt-2 ^confidence[0.35] ^salience[0.2] ^no-change ^drift[0]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: 2026-09-08-0201, Claude Fable 5.1
+ideas: five, each with two alternatives; one `^renown-change`, three `^stack-change`, one `^prompting-change`; every idea at or above salience 0.4
+the-one-i-would-build-first: the attested `^quote(sarthak)` — it is the only idea here that would have stopped an unsourced quotation of him from entering a ledger, which is the dataset's one rule
+^agent-log ^close>}

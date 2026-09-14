@@ -45,8 +45,14 @@ steps.push("verified git repo");
 
 // ─── Step 2: Set hooks path ────────────────────────────────────────────────
 
-const hooksDir = resolve(repoRoot, "subagent/hooks");
-const hooksResult = run(["git", "config", "core.hooksPath", hooksDir], repoRoot);
+// Relative, not absolute: git resolves a relative core.hooksPath against the
+// top-level of the working tree (verified at depth), so the same value works in
+// every clone whatever its path, and in every linked worktree. An absolute path
+// is silently wrong the moment the repo is moved, copied, or cloned elsewhere —
+// and a hooksPath that points nowhere disables every gate without saying so.
+const HOOKS_RELATIVE = "subagent/hooks";
+const hooksDir = resolve(repoRoot, HOOKS_RELATIVE);
+const hooksResult = run(["git", "config", "core.hooksPath", HOOKS_RELATIVE], repoRoot);
 if (hooksResult.exitCode !== 0) {
   console.error(JSON.stringify({ error: `Failed to set hooksPath: ${hooksResult.stderr}` }));
   process.exit(1);

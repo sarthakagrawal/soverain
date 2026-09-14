@@ -1,0 +1,62 @@
+#!renown/1.1
+# Research-then-build — two scoped Opus 5 agents, one frozen record between them
+
+{<record: pipeline
+schema: soverain/stack-sprints-pipeline@1
+id: research-then-build
+authority: Sarthak, prompts/2026-09-08-1726-research-then-build-what-the-fable-agent-wants.md — "research the request, and design a system to research thep roblem handde to a scoped opus 5 agent and then spawn a second opus 5 subagent scoped to build the solution"
+authored: Claude Fable 5.1 (Claude Code, desktop app), 2026-09-08 from 17:26 EDT, in .worktrees/judge-seam on branch research/stack-sprints-judge-seam, stacked on research/stack-sprints at 4148c63
+implementation: pipeline/render.ts and render.test.ts (the renderer) | pipeline/role-common.md, role-researcher.md, role-builder.md (the role templates) | pipeline/briefs/<slug>.md (one problem per brief) | pipeline/rendered/<role>-<slug>.md (the exact bytes each agent received) | scopes/stack-sprints/_shared.ts, researcher.ts, builder.ts (the scope templates) | research/stack-sprints/research/<slug>.rn (the research record) | pipeline/records/build-<slug>.rn (the build record)
+runs: bun run research/stack-sprints/pipeline/render.ts --role researcher --brief <slug> --worktree <path> --branch <name> --base <sha> ; the same with --role builder --research research/stack-sprints/research/<slug>.rn ; bun test ./research/stack-sprints/pipeline
+status: open — the first run is judge-seam
+^pipeline ^research-then-build ^user-directive>}
+
+## 1 — The shape
+
+{<Two agents, in sequence, in one worktree, under two scopes, joined by one document. The researcher reads the whole tree and writes one research record; the orchestrator commits it, and that commit is the freeze; the builder reads the frozen record and the brief — never the researcher's transcript — and builds what section 4 of the record specifies, tests first, writing one build record that cites the research record's digest. A merge gate that saw neither transcript reviews the branch. ^shape ^two-agents ^one-document ^frozen-by-commit>}
+
+{<Why a document and not a conversation. The model policy's one durable lesson is that whoever accepts work must not have produced it; the same separation one stage earlier is that whoever builds should not have to trust the reasoning that chose the design, only its record. A builder that cannot follow the argument has to check the artifact, which is the blindness agent-instructions-scopes.rn calls a design choice. The research record is therefore written to be executed without its author: every fact names its source, every test names the mutant it kills, every acceptance command names its expected output. ^why ^blindness-by-design ^judgment ^confidence[0.85]>}
+
+{<Why Opus 5 in both seats and Fable at the gate. His instruction names the tier for both agents. The standing policy spends Fable on acceptance first, since its value showed up in the gate and not in production; the orchestrating Fable session writes the brief, the scopes and the templates, dispatches, commits the freeze, and gates — it authors neither the research nor the build. ^why ^tiers ^fact ^source(model-policy)>}
+
+## 2 — The research contract
+
+{<The record is research/stack-sprints/research/<slug>.rn, schema soverain/stack-sprints-research@1: a header with id, brief, question, status, agent, model, worktree, branch, base, grounding, read-set, run-set, excursions, started and finished; then six sections in order — facts verified, options per want, recommendation per want with a falsifier, the build spec, open questions above the bar, what could not be settled. The status line is the pipeline's only switch: the builder's prompt refuses to render unless it reads `complete`. ^contract ^research-record ^status-is-the-switch>}
+
+{<The build spec is the whole point. For every item: the files to create or change; the tests to write first, each with the mutant it must kill; the acceptance commands with expected output, runnable from the worktree root; the predicted delta in the program's own numbers; which edits are product code and go to a merge gate; the builder's write set; and, for any act that is the owner's alone, the literal payload of the desk card. A spec a stranger cannot execute is research that stopped early. ^contract ^build-spec ^executable-by-a-stranger>}
+
+{<The researcher runs only what reads: the harness tests, a spine with its ledger off, read-only git. It never runs cycle.ts, chains.ts or ratchet.ts, because they write, and it edits nothing but its record and its two standing files. ^contract ^read-only-research>}
+
+## 3 — The build contract
+
+{<Tests first, mutants named, acceptance pasted. The builder writes the spec's tests before the code, runs them red, then green; applies each named mutant by hand and records the test that went red; runs every acceptance command and pastes the actual output beside the expected. A suite with an unkilled mutant is not done: the 13:30 gate's lesson of this same day — that a green suite proves nothing about an actuator until mutation and the type checker are gates — is the contract here rather than a repair afterwards. ^contract ^tests-first ^mutation-receipt ^source(gate-log-thirteen-thirty)>}
+
+{<The spec may be wrong, and the builder says so. The bytes decide; where they force a deviation the builder takes the smallest one and declares it in the build record with its reason. The corpus's disclosures — the extra file read, the arity conflict, the contract that disagreed — were every one acted on; a quiet change is the one failure that voids the work. ^contract ^disclosure ^judgment ^confidence[0.9]>}
+
+{<What the builder cannot verify, it names. A route that ends in a model call only the owner's shell can make is verified up to that call — a fake command that echoes fixed JSON, sprint-core's recorded judge, the spawn path, the parse, the timeout — and the build record says in one sentence what remains unverified and by whom. The desk card for that act is filed `ready: yes` only when everything it depends on exists on the branch. ^contract ^unverified-named ^third-outcome>}
+
+## 4 — The scopes
+
+{<Three inert templates under scopes/stack-sprints/. The researcher reads everything and writes under research/stack-sprints/research/ plus the standing two. The builder reads everything and writes under research/stack-sprints/, approvals/ and packages/sprint-core/, the last only where the research record names the change; an unnamed edit there is an excursion to declare. Enforcement is advisory on this machine. Each agent grounds its template before writing and pastes the grounding JSON into its record — after creating its record file, because grounding enumerates files and an empty directory carries no write grant, the hazard the dialectical builders found. ^scopes ^advisory ^grounding-receipt ^source(scopes-dialectic)>}
+
+{<The research record sits inside the builder's grant by the shape of subtree globs, and is frozen by the commit that precedes the build: the builder's prompt carries the record's sha256, the build record cites it, and the gate diffs the file against that commit. A wall the glob cannot express, git does. ^scopes ^frozen-by-commit ^judgment ^confidence[0.9]>}
+
+{<A duplicate, named. scopes/stack-sprints/_shared.ts restates the `role()` helper of scopes/dialectic/_shared.ts from the unmerged branch build/dialectical-development, because a module cannot import across branches. When either lands, the two fold into one scopes/_shared.ts; that fold is owed here. ^scopes ^duplicate-named ^fold-owed>}
+
+## 5 — The runbook
+
+{<From the worktree root: write the brief under pipeline/briefs/<slug>.md; render the researcher's prompt; dispatch an Opus 5 agent with the rendered file's bytes as its whole prompt; when it reports, read the record and commit it — the freeze; render the builder's prompt with --research pointing at the record; dispatch; when it reports, run the harness tests and the acceptance commands yourself; dispatch the merge gate on the branch. The rendered prompts are committed beside the records, so a later reader sees what each agent was told. ^runbook ^commands ^rendered-is-versioned>}
+
+## 6 — What this pipeline cannot do
+
+{<It cannot enforce a scope — advisory means the wall is honour plus the worktree — and it cannot make a model call from inside a session; a design whose last step is such a call ends at the desk. It does not choose the problem: a brief is written by a session that has read the sources, and a brief that carries an unverified claim as a fact is the pipeline's most likely failure, which is why the research contract makes every hypothesis in the brief something to confirm or refute by the line. The subagent harness under subagent/ spawns the model binary and so cannot carry these dispatches from inside a session; the Agent tool carries them. ^limits ^advisory ^no-model-call ^brief-is-the-risk ^confidence[0.85]>}
+
+## 7 — The first run
+
+{<judge-seam: the three wants of portraits/fable-2026-09-08.rn §3 — instruments over assertions, a judge route that runs without a session, and to be measured by the thing it built — with the orchestrator's six hypotheses about where each want lives in the bytes. The brief is pipeline/briefs/judge-seam.md; the records land at research/stack-sprints/research/judge-seam.rn and pipeline/records/build-judge-seam.rn. ^first-run ^judge-seam>}
+
+{<record: pipeline-close
+schema: soverain/stack-sprints-pipeline@1
+id: research-then-build
+next: the judge-seam run; the fold of the two _shared.ts modules when a branch lands; a second brief, to test whether the contract survives a problem the orchestrator did not pre-read
+^pipeline ^close>}

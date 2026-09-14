@@ -823,3 +823,39 @@ export function indexCorpus(
     },
   };
 }
+
+export interface DocumentIndexInput {
+  readonly documentId: DocumentId;
+  readonly source: string;
+  readonly parser: DocumentParser;
+}
+
+/** {<Index a complete, explicitly authorized inventory without discovering files or resolving paths. The caller supplies the registry environment and stable corpus identity. Existing indexCorpus traversal is unchanged. Only supplied source bytes enter rows; a missing document is removed atomically. ^contract ^document-input-index>} */
+export function indexDocumentInputs(handle: IndexHandle, corpusIdentity: string, inputs: readonly DocumentIndexInput[], environment: RegistryEnvironment): IndexOutcome {
+  if (!corpusIdentity || new Set(inputs.map(input => input.documentId)).size !== inputs.length || inputs.some(input => !input.documentId || typeof input.source !== "string")) return { ok: false, errors: [{ code: "RX003", path: corpusIdentity, message: "The explicit document inventory requires unique nonempty identities and source strings." }] };
+  const unsupported = inputs.flatMap(input => {
+    const diagnostic = unsupportedRenownGrammarDiagnostic(input.source, input.documentId);
+    return diagnostic ? [{ code: "RN103" as const, path: input.documentId, message: diagnostic.message }] : [];
+  });
+  if (unsupported.length) return { ok: false, errors: unsupported };
+  return handle.db.transaction(() => {
+    const db = handle.db, state = ensureCorpus(db, corpusIdentity, environment.digest), sql = statements(db);
+    writeEnvironment(db, state.corpusId, environment);
+    const stored = new Map(db.prepare("SELECT path, content_sha256 FROM documents WHERE corpus_id = ?").all(state.corpusId).map(row => [String(row["path"]), String(row["content_sha256"])]));
+    const seen = new Set<string>();
+    let parsed = 0, skipped = 0, failed = 0;
+    for (const input of inputs) {
+      seen.add(input.documentId);
+      const bytes = Buffer.from(input.source), digest = createHash("sha256").update(bytes).digest("hex");
+      if (!state.stale && stored.get(input.documentId) === digest) { skipped++; continue; }
+      const outcome = parseOne(input.source, input.documentId, input.parser.parse, environment);
+      const file: ScannedFile = { documentId: input.documentId, absolute: "", profileName: input.parser.profileName, parseSource: input.parser.parse };
+      writeDocument(sql, state.corpusId, file, digest, bytes.byteLength, outcome);
+      if (outcome.ok) parsed++; else failed++;
+    }
+    const removed = [...stored.keys()].filter(path => !seen.has(path));
+    for (const path of removed) clearDocument(sql, state.corpusId, path);
+    db.prepare("UPDATE corpora SET registry_digest = ?, parser_version = ?, indexed_at = ? WHERE corpus_id = ?").run(environment.digest, PARSER_VERSION, nowIso(), state.corpusId);
+    return { ok: true as const, report: { corpusRoot: corpusIdentity, scanned: inputs.length, parsed, skipped, failed, removed: removed.length, registryDigest: environment.digest } };
+  });
+}

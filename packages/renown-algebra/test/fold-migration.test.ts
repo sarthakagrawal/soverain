@@ -20,10 +20,24 @@
  * {<**BLOCK 3 of the second gate pass.** Every fixture here predates the
  * 2026-09-02 attention-as-potential amendment, so every `tide()` call pins
  * `likesFeedPotential: false, potentialCarries: false` explicitly —
- * `DEFAULT_POLICY` now defaults BOTH true (design-questions/a2 and a3's own
- * `defaultIfUnanswered` lines, "true for new houses"), and this file is what
- * gates that default from silently reaching a historical fixture. ^decision
- * ^block-3 ^pre-amendment>}
+ * `DEFAULT_POLICY` now defaults BOTH true (`likesFeedPotential` per ruling a2,
+ * option A, 2026-09-08 — "true for new houses" is the ruling's own words, not
+ * a default-if-unanswered any more; `potentialCarries` per a3's own
+ * `defaultIfUnanswered` line, "true for new houses", still open), and this
+ * file is what gates that default from silently reaching a historical
+ * fixture. ^decision ^block-3 ^pre-amendment>}
+ *
+ * {<Ruling a1 (`design-questions/a1-hop-attenuation-vs-one-knob.rn`, option
+ * C, 2026-09-08) dropped the hop attenuation and, with it, the depth cap
+ * from `LedgerPolicy` (and from the fleet's own `WillPolicy` in lockstep).
+ * Every number below that crossed one or more work->work (`^mem`) hops moves,
+ * since the ×1/2-per-hop factor no longer applies; a bare hop onto a
+ * principle (`^moir`) was never attenuated, so those fixtures are unchanged.
+ * The "depth-cap truncates the walk" test that used to sit in the
+ * will-evaluator-depth.rn block below is DELETED outright, not reworked: its
+ * premise — a policy parameter that stops propagation partway down a chain —
+ * no longer exists, since there is no depth cap left to configure.
+ * ^decision ^a1 ^option-c>}
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -69,33 +83,47 @@ describe("T2.2 migration — will-evaluation-example.rn (fleet/examples/will/eva
 });
 
 describe("T2.2 migration — will-evaluator-backward.rn (fleet/test/will-evaluator.test.ts, backward propagation)", () => {
-  test("work:later's mint attenuates one mem-hop to work:earlier, then flows bare onto the principle: component 5, will 11", () => {
+  // Ruling a1 (option C, 2026-09-08): no hop attenuation. work:later's mint
+  // of 10 crosses the one work->work mem-hop to work:earlier at its full
+  // declared share (1), unattenuated (10 -> 10), then flows bare onto the
+  // principle (10 -> 10). will = sourceSeed(1) + 10 * signalWeights
+  // .realized-net-revenue(2) = 21.
+  test("work:later's mint crosses one mem-hop to work:earlier unattenuated, then flows bare onto the principle: component 10, will 21", () => {
     const graph = parseRecord("will-evaluator-backward.rn");
     const record = tide(graph, RATE, { asOf: "1787133600" }, { ...PRE_AMENDMENT, sourceSeed: rational(1) });
-    expect(componentsAt(record, "b-and-w-thinking")).toEqual({ "realized-net-revenue": rational(5) });
-    expect(willAt(record, "b-and-w-thinking")).toEqual(rational(11));
+    expect(componentsAt(record, "b-and-w-thinking")).toEqual({ "realized-net-revenue": rational(10) });
+    expect(willAt(record, "b-and-w-thinking")).toEqual(rational(21));
   });
 });
 
 describe("T2.2 migration — will-evaluator-depth.rn (fleet/test/will-evaluator.test.ts, hop-depth chain)", () => {
-  test("two attenuating mem-hops (third->second->first) then a bare moir-hop: component 25, will 51 at the policy default maxDepth 4", () => {
+  // Ruling a1 (option C, 2026-09-08): no hop attenuation and no depth cap.
+  // The mint of 100 at work:third crosses two work->work mem-hops at their
+  // full declared shares (1 each), unattenuated (100 -> 100 -> 100), then
+  // flows bare onto the principle (100 -> 100). will = sourceSeed(1) +
+  // 100 * signalWeights.realized-net-revenue(2) = 201.
+  test("two unattenuated mem-hops (third->second->first) then a bare moir-hop: component 100, will 201", () => {
     const graph = parseRecord("will-evaluator-depth.rn");
     const record = tide(graph, RATE, { asOf: "1787133600" }, { ...PRE_AMENDMENT, sourceSeed: rational(1) });
-    expect(componentsAt(record, "b-and-w-thinking")).toEqual({ "realized-net-revenue": rational(25) });
-    expect(willAt(record, "b-and-w-thinking")).toEqual(rational(51));
+    expect(componentsAt(record, "b-and-w-thinking")).toEqual({ "realized-net-revenue": rational(100) });
+    expect(willAt(record, "b-and-w-thinking")).toEqual(rational(201));
   });
 
-  test("maxDepth 1 truncates before the mint ever reaches the principle: no component, will floors at the seed", () => {
-    const graph = parseRecord("will-evaluator-depth.rn");
-    const record = tide(graph, RATE, { asOf: "1787133600" }, { ...PRE_AMENDMENT, sourceSeed: rational(1), maxDepth: 1 });
-    expect(componentsAt(record, "b-and-w-thinking")).toEqual({});
-    expect(willAt(record, "b-and-w-thinking")).toEqual(rational(1));
-  });
+  // DELETED (ruling a1): "a depth cap of 1 truncates before the mint ever
+  // reaches the principle" no longer has a premise — there is no depth cap
+  // left in `LedgerPolicy` to configure, so no override can truncate the
+  // walk partway down the chain. See the module header's ^decision ^a1 note.
 
-  test("a component cap of 10 leaves the printed component uncapped at 25 but scalarizes the will from the capped 10: will 21", () => {
+  // The component is printed UNCAPPED (`evaluateAt` caps only when folding
+  // into the scalar), so it now reads the full uncapped 100 even though the
+  // cap binds first for the scalar: will = sourceSeed(1) +
+  // min(100, componentCaps.realized-net-revenue=10) * signalWeights
+  // .realized-net-revenue(2) = 21 — the cap, not any depth parameter, is
+  // what keeps this number unchanged from before the ruling.
+  test("a component cap of 10 leaves the printed component uncapped at 100 but scalarizes the will from the capped 10: will 21", () => {
     const graph = parseRecord("will-evaluator-depth.rn");
-    const record = tide(graph, RATE, { asOf: "1787133600" }, { ...PRE_AMENDMENT, sourceSeed: rational(1), maxDepth: 2, componentCaps: { "realized-net-revenue": rational(10) } });
-    expect(componentsAt(record, "b-and-w-thinking")).toEqual({ "realized-net-revenue": rational(25) });
+    const record = tide(graph, RATE, { asOf: "1787133600" }, { ...PRE_AMENDMENT, sourceSeed: rational(1), componentCaps: { "realized-net-revenue": rational(10) } });
+    expect(componentsAt(record, "b-and-w-thinking")).toEqual({ "realized-net-revenue": rational(100) });
     expect(willAt(record, "b-and-w-thinking")).toEqual(rational(21));
   });
 });

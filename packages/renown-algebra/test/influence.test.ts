@@ -26,6 +26,7 @@ import {
   reduceShare,
   compareShare,
   shareFromDecimal,
+  isTwoFiveSmooth,
   MEM_KINDS,
   VALUE_KINDS,
   VALUE_KIND_ALIASES,
@@ -204,6 +205,37 @@ describe("RN202 — no row of shares sums above one", () => {
     // before converting to a rational) would turn 0.1234567 into 0.123457.
     expect(shareFromDecimal("0.1234567")).toEqual({ numerator: "1234567", denominator: "10000000" });
   });
+
+  // ─── a4-rational-scale-type §(i): every decimal literal is 2-and-5-smooth ──
+
+  test("shareFromDecimal reduces exact-representable decimals to their true rational, never a decimal-shaped numerator over a power of ten", () => {
+    expect(shareFromDecimal("0.5")).toEqual(rational("1", "2"));
+    expect(shareFromDecimal("0.125")).toEqual(rational("1", "8"));
+    expect(shareFromDecimal("0.8")).toEqual(rational("4", "5"));
+    // 13/32 is exact only because 32 = 2^5 — the case the design question
+    // names directly, and the reason `^will(n[13],d[32])` and `0.40625` are
+    // provably the same value today, without a rational scale type.
+    expect(shareFromDecimal("0.40625")).toEqual(rational("13", "32"));
+  });
+
+  test("isTwoFiveSmooth accepts every terminating decimal shareFromDecimal can produce", () => {
+    for (const text of ["0.5", "0.125", "0.8", "0.40625", "0.1234567", "-0.75", "3"]) {
+      expect(isTwoFiveSmooth(shareFromDecimal(text))).toBeTrue();
+    }
+  });
+
+  test("isTwoFiveSmooth rejects a share that has no terminating decimal — the case a decimal literal can never write", () => {
+    // One third: renown 1.1's decimal-only scale grammar cannot spell this at
+    // all, which is exactly why the bracketed `^name(n[1],d[3])` meta-tree
+    // form exists as the workaround (a4-rational-scale-type, option A).
+    expect(isTwoFiveSmooth(rational("1", "3"))).toBeFalse();
+    expect(isTwoFiveSmooth(rational("1", "7"))).toBeFalse();
+    expect(isTwoFiveSmooth(rational("13", "33"))).toBeFalse();
+    // Reduces before judging: 2/6 is 1/3 in disguise, not 2-and-5-smooth
+    // merely because its unreduced denominator has a factor of 2.
+    expect(isTwoFiveSmooth(rational("2", "6"))).toBeFalse();
+  });
+
 
   test("a[0.5000004],b[0.4999997]: exact sum 10000001/10000000, a hair above one — 1e-6 rounding would miss it", () => {
     // Rounded to six decimal places, 0.5000004 -> 0.500000 and 0.4999997 ->

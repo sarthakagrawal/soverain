@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; font-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="color-scheme" content="light">
+  <title>Trellis — Research notebook</title>
+  <style>%%LAYOUT%%</style>
+  <style id="rag-styles">%%RAGS%%</style>
+</head>
+<body data-theme="editorial" class="show-rags">
+  <a class="skip-link" href="#reader-heading">Skip to research</a>
+  <header class="app-header">
+    <button id="menu-toggle" class="icon-button mobile-only" aria-label="Open documents" aria-expanded="false">☰</button>
+    <a class="brand" href="#doc=start-here.rn" aria-label="Trellis research home"><svg width="28" height="30" viewBox="0 0 28 30" fill="none" aria-hidden="true"><path d="M7 28V2M21 28V2M2 8H26M2 20H26M7 20L21 8M7 8L21 20" stroke="currentColor" stroke-width="1.5"/></svg><span>Trellis</span><span class="brand-context">Research notebook</span></a>
+    <div class="header-actions"><span class="snapshot"><span></span> Local snapshot</span><button id="about-open" class="text-button">How it works <span aria-hidden="true">↗</span></button></div>
+  </header>
+  <div class="workspace">
+    <aside id="navigation" class="navigation" aria-label="Research documents">
+      <div class="nav-heading">THE RESEARCH <span id="document-count"></span></div>
+      <nav id="document-list"></nav>
+      <div class="nav-note"><span class="small-trellis" aria-hidden="true">✳</span><p>Intent → structure → evidence</p><span>One source. Several ways to read.</span></div>
+      <div class="snapshot-id">Corpus <code id="corpus-id"></code></div>
+    </aside>
+    <main id="main-content">
+      <div class="page-heading"><div class="eyebrow">Trellis / <span id="document-category">Research</span></div><h1 id="reader-heading" tabindex="-1"></h1><div class="document-meta"><span id="claim-count"></span><span aria-hidden="true">·</span><span id="grammar-version"></span><button id="download-source" class="text-button">Download .rn <span aria-hidden="true">↓</span></button></div></div>
+      <section class="lens-panel" aria-label="Reading controls">
+        <div class="lens-top"><label class="search-box"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" stroke="currentColor" stroke-width="1.5"/><path d="m13 13 4 4" stroke="currentColor" stroke-width="1.5"/></svg><span class="sr-only">Search annotated claims</span><input id="search" type="search" placeholder="Search annotated claims…" autocomplete="off"></label><div class="view-tabs" role="group" aria-label="Document view"><button id="read-view" aria-pressed="true">Read</button><button id="source-view" aria-pressed="false">Source</button></div></div>
+        <div class="rag-controls"><span class="control-label">READ BY RAG</span><div id="rag-pills" class="rag-pills" role="group" aria-label="Filter by rag"></div><label class="more-rags"><span class="sr-only">All rag filters</span><select id="rag-select"><option value="">All rags</option></select></label></div>
+        <div class="style-controls"><label class="check-control"><input id="styling-toggle" type="checkbox" checked><span>Rag styling</span></label><label class="check-control"><input id="badges-toggle" type="checkbox" checked><span>Rag names</span></label><label class="select-control">Scope <select id="scope" aria-label="Scope"><option value="written">Written here</option><option value="full">Whole subtree</option></select></label><label class="select-control">Style <select id="theme" aria-label="Style"><option value="editorial">Editorial</option><option value="signal">Signal</option><option value="quiet">Quiet</option></select></label></div>
+      </section>
+      <div id="results-bar" class="results-bar" role="status" aria-live="polite"></div>
+      <article id="reader" class="document"></article>
+      <pre id="raw-source" class="raw-source" hidden tabindex="0"></pre>
+      <footer class="reader-footer"><span>Authored in Renown. Rendered from its sequence tree.</span><button id="top-button" class="text-button">Back to top ↑</button></footer>
+    </main>
+    <aside id="inspector" class="inspector" aria-label="Rag inspector" hidden>
+      <div class="inspector-top"><span class="eyebrow">Inside the sequence</span><button id="inspector-close" class="icon-button" aria-label="Close inspector">×</button></div>
+      <h2 id="inspector-heading"></h2><p id="inspector-location" class="inspector-location"></p>
+      <div class="inspector-section"><h3>What gives this its style</h3><p id="style-explanation"></p><code id="css-selector" class="selector-code"></code></div>
+      <div class="inspector-section"><h3>Written here</h3><div id="written-rags"></div></div>
+      <div class="inspector-section"><h3>From the subtree</h3><div id="inherited-rags"></div><p class="inspector-hint">Subtree rags include this sequence and its descendants. Parent rags do not flow down.</p></div>
+      <div class="inspector-section"><h3>Exact Renown</h3><pre id="claim-source" tabindex="0"></pre></div>
+      <details class="inspector-section"><summary>Projection record</summary><pre id="claim-record" tabindex="0"></pre></details>
+    </aside>
+  </div>
+  <dialog id="about-dialog" aria-labelledby="about-title"><div class="dialog-header"><span class="eyebrow">The reading system</span><button id="about-close" class="icon-button" aria-label="Close explanation">×</button></div><h2 id="about-title">Structure becomes a way to read.</h2><p>The canonical Renown engine parses each source into sequences, rags, and exact source locations. This HTML contains the resulting snapshot, so it works offline.</p><div class="pipeline"><span>Renown source</span><span aria-hidden="true">→</span><span>Canonical tree</span><span aria-hidden="true">→</span><span>Rag-driven CSS</span></div><p>A recommendation gets a green accent. An assumption gets a dashed edge. A risk draws stronger attention. Every style follows a declared CSS rule; no model chooses the interpretation.</p><p>Use <strong>Rags ↗</strong> on any claim to inspect its source and tags. “Whole subtree” includes descendant rags, preserving Renown’s upward containment semantics. A style describes the kind of claim; it does not establish its truth.</p><div id="build-details" class="build-details"></div><button id="about-done" class="primary-button">Explore the research</button></dialog>
+  <noscript><p class="noscript">Enable JavaScript to explore this local snapshot. The original .rn research files remain available beside this viewer.</p></noscript>
+  <script id="trellis-data" type="application/json">%%DATA%%</script>
+  <script>%%RUNTIME%%</script>
+</body>
+</html>

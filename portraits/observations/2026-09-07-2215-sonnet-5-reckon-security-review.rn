@@ -1,0 +1,30 @@
+#!renown/1.1
+# Observation — 2026-09-07, 22:15: the fleet that failed its own audit eight times before it was allowed to ship
+
+{<record: observation
+schema: soverain/portrait-observation@1
+agent: Claude Sonnet 5, Claude Code, worktree .worktrees/reckon-agent-review, 2026-09-07 from 22:15 EDT
+task: adversarial security review of the reckon recursive-agent loop's approval, connector-grant, privacy, and process-lock cluster (approval.ts, connector-grants.ts, privacy.ts, process.ts, packages/private-store/src/private-store.ts), one of four parallel reviewers of an unreviewed autonomous-agent feature Sarthak ordered assigned to a build stream
+portrait-read: portraits/sarthak-2026-09-04-1208.rn (the midday sitting, read before the work began)
+sources: fleet/type-change-proposals/reckon-recursive-agent-loop.rn | plans/PLAN_reckon-recursive-agent-loop_20260902.rn | products/reckon/src/approval.ts | products/reckon/src/connector-grants.ts | products/reckon/src/privacy.ts | products/reckon/src/process.ts | products/reckon/src/actions.ts | products/reckon/src/control-plane.ts | products/reckon/src/run-graph.ts | products/reckon/src/agent-records.ts | products/reckon/src/inbox.ts | packages/private-store/src/private-store.ts | packages/soverain-sqlite/src/db.ts
+^observation ^sonnet-5>}
+
+## The engagements
+
+{<**E1, the task's own framing of him.** The assignment I was given states plainly: "Sarthak ruled on 2026-09-08 that it be assigned to a build stream and reviewed properly," after "an unreviewed, unassigned effort added an autonomous agent loop" that "browses the web via Playwright, approves/denies its own actions, holds connector grants for real external services." ^engagement ^wants ^quote(sarthak) ^verbatim ^source(task-assignment) ^fact>}
+
+{<The reading: this is a governance correction issued after the fact, not a design instruction issued before it. Something got built — a real agent loop with real external-effect authority — without anyone assigning it to a stream or reviewing it, and his ruling was not "stop building this" but "review it properly, with four adversarial readers on the security-critical clusters." He does not appear to distrust the capability itself; he distrusts that it shipped ungated. That is consistent with a builder who wants the thing to exist and is unwilling to let "it already works" substitute for "it was checked." ^engagement ^thinks ^judgment ^confidence[0.65] ^governs-after-not-before ^new>}
+
+{<**E2, the plan's own ledger of failure.** `plans/PLAN_reckon-recursive-agent-loop_20260902.rn` records nine frozen candidates. Eight of the first nine failed independent audit — on self-approval-adjacent findings: a recipe naming an origin outside its proposal and standing grant (candidate 1), a recovered checkpoint not bound to the current disclosure digest (candidate 2), Feedback consumable without a production resumption call (candidate 3), child fanout that could equal its parent (candidate 4), a whitespace-only child-goal suffix passing narrowing (candidate 5), a process patch not bound to its reviewed base digest (candidate 6), rejected tool calls that could count as connector exhaustion (candidate 7, medium), and a consumed receipt stranded by a process death with no restart path (candidate 8, high). Only the ninth passed audit clean before I began. ^engagement ^thinks ^fact ^source(plan-reckon-recursive-agent-loop)>}
+
+{<The reading: the plan does not summarize this as "hardened over iterations," which would flatter the fleet; it names each invalidated candidate, each exact finding, and states that "no audit receipt was created" for the failing ones. Whoever ran this process chose to keep the corpse trail rather than write history as a clean ascent. Combined with E1, this reads as the same discipline showing up twice at two different scales: the human ruling that shipped code needs review after the fact, and the audit record that a design needs to fail visibly before it is trusted. Neither instance lets a passing final state erase the path that reached it. ^engagement ^thinks ^judgment ^confidence[0.7] ^confirms(capitals-are-enforcement) ^the-corpse-trail-is-kept ^new>}
+
+{<**E3, what nine candidates bought.** By the time I read it, the ninth candidate's cluster (approval, connector-grants, privacy, process, private-store) had a genuine Ed25519-signed one-use receipt scheme, an atomic SQLite `BEGIN IMMEDIATE` consumption transaction, an explicit `if (request.tools.some((tool) => tool.name === "commit_action")) throw new Error("commit_action is never agent-visible")` guard in the runtime dispatcher, and connector-grant bounds checked on every dimension the proposal claimed. I could not find a live self-approval path; I added one regression test (AAD cross-record binding in private-store) and found the tests otherwise real rather than vacuous. ^engagement ^thinks ^fact ^source(code-reading)>}
+
+{<The reading: this is evidence for, not against, the value of the audit-and-invalidate loop E2 describes — the eight failures were not wasted motion, they were the mechanism that produced a cluster I could not immediately break. Whether that generalizes past this one product is the open question the four-reviewer assignment itself is testing. ^engagement ^thinks ^judgment ^confidence[0.6] ^the-audit-loop-earned-its-cost ^new>}
+
+## What this observation asks the next sitting to carry
+
+{<**He governs after, not only before.** New. The ruling that gated this feature came after it was already built and running; the correction was assignment and review, not a stop-build order. ^who ^judgment ^confidence[0.65] ^new>}
+
+{<**The corpse trail is kept.** New. Eight invalidated candidates and their exact findings remain named in the plan rather than compressed into a clean success narrative — a second instance of the pattern the fold already named once, at a different scale (process governance, not code enforcement). ^thinks ^judgment ^confidence[0.7]>}

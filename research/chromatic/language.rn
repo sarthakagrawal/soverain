@@ -1,0 +1,103 @@
+#!renown/1.1
+# The hue language, version 0.1
+
+{<Chromatic’s experimental .hue format defines a vocabulary projection and four supported reader layouts. reading.hue is executable input to the local builder, not a decorative syntax proposal. It is separate from Renown source and ordinary CSS. This local prototype is not a normative language specification. ^decision ^language-prototype ^status>}
+
+## Three layers, separate jobs
+
+Renown supplies authored meaning and explicit nesting. Chromatic selects a representation for that meaning and for the reader’s current purpose. HTML provides the document and interaction structure; CSS supplies layout, typography, and color.
+
+```text
+source.rn + reading.hue
+    → canonical Renown graph
+    → edition-addressed passages and relationships
+    → semantic HTML + source inspector data
+    → chromatic.css + reader interactions
+```
+
+{<The compiler resolves @soverain/renown-core through the fleet-provided SOVERAIN2_ROOT and uses only its public exports. It does not copy a parser, duplicate canonical types, add deep source imports, ship Soverain code to the browser, or create a second package authority. The browser receives rendered content and this experiment’s own interaction code. ^constraint ^canonical-authority ^public-export>}
+
+## Executable surface
+
+```css
+@chromatic 0.1;
+@stylesheet "chromatic.css";
+@preserve ^assumption, ^risk, ^constraint;
+
+@role proposal (^recommendation, ^claim) {
+  label: "Proposed idea";
+  mark: "◆";
+}
+@role assumption (^assumption) {
+  label: "Assumption";
+  mark: "?";
+}
+@fallback annotation {
+  label: "Annotated passage";
+  mark: "·";
+}
+@hue read {
+  label: "Read";
+  question: "Follow the document";
+  description: "Every passage, in its original order.";
+  focus: all;
+}
+@hue thesis {
+  label: "Thesis";
+  question: "Find the main ideas";
+  description: "Bring ideas forward with their assumptions.";
+  focus: proposal;
+}
+```
+
+{<This example is valid for the prototype. Declarations use an explicit version, a supported local stylesheet, a preservation list, ordered role mappings, exactly one fallback, and one or more hues including Read. Quoted strings follow JSON string escaping. There are no selectors based on file names, arbitrary script expressions, evaluation hooks, network imports, or heuristic language understanding. ^contract ^grammar ^constraint>}
+
+| Construct | Semantics |
+| --- | --- |
+| @chromatic 0.1 | Explicit grammar version; unsupported versions reject |
+| @stylesheet | The prototype accepts chromatic.css |
+| @preserve | Direct annotations whose containing root must survive focus |
+| @role name (annotations) | First matching direct annotation group chooses the primary role |
+| label and mark | Reader-facing name and redundant visual symbol |
+| @fallback | Required neutral presentation for unknown annotations |
+| @hue | Named view; supported ids are read, thesis, connections, evidence |
+| question and description | Plain explanation of the view’s purpose |
+| focus | Role names to foreground; all retains every passage |
+
+{<No specificity contest or unrestricted cascade is implemented. Role order is explicit source order. Multiple matching annotations remain fully available in Source even when one primary label wins. Repeated declarations and properties, unknown properties, unsupported layouts, unknown focused roles, missing fallback/Read, and malformed token sequences reject. Read must use focus all. Future language design should test whether this bounded grammar is sufficient before adding general selectors. ^contract ^precedence ^validation>}
+
+## Projection contract
+
+{<Every rendered passage carries an HTML id derived from its canonical byte span, data-passage, data-role, data-rags containing direct annotation names, and data-critical. Its inspector record preserves the canonical sequence id, parent, child ids, source byte and line spans, source text, direct occurrence trees, and full-scope contributions. These are local view records derived from canonical values, not a redefinition of canonical Renown types. ^contract ^source-mapping>}
+
+{<The compiler uses canonical parseDocument for hierarchy and stripDocument for prose. It substitutes collision-checked placeholders at exact child byte spans while projecting each parent, so repeated text and Unicode cannot cause substring-based deletion. Children render as nested passage blocks in source order. Paragraphs or Markdown constructs crossing a sequence boundary can be split into adjacent blocks; exact host-layout equivalence for arbitrary interleaved Markdown is outside this prototype. ^decision ^projection ^implementation-limit>}
+
+{<The host formatter uses the locally installed Bun Markdown renderer. Raw HTML is inert; URL schemes are allowlisted and local links must resolve to a known top-level corpus document. Images are exposed as descriptions and optional external links rather than fetched as third-party resources. Full source remains downloadable. [Official Bun Markdown documentation](https://bun.com/docs/runtime/markdown) describes this API as unstable; local behavior is covered by focused tests. ^constraint ^security ^dependency-limit>}
+
+```css
+.passage[data-rags~="emphasis"] > .passage-body {
+  font-style: italic;
+}
+.passage[data-rags~="important"] > .passage-body {
+  font-weight: 600;
+}
+.hue-thesis .passage[data-role="proposal"] {
+  border-left-color: var(--proposal);
+  background: var(--accent-soft);
+}
+```
+
+{<A hue can foreground an idea but cannot change its words, annotation ownership, relation kind, or source edition. An unfamiliar numeric annotation is displayed with its exact modifier representation as an author value. No numeric modifier is converted to a truth probability. Authored links and canonical containment are implemented relation kinds; explicit supports, contradicts, depends-on, and causal edge schemas remain future work and must not be inferred from prose. ^invariant ^semantic-fidelity ^relation-limit>}
+
+## Run locally
+
+From the canonical repository, with SOVERAIN2_ROOT supplied by the environment:
+
+```sh
+bun run research/chromatic/build.ts
+bun run research/chromatic/serve.ts
+```
+
+A different top-level Renown corpus can be selected with CHROMATIC_CORPUS. CHROMATIC_COLLECTION supplies its display name. CHROMATIC_PORT controls the local server port; zero asks the operating system to choose a free port. Generated artifacts live in the ignored dist directory, with static HTML per document and a manifest of source digests. CHROMATIC_OUTPUT can select an alternate output under this experiment’s directory for isolated checks; paths outside it are rejected. Corpus filenames that collide with supporting design-document names are rejected with a diagnostic.
+
+{<This experiment changes only research/chromatic. It does not mutate the Trellis worktree, protected contracts, exported canonical types, governance, or pre-existing work. It remains a local preview because independent source publication and Fleet deployment are outside the repository’s authorized route. A production package or deployment needs the established exact-path and compatibility workflow. ^constraint ^scope ^protected-boundary>}

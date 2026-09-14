@@ -1,0 +1,735 @@
+diff --git a/bootstrap/linux/bin/account-broker.sh b/bootstrap/linux/bin/account-broker.sh
+index ddaa5fd2e3a99779978a094295e20c1350e8d452..605a4223e64d956c0d651a76fa0633bbd5f4ff11 100755
+--- a/bootstrap/linux/bin/account-broker.sh
++++ b/bootstrap/linux/bin/account-broker.sh
+@@ -1,6 +1,35 @@
+ #!/usr/bin/env bash
+ set -euo pipefail
+ 
++# --check MODE: validate a named agent's ChatGPT auth cache and exit, without
++# exec'ing anything. This lets the per-agent units run their ExecStart WITHOUT the
++# `+` prefix, so the unit's namespace sandbox actually applies to the agent.
++# (Verified on this host 2026-09-08: a `+`-prefixed ExecStart bypasses
++# ProtectSystem=, ReadWritePaths= and InaccessiblePaths= entirely -- it read
++# /srv/soverain2 as root despite InaccessiblePaths=/srv/soverain2. Every
++# confinement directive on the shared soverain-codex-build@ unit is inert for
++# that reason. Per-agent home isolation would be theatre under the same shape.)
++if [[ "${1:-}" == "--check" ]]; then
++  agent_home="${2:-}"
++  check_job="${3:-}"
++  [[ "$(id -u)" -eq 0 ]] || { echo "account-broker --check: root is required" >&2; exit 64; }
++  [[ "$agent_home" =~ ^/var/lib/soverain-build/codex-homes/[a-z][a-z0-9-]{0,31}$ ]] \
++    || { echo "account-broker --check: agent home must be a named roster home" >&2; exit 64; }
++  [[ "$check_job" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]] \
++    || { echo "account-broker --check: one validated job identifier is required" >&2; exit 64; }
++  agent_auth="$agent_home/auth.json"
++  [[ -f "$agent_auth" && ! -L "$agent_auth" ]] \
++    || { echo "account-broker --check: $agent_auth is missing or a symlink" >&2; exit 65; }
++  want_uid="$(id -u soverain-agent)"; want_gid="$(id -g soverain-agent)"
++  read -r a_uid a_gid a_mode < <(stat -Lc '%u %g %a' "$agent_auth")
++  [[ "$a_uid" == "$want_uid" && "$a_gid" == "$want_gid" && "$a_mode" == 600 ]] \
++    || { echo "account-broker --check: $agent_auth must be an agent-owned 0600 regular file" >&2; exit 65; }
++  read -r h_uid h_mode < <(stat -Lc '%u %a' "$agent_home")
++  [[ "$h_uid" == "$want_uid" && "$h_mode" == 700 ]] \
++    || { echo "account-broker --check: $agent_home must be an agent-owned 0700 directory" >&2; exit 65; }
++  exit 0
++fi
++
+ job_id="${1:-}"
+ if [[ "$(id -u)" -ne 0 || ! "$job_id" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]]; then
+   echo "account-broker: root and one validated job identifier are required" >&2
+diff --git a/bootstrap/linux/bin/provision-agents.sh b/bootstrap/linux/bin/provision-agents.sh
+new file mode 100755
+index 0000000000000000000000000000000000000000..be423097be1583264e2f94c9fc98cecb375c924f
+--- /dev/null
++++ b/bootstrap/linux/bin/provision-agents.sh
+@@ -0,0 +1,91 @@
++#!/usr/bin/env bash
++# provision-agents.sh -- create the named agent roster: one Codex home and one
++# systemd unit template per agent, each home invisible to every other agent.
++#
++# Rationale (reviews/hetzner-box-review-20260907.rn, plans/fleet-sizing-20260908.rn):
++# soverain-codex-build@.service hardcodes ONE CODEX_HOME shared by every instance,
++# holding five SQLite stores including the agent's memories and session state, and
++# lists it under ReadWritePaths=. Two concurrent jobs would share that state and
++# each would hold write access to the other's Codex memory and auth cache. A named
++# home per agent is what makes concurrency safe AND what lets each agent carry its
++# own persistent identity and memory.
++#
++# The agent name is therefore also the concurrency slot: one job per agent at a time.
++#
++# Usage: provision-agents.sh [--roster "a b c"] [--dry-run]
++set -euo pipefail
++
++ROSTER="${SOVERAIN_AGENT_ROSTER:-ariel raza taiga hue kavi}"
++DRY=0
++while [[ $# -gt 0 ]]; do
++  case "$1" in
++    --roster) ROSTER="$2"; shift 2 ;;
++    --dry-run) DRY=1; shift ;;
++    *) echo "usage: provision-agents.sh [--roster \"a b c\"] [--dry-run]" >&2; exit 64 ;;
++  esac
++done
++
++[[ "$(id -u)" -eq 0 ]] || { echo "provision-agents: must run as root" >&2; exit 64; }
++
++HOMES=/var/lib/soverain-build/codex-homes
++SEED=/var/lib/soverain-build/codex-home
++TEMPLATE="$(dirname "$0")/../systemd/soverain-codex-agent@.service.in"
++[[ -f "$TEMPLATE" ]] || TEMPLATE=/usr/local/share/soverain-build/soverain-codex-agent@.service.in
++[[ -f "$TEMPLATE" ]] || { echo "provision-agents: unit template not found" >&2; exit 65; }
++[[ -f "$SEED/auth.json" ]] || { echo "provision-agents: seed auth cache missing at $SEED/auth.json" >&2; exit 65; }
++
++for a in $ROSTER; do
++  [[ "$a" =~ ^[a-z][a-z0-9-]{0,31}$ ]] || { echo "provision-agents: invalid agent name '$a'" >&2; exit 64; }
++done
++
++run() { if [[ "$DRY" -eq 1 ]]; then echo "  would: $*"; else "$@"; fi; }
++
++install -d -o root -g soverain-agent -m 0710 "$HOMES"
++
++for a in $ROSTER; do
++  echo "agent $a"
++  # The home itself, and a private HOME inside it so $HOME is per-agent too.
++  run install -d -o soverain-agent -g soverain-agent -m 0700 "$HOMES/$a"
++  run install -d -o soverain-agent -g soverain-agent -m 0700 "$HOMES/$a/home"
++  # Identity and memory files the operator authors live here and are never
++  # overwritten by this script.
++  run install -d -o soverain-agent -g soverain-agent -m 0700 "$HOMES/$a/identity"
++
++  # Seed the ChatGPT auth cache and Codex config only if absent -- never clobber.
++  if [[ ! -f "$HOMES/$a/auth.json" ]]; then
++    run install -o soverain-agent -g soverain-agent -m 0600 "$SEED/auth.json" "$HOMES/$a/auth.json"
++  fi
++  if [[ ! -f "$HOMES/$a/config.toml" && -f "$SEED/config.toml" ]]; then
++    run install -o soverain-agent -g soverain-agent -m 0600 "$SEED/config.toml" "$HOMES/$a/config.toml"
++  fi
++
++  # Every peer home is denied to this agent, and so is the legacy shared home.
++  peer_deny=""
++  for peer in $ROSTER; do
++    [[ "$peer" == "$a" ]] && continue
++    peer_deny+="InaccessiblePaths=-$HOMES/$peer"$'\n'
++  done
++  peer_deny="${peer_deny%$'\n'}"
++
++  title="$(printf '%s' "${a:0:1}" | tr '[:lower:]' '[:upper:]')${a:1}"
++  unit="/etc/systemd/system/soverain-codex-$a@.service"
++  rendered="$(mktemp)"
++  awk -v agent="$a" -v title="$title" -v deny="$peer_deny" '
++    { gsub(/@@AGENT_TITLE@@/, title); gsub(/@@AGENT@@/, agent)
++      if ($0 == "@@PEER_DENY@@") { print deny } else { print } }
++  ' "$TEMPLATE" > "$rendered"
++  if [[ "$DRY" -eq 1 ]]; then
++    echo "  would install $unit"; rm -f "$rendered"
++  else
++    install -o root -g root -m 0644 "$rendered" "$unit"; rm -f "$rendered"
++  fi
++done
++
++if [[ "$DRY" -eq 0 ]]; then
++  systemctl daemon-reload
++  for a in $ROSTER; do
++    systemd-analyze verify "/etc/systemd/system/soverain-codex-$a@.service" 2>&1 \
++      | grep -vE "CPUAccounting|xfs_scrub" || true
++  done
++  echo "roster provisioned: $ROSTER"
++fi
+diff --git a/bootstrap/linux/bin/verify-build.sh b/bootstrap/linux/bin/verify-build.sh
+index 424b7028d4b2edcbb78193c7d26cd43831afb00c..bb47d6ed2f8868bcfc01baf47e1b2a582183e5a1 100755
+--- a/bootstrap/linux/bin/verify-build.sh
++++ b/bootstrap/linux/bin/verify-build.sh
+@@ -17,25 +17,87 @@ job_real="$(realpath -- "$job_root")"
+ export HOME=/tmp/soverain-verifier-home
+ export SOVERAIN_HOME=/tmp/soverain-verifier-state
+ export PATH=/usr/local/bin:/usr/bin:/bin
++export CARGO_HOME=/var/lib/soverain-build/cargo-home
++export CARGO_TARGET_DIR=/tmp/soverain-cargo-target
+ unset ANTHROPIC_API_KEY AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AZURE_OPENAI_API_KEY \
+   CODEX_API_KEY GEMINI_API_KEY GOOGLE_API_KEY OPENAI_API_KEY OPENROUTER_API_KEY
+ 
++out="$job_real/output"
++
+ /usr/local/libexec/soverain-build/check-agent-diff "$job_id" \
+-  >"$job_real/output/policy-verification.log" 2>&1
++  >"$out/policy-verification.log" 2>&1
+ 
+ cd "$candidate_real"
+-timeout 3600 ./node_modules/.bin/tsc -b --force >"$job_real/output/typescript-build.log" 2>&1
+-timeout 7200 bun test --max-concurrency 1 --timeout 120000 >"$job_real/output/bun-test.log" 2>&1
+-: >"$job_real/output/node-smoke.log"
++
++# ---------------------------------------------------------------- TypeScript
++timeout 3600 ./node_modules/.bin/tsc -b --force >"$out/typescript-build.log" 2>&1
++
++# --------------------------------------------------------------------- Rust
++# The gate compiled no Rust until 2026-09-08, so the two wall jobs (W3 launcher,
++# W4 harkd -- 11 and 15 changed files) were structurally unverifiable: a
++# TypeScript suite is blind to them. Every crate here is dependency-free apart
++# from libc, which is pre-seeded in CARGO_HOME, so --offline holds under the
++# unit's PrivateNetwork=yes.
++: >"$out/cargo.log"
++cargo_status=0
++while IFS= read -r manifest; do
++  crate_dir="$(dirname "$manifest")"
++  {
++    echo "=== cargo build --offline --locked ($crate_dir) ==="
++    timeout 1800 cargo build --offline --locked --manifest-path "$manifest" 2>&1 || echo "BUILD-FAILED $crate_dir"
++    echo "=== cargo test --offline --locked ($crate_dir) ==="
++    timeout 1800 cargo test --offline --locked --manifest-path "$manifest" 2>&1 || echo "TEST-FAILED $crate_dir"
++  } >>"$out/cargo.log"
++done < <(find packages -mindepth 3 -maxdepth 5 -name Cargo.toml -not -path '*/target/*' -not -path '*/node_modules/*' | sort)
++if grep -qE '^(BUILD|TEST)-FAILED ' "$out/cargo.log"; then cargo_status=1; fi
++
++# ------------------------------------------------------------------ Bun, SHARDED
++# One `bun test` over the whole repository is not survivable in this sandbox.
++# Measured 2026-09-08 in the real verifier: the combined run goes 229 MB / 6
++# processes at t=15s to 5230 MB / 528 processes at t=30s -- eleven further tests
++# executed -- then pins whatever memory ceiling exists with test progress frozen
++# at 627 processes. That process explosion, not any working set, produced all
++# twelve historical OOM kills and every censored 7.1 GB reading.
++#
++# It is an interaction of the whole-suite run only: three suites re-execute other
++# suites as child `bun test` processes (conformance/renown-e2e/final-sweep.ts,
++# .../vscode-doc-claims.test.ts, packages/harkness-native/test/staging-assembly.
++# test.ts), and each of them runs clean on its own. Sharding by top-level group
++# keeps every child spawn inside one small parent and never explodes; it also
++# gives per-shard attribution, which one combined log never could.
++: >"$out/bun-test.log"
++bun_status=0
++total_pass=0; total_fail=0
++for shard in $(find . -maxdepth 1 -mindepth 1 -type d -not -name 'node_modules' -not -name '.*' -printf '%f\n' | sort); do
++  find "$shard" -name '*.test.ts' -not -path '*/node_modules/*' -print -quit | grep -q . || continue
++  shard_log="$out/bun-test-$shard.log"
++  timeout 3600 bun test "$shard" --max-concurrency 1 --timeout 120000 >"$shard_log" 2>&1 || bun_status=1
++  p=$( { grep -oE '^ [0-9]+ pass' "$shard_log" || true; } | tail -1 | tr -dc 0-9 ); p=${p:-0}
++  f=$( { grep -oE '^ [0-9]+ fail' "$shard_log" || true; } | tail -1 | tr -dc 0-9 ); f=${f:-0}
++  total_pass=$((total_pass + p)); total_fail=$((total_fail + f))
++  { echo "########## shard: $shard  (pass=$p fail=$f)"; cat "$shard_log"; } >>"$out/bun-test.log"
++done
++printf '\n %d pass\n %d fail\n' "$total_pass" "$total_fail" >>"$out/bun-test.log"
++
++# ---------------------------------------------------------------- Node smoke
++: >"$out/node-smoke.log"
++smoke_status=0
+ while IFS= read -r smoke_test; do
+-  timeout 600 node "$smoke_test" >>"$job_real/output/node-smoke.log" 2>&1
++  timeout 600 node "$smoke_test" >>"$out/node-smoke.log" 2>&1 || { smoke_status=1; echo "SMOKE-FAILED $smoke_test" >>"$out/node-smoke.log"; }
+ done < <(find conformance -maxdepth 1 -type f -name 'node-smoke*.mjs' -print | sort)
+ 
++policy_status=0
+ /usr/local/libexec/soverain-build/check-agent-diff "$job_id" \
+-  >>"$job_real/output/policy-verification.log" 2>&1
++  >>"$out/policy-verification.log" 2>&1 || policy_status=1
+ 
+ baseline="$(jq -er .candidateBaselineCommit "$job_real/request.json")"
+-git diff --binary --no-ext-diff "$baseline" -- >"$job_real/output/working-tree.patch"
+-git status --short --untracked-files=all >"$job_real/output/git-status.txt"
+-echo "PASS deterministic verifier: Bun suite, TypeScript composite build, and Node source-dist smoke tests" \
+-  >"$job_real/output/verification-summary.txt"
++git diff --binary --no-ext-diff "$baseline" -- >"$out/working-tree.patch" 2>/dev/null || true
++git status --short --untracked-files=all >"$out/git-status.txt" 2>/dev/null || true
++
++if (( bun_status != 0 || cargo_status != 0 || smoke_status != 0 || policy_status != 0 || total_fail > 0 )); then
++  echo "FAIL deterministic verifier: bun ${total_pass} pass / ${total_fail} fail (sharded), cargo=${cargo_status}, smoke=${smoke_status}, policy=${policy_status}" \
++    >"$out/verification-summary.txt"
++  exit 1
++fi
++echo "PASS deterministic verifier: sharded Bun suite (${total_pass} pass), TypeScript composite build, Rust crates, and Node source-dist smoke tests" \
++  >"$out/verification-summary.txt"
+diff --git a/bootstrap/linux/systemd/soverain-build-verify@.service b/bootstrap/linux/systemd/soverain-build-verify@.service
+index 2b511027eabab9e3ea597f7e189f6fb94e0e58ba..8e7ce88a9881aedf96360cce4b98cc99e9d3bd0d 100644
+--- a/bootstrap/linux/systemd/soverain-build-verify@.service
++++ b/bootstrap/linux/systemd/soverain-build-verify@.service
+@@ -42,7 +42,29 @@ RestrictRealtime=yes
+ RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ SystemCallArchitectures=native
+ RemoveIPC=yes
++# Resource bound. MemorySwapMax=0 is the load-bearing directive: uncapped, this
++# suite entered a swap death-spiral, peaked at 7.1 GB + 7.7 GB swap and was
++# OOM-killed 12 times, taking the host with it; denied swap it completes normally.
++# MemoryMax here is a BACKSTOP, deliberately well above the real working set, which
++# varies by candidate (measured 2026-09-08: 0.7 GB for sol-anchor-v4, 1.9 GB for
++# sol-anchor-v2). Do NOT add a soft MemoryHigh throttle here: at 1600M it drove
++# sol-anchor-v2 to 2.35 million reclaim breaches and 89% memory stall, turning a
++# 4-minute run into 68 minutes. Soft throttling is wrong for a latency-bound gate.
++# TasksMax=512 is the one that actually bounds the real defect: under a FULL-suite
++# run the conformance/renown-e2e group explodes to 600+ bun processes with test
++# progress frozen, pinning whatever memory ceiling exists (measured 2026-09-08:
++# 229 MB at t=15s -> 5230 MB and 528 processes at t=30s, with 11 further tests run).
++# That process explosion -- not any working set -- is what produced all 12 historical
++# OOM kills and every censored 7.1 GB reading. Each e2e file alone, the e2e group
++# alone, and the isolated child spawn are all clean; no memory cap fixes it.
++MemoryAccounting=yes
++MemoryMax=4G
++MemorySwapMax=0
++CPUAccounting=yes
++CPUQuota=200%
++TasksMax=512
+ ReadWritePaths=/var/lib/soverain-build/candidates/%i
++ReadWritePaths=/var/lib/soverain-build/cargo-home
+ ReadWritePaths=/var/lib/soverain-build/jobs/%i
+ ReadWritePaths=/var/lib/soverain-build/jobs/%i/output
+ InaccessiblePaths=/srv/soverain2
+diff --git a/bootstrap/linux/systemd/soverain-codex-agent@.service.in b/bootstrap/linux/systemd/soverain-codex-agent@.service.in
+new file mode 100644
+index 0000000000000000000000000000000000000000..8c580f03b00949ac5efca936ceb30fed730a93f4
+--- /dev/null
++++ b/bootstrap/linux/systemd/soverain-codex-agent@.service.in
+@@ -0,0 +1,101 @@
++[Unit]
++Description=Soverain Codex 5.6 build agent @@AGENT_TITLE@@ (%i)
++After=network-online.target
++Wants=network-online.target
++ConditionPathIsDirectory=/var/lib/soverain-build/candidates/%i
++ConditionPathIsDirectory=/var/lib/soverain-build/jobs/%i/output
++ConditionPathExists=/var/lib/soverain-build/jobs/%i/prompt.md
++
++[Service]
++Type=oneshot
++User=soverain-agent
++Group=soverain-agent
++UMask=0077
++Environment=HOME=/var/lib/soverain-build/codex-homes/@@AGENT@@/home
++Environment=CODEX_HOME=/var/lib/soverain-build/codex-homes/@@AGENT@@
++Environment=SOVERAIN_AGENT=@@AGENT@@
++Environment=PATH=/usr/local/bin:/usr/bin:/bin
++Environment=LANG=C.UTF-8
++Environment=LC_ALL=C.UTF-8
++ExecStartPre=+/usr/local/libexec/soverain-build/account-broker --check /var/lib/soverain-build/codex-homes/@@AGENT@@ %i
++ExecStart=/usr/local/libexec/soverain-build/launch-codex %i
++ExecStopPost=+/usr/local/libexec/soverain-build/finalize-run agent %i
++StandardOutput=append:/var/lib/soverain-build/jobs/%i/output/events.jsonl
++StandardError=append:/var/lib/soverain-build/jobs/%i/output/stderr.log
++TimeoutStartSec=12h
++KillMode=mixed
++NoNewPrivileges=yes
++PrivateTmp=yes
++PrivateDevices=yes
++PrivateIPC=yes
++ProtectSystem=strict
++ProtectHome=yes
++ProtectHostname=yes
++ProtectClock=yes
++ProtectKernelTunables=yes
++ProtectKernelModules=yes
++ProtectKernelLogs=yes
++ProtectControlGroups=yes
++ProtectProc=invisible
++ProcSubset=pid
++CapabilityBoundingSet=
++AmbientCapabilities=
++LockPersonality=yes
++RestrictSUIDSGID=yes
++RestrictRealtime=yes
++RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
++SystemCallArchitectures=native
++RemoveIPC=yes
++# Agent resource bound (measured 2026-09-08 across 26 historical runs): a writing
++# agent peaks at 224-446 MB (median 285 MB) and 3-7% of one core. One agent that
++# ran builds inline instead of writing peaked at 7.2 GB and 112% of a core -- 25x
++# the median -- and that single behaviour is the difference between 10 GB and
++# 180 GB at N=25. MemoryMax here is a BACKSTOP that kills that pathology locally
++# while leaving legitimate authoring ~3x headroom; no soft throttle is set,
++# because soft throttling stalls real work (see the verifier unit's note).
++# NOTE: cgroup limits are enforced even where ExecStart=+ bypasses the namespace
++# sandbox (verified on this host 2026-09-08).
++MemoryAccounting=yes
++MemoryMax=3G
++MemorySwapMax=0
++CPUAccounting=yes
++CPUQuota=100%
++TasksMax=1024
++ReadWritePaths=/var/lib/soverain-build/candidates/%i
++ReadWritePaths=/var/lib/soverain-build/jobs/%i
++ReadWritePaths=/var/lib/soverain-build/jobs/%i/output
++ReadWritePaths=/var/lib/soverain-build/codex-homes/@@AGENT@@
++ReadWritePaths=/var/lib/soverain-build/codex-state
++InaccessiblePaths=/var/lib/soverain-build/codex-home
++@@PEER_DENY@@
++ReadWritePaths=/var/log/soverain-build/codex
++ReadOnlyPaths=/var/lib/soverain-build/jobs/%i/prompt.md
++ReadOnlyPaths=/var/lib/soverain-build/jobs/%i/request.json
++ReadOnlyPaths=/var/lib/soverain-build/codex-homes/@@AGENT@@/config.toml
++ReadOnlyPaths=/etc/codex/requirements.toml
++InaccessiblePaths=/srv/soverain2
++InaccessiblePaths=-/root
++InaccessiblePaths=-/srv/soverain
++InaccessiblePaths=-/srv/soverain-remediation
++InaccessiblePaths=-/srv/soverain-scratch
++InaccessiblePaths=/srv/soverain-consumers
++InaccessiblePaths=/srv/soverain-fleet/staging
++InaccessiblePaths=/srv/soverain-fleet/active
++InaccessiblePaths=/etc/soverain-fleet
++InaccessiblePaths=-/var/lib/soverain-fleet
++InaccessiblePaths=-/usr/local/libexec/soverain-fleet
++InaccessiblePaths=-/etc/soverain
++InaccessiblePaths=-/etc/credstore
++InaccessiblePaths=-/etc/credstore.encrypted
++InaccessiblePaths=-/opt/soverain
++InaccessiblePaths=-/opt/soverain-py
++InaccessiblePaths=-/opt/soverain-steward-probe-20260719
++InaccessiblePaths=-/var/lib/soverain
++InaccessiblePaths=-/run/systemd
++InaccessiblePaths=-/run/podman
++InaccessiblePaths=-/run/docker.sock
++InaccessiblePaths=-/var/run/docker.sock
++InaccessiblePaths=-/run/user
++
++[Install]
++WantedBy=multi-user.target
+diff --git a/bootstrap/linux/systemd/soverain-codex-build@.service b/bootstrap/linux/systemd/soverain-codex-build@.service
+index 62169b8208ba02ff674964afd62e4d4af0468639..93f8bf6230a4b857bf04a502abac30f1e71983b2 100644
+--- a/bootstrap/linux/systemd/soverain-codex-build@.service
++++ b/bootstrap/linux/systemd/soverain-codex-build@.service
+@@ -44,6 +44,21 @@ RestrictRealtime=yes
+ RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ SystemCallArchitectures=native
+ RemoveIPC=yes
++# Agent resource bound (measured 2026-09-08 across 26 historical runs): a writing
++# agent peaks at 224-446 MB (median 285 MB) and 3-7% of one core. One agent that
++# ran builds inline instead of writing peaked at 7.2 GB and 112% of a core -- 25x
++# the median -- and that single behaviour is the difference between 10 GB and
++# 180 GB at N=25. MemoryMax here is a BACKSTOP that kills that pathology locally
++# while leaving legitimate authoring ~3x headroom; no soft throttle is set,
++# because soft throttling stalls real work (see the verifier unit's note).
++# NOTE: cgroup limits are enforced even where ExecStart=+ bypasses the namespace
++# sandbox (verified on this host 2026-09-08).
++MemoryAccounting=yes
++MemoryMax=3G
++MemorySwapMax=0
++CPUAccounting=yes
++CPUQuota=100%
++TasksMax=1024
+ ReadWritePaths=/var/lib/soverain-build/candidates/%i
+ ReadWritePaths=/var/lib/soverain-build/jobs/%i
+ ReadWritePaths=/var/lib/soverain-build/jobs/%i/output
+diff --git a/conformance/node-smoke-m2.mjs b/conformance/node-smoke-m2.mjs
+index b160e62a0ec70fa827bfa965602a4062a7e4ce6b..1f27ec594014fa5384f7a3609b11735492e24371 100644
+--- a/conformance/node-smoke-m2.mjs
++++ b/conformance/node-smoke-m2.mjs
+@@ -35,6 +35,15 @@ import { fileURLToPath, pathToFileURL } from "node:url";
+ 
+ const ROOT = new URL("../", import.meta.url);
+ const ROOT_DIR = fileURLToPath(ROOT);
++
++// The pinned, already-installed TypeScript compiler -- never `bunx tsc`.
++// `bunx`/`bun x` cannot resolve its own working directory when an ancestor is
++// execute-only, and the bounded build root is deliberately 0710 (measured
++// 2026-09-08: `CouldntReadCurrentDirectory` from the candidate, fine from /tmp,
++// while ./node_modules/.bin/tsc works from either). `bunx` also resolves and
++// downloads a compiler, which cannot work under the verifier PrivateNetwork=yes
++// and would not be the pinned toolchain if it did.
++const TSC_BIN = join(ROOT_DIR, "node_modules", ".bin", "tsc");
+ const PACKAGES = ["packages/soverain-sqlite", "packages/renown-index"];
+ const DIST_ENTRIES = PACKAGES.map((name) => fileURLToPath(new URL(`${name}/dist/index.js`, ROOT)));
+ 
+@@ -49,14 +58,14 @@ function ok(message) {
+ 
+ // ── 1. build: `tsc -b` over the two packages' own project references ─────────
+ 
+-const build = spawnSync("bunx", ["tsc", "-b", ...PACKAGES], { cwd: ROOT_DIR, encoding: "utf8" });
+-if (build.error) fail(`could not run \`bunx tsc -b ${PACKAGES.join(" ")}\`: ${build.error.message}`);
++const build = spawnSync(TSC_BIN, ["-b", ...PACKAGES], { cwd: ROOT_DIR, encoding: "utf8" });
++if (build.error) fail(`could not run \`tsc -b ${PACKAGES.join(" ")}\`: ${build.error.message}`);
+ if (build.status !== 0) {
+   process.stderr.write((build.stdout ?? "") + (build.stderr ?? ""));
+-  fail(`\`bunx tsc -b ${PACKAGES.join(" ")}\` exited ${build.status} — dist/ is not buildable`);
++  fail(`\`tsc -b ${PACKAGES.join(" ")}\` exited ${build.status} — dist/ is not buildable`);
+ }
+ console.log(`renown-index node-smoke (dist via node ${process.versions.node})`);
+-ok(`bunx tsc -b ${PACKAGES.join(" ")} exited 0`);
++ok(`tsc -b ${PACKAGES.join(" ")} exited 0`);
+ for (const entry of DIST_ENTRIES) {
+   if (!existsSync(entry)) fail(`the build succeeded but ${entry} is missing`);
+ }
+diff --git a/conformance/node-smoke-m3.mjs b/conformance/node-smoke-m3.mjs
+index fc19dd230ae87797e5a98055fd12ac4a080e8364..2a5bf346de45be03381292c653462b0d98089428 100644
+--- a/conformance/node-smoke-m3.mjs
++++ b/conformance/node-smoke-m3.mjs
+@@ -37,6 +37,15 @@ import { fileURLToPath, pathToFileURL } from "node:url";
+ const ROOT = new URL("../", import.meta.url);
+ const ROOT_DIR = fileURLToPath(ROOT);
+ 
++// The pinned, already-installed TypeScript compiler -- never `bunx tsc`.
++// `bunx`/`bun x` cannot resolve its own working directory when an ancestor is
++// execute-only, and the bounded build root is deliberately 0710 (measured
++// 2026-09-08: `CouldntReadCurrentDirectory` from the candidate, fine from /tmp,
++// while ./node_modules/.bin/tsc works from either). `bunx` also resolves and
++// downloads a compiler, which cannot work under the verifier PrivateNetwork=yes
++// and would not be the pinned toolchain if it did.
++const TSC_BIN = join(ROOT_DIR, "node_modules", ".bin", "tsc");
++
+ /** The two packages §5.2 names; `tsc -b` builds their references along the way. */
+ const PACKAGES = ["packages/harkness-core", "packages/harkness-run"];
+ 
+@@ -56,14 +65,14 @@ function ok(message) {
+ 
+ // ── 1. build: `tsc -b` over the two packages' own project references ─────────
+ 
+-const build = spawnSync("bunx", ["tsc", "-b", ...PACKAGES], { cwd: ROOT_DIR, encoding: "utf8" });
+-if (build.error) fail(`could not run \`bunx tsc -b ${PACKAGES.join(" ")}\`: ${build.error.message}`);
++const build = spawnSync(TSC_BIN, ["-b", ...PACKAGES], { cwd: ROOT_DIR, encoding: "utf8" });
++if (build.error) fail(`could not run \`tsc -b ${PACKAGES.join(" ")}\`: ${build.error.message}`);
+ if (build.status !== 0) {
+   process.stderr.write((build.stdout ?? "") + (build.stderr ?? ""));
+-  fail(`\`bunx tsc -b ${PACKAGES.join(" ")}\` exited ${build.status} — dist/ is not buildable`);
++  fail(`\`tsc -b ${PACKAGES.join(" ")}\` exited ${build.status} — dist/ is not buildable`);
+ }
+ console.log(`harkness node-smoke (dist via node ${process.versions.node})`);
+-ok(`bunx tsc -b ${PACKAGES.join(" ")} exited 0`);
++ok(`tsc -b ${PACKAGES.join(" ")} exited 0`);
+ for (const entry of [CORE_DIST, RUN_DIST, SQLITE_DIST]) {
+   if (!existsSync(entry)) fail(`the build succeeded but ${entry} is missing`);
+ }
+diff --git a/conformance/node-smoke-m4.mjs b/conformance/node-smoke-m4.mjs
+index e94ffbb08cfa356c5e20a37560bcf3b42612bf9b..775769555ab509297fcf0ec2b9a5c13f485c9714 100644
+--- a/conformance/node-smoke-m4.mjs
++++ b/conformance/node-smoke-m4.mjs
+@@ -8,7 +8,7 @@
+  * `conformance/node-smoke.mjs` for Wave B, so the M4 stream gets this file of
+  * its own rather than editing that one; addendum 8 keeps the root
+  * `tsconfig.json` untouched, so the build is scoped to the package's own
+- * project (`bunx tsc -b packages/writ-core`) rather than the root solution.
++ * project (`tsc -b packages/writ-core`) rather than the root solution.
+  *
+  * ADR-0005 §3: every `@soverain/*` package resolves to TypeScript source under
+  * the `bun` condition and to `dist/index.js` everywhere else. `bun test` takes
+@@ -28,6 +28,15 @@ import { fileURLToPath, pathToFileURL } from "node:url";
+ 
+ const ROOT = new URL("../", import.meta.url);
+ const ROOT_DIR = fileURLToPath(ROOT);
++
++// The pinned, already-installed TypeScript compiler -- never `bunx tsc`.
++// `bunx`/`bun x` cannot resolve its own working directory when an ancestor is
++// execute-only, and the bounded build root is deliberately 0710 (measured
++// 2026-09-08: `CouldntReadCurrentDirectory` from the candidate, fine from /tmp,
++// while ./node_modules/.bin/tsc works from either). `bunx` also resolves and
++// downloads a compiler, which cannot work under the verifier PrivateNetwork=yes
++// and would not be the pinned toolchain if it did.
++const TSC_BIN = join(ROOT_DIR, "node_modules", ".bin", "tsc");
+ const PACKAGE = "packages/writ-core";
+ const DIST_ENTRY = fileURLToPath(new URL(`${PACKAGE}/dist/index.js`, ROOT));
+ 
+@@ -42,14 +51,14 @@ function ok(message) {
+ 
+ // ── 1. build: `tsc -b` over the package's own project references ─────────────
+ 
+-const build = spawnSync("bunx", ["tsc", "-b", PACKAGE], { cwd: ROOT_DIR, encoding: "utf8" });
+-if (build.error) fail(`could not run \`bunx tsc -b ${PACKAGE}\`: ${build.error.message}`);
++const build = spawnSync(TSC_BIN, ["-b", PACKAGE], { cwd: ROOT_DIR, encoding: "utf8" });
++if (build.error) fail(`could not run \`tsc -b ${PACKAGE}\`: ${build.error.message}`);
+ if (build.status !== 0) {
+   process.stderr.write((build.stdout ?? "") + (build.stderr ?? ""));
+-  fail(`\`bunx tsc -b ${PACKAGE}\` exited ${build.status} — dist/ is not buildable`);
++  fail(`\`tsc -b ${PACKAGE}\` exited ${build.status} — dist/ is not buildable`);
+ }
+ console.log(`writ node-smoke (dist via node ${process.versions.node})`);
+-ok(`bunx tsc -b ${PACKAGE} exited 0`);
++ok(`tsc -b ${PACKAGE} exited 0`);
+ if (!existsSync(DIST_ENTRY)) fail(`the build succeeded but ${DIST_ENTRY} is missing`);
+ 
+ // ── 2. the built root imports under stock node ───────────────────────────────
+diff --git a/conformance/node-smoke-r1.mjs b/conformance/node-smoke-r1.mjs
+index 2f9dda5557d38f9d58b9178f3672d803b9c37490..50c2d3ba6bb3d74aefab1e8e689dd74ef2965cff 100644
+--- a/conformance/node-smoke-r1.mjs
++++ b/conformance/node-smoke-r1.mjs
+@@ -3,7 +3,7 @@
+  * Plain-Node smoke of `@soverain/renown-profiles-code` (R1).
+  *
+  * Contract: specs/contracts/r1-interfaces.rn §5.2.3 — build the package with
+- * `bunx tsc -b packages/renown-profiles-code`, import its `dist/` root under
++ * `tsc -b packages/renown-profiles-code`, import its `dist/` root under
+  * stock Node, partition a small TS source, assert regions. ADR-0005 §3: every
+  * `@soverain/*` package resolves to TypeScript source under the `bun`
+  * condition and to `dist/index.js` everywhere else; `bun test` always takes
+@@ -16,9 +16,19 @@
+ import { spawnSync } from "node:child_process";
+ import { existsSync } from "node:fs";
+ import { fileURLToPath, pathToFileURL } from "node:url";
++import { join } from "node:path";
+ 
+ const ROOT = new URL("../", import.meta.url);
+ const ROOT_DIR = fileURLToPath(ROOT);
++
++// The pinned, already-installed TypeScript compiler -- never `bunx tsc`.
++// `bunx`/`bun x` cannot resolve its own working directory when an ancestor is
++// execute-only, and the bounded build root is deliberately 0710 (measured
++// 2026-09-08: `CouldntReadCurrentDirectory` from the candidate, fine from /tmp,
++// while ./node_modules/.bin/tsc works from either). `bunx` also resolves and
++// downloads a compiler, which cannot work under the verifier PrivateNetwork=yes
++// and would not be the pinned toolchain if it did.
++const TSC_BIN = join(ROOT_DIR, "node_modules", ".bin", "tsc");
+ const PACKAGE = "packages/renown-profiles-code";
+ const DIST_ENTRY = fileURLToPath(new URL(`${PACKAGE}/dist/index.js`, ROOT));
+ 
+@@ -33,14 +43,14 @@ function ok(message) {
+ 
+ // ── 1. build: `tsc -b` over the package's own project references ────────────
+ 
+-const build = spawnSync("bunx", ["tsc", "-b", PACKAGE], { cwd: ROOT_DIR, encoding: "utf8" });
+-if (build.error) fail(`could not run \`bunx tsc -b ${PACKAGE}\`: ${build.error.message}`);
++const build = spawnSync(TSC_BIN, ["-b", PACKAGE], { cwd: ROOT_DIR, encoding: "utf8" });
++if (build.error) fail(`could not run \`tsc -b ${PACKAGE}\`: ${build.error.message}`);
+ if (build.status !== 0) {
+   process.stderr.write((build.stdout ?? "") + (build.stderr ?? ""));
+-  fail(`\`bunx tsc -b ${PACKAGE}\` exited ${build.status} — dist/ is not buildable`);
++  fail(`\`tsc -b ${PACKAGE}\` exited ${build.status} — dist/ is not buildable`);
+ }
+ console.log(`renown-profiles-code node-smoke (dist via node ${process.versions.node})`);
+-ok(`bunx tsc -b ${PACKAGE} exited 0`);
++ok(`tsc -b ${PACKAGE} exited 0`);
+ if (!existsSync(DIST_ENTRY)) fail(`the build succeeded but ${DIST_ENTRY} is missing`);
+ 
+ // ── 2. the built root imports under stock node ───────────────────────────────
+diff --git a/conformance/node-smoke-r2.mjs b/conformance/node-smoke-r2.mjs
+index f86499e56c2d9e11ad0018bc58810ff0019d51a0..3689ebacaf69cfff018a3f3a4bfa72aff4729359 100644
+--- a/conformance/node-smoke-r2.mjs
++++ b/conformance/node-smoke-r2.mjs
+@@ -5,7 +5,7 @@
+  * `@soverain/renown-embed`.
+  *
+  * Contract: specs/contracts/r2-interfaces.rn §6.3 — build all four with
+- * `bunx tsc -b packages/renown-{algebra,identity,calibrate,embed}` (project
++ * `tsc -b packages/renown-{algebra,identity,calibrate,embed}` (project
+  * references pull in `renown-core`/`renown-index` transitively), import each
+  * package's `dist/` root under stock Node, and exercise one pure op per
+  * package. Same rationale as `node-smoke-r1.mjs`: `bun test` always resolves
+@@ -19,9 +19,19 @@
+ import { spawnSync } from "node:child_process";
+ import { existsSync, readFileSync } from "node:fs";
+ import { fileURLToPath, pathToFileURL } from "node:url";
++import { join } from "node:path";
+ 
+ const ROOT = new URL("../", import.meta.url);
+ const ROOT_DIR = fileURLToPath(ROOT);
++
++// The pinned, already-installed TypeScript compiler -- never `bunx tsc`.
++// `bunx`/`bun x` cannot resolve its own working directory when an ancestor is
++// execute-only, and the bounded build root is deliberately 0710 (measured
++// 2026-09-08: `CouldntReadCurrentDirectory` from the candidate, fine from /tmp,
++// while ./node_modules/.bin/tsc works from either). `bunx` also resolves and
++// downloads a compiler, which cannot work under the verifier PrivateNetwork=yes
++// and would not be the pinned toolchain if it did.
++const TSC_BIN = join(ROOT_DIR, "node_modules", ".bin", "tsc");
+ const PACKAGES = ["renown-algebra", "renown-identity", "renown-calibrate", "renown-embed"];
+ 
+ function fail(message) {
+@@ -41,14 +51,14 @@ function distEntry(pkg) {
+ // (project references pull `renown-core`/`renown-index` in transitively)
+ 
+ const targets = PACKAGES.map((pkg) => `packages/${pkg}`);
+-const build = spawnSync("bunx", ["tsc", "-b", ...targets], { cwd: ROOT_DIR, encoding: "utf8" });
+-if (build.error) fail(`could not run \`bunx tsc -b ${targets.join(" ")}\`: ${build.error.message}`);
++const build = spawnSync(TSC_BIN, ["-b", ...targets], { cwd: ROOT_DIR, encoding: "utf8" });
++if (build.error) fail(`could not run \`tsc -b ${targets.join(" ")}\`: ${build.error.message}`);
+ if (build.status !== 0) {
+   process.stderr.write((build.stdout ?? "") + (build.stderr ?? ""));
+-  fail(`\`bunx tsc -b ${targets.join(" ")}\` exited ${build.status} — dist/ is not buildable`);
++  fail(`\`tsc -b ${targets.join(" ")}\` exited ${build.status} — dist/ is not buildable`);
+ }
+ console.log(`renown R2 node-smoke (dist via node ${process.versions.node})`);
+-ok(`bunx tsc -b ${targets.join(" ")} exited 0`);
++ok(`tsc -b ${targets.join(" ")} exited 0`);
+ for (const pkg of PACKAGES) {
+   if (!existsSync(distEntry(pkg))) fail(`the build succeeded but ${distEntry(pkg)} is missing`);
+ }
+diff --git a/conformance/node-smoke-r3.mjs b/conformance/node-smoke-r3.mjs
+index cafddd3f2b30ba1c851171f32338bb5a98900501..18dca01ec0baac22407e5b3248e02c389850e6a1 100644
+--- a/conformance/node-smoke-r3.mjs
++++ b/conformance/node-smoke-r3.mjs
+@@ -23,9 +23,19 @@ import { spawnSync } from "node:child_process";
+ import { createHash } from "node:crypto";
+ import { existsSync } from "node:fs";
+ import { fileURLToPath, pathToFileURL } from "node:url";
++import { join } from "node:path";
+ 
+ const ROOT = new URL("../", import.meta.url);
+ const ROOT_DIR = fileURLToPath(ROOT);
++
++// The pinned, already-installed TypeScript compiler -- never `bunx tsc`.
++// `bunx`/`bun x` cannot resolve its own working directory when an ancestor is
++// execute-only, and the bounded build root is deliberately 0710 (measured
++// 2026-09-08: `CouldntReadCurrentDirectory` from the candidate, fine from /tmp,
++// while ./node_modules/.bin/tsc works from either). `bunx` also resolves and
++// downloads a compiler, which cannot work under the verifier PrivateNetwork=yes
++// and would not be the pinned toolchain if it did.
++const TSC_BIN = join(ROOT_DIR, "node_modules", ".bin", "tsc");
+ const PACKAGES = ["renown-lsp", "renown-mcp"];
+ 
+ function fail(message) {
+@@ -45,14 +55,14 @@ function distEntry(pkg) {
+ // (project references pull renown-core/renown-index/renown-identity in transitively)
+ 
+ const targets = PACKAGES.map((pkg) => `packages/${pkg}`);
+-const build = spawnSync("bunx", ["tsc", "-b", ...targets], { cwd: ROOT_DIR, encoding: "utf8" });
+-if (build.error) fail(`could not run \`bunx tsc -b ${targets.join(" ")}\`: ${build.error.message}`);
++const build = spawnSync(TSC_BIN, ["-b", ...targets], { cwd: ROOT_DIR, encoding: "utf8" });
++if (build.error) fail(`could not run \`tsc -b ${targets.join(" ")}\`: ${build.error.message}`);
+ if (build.status !== 0) {
+   process.stderr.write((build.stdout ?? "") + (build.stderr ?? ""));
+-  fail(`\`bunx tsc -b ${targets.join(" ")}\` exited ${build.status} — dist/ is not buildable`);
++  fail(`\`tsc -b ${targets.join(" ")}\` exited ${build.status} — dist/ is not buildable`);
+ }
+ console.log(`renown R3 node-smoke (dist via node ${process.versions.node})`);
+-ok(`bunx tsc -b ${targets.join(" ")} exited 0`);
++ok(`tsc -b ${targets.join(" ")} exited 0`);
+ for (const pkg of PACKAGES) {
+   if (!existsSync(distEntry(pkg))) fail(`the build succeeded but ${distEntry(pkg)} is missing`);
+ }
+diff --git a/conformance/node-smoke-r4.mjs b/conformance/node-smoke-r4.mjs
+index 23b071f248372f47191870c54f806de72ec3ee3c..81fd0e791c4db9846e480f77dc0667fbcfe42c39 100644
+--- a/conformance/node-smoke-r4.mjs
++++ b/conformance/node-smoke-r4.mjs
+@@ -114,7 +114,7 @@ ok(`demo-corpus-expected.json: schema, catalog exactly the ${CATALOG.length}-id
+ // ── (c) one router op under Node dist: no verb -> exit 2, seventeen-verb usage ─
+ 
+ const CLI_DIST = fileURLToPath(new URL("packages/renown-index/dist/cli.js", ROOT));
+-if (!existsSync(CLI_DIST)) fail(`missing: ${CLI_DIST} (build with \`bunx tsc -b packages/renown-index\` first)`);
++if (!existsSync(CLI_DIST)) fail(`missing: ${CLI_DIST} (build with \`./node_modules/.bin/tsc -b packages/renown-index\` first)`);
+ 
+ const VERBS = [
+   "check", "strip", "index", "query", "compile", "ast", "adopt", "export",
+diff --git a/conformance/node-smoke.mjs b/conformance/node-smoke.mjs
+index 1f6fa7f36b73a66004a8dfeff22e95f07570b36b..a645300e9be48e3f0bcc83e886a7ff74b40069fe 100755
+--- a/conformance/node-smoke.mjs
++++ b/conformance/node-smoke.mjs
+@@ -22,10 +22,20 @@
+ import { spawnSync } from "node:child_process";
+ import { existsSync, readFileSync } from "node:fs";
+ import { fileURLToPath, pathToFileURL } from "node:url";
++import { join } from "node:path";
+ 
+ const SELF = fileURLToPath(import.meta.url);
+ const ROOT = new URL("../", import.meta.url);
+ const ROOT_DIR = fileURLToPath(ROOT);
++
++// The pinned, already-installed TypeScript compiler -- never `bunx tsc`.
++// `bunx`/`bun x` cannot resolve its own working directory when an ancestor is
++// execute-only, and the bounded build root is deliberately 0710 (measured
++// 2026-09-08: `CouldntReadCurrentDirectory` from the candidate, fine from /tmp,
++// while ./node_modules/.bin/tsc works from either). `bunx` also resolves and
++// downloads a compiler, which cannot work under the verifier PrivateNetwork=yes
++// and would not be the pinned toolchain if it did.
++const TSC_BIN = join(ROOT_DIR, "node_modules", ".bin", "tsc");
+ const DIST_ENTRY = fileURLToPath(new URL("packages/renown-core/dist/index.js", ROOT));
+ const SRC_ENTRY = new URL("packages/renown-core/src/index.ts", ROOT);
+ const FIXTURE_RN = new URL("fixtures/renown/rag-as-rule.rn", import.meta.url);
+@@ -61,13 +71,13 @@ if (FROM_SOURCE) {
+   mode = `source via bun ${Bun.version} (--source escape hatch)`;
+   core = await import(SRC_ENTRY.href);
+ } else {
+-  const build = spawnSync("bunx", ["tsc", "-b"], { cwd: ROOT_DIR, encoding: "utf8" });
+-  if (build.error) fail(`could not run \`bunx tsc -b\`: ${build.error.message}`);
++  const build = spawnSync(TSC_BIN, ["-b"], { cwd: ROOT_DIR, encoding: "utf8" });
++  if (build.error) fail(`could not run \`tsc -b\`: ${build.error.message}`);
+   if (build.status !== 0) {
+     process.stderr.write((build.stdout ?? "") + (build.stderr ?? ""));
+-    fail(`\`bunx tsc -b\` exited ${build.status} — dist is not buildable`);
++    fail(`\`tsc -b\` exited ${build.status} — dist is not buildable`);
+   }
+-  ok("bunx tsc -b (project references) exited 0");
++  ok("tsc -b (project references) exited 0");
+   if (!existsSync(DIST_ENTRY)) fail(`build succeeded but ${DIST_ENTRY} is missing`);
+   mode = `dist via node ${process.versions.node}`;
+   core = await import(pathToFileURL(DIST_ENTRY).href);

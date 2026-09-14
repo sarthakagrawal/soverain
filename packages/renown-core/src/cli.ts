@@ -138,6 +138,7 @@ function runCheck(file: string, resolution: Resolution, json: boolean): number {
   }
 
   const ok = violations.length === 0;
+  reportDiagnostics(file, outcome.warnings ?? []);
   if (json) emitJsonLine({ ok, diagnostics: outcome.lints });
   else reportDiagnostics(file, outcome.lints);
   return ok ? EXIT_OK : EXIT_DIAGNOSTICS;

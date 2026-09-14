@@ -1,0 +1,219 @@
+#!renown/1.1
+# Merge gate — build/catscript at b00b676, the CatScript one-shot: the mathematics is proved and the compiler is honest on its corpus, and one "met" label rests on a theorem that says something else
+
+{<record: gate
+schema: soverain/merge-gate@1
+subject: catscript/ (his four files unchanged; CATSCRIPT.rn, language.rn, mathematics.rn; lean/ with 16 modules, Main.lean and 4 test suites; std/json.cat and std/renown.cat; 6 examples with .out files; test/ with the differential and parity tests and 3 fixtures) | adr/0050-catscript-a-language-whose-core-is-the-lens.rn | portraits/sarthak-2026-09-11-1638.rn | 4 workstream observations and 4 workstream logs
+branch: build/catscript at b00b676f4a694e3b26e9ca0d161ffc5d6050e0f0, 19 commits over main 4148c63, merge-base 4148c63 (fast-forwardable), 63 files, 13570 insertions, 0 deletions
+reviewer: Claude Fable 5.1, Claude Code, merge-gate-reviewer, launched 2026-09-11 18:09 EDT in its own detached worktree .worktrees/catscript-gate, isolated from the orchestrating session and the four workstreams
+verdict: BLOCK
+blocking: 1
+amend: 5
+note: 9
+build: lake build from a worktree with no .lake — Lean 4.33.1, packages [], 38 jobs, exit 0, 0 warnings, 7.2 s wall
+suites: Tests/Parser.lean exit 0 silent from catscript/lean (202 guard lines, 73 round-trip guards, 4 IO blocks; red from any other directory, N-1) | Tests/Eval.lean "catscript eval: 199 checks passed, 0 failed" | Tests/Infer.lean "134/134 passed" | Tests/Rust.lean 9 cases ok (hello 15 lines, render 4, shapes 11, closures 5, counter 3, builtins 45, fail exit 1 with stderr, self-contained 51765 bytes 1487 lines, corners 21) with rustc 1.97.1
+tests: bun test catscript/test from the worktree root — 33 pass, 0 fail, 83 expect() calls, 2 files, 8.59 s (26 differential = 2 toolchain + 6 examples x 4; 7 parity = 1 + 3 fixtures x 2 backends)
+axioms: print axioms over the 22 theorems mathematics.rn lists — 12 on no axioms, the rest on propext and Quot.sound only; no sorryAx; grep for sorry and axiom over 22 Lean files (11029 lines) empty; Poly.lean imports nothing
+probes: 32 programs written in scratch and run through check, run, and build then rustc then execute — 27 agree byte for byte or refuse identically in both backends; 2 diverge on negative string indices (A-1); 3 check and run but do not compile as Rust (A-2)
+mutations: 5 one-line breaks, each rebuilt, tested, restored, tree clean after each — 3 killed (fmin NaN rule: Eval 197 passed 2 failed; translate without step: Poly.lean:195 rfl fails; printer without parentheses: Parser guards 319 320 322 fail), 2 survived while live (cat_min without NaN propagation and cat_string_code_at out of range to 0: Tests/Rust.lean 9 of 9 ok both times, the mutated compiler's output changed on a probe both times) (A-3)
+renown-check: 16 of 16 .rn files the branch adds exit 0 under packages/renown-index/src/cli.ts check --profile markdown
+attest: fleet attest on the sitting, CATSCRIPT.rn, mathematics.rn and ADR-0050 — 8 + 5 + 2 + 1 = 16 quotations, 16 attested; re-derived by grep -F of every quoted string of twelve or more characters against catscript/README.md and the prompt file — all present in his bytes
+his-files: README.md, catscript_proposal.md, cromag_cromagic.md, mathematical_proof_sketch.md added in 3c8f18a, never modified after (diff 3c8f18a..HEAD empty), and cmp-identical to the primary checkout's untracked originals (2868, 7992, 13627, 7793 bytes)
+boundary: every changed path is under catscript/, adr/0050, portraits/ or renown-agent-logs/; packages/, specs/normative/, fleet/, AGENTS.md, root README.md and the hooks untouched; ADR-0050 is Proposed with Status, Context, Decision, Consequences; no stash, no push, no commit by this gate; the emitted counter.rs carries one use line (std::rc::Rc) and no crate, and its binary links libSystem alone
+^gate ^verdict ^block>}
+
+## 0 — What this gate is, and what it ran
+
+{<An isolated gate on a committed branch tip, in a detached worktree created from b00b676 with no .lake and no node_modules, as the dispatch asked. Lean ran through the toolchain binaries at the session's elan home; the renown checker ran from the primary checkout's packages/renown-index/src/cli.ts; attest ran through bun run --cwd on the primary checkout with his essay directory, the prompts directory and this worktree's catscript/ as sources. Every number in the header was re-derived here; none was taken from CATSCRIPT.rn, the workstream logs or the dispatch. The builder's tree at .worktrees/catscript was not touched. ^scope ^isolated ^re-derived>}
+
+{<Method, in order: build from scratch; the four Lean suites; the bun suite; Poly.lean read whole and its 22 theorems checked by print axioms and by reading each statement against the sentence that cites it; 32 probe programs against language.rn sections 1 through 10, each through both backends; 5 mutations with restores; the record's quotations attested twice (the tool, then grep against his bytes alone, because the tool's first hit for five of them was CATSCRIPT.rn — the fleet's own file — and a gate does not accept a record attesting itself); provenance of his four files by history and by cmp against the originals; governance by path; scope against the ten properties of his specification paragraph. ^method>}
+
+## 1 — What is right, stated first because it is most of the branch
+
+{<The mathematics is what the record says it is, where the record names a theorem. Poly.lean is 287 lines with no import, no sorry, no axiom of its own; all 22 theorems print axioms as none or as propext and Quot.sound. The three statements the dispatch singled out say what the prose says they say: `topBy_truncate` is `(topBy key m).comp (truncate α n) = topBy key n` under `n ≤ m`, which is mathematics.rn's "the smaller budget is the larger budget followed by truncation" exactly, and `topBy` does sort descending and stably (evaluated: `[3, 9, 1, 7]` under budget 2 gives `[9, 7]`; equal keys keep order); `MonoMachine.run_through` is `(m.through l).run es = (m.run (m.translate l es)).map l.onPos`, which is "their lens applied pointwise to the producer's trajectory under the backward-translated actions" exactly, and it is load-bearing — removing the step from `translate` breaks its proof (mutation M3); the W-type isomorphism is two inverse laws `toList_listToW` and `listToW_toList` over `W (listShape α)`, as stated. mathematics.rn's refutations of his sketch are fair to his bytes: the sketch does claim a natural isomorphism between lenses of different budgets (line 33) defined by "bijective preservation of the underlying metric space distances" (line 46), and does say "TypeScript Collapses Category to Monoid" (line 53) and assert an adjunction with no unit or counit (lines 58 to 62). ^right ^poly ^statements-match ^refutations-fair>}
+
+{<The compiler is honest on its corpus and beyond it. Both backends print the same bytes on all six examples and on the three parity fixtures against `renown ast --json`, and on 27 of 32 probes outside the corpus they agree or refuse identically. The contract holds where it was sampled: a non-exhaustive match is refused with a witness (`Blue is not covered`; a machine that forgets a direction gives `(0, Down) is not covered`); an unannotated top-level parameter is refused with the noImplicitAny sentence; `x#1` does not lex (`1:18: unexpected character`); hygiene holds in both directions and `escape` on a block gives the anaphoric macro; `T | undefined` erases to `Option`; the validator's messages are ArkType's shape (`age must be <= 150 (was 151)`, `name must have length >= 3 (was 2)`, `role must be 'a' or 'b' (was missing)`); `min` and `max` propagate NaN in both backends; `round` is half away from zero; a union of two record types in a `type` is refused; method syntax resolves `xs.map`, `s.length()`, `o.unwrapOr` and a record's function field; `fail` in a typed position exits 1 with `error: …` in both backends; local `let` is monomorphic; reserved words serve as field names; `any` and `null` do not exist. ^right ^two-oracles ^contract-sampled>}
+
+{<The provenance and the boundary held. His four files are the bytes he wrote, added once and never touched, identical to the originals still sitting untracked in the primary checkout. Sixteen quotations of him across the four record documents are his bytes. Nothing outside catscript/, one ADR, the sitting and the workstream files moved. The emitted Rust is one file with no crate and its binary links libSystem alone, which is his negative clause — no Lean 4 dependency — verified at the loader rather than asserted. ^right ^provenance ^boundary>}
+
+{<The tests discriminate where they exist. The evaluator's NaN rule for `min`, the parser's minimal-parentheses round trip, and the trajectory semantics in Poly each go red under a one-line break; the round-trip law is structural (`e2 == e` at Tests/Parser.lean:53), not idempotence, which is why the printer mutation was caught at three guards. ^right ^mutation-proven>}
+
+## 2 — Findings
+
+{<record: finding
+id: B-1
+severity: blocking
+file: catscript/CATSCRIPT.rn
+line: 37
+what: the reference point "represents category theory as well as Haskell" is marked met on the strength of "Every `data` is a container and therefore a functor by theorem", and the theorem does not say that. Four things, each checked. First, `Poly.map_id` and `Poly.map_comp` (Poly.lean:36 to 42) are about `p.obj : Type → Type`, the extension of one polynomial in its hole: for `listShape α` the hole is the tail, so `Poly.map` maps the recursive position, not the elements — it is the functoriality of the base functor `X ↦ 1 + α × X`, while the Functor Haskell derives for `[]` is functoriality in `α`, which Poly.lean nowhere states. The sentence at Poly.lean:8 "the Functor instance Haskell derives is a theorem here" and mathematics.rn:23 "every `data` is a functor by theorem, not by instance … the derivation is a proof" are therefore not what the Lean checks. Second, nothing connects a CatScript `data` declaration to a `Poly`: no function from Syntax to Poly, no theorem about the language's declarations; the link is asserted in prose at Poly.lean:5 ("every `data` declaration is one") and language.rn:58. Third, the language derives no `map` for any data type — probe: `data Box<T> = Box(v: T)` then `Box(1).map(f)` is refused with "no method map on Box<T465>: there is no global Box.map"; `List.map` is a builtin and `Option.map`, `Result.map` are hand-written in the prelude — and language.rn:176 records "no type-class mechanism beyond the derived `show` and `==`". Fourth, the prelude's own central types are not containers in the sense claimed: `Lens<PP, PD, QP, QD>` puts `PP` and `QD` in negative position (`onPos: (PP) => QP`, `onDir: (PP, QD) => PD`) and `Machine<S, PP, PD>` puts `S` on both sides of `update`, so "every `data` is a container" is false on the two declarations the language exists for. The record's own standard is CATSCRIPT.rn:66, "Nothing is claimed about the mathematics that Lean does not check", and this label breaks it. What IS shown, and is enough to be proud of, is that the lens core is a category with its laws proved, that machines compose with lenses by definitional unfolding, and that the base functor of a strictly positive data type is a polynomial whose fixpoint is the type (shown for List)
+fix: relabel the reference point met-in-part and say what is shown: in CATSCRIPT.rn:37 replace the sentence with "The lens core — interfaces, machines, lenses — is a category whose laws Poly.lean proves; the base functor of a strictly positive `data` is a polynomial and its fixpoint is the type (List, as a W-type); a Functor abstraction, a derived `map`, and type classes are v1, and `Lens` and `Machine` are not containers in their contravariant parameters"; in CATSCRIPT.rn:29 drop "the functor Haskell derives for a data type is here a theorem about the polynomial the declaration denotes"; in mathematics.rn:23 replace "so every `data` is a functor by theorem, not by instance … the derivation is a proof" with the same true sentence; at Poly.lean:4 to 8 and 244 to 249 say that `map_id` and `map_comp` are the functor laws of the polynomial's extension in its hole, and that functoriality of `List` in its element type is not stated here; at language.rn:58 change "Every `data` is a container (Poly.lean §data-as-container) and so `show` and `==` are derived for it" to "`show` and `==` are derived for every `data`". Add the missing items to the price list in CATSCRIPT.rn §5 (a Functor class or a derived `map`; the data-to-Poly reflection). No Lean changes; the mathematics stands as it is
+^finding ^blocking ^claims-more-than-it-shows ^functor-of-the-hole>}
+
+{<record: finding
+id: A-1
+severity: amend
+file: catscript/lean/CatScript/RustPrelude.lean
+line: 50
+what: the two backends disagree on a negative string index, against language.rn:136 ("an index out of range gives an empty string or `None`, never a crash; `String.codeAt` out of range gives `-1`"). `cat_idx` (RustPrelude.lean:50 to 54) maps every `t <= 0` to 0 and serves both counts and indices, so `cat_string_char_at` (line 282) and `cat_string_code_at` (line 294) read the first character for a negative index; the evaluator's `index?` (Prim.lean:70 to 76) returns none for `t < 0`. Witnesses, interpreted then compiled: `String.codeAt("abc", -1)` gives `-1` then `97`; `String.charAt("abc", -1)` gives `""` then `"a"`. `List.get(-1)`, `slice` and `take` agree in both backends
+fix: add `cat_index(n: f64) -> Option<usize>` to the Rust prelude mirroring `Prim.index?` (NaN and negatives to None, truncation toward zero otherwise) and use it at lines 282, 294 and 298; keep `cat_idx` for counts; add both witnesses to Tests/Rust.lean's builtin table and one line each to an example so the differential test pins them
+^finding ^amend ^backend-divergence ^negative-index>}
+
+{<record: finding
+id: A-2
+severity: amend
+file: catscript/lean/CatScript/Rust.lean
+line: 555
+what: a program that checks and runs can fail to build, when the checker defaulted a type variable the emitter then leaves for rustc to infer. Infer.lean:922 to 928 records the v0 decision to default an undetermined flexible variable to `unit` rather than reject; the emitter renders a nullary constructor (line 555 onward) and a generic global call (line 507) without an instantiation, so rustc must re-infer what the checker already decided and cannot when nothing else pins it. Three witnesses, each `check` ok and `run` correct: `fail("boom")` as a statement in `main` — rustc E0282 on `cat_fail("boom".to_string())`; `Lens.id() == Lens.id()` — E0283 on `Lens__id()`; `None == None` — E0282 on `None`. The first is the pattern a first user writes within minutes (a precondition in `main`). language.rn:158 to 160 and ADR-0050 decision 6 state build parity over the examples, which hold; the divergence is outside the corpus and unnamed in the record
+fix: the typed core carries the type on the node (`.ctor _ _ args t`, `.callGlobal _ args t`, Rust.lean:265 and 275); emit a turbofish from it wherever the instantiation would otherwise be free — `Option::<()>::None`, `Lens__id::<(), ()>()`, `cat_fail::<()>(…)` — or, cheaper, render a statement-position expression as `let _: T = …;` and nullary constructors always qualified. Add the three witnesses to Tests/Rust.lean and say in language.rn §12 that the checker defaults an undetermined type to `unit`, which is a decision the code records and the contract does not
+^finding ^amend ^backend-divergence ^defaulted-variable-not-emitted>}
+
+{<record: finding
+id: A-3
+severity: amend
+file: catscript/lean/Tests/Rust.lean
+line: 659
+what: two spec rules of language.rn §6 are pinned only on the evaluator's side. Dropping NaN propagation from `cat_min` (RustPrelude.lean:272) and returning 0 for an out-of-range `cat_string_code_at` (line 294) each left Tests/Rust.lean at 9 of 9 ok and the bun suite unaffected, while the mutated compiler's output changed on a probe (`min(NaN, 3)` compiled to `3`; `String.codeAt("abc", 5)` compiled to `0`). The Rust table has `min [2, -1]` (line 659) and `codeAt "A" 0` (line 668) and no NaN and no out-of-range case; no example exercises either. Tests/Eval.lean:518, 681 and 682 have all three
+fix: the two-oracle design already exists — add `examples/corners.cat` with its `.out` covering §6's total-string and NaN rules (codeAt out of range and negative, charAt out of range, min/max with NaN, slice past the end, round at .5) so both backends are pinned at once by the differential test; also mirror Tests/Eval.lean's three checks into the Rust table
+^finding ^amend ^surviving-mutation ^rust-coverage>}
+
+{<record: finding
+id: A-4
+severity: amend
+file: catscript/CATSCRIPT.rn
+line: 123
+what: the design record is DRAFT with §7 "What landed" still the placeholder ("To be completed when the four workstreams return"), and the sitting's §6 still says the four observation files are owed — while all four workstreams landed by 18:08 and their four observation and four log files are on the branch. The record presented as merge-ready does not yet say what landed
+fix: complete §7 with the branch tip, the numbers in this header (or the session's own recount), the examples and fixtures that pass both ways, and what did not land by name (the price list plus A-1 and A-2); fold the four observation files into the sitting's §6 by path; move both status lines off DRAFT if that is the session's intent
+^finding ^amend ^record-incomplete>}
+
+{<record: finding
+id: A-5
+severity: amend
+file: DECISIONS.rn
+line: 1
+what: the branch adds ADR-0050 and touches neither DECISIONS.rn nor dev_status.rn — no ledger entry for the language, no Streams row; every prior gate in reviews/gates/ took the entry and the row as part of the change set, and the repository's own rules ask that the two stay synchronized with the tree
+fix: one DECISIONS.rn entry in the ledger's format line naming ADR-0050, the branch tip and this gate; one dev_status.rn Streams row for catscript/ with the suite counts; both may ride the closing commit that completes §7
+^finding ^amend ^ledgers-silent>}
+
+{<record: finding
+id: N-1
+severity: note
+file: catscript/lean/Tests/Parser.lean
+line: 427
+what: the suite reads `../examples/{f}.cat` relative to the process working directory (lines 427, 438 and 443), so it is red from any directory but catscript/lean — this gate's first run, without the cd, failed with "no such file or directory" at 427 and 438 while the other three suites do not care where they run
+fix: resolve the corpus from an environment variable the way Tests/Rust.lean takes CATSCRIPT_TEST_DIR, or document the cwd in the suite's header
+^finding ^note ^cwd-dependent>}
+
+{<record: finding
+id: N-2
+severity: note
+file: catscript/lean/CatScript/Prim.lean
+line: 82
+what: the docstring says "`min`/`max` with Rust's `f64` rule: a NaN operand loses" and the definitions below it, the tests at Tests/Eval.lean:681 and the Rust prelude all do the opposite — a NaN operand wins, as JavaScript's do and as language.rn:136 says
+fix: "with JavaScript's rule: a NaN operand propagates"
+^finding ^note ^stale-docstring>}
+
+{<record: finding
+id: N-3
+severity: note
+file: catscript/language.rn
+line: 134
+what: "numbers as JavaScript prints them" is false at the exponent boundaries: `show(1e21)` prints `1000000000000000000000` and `show(1e-7)` prints `0.0000001` in both backends where JavaScript prints `1e+21` and `1e-7`. The parenthetical that follows — an integral value with no point, otherwise the shortest fixed decimal that round-trips — is the rule the formatter keeps, and both backends agree on every number probed
+fix: "numbers with JavaScript's digits, in fixed notation" — or adopt JavaScript's exponent thresholds in Number.lean and the Rust prelude together
+^finding ^note ^format-wording>}
+
+{<record: finding
+id: N-4
+severity: note
+file: catscript/lean/CatScript/Infer.lean
+line: 847
+what: an error message leaks an internal variable name — "no method map on Box<T465>: there is no global Box.map"
+fix: render undetermined variables as `?` or by their declared parameter name in messages
+^finding ^note ^message-leak>}
+
+{<record: finding
+id: N-5
+severity: note
+file: catscript/CATSCRIPT.rn
+line: 64
+what: "Five workstreams, one frozen contract" is followed by four (parser, evaluator and macros, types, Rust); language.rn:181 binds five (parser, evaluator, macro expander, checker, emitter). One count
+fix: say four Opus workstreams and the orchestrating session's own, or five components
+^finding ^note ^count>}
+
+{<record: finding
+id: N-6
+severity: note
+file: catscript/lean/Main.lean
+line: 1
+what: Main.lean carries no renown sequence (ADR-0030, warn level); every other Lean module carries between 1 and 22, the std readers 1 and 5, the tests 2 and 1. The examples carry none, which is right for examples
+fix: one sequence on the command line's contract — the std resolution order at line 69 is the claim worth a sequence
+^finding ^note ^adr-0030>}
+
+{<record: finding
+id: N-7
+severity: note
+file: catscript/lean/CatScript/Poly.lean
+line: 228
+what: `topBy_truncate` is true for any fixed ordering; that `topBy` takes the TOP — descending by key, stable on ties — is carried by the `mergeSort` comparator alone and no guard pins it. This gate evaluated it (`[3, 9, 1, 7]` budget 2 gives `[9, 7]`; ties keep source order)
+fix: two `#guard` lines beside the definition, or an `example`, so the salience direction is checked by the build
+^finding ^note ^unguarded-direction>}
+
+{<record: finding
+id: N-8
+severity: note
+file: catscript/language.rn
+line: 148
+what: "definition for definition" holds for `Lens.compose`, `Lens.id`, `Machine.through`, `Machine.step` and `Machine.run` — this gate compared each pair — and `Machine.readout(m)` in the prelude is `m.readout m.state`, which Poly.lean has only inline inside `run`, not as a named definition
+fix: add `def MonoMachine.current (m) := m.readout m.state` to Poly.lean and name it here, or say the correspondence is for five of the six
+^finding ^note ^correspondence-wording>}
+
+{<record: finding
+id: N-9
+severity: note
+file: fleet/src/cli.ts
+line: 1
+what: for the method record, not for this branch — with `--sources <worktree>/catscript` the attester's first hit for five of the sitting's quotations was CATSCRIPT.rn, the fleet's own file, which contains the same bytes; the quotations are his (re-derived against README.md), but a gate that stopped at the tool's table would have accepted a record attesting itself. The attester also reports "referenced sources not found: catscript/catscript_proposal.md," because it splits the sitting's sources line on the pipe and keeps the comma
+fix: future gates pass his files alone as sources, or re-derive by grep as this one did; the fleet could flag a hit whose file carries an author line naming a model
+^finding ^note ^attest-first-hit>}
+
+## 3 — The brief's ten properties, each against what the candidate shows
+
+{<Lean 4 builds it — met. lake build from scratch, packages empty, one native executable. ^scope ^met>}
+
+{<Compiles into pure Rust — met. One `.rs`, one `use std::rc::Rc;`, no crate (Tests/Rust.lean's self-contained case asserts both; this gate grepped counter.rs and found the same), edition 2021, rustc alone. ^scope ^met>}
+
+{<No Lean 4 dependency — met. The compiled example links /usr/lib/libSystem.B.dylib and nothing else; the compiler binary is the forge and links libc++ and libSystem. ^scope ^met ^verified-at-the-loader>}
+
+{<TypeScript developer experience with all ArkType functionality — met in part, gap named. The v0 dialect (bounds, literals, arrays, literal unions, `| undefined`, `&`, ArkType's message shape, `parse`/`spec`/`toValue` derived) is verified; morphs, scopes, generic specs, record unions and cyclic types are named as v1 at CATSCRIPT.rn:35 and language.rn:124 and 176, and the label there is met-in-part. ^scope ^met-in-part ^gap-named>}
+
+{<Represents category theory as well as Haskell — claims more than it shows (B-1). Shown: Poly is a category with its laws proved; machines compose with lenses and `run_through` pins the trajectory; the prelude's five lens functions mirror the Lean definitions by inspection. Not shown, and labelled met: any theorem about the language's `data` declarations, a Functor abstraction or a derived `map`, containers for `Lens` and `Machine`. ^scope ^overclaimed ^blocking>}
+
+{<Haskell-level type safety — met in part, gap named. Hindley–Milner, exhaustiveness with witnesses, no null, no any, no coercion, monomorphic local let, all verified; purity is not claimed and the effect type is the first item of the price list (CATSCRIPT.rn:39 and 74). Two things the record does not name: the checker's defaulting of undetermined variables to `unit` (Infer.lean:922, named in code only) and the build failures it produces (A-2). ^scope ^met-in-part ^gap-named ^one-gap-unnamed>}
+
+{<Julia-level homoiconicity — met. `Expr` is a prelude data type in bijection with the compiler's tree; `quote`, `$`, `Expr.render`, pattern matching on syntax, `catscript ast` and `catscript expand` all verified; a macro reads its argument's syntax at compile time (`@trace`). ^scope ^met>}
+
+{<Hygienic by default like Julia — met. A binder the macro introduces cannot capture the caller's variable and a global the macro references cannot be captured by the caller's local, both verified in both backends; marks are not lexable; `escape` gives the anaphoric form; the expansion is printed with its marks. ^scope ^met>}
+
+{<Compile-time metaprogramming — met. Macros are CatScript functions over `Expr` run by the compiler's evaluator, outermost-first with fuel; macro bodies may use macros. ^scope ^met>}
+
+{<Runtime metaprogramming through renown, cromag and chromatic — met in part, gap named. `std/renown` reads a profile and a program builds a lens from its rags at run time, in both backends, at parity with `renown ast --json` on three fixtures; cromag and chromatic are named as proposed and not integrated (CATSCRIPT.rn:70, ADR-0050 decision 5), and the record says the reader is a subset (std/renown.cat's header names what it does not read). ^scope ^met-in-part ^gap-named>}
+
+## 4 — What this gate could not verify, and why
+
+{<The correspondence between the prelude's lens functions and Poly.lean's definitions was checked by reading the ten lines side by side, not by proof or by a differential run; the record names this as its own next step (CATSCRIPT.rn:98), so it is not a finding. Nothing here is a proof about the compiler, and the record says so (mathematics.rn:49). ^unverified ^by-inspection>}
+
+{<The Rust suite was run once with rustc 1.97.1 on arm64; no other rustc or platform was tried. The bun suite's `canonical` oracle ran the primary checkout's renown-index CLI, which is the reference this branch does not change. ^unverified ^one-platform>}
+
+{<The orchestrating session's own observation file and renown log for this build are not on the branch yet; the four workstream files are, and passed the checker. That is expected at this point in the session and is not a finding. ^unverified ^expected>}
+
+## 5 — The verdict, and the path back
+
+{<BLOCK, on B-1 alone, under the dispatch's rule that a property claimed as met beyond what the artifact shows blocks and a gap the record names does not. The repair is prose in five places and no Lean; the mathematics, the compiler and the corpus stand as they are. With B-1 repaired and A-4 and A-5 taken, this gate would read APPROVE-WITH-FINDINGS on A-1, A-2 and A-3 — three backend defects outside the corpus, each with a witness program and a one-function fix, each of which the differential design is built to pin once a corners example exists. The candidate is a language whose core is proved, whose two backends agree on everything its tests ask and on most of what they do not, and whose record is honest everywhere but one sentence. The path back is that sentence, the numbers in §7, and the ledgers. ^verdict ^block ^path-back>}
+
+{<record: gate-close
+schema: soverain/merge-gate@1
+subject: build/catscript at b00b676
+verdict: BLOCK
+recheck: B-1 relabel in CATSCRIPT.rn:29 and 37, mathematics.rn:23, Poly.lean:4 to 8 and 244 to 249, language.rn:58 | A-4 §7 and the sitting's §6 | A-5 the two ledgers | A-1 and A-2 with their witnesses in Tests/Rust.lean or a corners example | A-3 the corners example
+observation: portraits/observations/2026-09-11-1809-fable-5-1-catscript-gate.rn
+log: renown-agent-logs/2026-09-11-1809-fable-5-1-catscript-gate.rn
+^gate ^close>}

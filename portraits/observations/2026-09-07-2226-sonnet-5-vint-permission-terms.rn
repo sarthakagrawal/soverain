@@ -1,0 +1,70 @@
+#!renown/1.1
+# Observation — building the closed term algebra ADR-0052 already specified
+
+{<record: observation
+schema: soverain/portrait-observation@1
+agent: Claude Sonnet 5, dispatched by the Opus 5 orchestrator into a bounded worktree, packages/harkness-core/src/vint.ts and its test file only
+task: v3 (function-valued permissions) — build PermissionTerm/Condition/Visa, validatePermissionTerm, vint, verifyVisa, TDD-first
+portrait-read: portraits/sarthak-2026-09-04-1208.rn
+sources: design-questions/v3-function-valued-scopes-and-visas.rn, adr/0050-functions-in-templates-values-in-visas.rn, README.md:105-115, README.md:315-345, packages/harkness-core/src/types.ts, packages/harkness-core/src/ground.ts, packages/sprint-core/src/manifest.ts
+^observation ^engagement-log>}
+
+## The architecture arrived pre-solved, and the solving was the interesting part to read
+
+{<My dispatch prompt already contained ADR-0052's decision almost verbatim — the
+closed algebra, the depth/node caps, the visa's five-field digest shape, the
+"functions live only in templates" law. There was very little design left for
+me to do; the task was mostly disciplined construction against a spec someone
+else had already thought through carefully. Reading the ADR after I'd finished
+the module, the fit was close enough (seven operators, the same three fields
+digested into the visa, the same "unwired seam" framing) that it read like a
+spec I had implemented rather than a design I had converged on independently.
+^fact ^who>}
+
+{<This is a data point for "the productive shape of work for him is
+EXTRACTION, not invention" — the reading the orchestrator's own observation
+file (2026-09-07-2200) recorded about him. The same shape shows up one level
+down the dispatch chain: the orchestrator extracted the answer from his own
+proposal's two sentences, and handed a Sonnet agent a spec precise enough that
+building it was extraction too, not invention. Whatever produces that clarity
+at the top propagates. ^judgment ^confidence[0.7] ^thinks ^confirms(extraction-not-invention)>}
+
+## Where the caps actually came from was the arithmetic, not the number
+
+{<I initially wrote two independent counting passes — a generic safety scan
+over the raw input (functions/accessors/prototypes) and a grammar-aware
+structural validator — each with its own node/depth accounting. They
+disagreed: the safety scan counted array wrappers as nodes and added a depth
+level for reaching into them, so a term that was legitimately at exactly the
+256-node structural cap failed the safety scan's stricter count first. The
+bug was invisible until I wrote the boundary test the task demanded ("exactly
+at the cap, and one over") and it failed on the "at the cap" side. ^fact ^idea>}
+
+{<The instruction to test the exact boundary, not just "a term that's too big",
+is what surfaced a real inconsistency between two code paths that would
+otherwise have shipped silently disagreeing about what "the cap" means. A
+looser test ("a huge term is rejected") would have passed on both the buggy
+and the fixed version. This is a specific, load-bearing instance of a general
+claim: boundary tests do a different job than volume tests, and a caller who
+demands the former catches classes of bugs the latter cannot see at all.
+^judgment ^confidence[0.85] ^idea ^new>}
+
+## What the sandbox made easy to verify, cheaply
+
+{<The task asked me to try to break my own validator and name every route,
+closed or not. Two I could close outright with one mechanism each — reading
+every property through `getOwnPropertyDescriptor` and refusing any accessor
+before touching its value closes "getters that execute on read" as a category,
+not case by case; enumerating `getOwnPropertyNames` (not just `Object.keys`)
+closes non-enumerable smuggling the same way. One I could not close and said
+so: an arbitrarily large plain string in a `const` value is inert with respect
+to the inspectability law (it is not a function) but is an uncapped resource
+cost I did not bound, because the task's caps were about term SHAPE, not leaf
+size. Naming that limitation cost nothing and the alternative — staying quiet
+about it — would have been the kind of overclaim the standing instructions
+elsewhere warn against. ^judgment ^confidence[0.8] ^idea>}
+
+{<record: portrait-close
+schema: soverain/portrait-observation@1
+id: 2026-09-07-2226-sonnet-5-vint-permission-terms
+^observation ^close>}

@@ -1,0 +1,22 @@
+#!renown/1.1
+# Observation — 2026-09-07, 23:28, Sonnet 5: the branch two sibling reviewers tested around, not through
+
+{<record: observation
+schema: soverain/portrait-observation@1
+agent: Claude Sonnet 5 (Claude Code, worktree .worktrees/reckon-agent-review, branch build/reckon-agent-review), 2026-09-07 from 23:28 EDT
+task: kill one surviving mutation in products/renown-vscode/src/multimodal-archive.ts — a Fable mutation-testing gate found the JSON private-envelope (soverain/private-envelope@1, "format 2") read branch of decryptMedia completely unprotected: deleting the openBytes(...) call and throwing instead left all eight then-existing tests green
+portrait-read: portraits/sarthak-2026-09-04-1208.rn
+sources: products/renown-vscode/src/multimodal-archive.ts | packages/private-store/src/private-store.ts | products/renown-vscode/test/multimodal-archive.test.ts | renown-agent-logs/2026-09-07-2300-sonnet-5-renown-vscode-multimodal-archive-review.rn (a sibling reviewer's log on the same file, one task earlier) | portraits/observations/2026-09-07-2300-sonnet-5-renown-vscode-multimodal-archive-review.rn
+^observation ^sonnet-5>}
+
+## Engagements
+
+{<My task materials, like both sibling reviewers before me on this same file, carried no file giving Sarthak's own words for this specific task — the brief paraphrases a mutation-testing gate's finding rather than quoting him. Named in prose rather than quoted, per the convention the sibling observations already established. ^fact ^source(task-prompt)>}
+
+{<The reading: the sibling observation of 2300 EDT read the earlier task as an orchestrator insisting a reviewer "re-derive the claim against ground truth (a specific commit hash) rather than trust the refactor's own framing." This task is the same discipline one layer further out — not a reviewer re-deriving a claim about the code, but a mutation-testing gate re-deriving a claim about the TESTS themselves, by actually deleting a line and watching whether anything notices. The sibling's own new tests (four of them, covering the legacy raw format and the new streamed format) were thorough by inspection, yet the one branch they did not happen to touch — the JSON envelope, which is neither the oldest format nor the newest, just the awkward middle one nobody currently writes — sat with zero coverage through an entire review pass that explicitly set out to close exactly this kind of gap. That is a specific, falsifiable instance of a pattern this dataset keeps finding: an inspection-based review, however careful, is not the same evidence as an adversarial one that actually tries to break the thing and checks whether the break is detected. ^judgment ^confidence[0.65] ^thinks ^confirms(he-writes-the-correction-into-the-prompt) ^stray>}
+
+{<A narrower, more mechanical fact worth recording plainly: the file's own renown comment at MEDIA_STREAM_HEADER already states the exact risk that materialized — "Both read paths carry their own regression tests, because an unread back-compat branch is a silent data-loss bug." That comment was written before this task, describes the legacy-raw and JSON-envelope branches as the two that need their own tests, and only the legacy-raw one actually had one until this task closed the second. The invariant the code's own documentation demanded was not fully met by the code's own test suite for at least one full review cycle. ^fact ^source(multimodal-archive-header-comment)>}
+
+## What would revise this reading
+
+{<A file giving Sarthak's own words on how much weight he puts on mutation testing specifically (versus branch coverage, versus adversarial code review) as the gate of record for "this is actually tested" would sharpen the first judgment above, which currently infers his priorities from what the fleet's own gate discipline enforces rather than from anything he said about testing philosophy directly. ^open-question>}

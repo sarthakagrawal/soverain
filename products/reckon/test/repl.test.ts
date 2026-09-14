@@ -61,6 +61,8 @@ function screen(composer: Composer, rows: readonly Row[] = [], over: Partial<Scr
     editing: null,
     headed: false,
     asking: null,
+    naming: null,
+    staged: null,
     ...over,
   };
 }
@@ -419,6 +421,106 @@ describe("the ask takes the prompt", () => {
   test("a screen that says assign with nothing to ask draws the ordinary prompt", () => {
     const drawn = renderScreen(screen(EMPTY, [], { mode: "assign" }), 100, PLAIN).join("\n");
     expect(drawn).toContain("prio ·");
+  });
+});
+
+/**
+ * The fifth mode: naming a batch `A` has already collected, chosen from
+ * `list` rather than asked the way `assign` is.
+ */
+describe("naming takes the prompt", () => {
+  const naming = { text: "grocery-run", caret: 11, count: 3 };
+
+  test("it says how many staged tasks the name would file", () => {
+    const drawn = renderScreen(screen(EMPTY, [], { mode: "naming", naming }), 100, PLAIN).join("\n");
+    expect(drawn).toContain("name this list of 3 staged tasks");
+    expect(drawn).toContain("grocery-run");
+  });
+
+  test("one staged task reads as singular", () => {
+    const drawn = renderScreen(
+      screen(EMPTY, [], { mode: "naming", naming: { ...naming, count: 1 } }),
+      100,
+      PLAIN,
+    ).join("\n");
+    expect(drawn).toContain("name this list of 1 staged task ");
+    expect(drawn).not.toContain("1 staged tasks");
+  });
+
+  test("the rag strip is not drawn under the prompt", () => {
+    const drawn = renderScreen(screen(EMPTY, [], { mode: "naming", naming }), 100, PLAIN).join("\n");
+    expect(drawn).not.toContain("prio ·");
+    expect(drawn).not.toContain("context ·");
+  });
+
+  test("the hint says enter saves and esc abandons", () => {
+    const last = renderScreen(screen(EMPTY, [], { mode: "naming", naming }), 110, PLAIN).at(-1) ?? "";
+    expect(last).toContain("⏎ save the staged list");
+    expect(last).toContain("esc abandon");
+  });
+
+  test("a screen that says naming with nothing typed yet draws the ordinary prompt", () => {
+    const drawn = renderScreen(screen(EMPTY, [], { mode: "naming" }), 100, PLAIN).join("\n");
+    expect(drawn).toContain("prio ·");
+  });
+
+  test("it still fits the terminal", () => {
+    for (const width of [20, 40, 100]) {
+      for (const line of renderScreen(screen(EMPTY, [], { mode: "naming", naming }), width, PLAIN)) {
+        expect(visibleWidth(line)).toBeLessThanOrEqual(width);
+      }
+    }
+  });
+});
+
+/**
+ * {<What `A` has collected, read from the right edge — the nearest a single
+ * scrolling column of text can come to a corner widget.
+ * ^regression ^staged-reads-from-the-right>}
+ */
+describe("the staged overview line", () => {
+  const staged = {
+    inView: 1,
+    total: 5,
+    tags: [
+      { tag: "home", count: 3 },
+      { tag: "work", count: 2 },
+    ],
+  };
+  const rows: readonly Row[] = [
+    { kind: "task", index: 1, task: task({ id: "a" }) },
+    { kind: "task", index: 2, task: task({ id: "b" }) },
+  ];
+
+  test("says how much of the current view is staged, and the session total", () => {
+    const drawn = renderScreen(screen(EMPTY, rows, { staged, total: 2 }), 100, PLAIN).join("\n");
+    expect(drawn).toContain("staged 1 of 2 shown · 5 total");
+  });
+
+  test("tallies rags across every staged task, not just the ones on screen", () => {
+    const drawn = renderScreen(screen(EMPTY, rows, { staged, total: 2 }), 100, PLAIN).join("\n");
+    expect(drawn).toContain("home 3 · work 2");
+  });
+
+  test("says nothing before `A` has staged anything", () => {
+    const drawn = renderScreen(screen(EMPTY, rows, { total: 2 }), 100, PLAIN).join("\n");
+    expect(drawn).not.toContain("staged");
+  });
+
+  test("reads flush against the right edge of the terminal", () => {
+    const lines = renderScreen(screen(EMPTY, rows, { staged, total: 2 }), 100, PLAIN);
+    const line = lines.find((l) => l.includes("staged 1 of 2 shown"));
+    expect(line).toBeDefined();
+    expect(line?.length).toBe(100);
+    expect(line?.endsWith("5 total · home 3 · work 2")).toBe(true);
+  });
+
+  test("clips rather than overflows in a narrow terminal", () => {
+    for (const width of [20, 40, 60, 100]) {
+      for (const line of renderScreen(screen(EMPTY, rows, { staged, total: 2 }), width, PLAIN)) {
+        expect(visibleWidth(line)).toBeLessThanOrEqual(width);
+      }
+    }
   });
 });
 

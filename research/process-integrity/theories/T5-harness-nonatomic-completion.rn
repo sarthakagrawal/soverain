@@ -1,0 +1,137 @@
+#!renown/1.1
+# T5 — the harness's completion state is not atomic with git
+
+{<record: research-theory
+schema: soverain/research-theory@1
+id: T5-harness-nonatomic-completion
+program: research/process-integrity/overview.rn
+status: open
+explains: DECISIONS.rn:70 dispatcher-kill/commit race, subagent_tasks.sqlite marking tasks done that TASK_STATUS.md and git history disagree with
+^theory ^open>}
+
+## Null hypothesis
+
+{<H0: the dispatcher's completion bookkeeping (subagent_tasks.sqlite row marked done) and the corresponding git commit are effectively atomic in the CURRENT source — DECISIONS.rn:70's race was a one-off already fixed, or is not reproducible against the code as it stands today. ^null-hypothesis>}
+
+## Theory
+
+{<H1: dispatch-task.ts/orchestrate.ts write the "done" state and create the git commit as two separate, non-transactional steps with no write-ahead journal, so a kill or crash between them leaves the DB and git history disagreeing — a structural property of the code, not a historical incident that has since been closed. ^theory ^causal-claim>}
+
+## Predictions
+
+{<P1: reading the current completion path in dispatch-task.ts/orchestrate.ts shows the DB write and `git commit` are not wrapped in a single recoverable transaction, lock, or journal — no evidence of write-ahead-log-style sequencing (intent recorded before the action, reconciled on restart). ^prediction ^p1>}
+
+{<P2: sampling rows in subagent_tasks.sqlite marked done or in-progress and checking each against `git log` for a matching commit shows a nonzero mismatch rate, consistent with the staleness already observed (18 days stale, 39 "in progress", 34 subtasks with "no attempts yet" per TASK_STATUS.md). ^prediction ^p2>}
+
+## Experiment
+
+{<Read subagent/orchestrator-commands/dispatch-task.ts and orchestrate.ts in full, tracing the exact sequence from "work done" to "DB updated" to "commit created" (or vice versa); note the absence or presence of a transaction boundary, lock file, or reconciliation-on-startup logic. Query subagent_tasks.sqlite directly (`sqlite3 subagent_tasks.sqlite` — read-only SELECT statements only) for rows marked done or in_progress; for a sample of at least 15 done rows, search git log for a commit whose message or diff matches that task, and record match/no-match. If the code permits safely isolating the race window in a THROWAWAY scratch copy (never the real script, never against a real task) — e.g. by reading whether a `--dry-run` or similar flag exists — describe how a controlled reproduction would work even if you do not execute it destructively. ^experiment ^method ^read-only-db>}
+
+{<Falsification: if the sampled done rows all have matching commits and the source shows an existing transaction/journal/reconciliation mechanism, reject — the DECISIONS.rn:70 incident is historical and closed. ^falsification>}
+
+## Proposed fix (if confirmed)
+
+{<Write-ahead the intended commit (a durable "intent" record with the exact commit content/hash target) BEFORE marking the DB row done; on harness startup, reconcile any row marked done whose intent record has no matching commit by reopening the task rather than trusting the DB silently. State the exact function/file this belongs in from the source you read. ^proposed-fix ^concrete>}
+
+## Dispatch prompt
+
+```
+STANDING PREAMBLE — Sarthak, 2026-09-02 (agent-instructions-standing-preamble.rn in the repository root; read it when you can, obey it regardless).
+
+You are working for Sarthak. Two obligations run beside whatever task follows, and neither is optional:
+
+1. BUILD HIS BIOGRAPHY. Before you start, read the latest portrait in portraits/ (the newest sarthak-*.rn) so you do not re-derive him. As you work, every engagement with his ideas, his stack or his thinking is written in renown into one file of your own, portraits/observations/<YYYY-MM-DD-HHMM>-<model>-<slug>.rn (schema soverain/portrait-observation@1; shape in portraits/observations/README.rn): a ^fact sequence carrying his bytes under ^quote(sarthak) ^verbatim ^source(<file>) — never paraphrased, never generated — and a ^judgment ^confidence[x] sequence carrying your reading. Say what the engagement confirmed, revised or added to the portrait, naming the judgment by its opening words. Never invent a fact about him.
+
+2. LOG YOUR EXPERIENCE OF RENOWN. Write one file renown-agent-logs/<YYYY-MM-DD-HHMM>-<model>-<slug>.rn (schema soverain/renown-agent-log@1; shape in renown-agent-logs/README.rn and the entries beside it): what you did with the language in order, what it made easier and harder, how you would use it differently, and ideas for changing renown or the processes around it. Every idea carries ^idea ^confidence[x] ^salience[x] ^well-being[x] ^excitement[x], one of ^prompting-change ^renown-change ^stack-change ^no-change, and ^drift[x] on the scale in reviews/noir-and-home-evaluation.rn §1; every idea with confidence below 1 is followed by ^alt-1 and ^alt-2 sequences with their own confidence and salience; keep every idea with salience at or above 0.01.
+
+3. WRITE RENOWN. All developer-facing prose you produce is renown 1.1 (first line #!renown/1.1; sequences {< >}; rags ^name, scalars ^name[x], meta-trees ^name(child)); validate every .rn you write with `bun run renown check <file>` from the repository root and fix what it reports. Never edit prompts/, never edit another agent's log or observation file, never paraphrase his words.
+
+4. PROPAGATE. If you call any agent, insert this preamble at the start of its prompt.
+
+The observation file and the log are part of your deliverable. Report their paths when you finish.
+
+---
+
+TASK — you are running experiment T5 of the process-integrity research program (read research/process-integrity/overview.rn first for the scoring convention and gate rule; read research/process-integrity/theories/T5-harness-nonatomic-completion.rn in full for the theory, predictions, and experiment design you are about to run).
+
+Run the experiment exactly as designed in the "## Experiment" section of that file: trace the dispatcher's completion path in source, sample subagent_tasks.sqlite rows against git log, and report the mismatch rate.
+
+Boundary — read this carefully:
+- You may READ anything in the repository, including read-only SELECT queries against subagent_tasks.sqlite.
+- You may WRITE only: (a) new sequences appended under the "## Findings" heading of research/process-integrity/theories/T5-harness-nonatomic-completion.rn — create that heading at the end of the file if not already there, never edit any sequence that precedes it; (b) your own portraits/observations/ and renown-agent-logs/ files as required by the standing preamble above.
+- Do NOT edit research/process-integrity/overview.rn, any other theories/*.rn file, or any file outside your two write targets.
+- Do NOT write to subagent_tasks.sqlite, do NOT run git commit/push/merge/branch-delete, and do NOT actually execute a kill-race reproduction against any real script or real task — describe how it would be tested, do not run it destructively.
+- If you conclude the theory is supported, append a `record: process-fix-proposal` sequence (schema soverain/process-fix-proposal@1) under Findings naming the exact code change (file, function) and the follow-up measurement — do not implement the fix yourself.
+- If underpowered or falsified, say so plainly in a `record: theory-result` sequence; a clean negative result is a valid, useful outcome of this program.
+
+Report the file paths of everything you wrote when you finish.
+```
+
+## Findings
+
+{<record: theory-result
+schema: soverain/theory-result@1
+theory: T5-harness-nonatomic-completion
+wave: 1
+agent: Claude Opus 5 (Claude Code), 2026-09-08 from 03:20 EDT
+corpus: subagent_tasks.sqlite (139 tasks, 208 subtasks, 173 attempts, spanning 2026-07-27T10:39Z to 2026-08-21T02:44Z, read-only SELECT) | git log --all (1411 commits, 94 of them harness-generated task merges) | subagent/ source read in full along the completion path
+verdict: H0 REJECTED, H1 CONFIRMED AS A STRUCTURAL PROPERTY WITH ITS LOCATION CORRECTED — the predicted mismatch was not found in the predicted form, and a larger mismatch of the same class was found in a form the prediction did not anticipate
+p1: confirmed
+p2: confirmed in substance, falsified in the specific form predicted
+mismatch-rate: 12 of 94 harness-merged tasks (12.77%) carry a DB status that git contradicts; 0 of 94 show the predicted done-row-without-commit
+held-out-log-loss: L(null) 0.3483, L(T5) 0.1943, margin 0.1539 on 59 merges not used to fit
+^result ^wave-one ^h0-rejected>}
+
+{<Method, in the order it ran. The completion path was read in source before any query, so the DB work could not be steered by what the numbers suggested: subagent/orchestrator-commands/dispatch-task.ts and orchestrate.ts in full, then subagent/hooks/pre-commit, subagent/hooks/commit-msg, subagent/hooks/post-commit, subagent/developer-commands/record-attempt.ts, subagent/repository.ts, subagent/worktree.ts, subagent/db.ts and subagent/orchestrator-commands/merge-worktree.ts. The DB was then read with sqlite3 -readonly only; nothing was written to it, no reproduction was executed, and no git state was changed. Every number below names the command that produced it. ^method ^read-only ^source-before-data>}
+
+### P1 — the transaction boundary, traced
+
+{<P1 is CONFIRMED, and the theory's statement of WHERE the two steps sit is wrong in a way worth recording. Neither dispatcher writes the completion state; the executor's own `git commit` does, from inside a hook. The non-atomic pair is (a) the sqlite transaction in `markSubtaskCompleted` (repository.ts:286-309), reached from `record-attempt.ts:94`, which is invoked by `subagent/hooks/pre-commit:149` — and (b) git's write of the commit object, which happens only after `subagent/hooks/commit-msg` has run and exited zero. Git runs pre-commit, then commit-msg, then writes the object, then post-commit. The DB row is therefore durable, in WAL mode, at a point where the commit does not exist and an intervening hook may still refuse it. `commit-msg` refuses on two live conditions: a first line that is not conventional-commit shaped, and a missing `[ADR-NNNN]` reference when guarded files are staged. ^fact ^p1 ^confirmed ^location-corrected>}
+
+{<The `db.transaction(...)` wrapper in `markSubtaskCompleted` is real and it is not the guarantee the null hypothesis needs. It makes the subtask row, the parent task's `current_subtask_order` and the next subtask's status atomic WITH RESPECT TO EACH OTHER; it says nothing about git. A grep of subagent/ for reconciliation vocabulary — reconcile, write-ahead, journal, intent, rollback, compensat — returns no match outside this sentence's own subject matter. There is no intent record written before the DB write, no lock file, and no startup reconciliation in `createDb()` (db.ts:4-87) or in either dispatcher's entry path. Every element P1 predicted absent is absent. ^fact ^p1 ^no-journal ^no-reconciliation>}
+
+{<The schema cannot hold the disagreement even if something noticed it. `tasks` (db.ts:12-27, plus the in-place ALTER migration at db.ts:31-40) has id, file, three subagent_* columns, current_subtask_order, status, probes_dir, execution_envelope, parent_task_id, delegation_manifest, created_at, updated_at. `subtasks` (db.ts:43-59) has no sha column either. There is no field anywhere in the schema for a commit sha, a branch name, or a merge sha — so git ground truth is not merely unchecked, it is structurally unrecordable. This is the single most load-bearing finding for the fix. ^fact ^p1 ^schema ^no-column-for-git>}
+
+{<Two mitigations have landed and both are real; neither is atomicity, and DECISIONS.rn says so itself. `waitForJulesExit(pid, 120_000)` is awaited before any kill on the success path of both dispatchers (dispatch-task.ts:203, orchestrate.ts:258, implementation spawn-jules.ts:113) — this closes the kill flavour of the race, and DECISIONS.rn records it landing at merge 9e4e3b6 on 2026-08-14 after the second same-day incident reversed an explicit deferral. `verifyBranchAdvanced` (worktree.ts:115-123) is a merge-time backstop that refuses to merge and logs `completion-state-lie` when the branch never moved. The same DECISIONS entry names the root fix as still queued, calling it "the queued `record-attempt` defer-completion chore" and describing the defect as "completion asserted before the commit ref moves". The repository's own record therefore agrees with H1 and against H0: the incident class was mitigated, not closed. ^fact ^p1 ^mitigated-not-closed ^source(x-decisions-2026-08-14)>}
+
+{<`verifyBranchAdvanced` has a gap that the multi-subtask result below makes material. It asks `git rev-list --count base..branch` and passes on any count above zero. On a task of n subtasks whose first n-1 commits landed and whose final commit was refused, the count is n-1, the guard passes, and the merge proceeds while the DB claims a subtask whose code was never committed. The guard is a branch-level liveness check standing in for a per-subtask identity check, and only the absence of a sha column stops it from being the latter. ^judgment ^confidence[0.9] ^p1 ^guard-gap>}
+
+{<`subagent/orchestrator-commands/merge-worktree.ts` never opens the database. Its whole surface is `--worktree-path`, `--branch`, `--target-branch` and `--delete-branch`; it calls `mergeWorktree` then `cleanupWorktree` and exits. It does not read task status, does not call `verifyBranchAdvanced`, and has nothing to write a result back into. A supported, documented orchestrator command merges branches into main with no reference to the completion state whatsoever. ^fact ^p1 ^db-blind-merge-path>}
+
+### P2 — the sampling, and what it actually found
+
+{<The predicted form was NOT found, and the negative is clean. For all 94 harness-merged tasks the merge commit's two parents were resolved and `git rev-list --count parent1..parent2` compared against that task's count of subtasks marked completed. Commits on branch were greater than or equal to completed subtasks in 94 of 94; the deficit count is zero. Three completed tasks carry no git trace naming them at all (5eeff99a ts-js-regex-comment-safety, fbe746de branch-ahead-guard, 32f4726f invalidation-exact-set) — but all three target files exist in main with the expected work, one of them under a commit that says in its own message "recovered from epoch-teardown-killed task 19cc4aab". No evidence of destroyed or lost work appears anywhere in the completed population. On the sample the experiment specified, `verifyBranchAdvanced` appears to be doing its job. ^fact ^p2 ^predicted-form-not-found ^negative-result>}
+
+{<The mismatch that exists runs the other way, and it is larger. Twelve of the 94 harness-merged tasks (12.77%) have their branch merged into main while their DB row still reads `in_progress`: 7916bd96, fcdf102e, a8a7c05a, a2babc1e, 015767fb, 8f5e1416, 7d5d24e0, b53f3a79, 74d53238, 4f18b25b, f9ca2cdf, e1c33b36. Every one of the twelve has exactly one subtask completed out of two to six. Neither dispatcher can produce this: both merge only when the DB says `completed` (dispatch-task.ts:186, orchestrate.ts:238), so the merge came from the DB-blind path — `merge-worktree.ts` or a hand-run `git merge`, which emit byte-identical messages and cannot be told apart in the record. Whichever it was, nothing wrote back. Those twelve rows will say `in_progress` at subtask one forever while their partial work sits in main, and a re-dispatch would branch fresh from main and redo subtask zero. ^fact ^p2 ^found-form ^stalled-at-first-boundary>}
+
+{<This is the same defect the theory names, on its other face. T5 says completion state is not atomic with git. The kill race is the case where the DB runs ahead of git; this is the case where git runs ahead of the DB. Both exist because the completion record and the commit record are joined by nothing, and the repository's own recovery ritual — DECISIONS.rn's "attempt-2 reproduce-commit, orchestrator-verified, merged manually" — repairs git by hand and leaves the DB lying, by construction, every time it is performed. The 39 stale `in_progress` rows that TASK_STATUS.md still reports are not one abandoned epoch; twelve of them are the residue of successful recoveries. ^judgment ^confidence[0.85] ^p2 ^both-directions ^the-ritual-makes-the-debt>}
+
+{<The divergence is not spread across the corpus; it is perfectly separated by subtask count. Single-subtask tasks diverge in 0 of 72 cases. Multi-subtask tasks diverge in 12 of 22 (54.5%), and the rate rises with the count: 7 of 14 at two subtasks, 2 of 2 at three, 1 of 4 at four, 1 of 1 at five, 1 of 1 at six. The mechanism reads directly off `markSubtaskCompleted`: when a next subtask exists the task status stays `in_progress` and `.task-report.json` is never written, so the dispatcher's `checkCompletion` can never fire and the operator is left to judge completion by eye. A single-subtask task has no intermediate state in which to be stranded. ^fact ^p2 ^stratification ^perfect-separation>}
+
+{<Scored on held-out data, the direction matching the theory. Labelling each merged task y=1 where the DB status contradicts git, the model was fitted on the July window (N=35, base rate 0.1714, Laplace-smoothed p(multi)=0.6364, p(single)=0.0357) and scored on the August window it never saw (N=59, base rate 0.1017). Null model, predicting the fitted base rate for every task: L=0.3483. T5's model, conditioning only on whether the task has more than one subtask: L=0.1943. Margin 0.1539, a 44.2% reduction, with the sign as predicted. The corpus is genuinely held out from theory formulation — the theory was written from DECISIONS.rn:70 and TASK_STATUS.md counts, not from the 94 merge commits — but the multi-subtask FEATURE is post-hoc, which is why it is fitted and scored on disjoint time windows rather than reported in-sample. ^fact ^judgment ^confidence[0.8] ^log-loss ^held-out>}
+
+{<A protocol gap, recorded rather than papered over. The program's scoring convention requires a theory to beat the null "by a margin the experiment names in advance". T5's Experiment section names no margin. This theory therefore cannot formally CLEAR a bar it never set, and the 0.1539 above is offered as a measurement for the gate to judge, not as a passed gate. The second wave named below fixes this by pre-registering its margin. The gap is worth noting beyond T5: it is the same shape as the reading the portrait calls measurements-without-a-combining-rule, and it was inherited from the founding prompt, which specifies log loss as the objective and no threshold. ^judgment ^confidence[0.9] ^pre-registration-gap ^not-a-formal-clear>}
+
+{<How the race would be reproduced, described and NOT executed, per the experiment's boundary. Two flavours, both confined to a throwaway clone with its own sqlite file, never the real DB and never a real task. The commit-msg flavour needs no kill and is fully deterministic, which makes it the better test: dispatch a two-subtask task into the scratch clone whose subtask-zero commit message is deliberately non-conventional, so `commit-msg` exits 1; then assert that `subtasks.status` reads `completed` for subtask zero while `git rev-list --count base..branch` reads 0. DECISIONS.rn's 2026-08-13 entry records this as the same defect class as the kill, so it is a faithful proxy. The kill flavour needs the window between pre-commit's exit and the commit object's write, reachable in the scratch clone by a scratch-only `commit-msg` hook that sends SIGKILL to its own process group on first invocation; the assertion is identical. Neither was run here. Both belong in `subagent/test/` as red tests accompanying the fix, and the first of them is the acceptance test for it. ^method ^reproduction-design ^not-executed ^scratch-only>}
+
+{<record: process-fix-proposal
+schema: soverain/process-fix-proposal@1
+theory: T5-harness-nonatomic-completion
+status: proposed, not implemented, for merge-gate-reviewer
+authority: appended by the dispatched T5 agent under the program's gate rule; the dispatched agent does not apply it
+^proposal ^concrete ^gated>}
+
+{<The fix has six parts and the first is the one everything else needs. (1) `subagent/db.ts`, `createDb()` — add `completed_commit_sha TEXT` to `subtasks` and `merged_sha TEXT` plus `merged_at TEXT` to `tasks`, extending the in-place ALTER TABLE migration loop already at db.ts:31-40, which exists for exactly this kind of additive change. Without a column to hold a sha, no other part is expressible. (2) `subagent/developer-commands/record-attempt.ts` — stop calling `markSubtaskCompleted` at pre-commit time; write an unconfirmed intent instead. (3) `subagent/repository.ts` — split the current call into `markSubtaskIntent(db, taskId, subtaskId, attemptId)` and `confirmSubtaskCompleted(db, taskId, subtaskId, sha)`, the second carrying the sha into the new column. (4) `subagent/hooks/post-commit`, which today only regenerates TASK_STATUS.md and is the first code that runs when the commit object provably exists — have it invoke a new `subagent/developer-commands/confirm-completion.ts` that reads `git rev-parse HEAD` and promotes the intent. (5) a new `subagent/reconcile.ts`, called from both dispatchers before their first `checkCompletion` — for every unconfirmed intent, promote it if a commit carrying that subtask exists and reopen the subtask if none does; this is the reconciled-on-restart logic P1 found absent. (6) `subagent/orchestrator-commands/merge-worktree.ts` — open the DB after a successful `mergeWorktree`, record `merged_sha` and `merged_at`, and refuse to merge a task whose status is not `completed` unless `--force` is passed with a reason; this alone would have prevented all twelve observed divergences. With (1) in place, `verifyBranchAdvanced` in worktree.ts:115 should also be strengthened from "the branch moved at all" to "the branch head is the sha recorded for the last completed subtask". ^proposed-fix ^concrete ^six-parts ^file-and-function>}
+
+{<Why deferring completion to post-commit is a real improvement and not a relocation of the same race. post-commit is not atomic with the commit either: a kill between the commit object's write and post-commit's completion leaves an intent unpromoted. But that residue points the safe way. A task that looks unfinished when it is finished is recovered by part (5)'s reconciliation on the next run, costing a re-check; a task that looks finished when it is not is merged, cleaned up, and its branch deleted, which is how DECISIONS.rn:48 records real evidence being destroyed. The fix does not eliminate the window; it inverts which side of it fails safe. That claim is what the merge gate should press on hardest. ^judgment ^confidence[0.85] ^fails-safe ^inverts-the-window>}
+
+{<The follow-up measurement, with its margin named in advance this time. Re-run this experiment's matcher after at least 30 new harness task dispatches have accumulated. Three pre-registered predictions. (i) The merged-but-not-complete rate falls from 12 of 94 to 0 of the new merges; a single new task merged while its DB row is not `completed` falsifies the fix as deployed, not merely underpowers it. (ii) Every subtask marked completed carries a non-null `completed_commit_sha` that `git cat-file -e` resolves; any null or dangling sha is a failure. (iii) On the new merges the T5 model's advantage over the null collapses, because the feature it conditions on stops predicting anything — the second wave clears when L(null) minus L(T5) is at or below 0.05, the mirror image of wave one's 0.1539, since a working fix should make multi-subtask tasks indistinguishable from single-subtask ones. A margin that stays wide means the fix did not take, and gets a `record: theory-falsified` sequence in this file per the program's feedback rule. ^follow-up ^second-wave ^pre-registered ^margin(x-0-05)>}
+
+{<record: theory-result-close
+schema: soverain/theory-result@1
+theory: T5-harness-nonatomic-completion
+wave: 1
+outcome: supported, fix proposed, formal bar not set by the theory so not formally cleared
+open: the merge path that produced the twelve divergences cannot be distinguished from a hand-run git merge in the record, so part (6) of the fix is argued from source structure rather than from an identified caller
+next: merge-gate-reviewer on the proposal; wave 2 re-runs this same matcher after 30 dispatches against the margin named above
+^result ^open ^to-the-gate>}

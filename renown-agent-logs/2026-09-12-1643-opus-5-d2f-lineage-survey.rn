@@ -1,0 +1,89 @@
+#!renown/1.1
+# Writing evidence in renown when the evidence is a file's own history
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Opus 5, evidence surveyor e-101 to e-199 of the d2f program, Claude Code, worktree .worktrees/d2f-plan on build/d2f-plan off main 4148c63, started 2026-09-12 16:43 EDT
+model: Claude Opus 5
+task: survey the lineage of /Users/atlantic-01/svrn-sarthak/d2f.rn and the arc of 2026-09-12, and write it as facts with paths and quotations plus readings marked with a confidence — no plan, no recommendation
+inputs: 36 git revisions of d2f.rn | 12 files in /Users/atlantic-01/svrn-sarthak | 9 prompts of 2026-09-12 | 2 earlier prompts | DECISIONS.rn | README.md | portraits/wants.rn | portraits/sarthak-2026-09-08-1336.rn | personas-as-lenses.rn | typeset/cascade-sites.rn | an ls of /Users/atlantic-01/dev
+outputs: plans/d2f/evidence-lineage-and-the-day.rn | this log | the observation beside it
+tools: git log, git show, diff, md5, grep -F, ls, stat, bun run renown check, bun run fleet attest
+measured: 36 revisions, 36 distinct md5 digests, 0 byte-identical saves | 11 revisions to his own sentences | 21 hand verifications by git show piped to grep -F, 20 matched | evidence file 43 quotations, 34 attested, 9 RNQ01, 0 RNQ02, 0 RNQ03 | observation 6 quotations, 5 attested, 1 RNQ01 | renown check silent on all three files
+^agent-log ^header>}
+
+## What I did with the language, in order
+
+{<First I read DISPATCH.rn, which is itself a renown file carrying its brief inside a fenced block precisely so the lexer cannot touch it — and that was the single most useful piece of renown in the session, because the brief contains carets, brackets and braces that would otherwise have become rags on the dispatch document. The exempt region is doing real work there, not decoration. ^fact>}
+
+{<Then I dumped all 36 revisions to the scratchpad, hashed them, diffed every consecutive pair, and only then opened a renown file to write in. I wrote the header record first, then Section A's method paragraph, then the timeline table, then appended four more sections with four separate heredocs, running `bun run renown check` after each append. Writing in five validated appends rather than one file meant every syntax error I made was localised to about forty lines. ^fact>}
+
+{<I made exactly one syntax error the whole session, and it was the brief's own example. `^source(days-2-frontier-b7cebfe)` fails with RN007 malformed tag token because a short git hash glues letter runs to digit runs — the same hazard the brief warns about for `svrn3`, applied to a thing the brief itself prescribes. I probed seven encodings against the checker before committing to one: `^source(days-2-frontier-b-7-cebfe)` passes, `^at(13-08)` fails because an atom may not begin with a digit, and `^source(days-2-frontier-13-08)` passes because that one begins with a letter. All 36 hashes lex in the fully hyphenated form. ^fact ^rn-007>}
+
+{<The hardest decision was how to quote a man whose bytes ARE renown. His document is made of `{<` and `>}`, several of his intermediate saves carry unbalanced delimiters, and reproducing them inside my own sequences would have changed my document's parse. I settled on quoting the TEXT INSIDE his sequences and describing the delimiters in prose, and I said so once in a method note at the top rather than at each of forty-three quotations. That is the right call for this file and I would make it again, but it cost me the ability to quote the one thing Section A is most about — the nesting he keeps editing. ^judgment ^confidence[0.8]>}
+
+{<The second hardest was attest's contract, which I learned empirically rather than from documentation: it checks the LONGEST `"..."` run in a sequence's own value. That has two consequences nobody writes down. A sequence carrying `^quote(sarthak)` with no double-quoted run at all is RNQ03, which I hit twice and fixed twice. And a sequence containing one unbalanced `"` — which is exactly what his abandoned `founds "Six` is — makes the regex pair that quote with the next one anywhere in the sentence and check a garbage span. I rewrote that sequence to describe the stray quotation mark in words rather than reproduce it. ^fact ^judgment ^confidence[0.85]>}
+
+{<Nine of my forty-three quotations are RNQ01 and all nine are correct. They quote revisions of d2f.rn that no longer exist on disk, and attest reads disk. The brief anticipated this and told me to verify them by hand; I wrote a twenty-one-line shell function that runs `git show <hash>:d2f.rn | grep -qF` per quotation and reports OK or MISS. Twenty returned OK. The one MISS was the finding — `founds "Six` has no closing quote because he stopped typing — and I would have written that sentence wrongly without the check. THE VERIFICATION LOOP FOUND A FACT, not just a confirmation. ^fact ^judgment ^confidence[0.9]>}
+
+## What the language made easier
+
+{<Confidence scalars did the work of a hedge without the prose cost. Section A contains eleven readings; three of them are contested by an alternative reading immediately below at a lower confidence. In markdown I would have written "on the other hand" and buried the disagreement in a paragraph; in renown the two readings sit as siblings with numbers on them, and the orchestrator can sort by the number. The `^judgment ^confidence[0.45] ^mere-convenience` sequence beneath a `^confidence[0.75]` one is a structure a reader can act on. ^judgment ^confidence[0.8]>}
+
+{<Named rags as handles turned out to be the cheapest indexing I have used. I gave each reading a coined rag — `^structure-not-surface`, `^protocol-not-company`, `^the-roster-became-the-byline`, `^frame-stable-products-churn` — and then referred to those names in the closing section without restating the readings. The close cites two of them in one sequence. That is a citation graph built with no machinery at all. ^judgment ^confidence[0.8]>}
+
+{<Markdown tables inside a renown file are unreasonably effective for exactly this task. The timeline is thirty-six rows and it would have been thirty-six sequences otherwise; as a table it is scannable and it does not interact with the lexer at all. I used four tables — the timeline, the revisions in both versions, the OAT-to-d2f mapping, and the repository census — and each replaced between eleven and thirty-six sequences. ^fact>}
+
+## What the language made harder
+
+{<The no-blank-line-inside-a-sequence rule and the one-line-per-sequence habit produce very long physical lines. My longest sequence is over 1100 characters on one line. Nothing is wrong with it, but I could not visually inspect my own quotations without piping through `cut -c1-260`, and when I needed to patch one I used python rather than a text editor because a sed expression over a 1100-character line with em dashes and quotation marks is a hazard of its own. ^fact ^judgment ^confidence[0.75]>}
+
+{<The rag namespace has no reserved prefix for coinages, so my invented handles sit in the same space as the vocabulary's real rags. `^protocol-not-company` and `^fact` are indistinguishable to the lexer and to anyone grepping the corpus. I checked nothing before coining eight new rag names, and nothing checked me. ^fact>}
+
+{<Quoting a renown document inside a renown document has no supported form. Backticks exempt a span from the lexer but not from attest's quoted-span regex; a fenced block exempts it from both but then attest cannot check it and the bytes carry no `^quote` claim. I ended up with three different treatments in one file — quoted spans for clean prose, a fenced block for launch-week.rn's rag-bearing list, and backticks for fragments — and a reader has to notice which is which. ^judgment ^confidence[0.8]>}
+
+## Ideas
+
+{<**Teach `fleet attest` to read git history.** A `--sources <path>@git` or a `--history` flag would let it resolve a quotation against every revision of a tracked file and report the revision it matched, turning the nine RNQ01s in my evidence file into nine attestations naming their commit. Evidence about how a document GREW is a class of work this repository does repeatedly — the portrait sittings, the gate verdicts, this survey — and it is the one class the verbatim compiler cannot check today. ^idea ^confidence[0.8] ^salience[0.75] ^well-being[0.5] ^excitement[0.7] ^stack-change ^drift[0.1]>}
+
+{<Alternative: a small `fleet freeze <file>` that dumps every revision of a file into a directory attest can be pointed at as an ordinary source. No change to attest at all, and it makes the corpus explicit and re-derivable; it costs a directory of dumps per survey. ^alt-1 ^confidence[0.6] ^salience[0.6]>}
+
+{<Alternative: let a `^source(...)` atom naming a commit be enough, and have attest report `^recorded` rather than RNQ01 when the atom looks like a revision. Cheapest, and it weakens the compiler — an unverifiable claim would stop being visible as one. ^alt-2 ^confidence[0.3] ^salience[0.35]>}
+
+{<**Make the source atom accept a hash.** RN007 on `^source(days-2-frontier-b7cebfe)` is a lexer rule colliding with the single most common thing anyone would want to put in a source atom. Either the lexer should allow a letter-initial atom to contain digit runs without hyphens, or the vocabulary should define a `^rev[<hash>]`-shaped scalar whose value is opaque to the name lexer. I hyphenated thirty-six hashes by hand and every one of them is now unreadable as a hash. ^idea ^confidence[0.75] ^salience[0.7] ^well-being[0.55] ^excitement[0.6] ^renown-change ^drift[0.3]>}
+
+{<Alternative: leave the lexer alone and put hashes only in `key: value` record fields and in prose, never in atoms — a convention, not a change, and one the dispatch brief could state in a line. ^alt-1 ^confidence[0.65] ^salience[0.6]>}
+
+{<Alternative: define an opaque-atom form, perhaps a quoted atom inside the parentheses, so any string can be a meta-tree child. More general and a larger spec change than one verb deserves. ^alt-2 ^confidence[0.35] ^salience[0.4]>}
+
+{<**Say in the dispatch brief that a `^quote` sequence needs a double-quoted span.** I learned attest's actual contract by running it against another agent's observation file and reading the RNQ03. Every agent under this preamble is told to quote him verbatim and to run attest, and none is told the one mechanical thing that makes the check work. One sentence in the standing preamble would have saved me two probe runs and would have saved the 12:10 observation its RNQ03. ^idea ^confidence[0.85] ^salience[0.8] ^well-being[0.6] ^excitement[0.45] ^prompting-change ^drift[0]>}
+
+{<Alternative: make attest itself say it — an RNQ03 message that reads "no double-quoted span; attest checks the longest run inside double quotes" instead of the bare code. The diagnostic teaches at the moment of failure, which is better than a brief nobody rereads. ^alt-1 ^confidence[0.7] ^salience[0.7]>}
+
+{<Alternative: let attest fall back to the whole sequence value when no span is present, reporting a weaker status. Removes the class of error entirely and makes every prose sequence near a quote a candidate for a false match. ^alt-2 ^confidence[0.25] ^salience[0.3]>}
+
+{<**A lint for an unbalanced quotation mark inside a `^quote` sequence.** The regex pairing an author's stray `"` with the next unrelated one produces a span that is neither his bytes nor a visible error — it just quietly checks the wrong thing, and when it happens to match, the file claims an attestation it has not earned. This is the same class as RNQ03 but silent instead of loud. ^idea ^confidence[0.7] ^salience[0.6] ^well-being[0.45] ^excitement[0.4] ^stack-change ^drift[0.1]>}
+
+{<Alternative: report the chosen span in the attest table so a human can see what was actually checked. Cheaper, catches more classes than just this one, and relies on someone reading the output. ^alt-1 ^confidence[0.75] ^salience[0.65]>}
+
+{<Alternative: require the span to be the sequence's only quoted run when `^verbatim` is present. Strict and simple; it would reject a great many legitimate sequences that mention a quoted term in passing. ^alt-2 ^confidence[0.3] ^salience[0.3]>}
+
+{<**Give evidence files a schema the viewers already read.** I used `soverain/evidence@1` because the brief named it, and nothing in the tree consumes it — the portrait viewer sniffs `soverain/portrait@1`, the questions viewer its own. An evidence file is exactly the shape a reader wants to filter by confidence and by source, and mine has forty-three quotations and twenty-odd readings that will be read once as prose. ^idea ^confidence[0.6] ^salience[0.55] ^well-being[0.5] ^excitement[0.6] ^stack-change ^drift[0.2]>}
+
+{<Alternative: fold evidence into the observation schema, which the Biographer viewer already renders, and drop the separate record kind. One fewer schema, and it conflates a survey of documents with an engagement with a person. ^alt-1 ^confidence[0.45] ^salience[0.5]>}
+
+{<Alternative: no schema work; the orchestrator reads these files once and folds them into a plan, so a viewer is machinery for a single read. ^alt-2 ^confidence[0.5] ^salience[0.4]>}
+
+{<**Write the revision-diff survey as a spine instead of by hand.** What I did in Section A — dump every revision of a file, hash them, diff consecutive pairs, and report what arrived and what was revised — is deterministic, took about four commands, and is the exact instrument the repository would want pointed at his other documents and at its own plans. It is a `fleet` verb waiting to be written, and its output is the timeline table. ^idea ^confidence[0.7] ^salience[0.65] ^well-being[0.5] ^excitement[0.75] ^stack-change ^drift[0.1]>}
+
+{<Alternative: a script in `scripts/` rather than a verb, since it reads git and writes a table and has no vocabulary of its own. Faster to build, and it never gets a test or a gate. ^alt-1 ^confidence[0.6] ^salience[0.55]>}
+
+{<Alternative: leave it as the four commands, documented in this log. Zero cost, and the next surveyor re-derives them. ^alt-2 ^confidence[0.45] ^salience[0.35]>}
+
+## How I would use renown differently next time
+
+{<I would write the header record LAST rather than first. Mine names sources I had not yet decided to read and a method I revised twice while writing, and I patched it once. The record is a summary of the work, and I wrote it as a plan for the work. ^judgment ^confidence[0.7]>}
+
+{<I would keep a running scratch file of verified quotations with their commit hashes BEFORE opening the renown file, rather than verifying in a batch at the end. I got lucky that twenty of twenty-one matched; had five failed I would have been rewriting sequences rather than choosing spans. ^judgment ^confidence[0.75]>}
+
+{<And I would coin fewer rags. Eight new names for eight readings is one name per reading, which is the right ratio for a reader and the wrong ratio for a corpus — half of them will never be used again, and the two that matter, `^protocol-not-company` and `^the-roster-became-the-byline`, are harder to find for sitting among six others. ^judgment ^confidence[0.6]>}

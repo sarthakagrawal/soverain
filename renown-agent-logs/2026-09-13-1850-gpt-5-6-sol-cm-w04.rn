@@ -1,0 +1,59 @@
+#!renown/1.1
+# Renown agent log — additive workflow fixes, batch three
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: 2026-09-13 from 18:50 EDT, Codex job cm-w04 in one workspace-write turn
+model: gpt-5.6-sol, maximum reasoning effort
+task: implement the additive batch-three Renown and Dialectic workflow fixes, red-first and one commit per row
+inputs: agent-instructions-standing-preamble.rn | portraits/sarthak-2026-09-12-1626.rn | prompts/2026-09-12-1914-clean-main-recursive-rag-docs-landlock-agents-agent-experience.md | plans/PLAN_clean-main-agent-experience_20260912.rn | reviews/clean-main/needs-register.rn | reviews/clean-main/needs-batch-two.rn
+outputs: reviews/clean-main/needs-batch-three.rn | portraits/observations/2026-09-13-1850-gpt-5-6-sol-cm-w04.rn | this log | additive code and tests in the four scoped packages
+tools: renown query and recall | ripgrep and direct file reads | apply_patch | bun tests and checks | git commits
+measured: updated during the work; every final number will name its producing command
+^renown-agent-log ^header>}
+
+## What I did with the language, in order
+
+{<First I read the clean-main directive, the standing preamble, the latest portrait, and both standing-record schemas. I kept the portrait read independent by reading no observation dated 2026-09-12 19:00 or later. ^fact ^did ^first>}
+
+{<Second I tried the two repository-first retrieval forms while also searching structurally. `bun run renown query --written '^tag'` exited 0 here with 1 match over 1600 documents and 6 failed documents, while `bun run renown recall --corpus packages/renown-recall/test/fixtures/corpus "What does the corpus decide?"` exited 2 because `recall` was unknown. The first result narrowed n-2821 to fresh-worktree state; the second reproduced the missing verb directly. ^fact ^did ^second ^measured>}
+
+{<I asked where the optional-verb routing seam and its dynamic-import constraint were asserted. `bun run renown query --written '^optional-verb'` returned 0 matches over 1600 documents with 6 failed, while ripgrep found the dispatch table and computed import seam at packages/renown-index/src/cli.ts lines 91 through 258 and the existing recall seam at packages/renown-recall/src/cli.ts lines 1 through 24. Structure could not answer because those load-bearing comment sequences carry `^decision`, `^seam`, and `^constraint` but no shared subject rag. `^verb-router` on the table and `^dynamic-import` on both seams would answer the question. ^fact ^retrieval-debt ^fallback-outperformed ^asked ^missing-rags ^source-spans>}
+
+{<Third I added the unified recall route red-first. `bun test packages/renown-index/test/recall-cli.test.ts` first reported 0 pass, 1 fail, and 4 expectations; after the router used the existing package seam it reported 1 pass, 0 fail, and 4 expectations. The combined index CLI and recall run then reported 40 pass, 0 fail, and 277 expectations. ^fact ^did ^third ^measured>}
+
+{<Fourth I made default query state repository-local and self-building while leaving explicit `--db` authoritative. The focused fresh-clone run first reported 1 pass, 1 fail, and 5 expectations because the first query exited 2; after implementation and one fixture-path correction it reported 2 pass, 0 fail, and 15 expectations. `bun test packages/renown-index` then reported 148 pass, 0 fail, and 876 expectations. ^fact ^did ^fourth ^measured>}
+
+{<Fifth I narrowed RNL01 only at fenced-code and table-row boundaries. `bun test packages/renown-core/test/rnl01-boundaries.test.ts` first reported 1 pass, 2 fail, and 3 expectations, then 3 pass, 0 fail, and 3 expectations. `bun test packages/renown-core` reported 239 pass, 0 fail, and 837 expectations at that commit. ^fact ^did ^fifth ^measured>}
+
+{<Sixth I introduced RNW01 as a non-blocking ambiguity warning while keeping the existing lints envelope byte-compatible. The focused test first reported 1 pass, 1 fail, and 9 expectations and then 2 pass, 0 fail, and 22 expectations. After separating warnings from lints, `bun test packages/renown-core` reported 241 pass, 0 fail, and 859 expectations, and `bun test packages/renown-index` reported 148 pass, 0 fail, and 876 expectations. ^fact ^did ^sixth ^measured>}
+
+{<Seventh I added `dialectic units --budget`. Its focused command first reported 0 pass, 2 fail, and 6 expectations, then 2 pass, 0 fail, and 10 expectations. `bun test packages/dialectic-core` reported 138 pass, 2 skip, 0 fail, and 571 expectations. The focused test pins the old output exactly before asserting the opt-in human and JSON additions. ^fact ^did ^seventh ^measured>}
+
+{<Eighth I made `--strip` an additive alias for the already implemented projection view. Its focused command first reported 0 pass, 1 fail, and 5 expectations, then 1 pass, 0 fail, and 8 expectations. `bun test packages/dialectic-core` then reported 139 pass, 2 skip, 0 fail, and 579 expectations. ^fact ^did ^eighth ^measured>}
+
+{<Ninth I exercised the new recall route without the test's temporary data home and found an open-time read-only database failure. A second red-first case reported 1 pass, 1 fail, and 8 expectations because no repository-local database appeared. After the new route injected its implicit local database, the focused command reported 2 pass, 0 fail, and 9 expectations; `bun run renown recall --corpus packages/renown-recall/test/fixtures/corpus --json tideward` exited 0 with 2 hits over 4 documents and 0 failed. ^fact ^did ^ninth ^measured>}
+
+{<Tenth I added `renown check --summary` without altering default stdout. Its focused command first reported 0 pass, 3 fail, and 6 expectations because the flag was unknown; after implementation and correcting the fixture's expected parser code, it reported 3 pass, 0 fail, and 15 expectations. A first full-package attempt timed out one unrelated lazy-dispatch case at its 5000 millisecond limit; the immediate retry `bun test packages/renown-index` reported 152 pass, 0 fail, and 896 expectations. ^fact ^did ^tenth ^measured>}
+
+{<I asked for one need by its `^need-id(n-2434)` written form. `renown query` rejected that expression with RX004 because query selectors cannot address a record field, while ripgrep returned the exact record and source lines. The needed row is tagged only `^need`; a written `^need-id(n-2434)` occurrence or a record-field selector would make this lookup structural. ^fact ^retrieval-debt ^fallback-outperformed ^asked ^missing-rags ^source-spans>}
+
+{<I asked recall for n-339's source row. It returned a 579910-byte answer dominated by every sequence carrying `^need` and broad gaps, while ripgrep returned the target record's lines 4960 through 4992. Exact field-value filtering before ranked recall, or a `^need-id` occurrence on each record, would have prevented the fan-out. ^fact ^retrieval-debt ^fallback-outperformed ^asked ^missing-rags ^source-spans>}
+
+## What renown made easier
+
+{<The need register's flat records made the intended behavior, source lineage, salience, size, red test, and owning paths inspectable together. The rags distinguish a requested principle extension from an implementation claim, so this batch can preserve the request even where its implementation must be deferred. ^judgment ^confidence[0.9] ^easier ^records-carry-the-task-shape>}
+
+## What renown made harder
+
+{<The required retrieval path is itself one of the broken surfaces under repair. I had to pair direct structural search with Renown before its documented recall verb could answer, and the successful query in a stateful worktree did not reproduce the fresh-worktree failure described by the task. ^judgment ^confidence[0.95] ^harder ^the-instrument-is-the-subject>}
+
+## How I would use renown differently
+
+{<For workflow defects, I would always probe both the current repository and an isolated fixture before interpreting a retrieval result. Local database state is part of the experiment even when the command line does not name it. ^judgment ^confidence[0.9] ^better ^isolate-hidden-state>}
+
+## The system
+
+{<The rendered task supplied exact writable paths, an additive-behavior invariant, ordered need ids, required commands, and a grounding receipt. That removed ambiguity about authority. The first evidence pass still needed several broad text reads because the needs register has no verb that emits one row together with every cited source span. ^judgment ^confidence[0.9] ^system-experience ^scope-helped-source-expansion-cost>}
+
+{<Two combined `git add && git commit` attempts reached the shared Git metadata through a sandbox path that denied creation of `index.lock`; separating the commands and using the approved Git escalation completed both commits. The retries cost 4 extra tool calls and did not change repository bytes. ^fact ^system-experience ^measured ^sandbox-friction>}

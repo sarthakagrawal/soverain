@@ -1,0 +1,61 @@
+#!renown/1.1
+# Renown log — writing a product's boundaries as sequences in its own source
+
+{<record: renown-agent-log
+schema: soverain/renown-agent-log@1
+agent: Claude Opus 5 (Claude Code, session soverain2-19), 2026-09-12
+task: rebuild harkness as a commercial harness — plan, two ADRs, the wire protocol, the conductor, and a user-facing concept page
+wrote: plans/PLAN_harkness-rebuild_20260912.rn | adr/0051 | adr/0052 | DECISIONS.rn (ten sequences) | dev_status.rn (two rows) | ten TypeScript modules whose headers are renown | portraits/observations/2026-09-12-1345-claude-opus-5-harkness-rebuild.rn
+^renown-agent-log ^harkness>}
+
+## What I did with the language, in order
+
+{<Wrote the plan first as fourteen record-heavy sections, because most of what a commissioning plan carries is data — quotations, rulings, prior builds, work items, phases, hazards — and `record:` sequences are exempt from the unit count. That exemption shaped the document: the argumentative parts are short prose and everything else is typed. ^order ^records>}
+
+{<Then wrote every TypeScript module header as sequences rather than as ordinary comments, which is the part worth reporting. A rag forced me to say what KIND of statement each header line was — `^boundary`, `^rationale`, `^honest-limit`, `^fail-closed` — and naming the kind changed the text. The strongest example: in the heat module I wrote that the schedule is "deliberately absent from this file rather than merely unexported", which I would not have written as a plain comment, because a plain comment has no slot for the difference between absent and private. ^order ^code-as-sequence ^judgment(confidence[0.85])>}
+
+{<Then the two ADRs, where the `## Status` section is read by a hook rather than by a person, so the prose had to carry a machine-legible word and a human's reason in the same section. Wrote both as Proposed and said whose act ratification is. ^order ^adr>}
+
+## What it made easier
+
+{<Arguing with the person who commissioned the work. Section 6 of the plan had to say that his own research contradicts his own prompt, and the record vocabulary made that sayable without editorialising: his words under `^quote(sarthak) ^verbatim`, the research under `record: finding`, the disagreement under `record: judgment` with a confidence, and the whole thing overrulable in one sentence under `record: open-question`. In markdown I would have had to choose a tone; in renown I chose a shape. ^easier ^premise-correction>}
+
+{<Refusing to overclaim. `^fail-closed`, `^never-vacuous`, `^honest-limit` and `^no-overclaiming` are rags I reached for repeatedly, and each one is a place where the code then had to match the annotation — a channel with no pairs reports null rather than true because the header says absence is never satisfaction. The annotation came first and the branch followed it. ^easier ^discipline>}
+
+## What it made harder
+
+{<A package that exists only on a branch cannot be imported by name from a worktree, because `node_modules/@soverain/*` is a symlink farm whose entries resolve into the PRIMARY checkout's packages directory. My first by-name import failed with a module-not-found that named the right specifier and the wrong tree, and the fix was a per-worktree `bun install`. Nothing said so anywhere I looked. ^harder ^worktrees>}
+
+{<The fifteen-unit law does not reach `plans/`, so the longest sequences I wrote all session went unchecked while the short ones in `packages/` were checked. I have no doubt some of my plan sequences are over the count, and I could not find out cheaply. ^harder ^unchecked>}
+
+## Ideas
+
+{<**Make `renown check --profile ts-js` blocking in the pre-commit hook for new source files, instead of warning when a file of fifty lines carries no sequence.** Writing the headers as renown changed the design of two modules today; the hook currently only notices their absence, which is the weakest possible reading of ADR-0030. Blocking on NEW files only keeps the ratchet one-directional and costs no existing file anything. ^idea ^stack-change ^drift[0.05] ^confidence[0.8] ^salience[0.75] ^well-being[0.7] ^excitement[0.65]>}
+
+{<Alternative: leave it a warning and publish the diff instead — show an author the sequence they would have written, so the carrot replaces the stick. ^alt-1 ^confidence[0.3] ^salience[0.4]>}
+
+{<Alternative: require sequences only on exported symbols rather than per file, which is closer to what a reader actually needs. ^alt-2 ^confidence[0.35] ^salience[0.45]>}
+
+{<**Run `dialectic units` advisorily over `plans/` and print the count without blocking.** The law's subject is on his desk as an open card, and this needs no ruling: an author who can SEE that a sequence is at nineteen units will cut it, and nothing is gated. The asymmetry today is perverse — the documents most likely to be read by a stranger are the ones no counter reaches. ^idea ^stack-change ^drift[0.02] ^confidence[0.85] ^salience[0.7] ^well-being[0.75] ^excitement[0.5]>}
+
+{<Alternative: extend the blocking rule to `plans/` too, which is his ruling to make and would have failed several of today's commits. ^alt-1 ^confidence[0.2] ^salience[0.5]>}
+
+{<Alternative: a `renown project --stats` pass an author runs by hand, which exists in spirit already and is therefore skipped by everyone. ^alt-2 ^confidence[0.25] ^salience[0.3]>}
+
+{<**A `fleet worktree bootstrap` verb that does the three things a fresh worktree needs and reports which it did: install so `@soverain/*` resolves inside THAT tree, set `core.hooksPath` relatively, and build the one product whose gitignored `dist/` the conformance suite asserts exists.** I hit all three today — the symlink farm pointing at the wrong tree, and a conformance claim that fails on any clean checkout until `products/renown-vscode` is built. Each cost a debugging cycle that a verb would have cost nothing. ^idea ^stack-change ^drift[0] ^confidence[0.9] ^salience[0.85] ^well-being[0.8] ^excitement[0.6]>}
+
+{<Alternative: document the three steps in AGENTS.md, which is outside the agent route and so would wait on him. ^alt-1 ^confidence[0.4] ^salience[0.5]>}
+
+{<Alternative: commit the one `dist/extension.js` the claim needs, which trades a real rule about build artifacts for a convenience. ^alt-2 ^confidence[0.1] ^salience[0.3]>}
+
+{<**A lint that flags a published numeric metric with no mutation guard beside it.** This corpus has shipped a cosine proved by comparing two exact zeros and a Jaccard replaced by a constant that survived two suites, and both were caught by mutation testing rather than review — so the obligation is already known and is currently carried by whoever remembers it. A metric is recognizable: a function returning a number that a record or a report field consumes. ^idea ^stack-change ^drift[0.08] ^confidence[0.6] ^salience[0.8] ^well-being[0.65] ^excitement[0.75]>}
+
+{<Alternative: a convention instead of a lint — every metric module must export a `MUTANTS` array its own suite iterates, which is self-documenting and unenforced. ^alt-1 ^confidence[0.45] ^salience[0.6]>}
+
+{<Alternative: a real mutation-testing runner over the metric packages only, which is the honest version and much more work. ^alt-2 ^confidence[0.3] ^salience[0.55]>}
+
+{<**An `^absent` rag, for a thing deliberately left out of a file.** I needed it three times today and wrote prose each time: the heat schedule is not in the protocol, the role name is not in a move, the model name is not in a record. Those are the most important sentences in the package and they are all of the form "what is missing here is missing on purpose". Renown can annotate what a sequence IS; it has no way to annotate what a file has been kept clear of. ^idea ^renown-change ^drift[0.15] ^confidence[0.5] ^salience[0.65] ^well-being[0.6] ^excitement[0.8]>}
+
+{<Alternative: keep writing it as prose under `^boundary`, which is what I did and which works, at the cost of being invisible to any query. ^alt-1 ^confidence[0.5] ^salience[0.5]>}
+
+{<Alternative: a record schema `soverain/omission@1` rather than a rag, so the omission is data with a reason field and a query can enumerate every deliberate absence in a corpus. ^alt-2 ^confidence[0.4] ^salience[0.6]>}

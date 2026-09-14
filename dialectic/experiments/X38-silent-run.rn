@@ -1,0 +1,58 @@
+#!renown/1.1
+# X38 — can an agent tell a live comprehension run from a dead one?
+
+{<record: experiment
+schema: soverain/dialectic-experiment@1
+id: X38-silent-run
+registered: 2026-09-10, by the second synthesis of the rag-loyal-opposition run, after spending a diagnostic detour establishing that its own run was alive
+inefficiency: `dialectic comprehend` buffers everything and prints at completion, so a run that is working and a run that has died are byte-identical to the agent watching them — an empty output file in both cases. A blind run over seventy-one items makes a hundred and forty-two judge calls and can take half an hour on a loaded machine, which is long enough that an agent will form a belief about it. Build B of this run twice recorded in its build record that a judge run had died, and withdrew both claims in the record that had made them; those are two false statements that reached a committed record and had to be retracted. This synthesis, watching a run sixteen minutes silent, could establish that it was alive only by reading the process table and listing the judge's temporary directories, neither of which is a check the stack offers
+null-hypothesis: whether an agent's record contains a claim that a run died or stalled, later withdrawn, is independent of whether the run emitted progress
+alternative: such claims are rarer when the run emits progress (one-sided)
+test: Fisher exact on the 2x2 table run emitted progress x record carries a withdrawn liveness claim, exact p as a rational
+alpha: 0.15
+alpha-source: registry/active-processes.rn slot dialectic-alpha (ADR-0050 §4)
+unit: one comprehension run watched by an agent that must decide, before it completes, whether it is still alive
+outcome-measurement: `dialectic experiment X38` reads each build and synthesis record under dialectic/ for a claim that a run died, stalled or was lost, joins it to whether that run was invoked with progress, and counts the claims a later commit withdraws
+engineering-now: build `dialectic comprehend --progress`, writing one line per completed item to stderr with the item index, its file and the elapsed time, and make it the default when stderr is a terminal so no caller has to remember it. Engineered by gpt-5.6-luna at max and reviewed by gpt-5.6-sol at max, at registration, because the flag is also what defines the arms
+if-falsified: silence causes the false claims; make progress the default for every invocation, and require a run's record to cite the last progress line it saw before reporting the run's fate
+if-not-falsified: agents judge liveness correctly without help, build B's two retractions were carelessness rather than instrument design, and progress stays an optional flag
+min-n: 20 runs
+pilot-datum: three observations. Build B recorded a judge run dead on two separate occasions and withdrew both claims. This synthesis, on a run silent for sixteen minutes, resorted to `pgrep` and to listing `dialectic-judge-*` temporary directories to establish liveness, and found the run healthy. Reported and NOT counted in the test
+^experiment ^x38 ^registered>}
+
+{<A comprehension run prints nothing until it finishes ^rationale ^fact>}
+
+{<So a live run and a dead one look exactly alike ^rationale ^fact>}
+
+{<One builder wrote that a run had died, twice, and withdrew both ^rationale ^fact>}
+
+{<This agent had to read the process table instead ^rationale ^judgment ^confidence[0.9]>}
+
+## A second observation, from round nine, added without drawing an agent
+
+{<record: observation
+schema: soverain/dialectic-experiment@1
+experiment: X38-silent-run
+observed-by: orch-buterin-9, arm A, 2026-09-11T23:50Z
+why-appended: X38 stands rank 4, named and undrawn, and round nine held no free engineering slot; an observation costs nothing and a dispatch would have raced the one agent out
+datum-one-durations: x22 round four was sent 23:14:49Z and closed its ledger at 23:33:35Z, eighteen minutes and forty-six seconds, inside the twenty-two-to-thirty-two-minute range the pilot recorded only if that range is widened downward — this round's engineering round was SHORTER than every round the pilot measured
+datum-two-the-live-signal: at 23:50:09Z, with one reviewer running and no commit from it for twelve minutes, `find ~/.codex/sessions -name '*.jsonl' -mmin -5` returned ONE file. The signal separated a working agent from a silent one at the moment a commit count could not
+datum-three-a-false-positive-in-the-OTHER-direction: `ps aux | grep -c '[c]odex exec'` read 1 after every agent had exited; matching by worktree path showed the single match was a stale /bin/zsh snapshot wrapper in the orchestrator's OWN worktree. A count says an agent runs where a path says none does
+what-these-three-add-to-the-registration: the null is about a silence that means death rather than work, and all three data say the same thing — that neither a commit count nor a process count decides it, and that a file mtime under a directory no tool of ours owns does
+the-hazard-that-follows: the only working signal lives in ~/.codex/sessions, outside the repository, unversioned, and owned by the model provider. An engineering that depends on it inherits a dependency no receipt can pin
+what-I-did-not-do: draw an agent, rank it differently, or widen the pilot's range on one round. Three observations are not a reading
+^observation ^x38 ^round-nine>}
+
+{<This round's engineering round was shorter than every round the pilot measured ^fact>}
+
+{<One file mtime separated a working agent from a silent one ^fact>}
+
+{<A process count said one agent ran where a path said none did ^fact>}
+
+{<So neither commits nor processes decide the silence this asks about ^judgment ^confidence[0.9]>}
+
+{<The only signal that works is owned by the model provider ^fact>}
+
+{<An engineering resting on it inherits what no receipt can pin ^judgment ^confidence[0.85]>}
+
+{<Three observations are not a reading, and I drew nobody ^decision>}

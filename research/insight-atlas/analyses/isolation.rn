@@ -1,0 +1,756 @@
+#!renown/1.1
+# Isolation, authority, and evidence
+
+{<This analysis interprets the current working tree on 2026-09-08 under the atlas authoring contract. It distinguishes policy decisions, process containment, and evidence about either. The reviewer is gpt-6-astra at max reasoning, agent /root/harkness_isolation. No protected source was changed. ^scope ^reviewer ^constraint>}
+
+{<A scope says which actions are permitted. Grounding connects that policy to a particular workspace. A launcher can then place a process under operating-system restrictions. A visa is this repository's proposed name for a frozen, inspectable record connecting a rule, its input, and its result; a hash alone does not make that record truthful. These are separate steps, and the interface must teach them separately. ^orientation ^design-implication>}
+
+{< ^insight ^id-iso-001
+{<iso-001 ^id>}
+{<A policy becomes authority only through grounding ^title>}
+{<isolation ^domain>}
+{<claimed ^origin>}
+{<A ScopeTemplate describes actions but grants no authority; ground binds canonical policy bytes to a broker-authenticated workspace and produces a GroundedScope. ^claim>}
+{<A reusable permission recipe is not a key. Someone must connect it to the actual workplace before it can decide whether an action is permitted. ^plain-language>}
+{<The type surface separates ScopeTemplate from GroundedScope. matches performs pure membership; templateAllows throws HK001. ground compiles canonical bytes, rejects unfinished neutral templates, invokes Broker.ground, and freezes the returned manifest. ^mechanism>}
+{<High relevance: this is the boundary that prevents a designer or agent from mistaking a description of permission for issued permission. ^relevance>}
+{<Use when reusing one policy across workspaces or assigning one template to different principals. ^applicability>}
+{<Grounding alone does not establish kernel enforcement or authenticate the external truth of an arbitrary injected broker. ^non-applicability>}
+{<established-foundation ^novelty>}
+{<Explicit issuance and capability boundaries are established. The named transition and shared policy representation are this stack's integration. ^novelty-basis>}
+{<No evidence establishes a new capability-security primitive or a general proof of broker correctness. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<normative-and-code ^evidence-strength>}
+{<The shipped TypeScript grounding path stamps advisory. Its correctness depends on the broker contract. ^limitation>}
+{<A template accepted by a run entry point without grounding, or matches changing filesystem authority, would falsify the implemented boundary. ^falsifier>}
+{<The same read-source template grounds separately for two workspace roots and receives distinct workspace bindings. ^example>}
+{<Calling matches on an action and receiving true does not authorize a shell process to read that path. ^counterexample>}
+{<Show recipe, grounded manifest, and entered enforcement domain as three visibly different states. ^design-implication>}
+{<A three-step pipeline with an authentication gate between recipe and manifest. ^visual-model>}
+{<Let a reader switch workspace and principal, then inspect which manifest fields change. ^interaction>}
+{<A valid template, authenticated workspace, broker, injected clock, and audit sink. ^prerequisites>}
+{<Template: reusable rule. Grounding: issuance for a concrete workspace. Principal: the actor named by the record. ^glossary>}
+{<high ^confidence>}
+{<Generate malformed templates and injected broker failures; verify no successful GroundedScope results. ^next-experiment>}
+{<gpt-6-astra max /root/harkness_isolation ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<specs/normative/authority-model-1.0.md:17-39 | Defines the authority state machine and immutable manifest. ^source>}
+{<packages/harkness-core/src/ground.ts:590-656 | Implements compilation, neutral rejection, broker transition, and freeze. ^source>}
+{<packages/harkness-core/src/scope.ts:312-333 | Separates pure membership from authoritative use. ^source>}
+{<https://www.cl.cam.ac.uk/research/security/capsicum/papers/2010usenix-security-capsicum-website.pdf | Capsicum establishes explicit capability authority; it does not validate this TypeScript broker. ^prior-art>}
+{<ScopeTemplate and ProtectedManifest: packages/harkness-core/src/types.ts:74-76,137-147; GroundedScope: packages/harkness-core/src/ground.ts:140-145. ^type-reference>}
+{<ScopeTemplate membership is workspace-blind. ^test-fact>}
+{<ground rejects a template containing neutral-base before calling the broker. ^test-fact>}
+{<The shipped TypeScript GroundedScope is labeled advisory. ^test-fact>}
+{<K-05 ^prior-claim>}
+{<K-17 ^prior-claim>}
+>}
+
+{< ^insight ^id-iso-002
+{<iso-002 ^id>}
+{<Narrowing policies does not delegate new authority ^title>}
+{<isolation ^domain>}
+{<claimed ^origin>}
+{<andScope and excludeScope narrow templates, while orScope explicitly constructs a union; grounded scopes have no composition method that widens their issued authority. ^claim>}
+{<Combining restrictions can make a job smaller. To request broader permission, the caller must visibly ask for it and obtain a new grounded result. ^plain-language>}
+{<Scope combinators preserve the Paper sort. GroundedScope exposes manifest, allows, and explain only. Guidance stays attached to clause identity and never adds an allowed operation. ^mechanism>}
+{<High relevance for delegated work: a helpful instruction or child-task label must not silently become a permission grant. ^relevance>}
+{<Use to assemble least-authority task policies before issuing a manifest. ^applicability>}
+{<These constructors do not implement an authenticated delegation protocol, parent-child receipt chain, or kernel boundary for app collaboration agents. ^non-applicability>}
+{<established-foundation ^novelty>}
+{<Monotone restriction is established capability practice; the value here is keeping union explicit and guidance outside authorization. ^novelty-basis>}
+{<No inspected export proves arbitrary delegated child processes inherit these policies. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<normative-and-code ^evidence-strength>}
+{<A caller with an independently powerful broker may request a broader new grounding; the algebra does not authenticate that caller's entitlement. ^limitation>}
+{<A guidance-only change that permits a previously denied action, or andScope admitting an action absent from either operand, falsifies the stated law. ^falsifier>}
+{<Intersect a read-source template with a documentation-only selector to reduce the readable files. ^example>}
+{<Naming a child task documentation-only in the desktop app does not restrict its filesystem tools. ^counterexample>}
+{<Present unions as permission-expanding requests and intersections as restrictions; never illustrate an app task title as a security boundary. ^design-implication>}
+{<Overlapping sets for templates, followed by a separate issuance gate. ^visual-model>}
+{<Toggle and, exclude, and or and inspect allowed action examples before grounding. ^interaction>}
+{<Well-formed templates; separately authenticated authority to issue the final scope. ^prerequisites>}
+{<Narrowing: removing allowed actions. Delegation: giving another actor bounded authority. Guidance: behavioral advice within permission. ^glossary>}
+{<high ^confidence>}
+{<Check parent-child manifest issuance against a formal subset predicate and an authenticated issuer. ^next-experiment>}
+{<gpt-6-astra max /root/harkness_isolation ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<packages/harkness-core/src/scope.ts:226-248 | Implements distinct intersection, union, and exclusion. ^source>}
+{<packages/harkness-core/src/ground.ts:663-666 | Grounded results deliberately omit composition and mutation. ^source>}
+{<specs/normative/authority-model-1.0.md:58-66 | Guidance cannot grant authority; finalization fails closed. ^source>}
+{<https://www.cl.cam.ac.uk/research/security/capsicum/papers/2010usenix-security-capsicum-website.pdf | Capability restriction is established; Harkness template combinators are not Capsicum descriptors. ^prior-art>}
+{<ScopeTemplate: packages/harkness-core/src/types.ts:74-76; GroundedScope: packages/harkness-core/src/ground.ts:140-145. ^type-reference>}
+{<orScope is an explicit union constructor. ^test-fact>}
+{<GroundedScope has no widening method. ^test-fact>}
+{<Guidance cannot grant an operation denied by the deterministic scope. ^test-fact>}
+{<K-03 ^prior-claim>}
+{<K-04 ^prior-claim>}
+{<K-04's universal maximally permissive and adapter-free claim is not accepted; the inspected neutral placeholder fails closed and these combinators preserve one sort. ^relation>}
+{<iso-001 is required to distinguish policy construction from authority issuance. ^relation>}
+>}
+
+{< ^insight ^id-iso-003
+{<iso-003 ^id>}
+{<Canonical paths reduce ambiguity but do not freeze the world ^title>}
+{<isolation ^domain>}
+{<inferred ^origin>}
+{<LocalBroker binds workspace identity to realpath and excludes symlink resources; this removes spelling ambiguity without proving immutable file contents or race-free later opens. ^claim>}
+{<Two names for the same folder should not become two authorities. But knowing the folder's real name does not stop someone changing what is inside it later. ^plain-language>}
+{<authenticateWorkspace hashes the canonical root string. enumerateUniverse records paths and kinds, skips dot segments and node_modules, and lists symlinks as denied. The native launcher canonicalizes and then separately opens each rule anchor. ^mechanism>}
+{<High relevance for explaining which identity the system binds and avoiding an overbroad claim of filesystem snapshot security. ^relevance>}
+{<Use for deterministic path identity, excluding symlink aliases, and making grant plans reproducible over an observed universe. ^applicability>}
+{<Do not use a workspace identity as a content digest, inode-retention proof, or evidence that a concurrently writable tree stayed unchanged. ^non-applicability>}
+{<established-foundation ^novelty>}
+{<Canonical resource naming and descriptor-based permissions are established; the inspected code supplies a concrete path-level implementation with narrower guarantees. ^novelty-basis>}
+{<An adversarial rename or replacement race was not tested in this review. ^prior-art-gap>}
+{<partial ^implementation>}
+{<code-and-tests ^evidence-strength>}
+{<ResourceEntry stores path and kind, not content bytes or retained descriptors. Separate canonicalization and open calls merit a race audit. ^limitation>}
+{<A symlink resource accepted into the universe falsifies the exclusion rule; a renamed anchor granted unexpectedly would falsify stronger race-free containment claims. ^falsifier>}
+{<A root reached through an alias authenticates to the same canonical workspace identity. ^example>}
+{<Rewriting an allowed file's contents need not change the hash of its parent workspace path. ^counterexample>}
+{<Label workspace identity as a location identity and show content evidence separately. ^design-implication>}
+{<Two path spellings converge on one folder icon; file contents have a separate version indicator. ^visual-model>}
+{<Compare path, kind, content, and timestamp changes to see which identifiers observe each change. ^interaction>}
+{<Filesystem enumeration permissions and a trustworthy broker; immutable or independently protected input for stronger claims. ^prerequisites>}
+{<Canonical path: resolved absolute location. Resource universe: enumerated paths and kinds. Race: state changing between a check and its use. ^glossary>}
+{<high ^confidence>}
+{<Exercise concurrent anchor replacement in a disposable Linux fixture and compare path-based and retained-descriptor behavior. ^next-experiment>}
+{<gpt-6-astra max /root/harkness_isolation ^reviewer>}
+{<revised ^review-verdict>}
+{<packages/harkness-run/src/broker.ts:789-835 | Defines canonical workspace identity and enumeration exclusions. ^source>}
+{<packages/harkness-native/native/launcher/src/launch.rs:98-130 | Resolves, checks, stats, and separately opens anchors. ^source>}
+{<packages/harkness-core/src/types.ts:95-113 | Identity and universe types contain no file-content digest. ^source>}
+{<https://www.cl.cam.ac.uk/research/security/capsicum/papers/2010usenix-security-capsicum-website.pdf | Descriptor capabilities provide the comparison point; canonical strings alone are weaker. ^prior-art>}
+{<WorkspaceIdentity, ResourceEntry, ResourceUniverse: packages/harkness-core/src/types.ts:95-113. ^type-reference>}
+{<WorkspaceIdentity.id hashes the canonical root path. ^test-fact>}
+{<ResourceEntry contains path and kind, without file bytes. ^test-fact>}
+{<LocalBroker excludes symlink entries rather than following them. ^test-fact>}
+>}
+
+{< ^insight ^id-iso-004
+{<iso-004 ^id>}
+{<Future-file permissions must fit the enforcement mechanism ^title>}
+{<isolation ^domain>}
+{<claimed ^origin>}
+{<Harkness rejects creation-class policies that its path-anchored native subset cannot represent, including extension-based future-file writes. ^claim>}
+{<A lock that controls folders cannot safely promise permission to create only a particular filename extension inside that folder. The compiler refuses that promise instead of quietly granting the whole folder. ^plain-language>}
+{<validateRepresentable distinguishes read selection from creation-class grants. admitsCreation conservatively treats uncertain syntax as creation-capable. Whole subtree globs and exact paths pass; unsupported patterns produce named violations. ^mechanism>}
+{<High relevance: native security promises must be bounded by what the target mechanism can express. ^relevance>}
+{<Use when compiling policy predicates into a filesystem sandbox or when explaining why a plausible rule is rejected. ^applicability>}
+{<It does not imply that all filename-sensitive authorization is impossible; a different fully mediating broker could implement other semantics. ^non-applicability>}
+{<distinctive-integration ^novelty>}
+{<The safety principle is established. The explicit mapping from a shared rule algebra to this conservative creation subset is a concrete integration choice. ^novelty-basis>}
+{<No minimality proof shows that this accepted subset is the largest safely representable subset. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<normative-and-code ^evidence-strength>}
+{<Conservative syntax can reject logically safe expressions that a stronger proof procedure could accept. ^limitation>}
+{<An unsupported extension-write rule compiling to a broader directory grant would falsify reject-never-approximate. ^falsifier>}
+{<A write grant over output/** fits a whole directory subtree. ^example>}
+{<A grant to create only output/**/*.ts is rejected by this subset. ^counterexample>}
+{<Explain the rejected promise and the smallest expressible alternative beside the error. ^design-implication>}
+{<A policy-to-lock translation with separate lanes for existing reads and future creation. ^visual-model>}
+{<Let a reader edit example selectors and inspect precise representability violations. ^interaction>}
+{<A closed operation vocabulary, canonical resource universe, and the target enforcement model. ^prerequisites>}
+{<Representable: expressible without excess permission. Creation class: write, create, and delete operations checked conservatively. ^glossary>}
+{<high ^confidence>}
+{<Property-test accepted write templates against adversarial new filenames under every selected subtree. ^next-experiment>}
+{<gpt-6-astra max /root/harkness_isolation ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<packages/harkness-run/src/landlock-subset.ts:1-28 | States future-file limitation and reject-never-approximate. ^source>}
+{<packages/harkness-run/src/landlock-subset.ts:105-157,206-245 | Implements subtree recognition and conservative creation analysis. ^source>}
+{<https://docs.kernel.org/userspace-api/landlock.html | Landlock supplies hierarchy-anchored rights; it does not validate Harkness's policy compiler. ^prior-art>}
+{<RepresentabilityViolation and RepresentabilityReport: packages/harkness-run/src/landlock-subset.ts:54-73. ^type-reference>}
+{<Read selectors and creation selectors have different representability constraints. ^test-fact>}
+{<The accepted whole-subtree glob shape has a wildcard-free prefix followed by slash-double-star. ^test-fact>}
+{<Uncertainty in admitsCreation triggers the conservative write analysis. ^test-fact>}
+{<K-11 ^prior-claim>}
+>}
+
+{< ^insight ^id-iso-005
+{<iso-005 ^id>}
+{<An advisory denial is not an operating-system denial ^title>}
+{<isolation ^domain>}
+{<claimed ^origin>}
+{<The shipped TypeScript spawnScoped and superviseAgent can refuse a launch and record decisions, but cannot contain an already launched child's own filesystem calls. ^claim>}
+{<The receptionist can decline to start a job. Once a job starts, the advisory implementation has no lock on every file the worker might open. ^plain-language>}
+{<spawnScoped checks a grounded scope, current revision, and proc.exec permission, then calls spawnSync with a controlled working directory and environment. No filesystem mediation wraps the child's later system calls. ^mechanism>}
+{<Critical relevance to source-blind evaluation: reading a deny record does not establish that the source was inaccessible. ^relevance>}
+{<Use advisory mode for cooperative policy checking, migration diagnostics, launch control, and transparent audit. ^applicability>}
+{<Do not use it to certify confidentiality against a process that can call host tools directly. ^non-applicability>}
+{<established-foundation ^novelty>}
+{<The distinction between policy decision and enforcement is established. Honest labels are the contribution to this integration. ^novelty-basis>}
+{<No evidence makes the macOS Harkness path an OS sandbox. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<normative-and-code ^evidence-strength>}
+{<Auditing cannot observe behavior through channels it never mediates. HARK_SHADOW also permits a denied launch by explicit opt-in. ^limitation>}
+{<A demonstrated kernel denial attributable to the advisory wrapper alone would require revising this limitation. ^falsifier>}
+{<The existing advisory battery records a denied sibling-file read while the launched child successfully reads it. ^example>}
+{<A green advisory test report cannot be reported as successful native containment. ^counterexample>}
+{<Keep the enforcement mode adjacent to every permission result and every test score. ^design-implication>}
+{<Two columns: policy verdict and actual process outcome. ^visual-model>}
+{<Replay the same operation in advisory and native modes, showing the different OS result. ^interaction>}
+{<A grounded scope and broker; native enforcement requires a separate verified launch path. ^prerequisites>}
+{<Advisory: cooperative checking. Native: an OS mechanism restricts the process. Shadow: explicit observe-only behavior. ^glossary>}
+{<high ^confidence>}
+{<Run the same source canary under the exact future evaluation launcher and require a real denied open. ^next-experiment>}
+{<gpt-6-astra max /root/harkness_isolation ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<packages/harkness-run/src/spawn.ts:15-21,272-319 | Explicitly states and implements advisory-only launch behavior. ^source>}
+{<packages/harkness-native/test/battery.test.ts:95-105,159-182 | Tests successful escapes alongside advisory denials. ^source>}
+{<https://docs.kernel.org/userspace-api/landlock.html | Landlock restrict_self is an actual enforcement transition; the advisory wrapper does not call it. ^prior-art>}
+{<SpawnRequest, SpawnReport, SpawnOutcome: packages/harkness-run/src/spawn.ts:42-64. ^type-reference>}
+{<spawnScoped's TypeScript implementation stamps advisory. ^test-fact>}
+{<An allowed proc.exec preflight does not mediate later child file reads. ^test-fact>}
+{<HARK_SHADOW activates only when its value is exactly the string 1. ^test-fact>}
+{<K-12 ^prior-claim>}
+>}
+
+{< ^insight ^id-iso-006
+{<iso-006 ^id>}
+{<Native launch is an ordered reduction of ambient authority ^title>}
+{<isolation ^domain>}
+{<claimed ^origin>}
+{<The Rust launcher loads a validated ruleset, restricts itself before exec, drops requested privileges, closes inherited descriptors above stderr, scrubs its environment, and pins the working directory. ^claim>}
+{<A safe launch removes extra keys before handing control to the worker: inherited files, privileges, environment data, and access outside the granted paths. ^plain-language>}
+{<The ordered launch sequence sets no_new_privs, creates and fills the exact handled-rights ruleset, calls restrict_self unless exact shadow mode, handles UID transition, closes descriptors, rebuilds the environment, changes directory, and execs. ^mechanism>}
+{<High relevance because a sound policy can be defeated by an inherited descriptor or an unenforced launch path. ^relevance>}
+{<Use on an enabled Linux kernel with a validated representable ruleset and a runtime whose required files are deliberately granted. ^applicability>}
+{<This launcher does not prove arbitrary browser or Codex runtime readiness; existing native fixtures use a static child. ^non-applicability>}
+{<established-foundation ^novelty>}
+{<Least-authority process setup is established. This implementation supplies a named sequence and explicit refusal classes. ^novelty-basis>}
+{<No current end-to-end browser-only Luna launch was established during this review. ^prior-art-gap>}
+{<partial ^implementation>}
+{<code-and-tests ^evidence-strength>}
+{<Standard input, output, and error remain deliberate channels. Source bytes sent through them would defeat blindness despite file restrictions. ^limitation>}
+{<A descriptor above 2 surviving to the child, or native labeling without successful restrict_self, would falsify the stated launcher contract. ^falsifier>}
+{<A static child can read its granted fixture and receive a kernel permission error for the forbidden fixture. ^example>}
+{<A dynamic runtime failing to load a required library is a broken positive control, not a successful privacy test. ^counterexample>}
+{<Illustrate every entry channel, including standard streams, instead of drawing only a filesystem wall. ^design-implication>}
+{<An ordered launch checklist feeding a bounded process, with three explicit stream ports. ^visual-model>}
+{<Inspect which launch stage refused and which channels remain available. ^interaction>}
+{<Linux Landlock, exact ruleset, executable dependencies, suitable user identity, and trusted input streams. ^prerequisites>}
+{<Ambient authority: inherited access. Descriptor: an open file or communication handle. no_new_privs: prevents privilege gains through exec. ^glossary>}
+{<high ^confidence>}
+{<Add a runtime-specific positive control and descriptor leak probes before any comprehension trial. ^next-experiment>}
+{<gpt-6-astra max /root/harkness_isolation ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<packages/harkness-native/native/launcher/src/launch.rs:220-300 | Implements ordered restriction, privilege, descriptor, environment, cwd, and exec handling. ^source>}
+{<packages/harkness-native/native/launcher/src/main.rs:2-6 | Defines fail-before-exec refusal contract. ^source>}
+{<packages/harkness-native/src/battery-native.ts:207-216 | Explains static-child runtime dependency constraint. ^source>}
+{<https://www.cl.cam.ac.uk/research/security/capsicum/papers/2010usenix-security-capsicum-website.pdf | Capsicum demonstrates reducing ambient authority; this Linux launcher uses a different mechanism. ^prior-art>}
+{<LandlockRulesetSpec: packages/harkness-native/native/harkness-policy/src/compile.rs:697-709. ^type-reference>}
+{<The native launcher closes descriptors above stderr. ^test-fact>}
+{<A root launch requires a named non-root target user. ^test-fact>}
+{<Shadow mode changes actual restriction and the enforcement label. ^test-fact>}
+{<M-08 ^prior-claim>}
+{<M-08 is covered only as an architecture and partial native implementation: no claim that the current builder agent is contained by Soverain is established. ^relation>}
+>}
+
+{< ^insight ^id-iso-007
+{<iso-007 ^id>}
+{<Unsupported kernel rights become named obligations ^title>}
+{<isolation ^domain>}
+{<claimed ^origin>}
+{<The native compiler projects onto supported Landlock ABIs 1 through 4 and emits unmet obligations for controls requiring other substrate mechanisms. ^claim>}
+{<A lock can list the protections it cannot provide. That list tells the operator what another mechanism must still enforce. Listing the gap does not close it. ^plain-language>}
+{<FsRight and NetRight map to ABI capabilities. unmet_obligations names process visibility, signals, and lower-ABI networking or truncation gaps. The ordinary compiler emits no network grant rules, yielding total handled TCP denial at ABI 4. ^mechanism>}
+{<High relevance for portability and for recognizing why a model client cannot simply be launched under the existing ruleset. ^relevance>}
+{<Use to plan deployment preconditions and expose degraded or unsupported protection classes. ^applicability>}
+{<Do not interpret an emitted fallback mechanism name as evidence that a firewall, UID separation, or proc mount has actually been configured. ^non-applicability>}
+{<distinctive-integration ^novelty>}
+{<ABI capability negotiation is established. A typed, mechanism-named residual-obligation list is the specific integration worth retaining. ^novelty-basis>}
+{<The review did not establish a complete proof that every residual communication channel is covered. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<code-and-tests ^evidence-strength>}
+{<This compiler supports only ABI 1 through 4; later Landlock features are not automatically exercised. TCP denial is not a statement about every network transport. ^limitation>}
+{<An ABI-4 spec with no declared residual obligations, or a lower-ABI unsupported right silently treated as enforced, would contradict the contract. ^falsifier>}
+{<A launch report names proc-hidepid2 as the required mechanism for process visibility. ^example>}
+{<A successful ABI probe does not prove that the separate UID arrangement is correct. ^counterexample>}
+{<Show supported controls and unresolved obligations together, with observed verification status for each. ^design-implication>}
+{<A rights matrix indexed by ABI, plus an adjacent obligations column. ^visual-model>}
+{<Switch ABI and see which obligations appear and which operations remain impossible. ^interaction>}
+{<A live kernel probe and independent verification of each named substrate mechanism. ^prerequisites>}
+{<ABI: kernel interface version. Projection: restricting output to supported rights. Obligation: a remaining protection requirement. ^glossary>}
+{<high ^confidence>}
+{<Verify every emitted obligation with a real negative probe on the exact evaluation venue. ^next-experiment>}
+{<gpt-6-astra max /root/harkness_isolation ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<packages/harkness-native/native/harkness-policy/src/abi.rs:154-255 | Derives capability masks and named obligations. ^source>}
+{<packages/harkness-native/native/harkness-policy/src/compile.rs:684-709,1070-1098 | Defines network denial, ruleset output, and accepted ABI range. ^source>}
+{<https://docs.kernel.org/userspace-api/landlock.html | Documents ABI-dependent rights; this compiler deliberately uses an older bounded subset. ^prior-art>}
+{<UnmetObligation: packages/harkness-native/native/harkness-policy/src/abi.rs:194-201; NetRule: packages/harkness-native/native/harkness-policy/src/compile.rs:689-692. ^type-reference>}
+{<The compiler accepts ABI levels 1 through 4 only. ^test-fact>}
+{<The ordinary ABI-4 compiler output has handled TCP rights and no TCP grant rules. ^test-fact>}
+{<Naming proc-hidepid2 in an obligation does not configure a proc mount. ^test-fact>}
+>}
+
+{< ^insight ^id-iso-008
+{<iso-008 ^id>}
+{<A denial needs working and broken-enforcement controls ^title>}
+{<isolation ^domain>}
+{<claimed ^origin>}
+{<The wall battery uses an allowed-operation control, a forbidden escape attempt, and an un-enforcement mutation to show that an apparent denial is caused by the intended restriction. ^claim>}
+{<A locked door test is convincing only if the worker can open an allowed door, cannot open the forbidden door, and can open that same forbidden door when the tested lock is removed. ^plain-language>}
+{<Arm A establishes working execution. Arm B observes the forbidden attempt. Arm C uses the native shadow path to remove restrict_self and requires the escape to reopen. Advisory arms deliberately assert successful escapes with recorded denials. ^mechanism>}
+{<Critical relevance for reliable safety evidence: a missing executable or inaccessible fixture must not count as a successful wall. ^relevance>}
+{<Use for each source, answer-key, history, index, and process channel before relying on a blind trial. ^applicability>}
+{<Finite fixture success does not prove absence of every untested escape or side channel. ^non-applicability>}
+{<distinctive-integration ^novelty>}
+{<Positive controls and mutation testing are established techniques. Applying all three arms per named privacy channel is the integration. ^novelty-basis>}
+{<The primary comparison verifies real-kernel test practice, not priority for this exact three-arm formulation. ^prior-art-gap>}
+{<partial ^implementation>}
+{<code-and-tests ^evidence-strength>}
+{<Native arms require Linux tools. The proc channel has a separate live-UID runbook and cannot inherit a Landlock pass. ^limitation>}
+{<If arm B stays green when restriction is removed, or arm A cannot run, the denial evidence is invalid. ^falsifier>}
+{<An out-of-scope file reads successfully under advisory and shadow mode, but fails under native restriction. ^example>}
+{<Both allowed and forbidden reads fail because the runtime cannot start; this proves no useful containment property. ^counterexample>}
+{<Show all controls beside each denial, including explicit skipped and unreadable states. ^design-implication>}
+{<A three-column experiment table for A, B, and C with observed outputs. ^visual-model>}
+{<Let the reader remove the enforcement step and see which expected result must flip. ^interaction>}
+{<A working positive fixture, real forbidden data, controlled native launcher, and independent output observation. ^prerequisites>}
+{<Positive control: proves the operation can work. Mutation: deliberately breaks the protection to test the test. ^glossary>}
+{<high ^confidence>}
+{<Repeat the complete battery using the final evaluation paths and the same observation channel as Luna. ^next-experiment>}
+{<gpt-6-astra max /root/harkness_isolation ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<plans/phase0-wall-contract.rn:161-179 | Defines three arms and mode-specific expected outcomes. ^source>}
+{<packages/harkness-native/test/battery.test.ts:80-105,159-182 | Exercises real advisory escape controls. ^source>}
+{<fleet/reports/dogfood/wall-box-receipt.rn:95-122 | Records historical native rerun and separate proc probe. ^source>}
+{<https://docs.kernel.org/dev-tools/kselftest.html | Kernel selftests establish executable kernel testing; they do not certify this battery's coverage. ^prior-art>}
+{<NativeDenialObservation: packages/harkness-native/src/battery-native.ts:543-555; OutcomeParityRow: packages/harkness-native/src/parity.ts:312-319. ^type-reference>}
+{<Arm A must succeed for the permitted operation. ^test-fact>}
+{<Arm C must reopen the tested Landlock escape. ^test-fact>}
+{<An advisory arm can pass by observing an actual escape plus a recorded denial. ^test-fact>}
+>}
+
+{< ^insight ^id-iso-009
+{<iso-009 ^id>}
+{<Policy parity has a narrower scope than full behavioral equivalence ^title>}
+{<isolation ^domain>}
+{<claimed ^origin>}
+{<The parity harness compares independently computed plan digests and compares native versus advisory outcomes only for OS-comparable filesystem fixture rows. ^claim>}
+{<Two implementations can agree on the same plan and the same tested yes-or-no results without proving that every possible behavior is identical. ^plain-language>}
+{<Leg 1 compares TypeScript plan compilation to Rust harkd. Leg 2 restricts comparison to filesystem rows whose reasons are rule-allow or rule-deny; absent native tools produce null parity and an explicit skip. ^mechanism>}
+{<High relevance for preventing an attractive parity badge from concealing untested operations and failure classes. ^relevance>}
+{<Use for detecting implementation drift across the two policy pipelines and their tested native behavior. ^applicability>}
+{<Do not extend the result to unknown-resource reasons, arbitrary processes, all kernels, or all network behavior. ^non-applicability>}
+{<distinctive-integration ^novelty>}
+{<Independent implementation comparison is established. The shared canonical policy pipeline and explicit comparable-row filter are the stack-specific integration. ^novelty-basis>}
+{<No exhaustive equivalence proof over the entire policy language or OS operation space was found. ^prior-art-gap>}
+{<partial ^implementation>}
+{<code-and-tests ^evidence-strength>}
+{<The local 2026-09-08 run skipped native comparisons; a 2026-08-28 receipt records ten compared native decision rows. ^limitation>}
+{<A changed Rust plan digest or a mismatched native boolean result on a comparable row should turn the corresponding leg red. ^falsifier>}
+{<A policy allowing a source read yields the same plan digest and successful read in both tested implementations. ^example>}
+{<A null native result on macOS is not evidence of equality. ^counterexample>}
+{<Show compared row count, excluded reasons, runtime version, and skip state alongside parity. ^design-implication>}
+{<Two compiler lanes converging on digest comparison, then a smaller outcome comparison table. ^visual-model>}
+{<Filter comparable and non-comparable rows and inspect why a row is excluded. ^interaction>}
+{<Frozen fixtures, independently computed outputs, and real native tools for native claims. ^prerequisites>}
+{<Parity: agreement on a specified comparison. Digest: content-derived identifier. Comparable row: an operation whose OS result has defined matching semantics. ^glossary>}
+{<high ^confidence>}
+{<Add independent adversarial cases near representability boundaries and count newly exposed mismatches. ^next-experiment>}
+{<gpt-6-astra max /root/harkness_isolation ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<packages/harkness-native/src/parity.ts:305-337,428-478 | Limits comparable rows and represents missing native results explicitly. ^source>}
+{<fleet/reports/dogfood/wall-box-receipt.rn:58-71 | Records ten OS-comparable rows and an actual phantom-file digest defect. ^source>}
+{<https://www.rfc-editor.org/rfc/rfc8785.txt | Canonical serialization supports reproducible hashes; matching hashes alone do not prove execution equivalence. ^prior-art>}
+{<OutcomeParityRow and Leg2Report: packages/harkness-native/src/parity.ts:312-330. ^type-reference>}
+{<Native outcome parity compares filesystem rule-allow and rule-deny rows. ^test-fact>}
+{<Missing native tools produce null parity rather than true. ^test-fact>}
+{<The recorded box run compared ten OS-comparable decision rows. ^test-fact>}
+>}
+
+{< ^insight ^id-iso-010
+{<iso-010 ^id>}
+{<Audit correspondence must expose observed and supplied facts ^title>}
+{<isolation ^domain>}
+{<claimed ^origin>}
+{<The native denial comparison derives a candidate record from child observations, while explicitly receiving bookkeeping and reason taxonomy from context that the kernel does not independently provide. ^claim>}
+{<A useful receipt says which facts were seen and which were supplied. Otherwise a program can accidentally prove its own assertion by copying it into both sides of a comparison. ^plain-language>}
+{<NativeDenialObservation carries exit status, stderr, echoed policy digest, commanded operation, and resource. A classifier requires exit 13 plus Permission denied. Context supplies workspace, revision, principal, clock, and expected reason. Seven fields are compared; enforcement and timestamp are excluded. ^mechanism>}
+{<High relevance for credible evidence and for understanding what the repository calls a theorem in this test harness. ^relevance>}
+{<Use to detect skew between a tested native execution and the independently grounded advisory record. ^applicability>}
+{<This is not remote attestation, a cryptographic proof of arbitrary child honesty, or kernel derivation of semantic reasons such as unknown-resource. ^non-applicability>}
+{<distinctive-integration ^novelty>}
+{<Evidence separation is established. The injectable observation seam and named field mismatches make this particular audit comparison inspectable. ^novelty-basis>}
+{<A controlled static child is assumed; adversarial output spoofing is outside the demonstrated theorem. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<code-and-tests ^evidence-strength>}
+{<The echoed digest originates in a validated CLI argument. The kernel does not independently attest that policy identity or the supplied reason suffix. ^limitation>}
+{<A wrong digest, operation, resource, exit class, or compared field accepted without a named failure would falsify the correspondence check. ^falsifier>}
+{<Replacing the observed digest with zeros causes a policyDigest mismatch in the recorded negative control. ^example>}
+{<Relabeling an advisory record native without a separate observed denial supplies no native evidence. ^counterexample>}
+{<Color observed fields and supplied context differently; explain the remaining trust assumptions next to the receipt. ^design-implication>}
+{<Two evidence streams feed a field-by-field comparison, with context marked separately. ^visual-model>}
+{<Mutate one observed field and see the named failure stage and mismatch. ^interaction>}
+{<A trusted probe child, separate streams, stable fixture semantics, and the matching advisory record. ^prerequisites>}
+{<Observation: measured output. Context: supplied bookkeeping. Attestation: externally authenticated evidence, which this check does not provide. ^glossary>}
+{<high ^confidence>}
+{<Test a deliberately dishonest probe process to document which trust assumptions the comparison cannot remove. ^next-experiment>}
+{<gpt-6-astra max /root/harkness_isolation ^reviewer>}
+{<revised ^review-verdict>}
+{<packages/harkness-native/src/battery-native.ts:527-598,631-681 | Separates observed values from shared context and enumerates comparisons. ^source>}
+{<packages/harkness-native/src/battery-native.ts:700-717 | Produces field-specific mismatch records. ^source>}
+{<fleet/reports/dogfood/wall-box-receipt.rn:108-116 | Records a real-observation digest-skew control. ^source>}
+{<https://www.usenix.org/conference/usenixsecurity19/presentation/torres-arias | in-toto supplies an authenticated supply-chain comparison; this local observation theorem has a smaller trust claim. ^prior-art>}
+{<NativeDenialObservation, NativeDenialContext, NativeDenialTheorem: packages/harkness-native/src/battery-native.ts:543-555,597-603,613-621. ^type-reference>}
+{<The denial classifier requires exit 13 and Permission denied text. ^test-fact>}
+{<The expected semantic reason comes from supplied context. ^test-fact>}
+{<The correspondence comparison excludes enforcement and timestamp fields. ^test-fact>}
+>}
+
+{< ^insight ^id-iso-011
+{<iso-011 ^id>}
+{<Confidentiality depends on where history and indexes live ^title>}
+{<isolation ^domain>}
+{<claimed ^origin>}
+{<A file-access wall can protect a private retrieval corpus only if its index file and historical copies are outside the granted read set. ^claim>}
+{<Hiding a document is ineffective when the worker can read a searchable copy or its old Git contents somewhere else. ^plain-language>}
+{<The battery names separate filesystem, Git-object, and Renown-index channels. LocalBroker skips dot segments; the native plan gives no grant to excluded objects. The private ledger index is placed in a separate database outside the workspace. ^mechanism>}
+{<Critical relevance for a blind comprehension test because answer keys and source can leak through derived artifacts. ^relevance>}
+{<Use when designing dataset layout, retrieval services, build artifacts, and evaluation storage. ^applicability>}
+{<Landlock file-open permissions cannot enforce row-level exclusions inside a readable mixed database. ^non-applicability>}
+{<established-foundation ^novelty>}
+{<Data partitioning to match protection granularity is established. The repository's explicit index and Git channels make the threat concrete. ^novelty-basis>}
+{<The battery does not enumerate every possible cache, archive, generated bundle, or external retrieval service. ^prior-art-gap>}
+{<partial ^implementation>}
+{<code-and-tests ^evidence-strength>}
+{<Dot-directory exclusion is a planner convention in advisory mode; it becomes a protection only when the actual reader is contained. ^limitation>}
+{<An excluded answer appearing through an allowed index, Git object, source map, or cache would falsify source blindness. ^falsifier>}
+{<Store public code search and private answer-key search in separate database files with separate read grants. ^example>}
+{<A SQL WHERE clause is not an OS boundary when the same process can open the entire database. ^counterexample>}
+{<Show copies and projections as part of the data boundary, not only the original file. ^design-implication>}
+{<A private source node fans out to history, indexes, caches, and bundles; every path needs a control. ^visual-model>}
+{<Reveal the leakage graph and highlight which copies a proposed scope still exposes. ^interaction>}
+{<Separate files or services, enforced grants, and an inventory of derived copies. ^prerequisites>}
+{<Index: searchable derived data. Protection granularity: the smallest unit a mechanism can restrict. ^glossary>}
+{<high ^confidence>}
+{<Place random private canaries in source, key, history, and index fixtures and probe each route from the final reader. ^next-experiment>}
+{<gpt-6-astra max /root/harkness_isolation ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<plans/phase0-wall-contract.rn:163-189 | Requires separate index files and names historical leakage. ^source>}
+{<packages/harkness-run/src/broker.ts:828-865 | Defines excluded dot segments and symlink handling. ^source>}
+{<packages/harkness-native/test/battery.test.ts:152-182 | Demonstrates advisory Git and index escapes. ^source>}
+{<https://docs.kernel.org/userspace-api/landlock.html | File-hierarchy rights establish the granularity; they do not express database-row authorization. ^prior-art>}
+{<ResourceUniverse: packages/harkness-core/src/types.ts:110-113; GroundingPlan: packages/harkness-core/src/types.ts:124-134. ^type-reference>}
+{<The wall contract requires the private ledger index in a separate database file. ^test-fact>}
+{<A readable database can expose rows excluded only by a cooperative query filter. ^test-fact>}
+{<Git history is an independently tested leakage channel. ^test-fact>}
+>}
+
+{< ^insight ^id-iso-012
+{<iso-012 ^id>}
+{<Process visibility requires a separately verified mechanism ^title>}
+{<isolation ^domain>}
+{<claimed ^origin>}
+{<The tested cross-principal proc restriction depends on distinct Linux users and a hidepid=2 proc mount, and must not be credited to the Landlock path rules. ^claim>}
+{<A worker can learn information by inspecting another worker's process. A file policy alone is not the evidence used here to close that channel. ^plain-language>}
+{<The native driver explicitly skips the proc case as requires-second-uid. The box runbook separately tests an allowed self-process view and an invisible foreign process under UID separation and hidepid. ^mechanism>}
+{<High relevance for agents whose prompts, environment, credentials, or answer keys may appear in another process. ^relevance>}
+{<Use on Linux when distinct principals really execute under different non-root UIDs and the proc mount enforces the intended visibility. ^applicability>}
+{<It does not isolate two principals that share a UID, certify all IPC channels, or turn macOS's synthetic fixture into a Linux proc test. ^non-applicability>}
+{<established-foundation ^novelty>}
+{<UID separation and proc visibility controls are established Linux mechanisms. The value is mechanism-specific evidence and honest skipped states. ^novelty-basis>}
+{<The live September probe inspected mount options and account existence; it did not execute the full foreign-process negative test. ^prior-art-gap>}
+{<partial ^implementation>}
+{<code-and-tests ^evidence-strength>}
+{<Historical box evidence is dated 2026-08-28. Current mount configuration is necessary but insufficient for a new run's privacy guarantee. ^limitation>}
+{<The evaluation principal reading a foreign principal's protected process data would invalidate the channel claim. ^falsifier>}
+{<The recorded sol process could read its own status while a root process was invisible. ^example>}
+{<Two desktop collaboration agents sharing the same filesystem and account are not separated by their task names. ^counterexample>}
+{<Label the proc channel with UID plus hidepid, and preserve the date of its actual negative probe. ^design-implication>}
+{<Two user identities with a visible self-process and a hidden foreign-process view. ^visual-model>}
+{<Switch same-user and different-user scenarios and explain the changed protection assumption. ^interaction>}
+{<Distinct users, verified mount options, and a live foreign-process probe. ^prerequisites>}
+{<UID: operating-system user identity. proc: Linux process-information filesystem. hidepid: proc visibility control. ^glossary>}
+{<high ^confidence>}
+{<Repeat self-read and foreign-read controls as the exact evaluation identity, without exposing process contents in reports. ^next-experiment>}
+{<gpt-6-astra max /root/harkness_isolation ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<packages/harkness-native/src/battery-native.ts:986-1012 | Refuses to fabricate a Landlock proc test. ^source>}
+{<fleet/reports/dogfood/wall-box-receipt.rn:118-122 | Records own-process success and foreign-process invisibility. ^source>}
+{<https://www.kernel.org/doc/html/latest/filesystems/proc.html | Documents hidepid and process visibility; it does not verify this host's user assignments. ^prior-art>}
+{<NativeSkipReason: packages/harkness-native/src/battery-native.ts:128; NativeTools: packages/harkness-native/src/battery-native.ts:136-155. ^type-reference>}
+{<The native proc driver returns requires-second-uid rather than a Landlock pass. ^test-fact>}
+{<The recorded proc mechanism uses both distinct users and hidepid=2. ^test-fact>}
+{<The current September read-only probe did not rerun the foreign-process access test. ^test-fact>}
+>}
+
+{< ^insight ^id-iso-013
+{<iso-013 ^id>}
+{<Revocation blocks new launches without rewriting old processes ^title>}
+{<isolation ^domain>}
+{<claimed ^origin>}
+{<LocalBroker.revoke advances the workspace revision and spawnScoped rejects stale manifests, while mid-session fencing of an existing child remains outside this advisory implementation. ^claim>}
+{<Canceling a ticket prevents the next admission. It does not automatically remove a worker who already entered. ^plain-language>}
+{<Revisions advance monotonically per broker and workspace. Spawn preflight asks isCurrent before evaluating proc.exec. Issued manifests are immutable; policy change requires new grounding or separately controlled process termination. ^mechanism>}
+{<High relevance for long-running agents and for distinguishing permission freshness from process lifecycle control. ^relevance>}
+{<Use for preventing new work under obsolete manifests and for making policy revisions inspectable. ^applicability>}
+{<Do not promise immediate stop, retroactive data erasure, or removal of authority from an already executing advisory child. ^non-applicability>}
+{<established-foundation ^novelty>}
+{<Revision fencing and capability lifecycle separation are established. The concrete preflight ordering is an implementation contract. ^novelty-basis>}
+{<The reviewed code does not implement a complete long-lived native revocation service. ^prior-art-gap>}
+{<partial ^implementation>}
+{<code-and-tests ^evidence-strength>}
+{<A fresh in-memory broker is a different revision authority; this is not a durable cross-host revocation ledger. ^limitation>}
+{<A stale manifest accepted by a normal non-shadow spawn after revoke would falsify the launch fence. ^falsifier>}
+{<Ground once, revoke the workspace, then attempt another spawn; preflight reports stale-revision. ^example>}
+{<Revoking while a child is already reading does not prove that the read stopped. ^counterexample>}
+{<Separate new-launch status from running-process status and display revision authority. ^design-implication>}
+{<A timeline showing issue, launch, revoke, and denied relaunch, with the existing process on its own lane. ^visual-model>}
+{<Move revocation before or after launch and inspect the different guaranteed outcome. ^interaction>}
+{<The same broker revision authority and a non-shadow preflight path. ^prerequisites>}
+{<Revision fence: rejects older issued state. Fencing a process: actively preventing an existing worker from continuing. ^glossary>}
+{<high ^confidence>}
+{<Add a controlled long-running child and independently test the future native termination or re-grounding protocol. ^next-experiment>}
+{<gpt-6-astra max /root/harkness_isolation ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<packages/harkness-run/src/broker.ts:918-926 | Explicitly excludes mid-session fencing. ^source>}
+{<packages/harkness-run/src/spawn.ts:272-294 | Checks revision before proc.exec and preserves shadow semantics. ^source>}
+{<specs/normative/authority-model-1.0.md:35-38 | Requires new grounding or termination for policy changes. ^source>}
+{<https://docs.kernel.org/userspace-api/landlock.html | Landlock restrictions persist and can only tighten; this broker revision is a separate lifecycle mechanism. ^prior-art>}
+{<Broker: packages/harkness-core/src/ground.ts:107-110; ScopeDecision: packages/harkness-core/src/types.ts:160-173. ^type-reference>}
+{<revoke advances a workspace's broker revision. ^test-fact>}
+{<spawnScoped checks revision before deciding proc.exec. ^test-fact>}
+{<Current advisory revocation does not fence an already running child. ^test-fact>}
+>}
+
+{< ^insight ^id-iso-014
+{<iso-014 ^id>}
+{<The authority manifest omits part of its input witness ^title>}
+{<isolation ^domain>}
+{<claimed ^origin>}
+{<ProtectedManifest lacks a resource-universe digest and a self-verifier; a demonstrated empty-directory universe change can leave all its fields unchanged. ^claim>}
+{<A receipt may accurately describe a decision while failing to record which complete input collection produced it. That limits later verification. ^plain-language>}
+{<BrokerGrant carries ResourceUniverse, but ground retains the plan rather than the universe. planOf accepts a string planDigest from the broker and substitutes an empty string otherwise. The demo contrasts this with Sprint's self-digesting RunManifest. ^mechanism>}
+{<High relevance to provenance: it identifies a concrete missing witness without claiming every current grounding decision is wrong. ^relevance>}
+{<Use when evaluating whether a frozen authority record can independently explain or reproduce its input-dependent result. ^applicability>}
+{<Do not generalize that every universe change is invisible; adding a file can change the recorded plan. ^non-applicability>}
+{<distinctive-integration ^novelty>}
+{<Input provenance and content-addressed records are established. The distinctive finding is uneven adoption across two repository types with related purposes. ^novelty-basis>}
+{<The missing witness is demonstrated in injected broker fixtures; this is not proof of an exploited native authorization failure. ^prior-art-gap>}
+{<partial ^implementation>}
+{<code-and-tests ^evidence-strength>}
+{<The canonical universe records paths and kinds, so even adding its digest would not prove file-content identity. ^limitation>}
+{<A shipped ProtectedManifest verifier and full universe witness would invalidate the current absence claim. ^falsifier>}
+{<Two universes differing only by a non-listable empty directory produce identical ProtectedManifest values in the demo. ^example>}
+{<The demo's added-file universe changes plan.decisions and planDigest. ^counterexample>}
+{<Show policy identity, input identity, and receipt identity as distinct fields, explicitly marking missing ones. ^design-implication>}
+{<A receipt diagram with separate rule, input, result, and time bindings. ^visual-model>}
+{<Change a directory, file path, or file content and see which available witness detects it. ^interaction>}
+{<A clear definition of the input being witnessed and a trustworthy observation boundary. ^prerequisites>}
+{<Witness: recorded evidence of an input. Visa: proposed frozen rule-input-result record. Self-verifier: recomputes integrity from recorded fields. ^glossary>}
+{<high ^confidence>}
+{<Specify the intended universe granularity and exercise the repair against independent filesystem observations. ^next-experiment>}
+{<gpt-6-astra max /root/harkness_isolation ^reviewer>}
+{<revised ^review-verdict>}
+{<packages/harkness-core/src/types.ts:137-147 | Declares the manifest's seven fields. ^source>}
+{<packages/harkness-core/src/ground.ts:485-495 | Trusts the broker's string digest and omits the universe. ^source>}
+{<design/recursive-types/demo/visa-provenance.test.ts:301-390 | Demonstrates identical and changed universes plus fabricated digest acceptance. ^source>}
+{<packages/sprint-core/src/manifest.ts:51-66,199-253 | Supplies the contrasting self-digesting run record. ^source>}
+{<https://www.usenix.org/conference/usenixsecurity19/presentation/torres-arias | in-toto establishes input and artifact provenance as prior art; it does not prove this manifest's adequacy. ^prior-art>}
+{<ProtectedManifest: packages/harkness-core/src/types.ts:137-147; RunManifest: packages/sprint-core/src/manifest.ts:62-66. ^type-reference>}
+{<ProtectedManifest has no universeDigest field. ^test-fact>}
+{<The demo's empty-directory change can leave ProtectedManifest identical. ^test-fact>}
+{<The demo's added-file change is witnessed by the plan. ^test-fact>}
+>}
+
+{< ^insight ^id-iso-015
+{<iso-015 ^id>}
+{<A sealed visa proves consistency rather than truth ^title>}
+{<isolation ^domain>}
+{<claimed ^origin>}
+{<The demo SealedManifest adds universe, plan, and self digests plus a content-derived identity, but its verifier cannot detect a consistently recorded false universe. ^claim>}
+{<A tamper-evident receipt can show that its fields agree. It cannot prove that the person who filled it out told the truth. ^plain-language>}
+{<sealedGround observes the same BrokerGrant used by grounding. sealManifest recomputes plan and universe digests, hashes the timeless projection, adds identity and groundedAt, and deep-freezes the result. The verifier checks internal consistency. ^mechanism>}
+{<High relevance for resisting the common leap from a hash to trustworthy provenance. ^relevance>}
+{<Use to detect field tampering and distinguish recorded universes while retaining explicit observation trust. ^applicability>}
+{<Do not use it as proof of external filesystem fidelity, signer authorization, time authenticity, or actual native enforcement. ^non-applicability>}
+{<established-foundation ^novelty>}
+{<Canonical hashing and content addressing are established. The demo applies them to a specific missing authority witness. ^novelty-basis>}
+{<The demo is not a protected-core repair and introduces no authenticated observation mechanism. ^prior-art-gap>}
+{<partial ^implementation>}
+{<code-and-tests ^evidence-strength>}
+{<The direct sealManifest function accepts a supplied universe; an internally consistent seal over the wrong universe passes. Excluding time yields reproducible content identity, not authenticated timestamp evidence. ^limitation>}
+{<A mutated digested field accepted without recomputation would falsify consistency; a liar rejected solely by hashing would contradict the observed limitation. ^falsifier>}
+{<Changing universeDigest without changing the self digest causes verification to fail. ^example>}
+{<A lying broker supplies an internally coherent but false universe and the verifier passes. ^counterexample>}
+{<Use separate badges for internally consistent, authenticated observation, and actual enforcement. ^design-implication>}
+{<A sealed receipt with a verified internal loop and an explicitly unverified arrow from the world. ^visual-model>}
+{<Offer tampered-field and dishonest-observer scenarios; show why their outcomes differ. ^interaction>}
+{<Canonical serialization and a defined trusted observer for any external-truth claim. ^prerequisites>}
+{<Content address: identity derived from recorded content. Integrity: unchanged agreement of bytes. Fidelity: correspondence to reality. ^glossary>}
+{<high ^confidence>}
+{<Bind seals to authenticated observations and compare independent enumeration against broker claims. ^next-experiment>}
+{<gpt-6-astra max /root/harkness_isolation ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<design/recursive-types/demo/sealed-manifest.ts:74-100,136-146,202-217 | Defines the seal and explicitly limits it to internal consistency. ^source>}
+{<design/recursive-types/demo/visa-provenance.test.ts:486-523 | Tests wrong-universe and dishonest-broker cases that still verify. ^source>}
+{<https://www.rfc-editor.org/rfc/rfc8785.txt | Canonicalization makes hashing repeatable; it does not authenticate the source facts. This implementation is not claimed to be JCS. ^prior-art>}
+{<SealedManifestDraft, SealedManifest, SealOutcome: design/recursive-types/demo/sealed-manifest.ts:74-100. ^type-reference>}
+{<SealedManifest is a demo wrapper and does not change packages/harkness-core. ^test-fact>}
+{<The seal's self digest excludes groundedAt. ^test-fact>}
+{<A consistently false supplied universe can pass verifySealedManifest. ^test-fact>}
+{<iso-014 identifies the missing input witness this prototype addresses. ^relation>}
+>}
+
+{< ^insight ^id-iso-016
+{<iso-016 ^id>}
+{<Authorization must precede every content projection ^title>}
+{<isolation ^domain>}
+{<claimed ^origin>}
+{<The authority model requires disjoint governed document regions and authorization before projections such as search counts, previews, history, embeddings, and prompts. ^claim>}
+{<Removing a private paragraph from the main page is insufficient if a title, preview, count, or search result still reveals it. ^plain-language>}
+{<The normative model rejects overlapping or nested governed regions because a readable parent can contain a denied child. It requires each derived view to start from authorized content. ^mechanism>}
+{<High relevance for both product privacy and website-only evaluation, where hidden DOM and metadata are extra observation channels. ^relevance>}
+{<Use as an architectural requirement for content services and for deciding which website projections a blind agent may receive. ^applicability>}
+{<The inspected file-oriented Harkness implementation does not demonstrate a complete region authorization service across every projection. ^non-applicability>}
+{<established-foundation ^novelty>}
+{<Complete mediation and avoiding derived-data leakage are established security ideas. The laminar annotation versus disjoint authority distinction is the repository's design application. ^novelty-basis>}
+{<No complete end-to-end implementation or proof across all enumerated projections was found in the inspected scope. ^prior-art-gap>}
+{<proposed ^implementation>}
+{<design-only ^evidence-strength>}
+{<The normative requirement must not be presented as deployed document-region containment. ^limitation>}
+{<Any forbidden child's text, existence, or derived answer appearing through an allowed projection would falsify that projection's privacy claim. ^falsifier>}
+{<A search preview and count are computed after the private region is removed from the authorized view. ^example>}
+{<Hiding private text with CSS while leaving it in an agent-readable DOM violates the intended observation boundary. ^counterexample>}
+{<Inventory every visible and machine-readable projection; keep disqualifying privacy caveats discoverable. ^design-implication>}
+{<An authorization filter before a fan-out into page, search, preview, history, and prompt. ^visual-model>}
+{<Compare authorization-before-projection with filtering only the final visible page. ^interaction>}
+{<Defined principals, disjoint authority regions, and mediation of every derived view. ^prerequisites>}
+{<Projection: a derived view of content. Laminar: nested or non-overlapping annotations. Governed region: the disjoint unit of authority. ^glossary>}
+{<medium ^confidence>}
+{<Build a projection-leak suite with hidden-region canaries and test counts, previews, DOM, metadata, history, and exported prompts. ^next-experiment>}
+{<gpt-6-astra max /root/harkness_isolation ^reviewer>}
+{<revised ^review-verdict>}
+{<specs/normative/authority-model-1.0.md:68-78 | States disjoint governed regions and authorization before projection. ^source>}
+{<packages/harkness-core/src/types.ts:102-134 | The inspected concrete universe and plan are file/directory oriented. ^source>}
+{<https://www.cl.cam.ac.uk/research/security/capsicum/papers/2010usenix-security-capsicum-website.pdf | Compartmentalization provides the established foundation; it does not implement Renown region projections. ^prior-art>}
+{<ResourceKind and GroundingPlan: packages/harkness-core/src/types.ts:102-134; no complete region-authorization type was established here. ^type-reference>}
+{<Renown annotations carry no authority by default in the authority model. ^test-fact>}
+{<The normative model rejects nested governed authority regions. ^test-fact>}
+{<The complete projection requirement is not demonstrated by the inspected file-oriented implementation. ^test-fact>}
+{<K-08 ^prior-claim>}
+{<D-08 ^prior-claim>}
+>}
+
+{< ^insight ^id-iso-017
+{<iso-017 ^id>}
+{<A read-only build sandbox protects integrity, not source secrecy ^title>}
+{<isolation ^domain>}
+{<inferred ^origin>}
+{<Fleet's Linux verifier protects mounted project and authority trees from writes while intentionally exposing them for reading; it is unsuitable as an unchanged source-blind evaluation venue. ^claim>}
+{<A library can let a builder read its books while preventing edits. That is useful protection, but it cannot test whether a reader learned without opening those books. ^plain-language>}
+{<verify-project.sh requires Linux and a digest-addressed image, disables networking, uses a read-only container with dropped capabilities and no_new_privileges, mounts both source trees read-only, and copies selected project material into scratch for execution. ^mechanism>}
+{<High relevance for reusing infrastructure correctly and distinguishing integrity, confidentiality, and availability requirements. ^relevance>}
+{<Use for bounded external-consumer verification against the canonical Soverain authority. ^applicability>}
+{<Do not use the unmodified verifier for a test that forbids reading repository source or requires direct network model access. ^non-applicability>}
+{<established-foundation ^novelty>}
+{<Disposable read-only container verification is established. Canonical-authority mounting is the repository-specific constraint. ^novelty-basis>}
+{<A new image, reduced mount set, or trusted broker would require its own validation; none was prepared in this review. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<code-and-tests ^evidence-strength>}
+{<Configuration inspected is not a live hostile-fixture pass. The current root Podman image inventory was empty; other users' image stores were not inventoried. ^limitation>}
+{<A write to a mounted read-only source or unexpected network access from the exact verifier would falsify its corresponding protection. ^falsifier>}
+{<An external project builds in scratch while reading the canonical stack through SOVERAIN2_ROOT. ^example>}
+{<An agent can read /soverain2 source even though the mount is read-only. ^counterexample>}
+{<Name the protected property on every sandbox card: read restriction and write restriction are separate controls. ^design-implication>}
+{<Mount diagram with independent read and write arrows and a disconnected network port. ^visual-model>}
+{<Compare a build-verification mount plan with a source-blind evaluation mount plan. ^interaction>}
+{<Linux, rootless Podman venue, reviewed immutable image, canonical inputs, and adequate scratch limits. ^prerequisites>}
+{<Read-only: prevents writes, permits reads. Integrity: preservation against unauthorized changes. Confidentiality: restriction of disclosure. ^glossary>}
+{<high ^confidence>}
+{<Run the hostile fixture in the exact digest-pinned image and record denied writes, networking, and host-socket access. ^next-experiment>}
+{<gpt-6-astra max /root/harkness_isolation ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<fleet/linux/podman/verify-project.sh:4-30,40-56 | Defines Linux guard, immutable image requirement, network policy, and read-only source mounts. ^source>}
+{<plans/phase0-wall-contract.rn:131-148 | Separates Fleet consumer verification from the kernel-specific wall development venue. ^source>}
+{<fleet/test/linux-kit.test.ts:27-42 | Pins security flags and hostile-fixture categories through static source assertions, not live container execution. ^source>}
+{<https://docs.podman.io/en/latest/markdown/podman-run.1.html | Documents container mount and network controls; it does not verify this Fleet run. ^prior-art>}
+{<The verifier is a shell entry point with PROJECT_ROOT, SOVERAIN2_ROOT, and ACCEPTANCE_COMMAND arguments; no exported TypeScript type is implied. ^type-reference>}
+{<The Fleet verifier mounts /soverain2 read-only. ^test-fact>}
+{<Read-only mounts permit source reads. ^test-fact>}
+{<The unmodified verifier disables networking. ^test-fact>}
+>}
+
+{< ^insight ^id-iso-018
+{<iso-018 ^id>}
+{<A fresh response canary distinguishes a working agent from a healthy-looking launcher ^title>}
+{<isolation ^domain>}
+{<claimed ^origin>}
+{<Fleet's spawn preflight requires a fresh canary token as a standalone answer line; exit status, stored login state, and an echoed prompt cannot independently pass it. ^claim>}
+{<Before spending a scoped job, ask the actual model to return a new unpredictable word. A cached login check or an empty successful process is not enough. ^plain-language>}
+{<The driver generates a fresh token, keeps stdout and stderr separate, and accepts only the expected answer line. Failure classification runs when no answer arrived; retry errors do not veto a later valid answer. ^mechanism>}
+{<High relevance for attributing evaluation failure correctly: unavailable model access must not become a false claim about comprehension. ^relevance>}
+{<Use immediately before a real model run with the same identity and invocation shape. ^applicability>}
+{<The canary does not prove subsequent task completion, model honesty, source blindness, or durable authentication. ^non-applicability>}
+{<distinctive-integration ^novelty>}
+{<Fresh challenge-response testing is established. The exact answer-line and stream separation handle measured CLI failure modes. ^novelty-basis>}
+{<The historic successful model calls were Sol and Terra; this review did not perform a fresh Luna model call. ^prior-art-gap>}
+{<implemented ^implementation>}
+{<code-and-tests ^evidence-strength>}
+{<Invocation-format drift can produce false negatives. Authentication may expire after preflight, so the actual run must still be checked. ^limitation>}
+{<A merged prompt echo, stale token, silent exit zero, or wrong model response passing the classifier would falsify the positive-verification contract. ^falsifier>}
+{<A transient error followed by the exact fresh answer passes because the model actually responded. ^example>}
+{<A log containing the token only inside the echoed request fails. ^counterexample>}
+{<Display model access failure separately from task score and show whether the canary was measured or simulated. ^design-implication>}
+{<A fresh token travels to the model; the answer stream returns through an exact-match gate. ^visual-model>}
+{<Compare stale token, echoed prompt, retry-then-success, and silent exit examples. ^interaction>}
+{<Authorized model access, correct invoking identity, explicit working directory, separate streams, and a bounded deadline. ^prerequisites>}
+{<Canary: fresh value expected from the live service. Preflight: small check before the real task. ^glossary>}
+{<high ^confidence>}
+{<Run a fresh Luna canary only through the final authorized observation-only harness, then record the exact tool inventory separately. ^next-experiment>}
+{<gpt-6-astra max /root/harkness_isolation ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<fleet/spawn/preflight-contract.rn:65-104 | Specifies invocation, fresh token, standalone-line check, and retry ordering. ^source>}
+{<fleet/spawn/preflight-contract.rn:165-207 | Records identity and working-directory failures and forbids credential copying. ^source>}
+{<fleet/spawn/test/preflight.test.ts:103-160 | Tests success-shaped and echoed-prompt failures. ^source>}
+{<https://docs.kernel.org/dev-tools/kselftest.html | Positive executable checks are established testing practice; this source does not define Fleet's model-auth protocol. ^prior-art>}
+{<PreflightReason, PreflightObservation, PreflightVerdict: fleet/spawn/preflight.ts:24-54. ^type-reference>}
+{<A zero exit code alone cannot pass the preflight. ^test-fact>}
+{<The expected token must be a standalone answer line. ^test-fact>}
+{<A valid returned canary takes precedence over earlier retry errors. ^test-fact>}
+>}
+
+{< ^insight ^id-iso-019
+{<iso-019 ^id>}
+{<Website-only evaluation needs a restricted observation channel ^title>}
+{<isolation ^domain>}
+{<inferred ^origin>}
+{<A fresh model can be source-blind only when its actual inputs and executable capabilities exclude source and answer keys; a cooperative prompt or named Harkness scope is insufficient. ^claim>}
+{<To test learning from a website, give the reader only what the website visibly shows and the controls needed to use it. Do not also hand it the notes, hidden markup, or grading sheet. ^plain-language>}
+{<A trusted browser can emit pixels or visible accessibility data to a fresh model. A closed broker accepts only validated UI actions and rejects paths, code execution, arbitrary URLs, source retrieval, and answer-key access. A separate scorer holds private answers. OS containment and model tool restriction are distinct proof obligations. ^mechanism>}
+{<Critical relevance to the requested 99-percent comprehension claim: hidden access would contaminate the measurement. ^relevance>}
+{<Use for fixed and held-out website comprehension trials after freezing the rendered version, prompts, observations, and scorer. ^applicability>}
+{<A broker-only result cannot be called Harkness OS containment. A correct model score cannot certify human usability or accessibility. ^non-applicability>}
+{<established-foundation ^novelty>}
+{<Capability minimization and controlled experimental observation are established. Their application to the atlas is a proposed evaluation architecture. ^novelty-basis>}
+{<No valid isolated Luna comprehension trial ran during this review; a ready broker with a verified empty or restricted tool surface remains unestablished. ^prior-art-gap>}
+{<proposed ^implementation>}
+{<design-only ^evidence-strength>}
+{<The parent reported sandboxed CLI initialization failures, then a successful escalated ephemeral Luna call reporting only functions.exec, functions.wait, and functions.request_user_input while the code-mode host was disabled. Negative access probes and a usable browser broker were still pending at this analysis handoff; the model's tool report alone is insufficient. ^limitation>}
+{<Any source canary, answer-key canary, raw HTML, hidden DOM, unrestricted filesystem tool, or inherited source context visible to the reader invalidates the blind trial. ^falsifier>}
+{<Luna requests a scroll in a strict schema; the trusted broker returns the resulting screenshot without page source. ^example>}
+{<A source-informed collaboration agent with instructions not to read files is an exploratory reader, not a blind evaluator. ^counterexample>}
+{<Report exact observation channel, tool inventory, isolation evidence, model, version, and held-out score with every trial. ^design-implication>}
+{<Three compartments: trusted renderer and browser, restricted reader, private scorer; only pixels, UI actions, and answers cross the named boundaries. ^visual-model>}
+{<Let readers inspect a redacted observation transcript and the negative-probe verdicts without exposing the private key. ^interaction>}
+{<Fresh context, verified restricted tools, trusted browser broker, private scoring data, negative probes, and frozen artifacts. ^prerequisites>}
+{<Source-blind: source cannot enter the evaluated reader's observation channel. Broker: trusted mediator of permitted requests. Held-out: fresh questions excluded from iteration feedback. ^glossary>}
+{<medium ^confidence>}
+{<Verify an exact closed tool inventory, run negative canary probes and a positive UI task, then execute fixed and held-out trials separately. ^next-experiment>}
+{<gpt-6-astra max /root/harkness_isolation ^reviewer>}
+{<accepted-with-limits ^review-verdict>}
+{<research/insight-atlas/authoring-contract.rn:34-38 | Requires frozen evidence, demanding tests, and enforced source blindness. ^source>}
+{<packages/harkness-run/src/spawn.ts:15-21 | Establishes why advisory scope declarations are insufficient. ^source>}
+{<packages/harkness-native/native/harkness-policy/src/compile.rs:684-686 | Ordinary native output cannot directly serve a TCP model client. ^source>}
+{<https://developers.openai.com/api/reference/cli/resources/responses/methods/create | Responses exposes tool selection controls; a configured request still needs end-to-end broker verification. ^prior-art>}
+{<https://developers.openai.com/api/docs/models/gpt-5.6-luna | Verifies the requested model's text/image inputs and function interface; it does not verify this account's usable access. ^prior-art>}
+{<Existing Harkness KnownOperation vocabulary: packages/harkness-core/src/types.ts:40-49. Browser click and scroll are not added to that frozen vocabulary by this proposal. ^type-reference>}
+{<A source-informed agent cannot serve as a fresh source-blind evaluator. ^test-fact>}
+{<A broker-only capability restriction is different from Harkness OS containment. ^test-fact>}
+{<The inspection did not establish a valid isolated Luna comprehension score. ^test-fact>}
+{<iso-005, iso-008, iso-011, and iso-016 are required privacy and evidence dependencies. ^relation>}
+>}

@@ -1,0 +1,77 @@
+#!renown/1.1
+# Renown agent log — writing a Rust backend in Lean, with the contract in renown and the claims in the code, 2026-09-11 17:10 EDT
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code subagent of the CatScript build session, worktree .worktrees/catscript-rust, branch build/catscript-rust, commit 9598d31
+model: Claude Opus 5
+task: the Rust emitter workstream of CatScript — a runtime of verbatim Rust with no crates held as a string in Lean, an emitter from the frozen typed core to one self-contained file, and an end-to-end suite that compiles the output with rustc and compares the bytes it prints
+inputs: catscript/language.rn, the contract, twenty-nine sequences of which three sections are this workstream's | catscript/lean/CatScript/Syntax.lean, Prelude.lean, Builtins.lean, Number.lean, all frozen, all carrying renown in their docstrings | catscript/README.md | catscript/examples/, five programs and fifty-three lines of expected stdout | portraits/sarthak-2026-09-08-1336.rn
+outputs: catscript/lean/CatScript/RustPrelude.lean | catscript/lean/CatScript/Rust.lean | catscript/lean/Tests/Rust.lean | portraits/observations/2026-09-11-1710-opus-5-catscript-rust-emitter.rn | this file
+tools: rustc 1.97.1 for every case, run from Lean through IO.Process with the dynamic-loader variables unset | lake build and lake env lean | bun packages/renown-index/src/cli.ts check, two files, two runs, zero diagnostics | a scratch directory outside the repository for every .rs the suite writes
+measured: 2,232 lines written across three files, of which 580 are Rust inside a Lean raw string and 770 are the emitter | 44 renown sequences written into Lean docstrings and Rust comments, against 40 read from the frozen files and the contract | 9 test cases, 8 of them a full rustc compilation and a process run, 53,000 bytes and 1,487 lines of Rust emitted for the largest | one defect found in a frozen file, by transcription
+^agent-log ^catscript ^rust-emitter>}
+
+## What I did with the language, in order
+
+{<Read `language.rn` by rag rather than by section. Three of its twelve sections are this workstream's, and the sequences say which: `^rule ^show-format ^one-format` on the sequence that fixes how a number and a string print, `^rule ^rust-mapping ^clone-on-use` on the sequence that fixes the whole type mapping, `^rule ^lens ^machine ^proved-prelude` on the sequence that ties the prelude's two data types to Poly.lean's theorems. I read those three closely and skimmed the rest, and nothing in the rest turned out to bind me. The saving is real and it is the reading order, not the compression: the rags told me where the normative sentences were before I read any of them. ^fact ^ordered ^read-by-rag>}
+
+{<Read the frozen files' docstrings as claims about cost. Syntax.lean opens with a sequence saying it is the contract between five modules and that a change there is a change to five modules, tagged `^constraint ^contract`. That is not documentation, it is a price, and it is the reason this session worked around a defect rather than fixing it. One sequence did the work that a CONTRIBUTING file would have done in a page, and it did it at the point of temptation. ^fact ^judgment ^confidence[0.85] ^a-price-written-where-the-temptation-is>}
+
+{<Wrote my own rules as renown sequences BEFORE writing the code they govern, and one of them broke. The dispatch gave me a boxing rule in prose: box a recursive field, because "`Vec`, `Option`, `Result` and `Rc<dyn Fn>` already box". I wrote that as a sequence in the emitter's header and read it back as a proposition, which is when it fell over: `Option<T>` stores its `T` inline, so the prelude's `PList(items: List<Pat>, rest: Option<Pat>)` would have been a Rust type of infinite size and nothing would have compiled. The corrected rule — box at the field boundary when the field's type reaches the enclosing type through inline positions only, where `Vec` and `Rc` stop the search — is now the sequence in the file. Writing the rule as a claim is what made it falsifiable at the cost of reading it once. This is the second session in the corpus to report that effect and the first to report it on a rule that had not been written yet. ^fact ^judgment ^confidence[0.9] ^confirms(a-contract-clause-is-a-proposition) ^the-rule-broke-when-it-was-written-down>}
+
+{<Wrote renown three host languages deep. The runtime is Rust; the Rust lives in a Lean raw string literal; the Lean file is a module of a Lake library. A sequence like the one above `cat_num_text` is a `//` comment in Rust, inside `r##"…"##` in Lean, inside a `.lean` file — and it reads identically at every layer, because the notation has no host. That property is the one I would not have predicted and the one I would most want kept: every other documentation convention I could have used there would have had to be escaped, or would have collided with the host's comment syntax, or would have been unreadable in the emitted artifact. It ships, too: the sequences are in the generated `.rs` that a user compiles. ^fact ^judgment ^confidence[0.85] ^new ^one-notation-three-hosts>}
+
+{<Used a renown sequence as the note that a frozen file is wrong. Prelude.lean's `List.insertBy` compares `key(x) <= key(y)`; `examples/shapes.out` shows the order only `key(x) < key(y)` produces. I could not fix either file, so the correction lives as a sequence in the test that depends on it, tagged `^fact ^defect ^frozen-file-disagreement`, next to the transcription that takes the corrected form. The defect is now readable at the place where someone would otherwise wonder why the test disagrees with the prelude, and it is greppable by rag rather than by prose. ^fact ^defect-as-a-sequence>}
+
+{<Wrote the observation and this log, validating each with `bun packages/renown-index/src/cli.ts check … --profile markdown`. Both passed on the first run. The hazards that would have broken them — a meta-tree child must begin with a letter, a scalar goes in square brackets, an evidence tag goes in backticks with no caret — I learned by reading an existing log rather than from the dispatch, which cost one file read. ^fact ^checked>}
+
+## What it made easier, and what it made harder
+
+{<Easier: reading five frozen files written by one other agent as one instrument. The contract, the syntax tree, the builtin table and the number format are four documents in two languages with the same field grammar, and the thing I needed from each — the normative sentence, the frozen warning, the `rust` column, the round-trip guarantee — was addressable by rag rather than by position. I never had to reconcile a vocabulary. ^judgment ^confidence[0.85] ^easier>}
+
+{<Easier: disbelieving prose. Twice in this session a sentence written as a renown claim turned out to be false — the dispatch's boxing rule and, one level down, a frozen implementation against a frozen expectation — and both times the form of the sentence is what made the check obvious. Prose that asserts an invariant invites the reader to test it; prose that describes behaviour does not. ^judgment ^confidence[0.85] ^easier>}
+
+{<Harder: nothing checks the renown inside code. Forty-four of the sequences I wrote are in Lean docstrings and Rust comments, and `renown check` reads neither — it takes `.rn` files. ADR-0030 says every code comment is authored as renown, and in this session that rule was kept by hand and verified by nobody; a malformed rag in a docstring would have shipped. The language's one enforcement mechanism stops exactly at the boundary where most of its instances live. ^judgment ^confidence[0.9] ^harder>}
+
+{<Harder: the deliverable is not prose. Twenty-two hundred lines of Lean and Rust are the work, and renown can say things about them but cannot hold them; the join between the claim and the code is proximity, which is a convention and not a link. When I moved the Rust prelude from a scratch file into the Lean string by script, the sequences moved with it by luck of position rather than by any relation the tooling knows. ^judgment ^confidence[0.8] ^harder>}
+
+{<Neither easier nor harder, and worth recording: the contract is renown and the frozen syntax tree is Lean, and the two disagree about nothing. The one place a disagreement would have been expensive — what `show` prints for a number — is a sequence in `language.rn` and ninety-five lines of proved Lean in `Number.lean`, and the sequence is the readable form of what the code guarantees. A specification in renown beside an implementation in a proof assistant is a shape this corpus should have more of. ^judgment ^confidence[0.75] ^specification-beside-proof>}
+
+## Ideas
+
+{<**`renown check --source`: extract `{<…>}` sequences from comments in `.lean`, `.rs`, `.ts` and `.py` and validate them exactly as in a `.rn` file.** ADR-0030 makes every developer-facing comment renown; nothing verifies it, so the rule is kept by whoever remembers. The extractor is small — a comment scanner per host and the existing parser — and it would turn a convention into a receipt. ^idea ^stack-change ^confidence[0.85] ^salience[0.8] ^well-being[0.75] ^excitement[0.8] ^drift[0.1]>}
+
+{<Alternative: a lint that only checks rag well-formedness in comments and does not parse sequences, which is cheaper and catches the failure that actually happens, a malformed tag. ^alt-1 ^confidence[0.6] ^salience[0.55]>}
+
+{<Alternative: leave it, and rely on the fact that a malformed sequence in a comment costs nothing at run time. True today, and it makes the corpus of code comments unindexable — which is the half of ADR-0030 nobody is collecting. ^alt-2 ^confidence[0.4] ^salience[0.5]>}
+
+{<**A rag that names the test which would fail if a claim were false: `^enforced-by(case-name)`.** Every invariant I wrote in this session is either covered by one of the nine cases or is not, and nothing in the file records which. With the rag, the unenforced claims are one query, and a claim that names a case that no longer exists is a broken link the indexer can already find. ^idea ^stack-change ^confidence[0.8] ^salience[0.75] ^well-being[0.7] ^excitement[0.7] ^drift[0.1]>}
+
+{<Alternative: put the claim in the test instead of in the implementation, which is where a test name is already unambiguous. It moves the invariant away from the code it constrains, which is the property that made it useful here. ^alt-1 ^confidence[0.5] ^salience[0.5]>}
+
+{<Alternative: derive the link from the checker rather than the author — a claim is enforced if some test's name or body contains its rag. No authoring cost and a much weaker relation. ^alt-2 ^confidence[0.45] ^salience[0.45]>}
+
+{<**Put the syntax hazards in every dispatch that asks for renown.** Three sentences — a meta-tree child begins with a letter, a scalar is `^name[x]`, an evidence tag goes in backticks without a caret — cost the dispatcher nothing and cost this session one file read to recover. The preamble already carries the schema names; it does not carry the three rules that actually break a first draft. ^idea ^prompting-change ^confidence[0.8] ^salience[0.7] ^well-being[0.65] ^excitement[0.5] ^drift[0]>}
+
+{<Alternative: have the checker's error messages carry the rule, which they partly do — `RN004: malformed tag token` names the failure but not the fix. ^alt-1 ^confidence[0.6] ^salience[0.55]>}
+
+{<Alternative: a `renown new observation` scaffold that emits a valid skeleton, so the first draft is never malformed. More machinery, and it makes the shape a default rather than a choice. ^alt-2 ^confidence[0.5] ^salience[0.5]>}
+
+{<**Let a compiler emit its contract into its output.** The generated `.rs` begins with one line of provenance; it could begin with a renown record naming the emitter's version, the naming scheme and the boxing rule, as a `//` comment. Then the artifact carries the contract to wherever it lands, and a reader of the generated file — who is by construction not reading the emitter — can grep the same rags the emitter's source uses. This session's integrator needs exactly that record and will get it from a final report instead. ^idea ^stack-change ^confidence[0.6] ^salience[0.6] ^well-being[0.6] ^excitement[0.65] ^drift[0.1]>}
+
+{<Alternative: a `catscript build --explain` that prints the scheme on demand, keeping the emitted file clean. ^alt-1 ^confidence[0.5] ^salience[0.5]>}
+
+{<Alternative: keep the scheme only in the emitter's docstring, where it is now. One copy, and the artifact says nothing about itself. ^alt-2 ^confidence[0.45] ^salience[0.4]>}
+
+{<**Give an expected-output corpus one renown sidecar per example, saying what each line proves.** Five `.out` files are the only unambiguous instruction in this commission and they are bytes with no metadata, so a workstream that can satisfy nine of eleven lines has no way to say which nine. A sidecar of one sequence per line, each naming the feature it exercises, would let a partial implementation report its coverage against the oracle instead of against its own tests. ^idea ^stack-change ^confidence[0.65] ^salience[0.6] ^well-being[0.6] ^excitement[0.6] ^drift[0.1]>}
+
+{<Alternative: name the features in the `.cat` source as comments, which is where a reader already looks, and leave the `.out` files as pure bytes. ^alt-1 ^confidence[0.55] ^salience[0.5]>}
+
+{<Alternative: no sidecar; a workstream that cannot satisfy a line says so in prose, which is what happened here. ^alt-2 ^confidence[0.4] ^salience[0.35]>}
+
+## How I would use renown differently
+
+{<I would write the invariant before the code in every case, not in most. The three sequences at the head of the emitter — the naming scheme, the boxing rule, the reserved prefix — were written first and each one changed the code beneath it; the sequences I wrote afterwards, over the builtins, only described what was already there and found nothing. The order is the whole of the benefit, and I discovered it by accident on the one rule that was handed to me in prose. ^judgment ^confidence[0.85] ^write-the-claim-first>}
+
+{<I would put the numbers in the record header and nowhere else. Writing this log, every number I wanted was one shell command, and the header's `measured` line is where a later reader will look for all of them; the temptation to scatter them through the prose is strong and makes them unfindable. ^judgment ^confidence[0.7] ^numbers-in-the-header>}

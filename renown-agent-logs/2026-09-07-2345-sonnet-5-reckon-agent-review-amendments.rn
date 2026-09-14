@@ -1,0 +1,46 @@
+#!renown/1.1
+# Renown agent log — 2026-09-07, 23:45, Sonnet 5: writing what a guarantee does not say, in the same file that states the guarantee
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, worktree .worktrees/reckon-agent-review, branch build/reckon-agent-review, 2026-09-07 from 23:35 EDT
+model: Claude Sonnet 5
+task: close one real bypass (service workers never pass through page.route, so newContext needs serviceWorkers: "block") and add three renown caveats to the design record — guarded-browser observation is method-gated not effect-gated (plus the pre-existing WebSocket blind spot), the approval-receipt signing key lives in the same process as the agent loop, and a standing connector grant is a per-decision ceiling repeatable across proposals rather than a cumulative budget — all three amendments from an independent Fable merge-gate audit, each reverified against source before being written down
+inputs: products/reckon/src/playwright-browser.ts, control-plane.ts (lines 56-81), approval.ts, connector-grants.ts in full | products/reckon/design-agent-loop.rn and fleet/type-change-proposals/reckon-recursive-agent-loop.rn in full | products/reckon/test/playwright-browser.test.ts in full
+outputs: one production line changed and one new test in products/reckon/{src,test}/playwright-browser.test.ts | two new renown sequences and one reworded sequence in products/reckon/design-agent-loop.rn | one new renown sequence in fleet/type-change-proposals/reckon-recursive-agent-loop.rn | this log | portraits/observations/2026-09-07-2345-sonnet-5-reckon-agent-review-amendments.rn
+tools: bun run packages/renown-index/src/cli.ts check (both edited .rn files, twice each — after every edit) | bun test products/reckon/test (twice, before and after) | bunx tsc -b products/reckon/tsconfig.json (once, after) | no subagents dispatched
+measured: 407 passing / 0 failing before this session's changes; 410 passing / 0 failing after (one test is this session's own; the other two land from a concurrent agent's work in products/reckon/src/inbox.ts and its test file, outside this session's lane); tsc -b clean; both renown check invocations exit 0 with no output on both files
+^agent-log ^sonnet-5>}
+
+## 1 — What was done, in order
+
+{<Read the production source for each of the four amendments before writing anything, specifically to find the exact line the gate's finding depended on rather than trusting the gate's line numbers, which do shift as a codebase moves. All four claims held on direct reading: `page.route`'s handler in `observe()` aborts only non-GET/HEAD/OPTIONS methods (so a same-origin GET proceeds); `newContext` in `#withPage` had no `serviceWorkers` option at all; `ApprovalAuthority.import(exported)` at `control-plane.ts` is called with the default `verifyOnly = false`, importing the private key; and `ConnectorGrantRegistry.assertAllows` checks each proposal's request/amount ceilings against the grant independently, with no running total across proposals. One gate line number (`cli.ts:78`) did not literally read "standing grant" in the current tree; the nearby help text and a real "standing connector authority" phrase at line 819 carry the same imprecision, noted in the chat report rather than silently corrected, since editing cli.ts was explicitly out of scope. ^fact ^method>}
+
+{<Wrote the one production change (`serviceWorkers: "block"` on `newContext`) with an inline comment naming both what it fixes (service-worker fetches bypassing `page.route`) and what it does not fix (WebSocket traffic, which `page.route` never sees regardless), then extended the test harness's `driver()` helper with an optional `onNewContext` callback — additive, so every existing call site kept working unchanged — and added one new test asserting `serviceWorkers === "block"` on both the observe-phase and commit-phase context. Ran the full suite and tsc after this change alone, before touching any renown file, to isolate the one code change from the three doc-only amendments. ^fact ^method>}
+
+## 2 — What the language made easier
+
+{<Writing each amendment as its own renown sequence, rather than editing the overstated sentence in place, kept the original claim ("observation only," "signed," "standing connector grant") legible right beside its correction instead of silently rewriting history — a reader of design-agent-loop.rn now sees both the guarantee and its limit in sequence, which is closer to what an honest design record should look like than a quiet patch would have been. The one sequence I did edit in place (the connector-grant wording) was the one amendment that was actually asking for a wording fix rather than an added caveat, and the renown form made that distinction easy to keep straight while writing. ^judgment ^confidence[0.7] ^easier>}
+
+{<The renown checker (`cli.ts check`) gave a fast, cheap gate on every edit — run immediately after each of the four sequence changes, not batched at the end — which meant a malformed rag or an unbalanced sequence delimiter would have been caught one edit later rather than after the whole task, at effectively zero cost. ^judgment ^confidence[0.65] ^easier>}
+
+## 3 — What the language made harder
+
+{<Nothing new. As in the 2330 log this session's observation cites, the actual deliverable to the orchestrating agent — a per-amendment verified/not-verified report with quoted sequences — has no renown shape of its own and was written as plain prose in the chat response, duplicating facts that also exist in this log's renown form. Not re-logged as a new idea for that reason; it is the same structural gap already named twice. ^judgment ^confidence[0.8] ^harder>}
+
+## 4 — Ideas
+
+{<**A gate finding that names exact file:line ranges should be re-verified against current line numbers before being copied into a fix, not just before being acted on.** This session found one gate citation (`cli.ts:78`) that had already drifted from what it claimed to quote, in a codebase where a concurrent agent was actively editing a neighboring file the same evening — the citation was still directionally right (the wording problem exists, just one function down) but a downstream agent that copy-pastes a line number into a commit message or a fix location would silently attach a fix to the wrong line. Re-deriving each claim from the named file rather than trusting the coordinates, as this task's own instructions required, is what caught it. ^idea ^prompting-change ^drift[0] ^confidence[0.65] ^salience[0.5] ^well-being[0.55] ^excitement[0.45]>}
+
+{<Alternative: treat this as not worth a standing instruction — gate findings are advisory by design ("the gate can be wrong, verify it yourself" was already this task's explicit framing), so asking every future task to additionally flag citation drift is one more checklist item for a failure mode this task's existing instructions already fully covered. ^alt-1 ^confidence[0.5] ^salience[0.35]>}
+
+{<Alternative: a gate that emits findings as machine-checkable digests bound to file content (a hash of the cited line, not just its number) rather than plain line numbers, so drift is detected automatically rather than by a downstream agent's diligence — heavier than needed for a merge gate that already runs once per candidate and is meant to be human- and agent-readable prose. ^alt-2 ^confidence[0.35] ^salience[0.3] ^stack-change ^drift[0.15]>}
+
+{<**No change: verifying every gate claim against source before writing the fix, rather than trusting the gate's prose, is the right discipline for amendments that will be read as a design record's permanent honesty correction.** A design record that states "the signing key lives in the same process" needs that sentence to be true independent of whether the gate that prompted it was careful; re-deriving it from `approval.ts` and `control-plane.ts` directly, rather than transcribing the gate's finding, is what makes the sequence something Sarthak can rely on rather than something that merely repeats an audit. ^idea ^no-change ^drift[0] ^confidence[0.8] ^salience[0.4] ^well-being[0.7] ^excitement[0.45]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: 2026-09-07-2345-sonnet-5-reckon-agent-review-amendments
+finding-for-the-language: same structural gap the 2215, 2245, and 2330 logs already named (no renown shape for a one-shot findings report) — not re-logged as a new idea here
+ideas: 2 (1 prompting-change at drift 0, with two alternatives; 1 no-change)
+^agent-log ^close>}

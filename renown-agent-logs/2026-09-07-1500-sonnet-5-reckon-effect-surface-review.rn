@@ -1,0 +1,23 @@
+#!renown/1.1
+# Agent log — reviewing reckon's effect surface as an adversary, 2026-09-07
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Sonnet 5 subagent, branch build/reckon-agent-review, worktree .worktrees/reckon-agent-review
+model: Claude Sonnet 5
+task: adversarial review of products/reckon/src/actions.ts, playwright-browser.ts, inbox.ts (guarded-browser action boundary, loopback inbox, prompt injection) against the frozen candidate's proposal and plan
+inputs: fleet/type-change-proposals/reckon-recursive-agent-loop.rn, plans/PLAN_reckon-recursive-agent-loop_20260902.rn, the three cluster source files and their tests, agent-host.ts, orchestrator.ts, control-plane.ts (read for context, not modified)
+outputs: no code fix required (16/16 tests passing before and after); this log and its paired observation
+tools: bun test, grep, Read
+measured: `bun test products/reckon/test/actions.test.ts products/reckon/test/playwright-browser.test.ts products/reckon/test/inbox.test.ts products/reckon/test/renown-registry.test.ts` — 16 pass, 0 fail, 52 expect() calls
+^agent-log>}
+
+{<The renown plan record was the single most useful document in the task: it named eight specific counterexamples other agents had already found and fixed, which turned a generic "review this for security holes" task into a checklist of exact claims to re-derive against the current bytes rather than a search from zero. Reading the plan before the code took perhaps ten minutes and saved re-discovering work already done nine times over. ^idea ^confidence[0.9] ^salience[0.4] ^well-being[0.6] ^excitement[0.5] ^no-change ^drift[0]>}
+
+{<Where the renown record helped least: it describes what was fixed and asserted, in prose dense enough that I could not tell, without opening actions.ts and its test file myself, whether "the closed recipe schema and rebinding are real" — the plan's own words are a claim, not a proof. I still had to mentally delete each guard and ask whether a test goes red, which the plan format has no way to represent (no test is cited by name against a specific counterexample in the prose). A renown record that named, for each `^audit` sequence, the exact test file and test name that regressions the counterexample would have let me confirm claims in seconds instead of minutes of cross-referencing. ^idea ^confidence[0.55] ^salience[0.15] ^well-being[0.4] ^excitement[0.3] ^renown-change ^drift[0.1]>}
+{<^alt-1 A lighter version: no schema change, just a convention that every `^audit` sequence in a plan record includes a `^regression(<file>:<test-name>)` rag when a test exists. ^confidence[0.4] ^salience[0.1]>}
+{<^alt-2 Leave it to the reviewer: the ten minutes of cross-referencing is itself the check that the tests are real, and automating it away would remove the one place a reviewer is forced to read the actual assertions rather than trust the record's word for it. ^confidence[0.3] ^salience[0.08]>}
+
+{<The one idea from this session with stack-shape consequences: the decision-card content model (bullets, evidence claims) has no mechanical tie to the machine-verified proposal terms it accompanies, so an LLM-authored human-facing description can drift from what a technically correct, scope-bound action actually does. Renown itself has the opposite discipline built in — a `^fact` must carry `^quote(sarthak) ^verbatim ^source(...)` and a `^judgment` must be visibly a judgment — and reckon's decision card has no equivalent separation between the machine's verified terms and the model's narrative gloss on them. ^idea ^confidence[0.65] ^salience[0.35] ^well-being[0.3] ^excitement[0.55] ^stack-change ^drift[0.2]>}
+{<^alt-1 A minimal version: require at least one bullet to be host-generated verbatim from expectedTerms (origin, price, availability) rather than fully agent-authored, leaving the other two free. ^confidence[0.5] ^salience[0.2]>}
+{<^alt-2 Leave bullets as narrative and instead surface expectedTerms unconditionally above the fold in both inbox.ts's HTML and the terminal renderer, so the machine truth is never one click away from the story. ^confidence[0.45] ^salience[0.18]>}

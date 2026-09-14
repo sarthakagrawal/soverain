@@ -1,0 +1,29 @@
+#!renown/1.1
+# Template — `soverain/renown-agent-log@1`
+
+{<record: record-template
+schema: soverain/record-template@1
+templates: soverain/renown-agent-log@1
+filename: {{DATE}}-{{TIME}}-{{MODEL}}-{{SLUG}}.rn
+directory: renown-agent-logs/
+derived-from: renown-agent-logs/README.rn's own `soverain/format@1` declaration (authoritative: session, model, task, inputs, outputs, tools, measured), cross-checked against a fresh scan of 106 real headers under renown-agent-logs/ at census time
+^record-template ^renown-agent-log>}
+
+{<`renown-agent-logs/README.rn` already carries a `soverain/format@1` record naming this schema's shape, so its declared field list wins over anything a majority vote alone would suggest — the general rule this whole track follows wherever a directory has already published its own format. ^decision ^format-wins>}
+
+{<The declared seven fields are each near-universal in the real corpus: `session`, `model` and `task` at 100% (106/106), `outputs` and `tools` at 99%, `inputs` and `measured` at 98%. The one discrepancy worth recording: 59% of real files (63/106) also carry an `id` line the format never declares, most often `log-<filename-stem>` rather than the bare stem — a convention agents converged on without being asked, sitting just under this template's own 60% inclusion bar. This template does not add it, both because the format is silent on it and because the corpus itself has not settled on one spelling; an author who wants one is free to add it. ^fact ^discrepancy ^id-not-included>}
+
+{<`model` is the one field this tool can fill without guessing — `--model` names the string, or the documented placeholder if omitted — because the design note's own rule is that a wrong default is worse than a slot, and a model string typed by the invoker is not a guess. Every other field is prose about what happened in the session, which no tool can know in advance. ^decision ^why>}
+
+```renown-template
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: <session id or description, e.g. "Claude Code, session 6a4845a4">
+model: {{MODEL}}
+task: <one line: what this session was asked to do>
+inputs: <what was read or given going in>
+outputs: <what was produced — files written, decisions made, findings>
+tools: <commands actually run, e.g. "renown check, bun test">
+measured: <numbers this session measured about its own documents, and how>
+^agent-log>}
+```

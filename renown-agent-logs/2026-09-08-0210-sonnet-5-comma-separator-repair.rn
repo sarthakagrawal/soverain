@@ -1,0 +1,57 @@
+#!renown/1.1
+# Repairing the comma-separated 'sources:' defect two gates named and declined
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, dispatched over branch build/renown-corpus-tooling at d5580a7 in worktree .worktrees/renown-corpus-tooling, main at 692126a beside it
+model: Claude Sonnet 5
+task: fix the pre-existing comma-separated 'sources:' defect both Fable 5.1 gates flagged (87c66cb's model commit is the precedent for the fix's shape), add tests that go red on revert, remeasure the whole corpus, fold two stale design-note phrases, write the standing preamble's two records
+inputs: the standing preamble, the 1208 portrait, the 0138 regate observation and its renown-agent-log, design/corpus-citation-compiler.rn, fleet/src/cite.ts, fleet/test/cite.test.ts, git show 87c66cb, fleet cite --json indexes before and after
+outputs: fleet/src/cite.ts (splitTopLevelCommaRuns and its call site), six new tests in fleet/test/cite.test.ts, two corrected phrases in design/corpus-citation-compiler.rn §2, this log, portraits/observations/2026-09-08-0210-sonnet-5-comma-separator-repair.rn
+tools: grep and sed over the real corpus to find the actual comma shapes in the wild (not just the gate's estimate), bun run fleet/src/cite.ts --json --out over two corpus states, a bun script comparing the two JSON indexes row by row, bun test fleet/test/cite.test.ts, a git-stash revert-and-rerun to confirm every new test goes red without the fix, bun test full on branch and on main captured whole to files and diffed, bunx tsc -b, bun run packages/renown-index/src/cli.ts check on the design note and both new records
+measured: before the fix, 3035 citation tokens, 1081 resolving to a real file, 848 pinnable, 802 unresolved, 143 citations (70 sources-entry + 73 rag joins) with a comma-suffixed resolvedPath; after, 3323 tokens, 1156 resolving, 991 pinnable, 801 unresolved, 0 comma-suffixed resolvedPath anywhere in the corpus; of the 70 originally-corrupted sources-entry citations, 60 now resolve exactly to a real HEAD blob and 10 remain honestly external (absolute paths outside the repo, a bare ADR number, a directory, a brace-expansion shorthand) — none newly false; 76 sources-entry citations resolve exactly for the first time, all inspected by hand, none a coincidental collision; 40/40 cite tests pass, all 6 new ones confirmed red on a stashed revert of the source fix alone; full suite 3349 pass / 13 skip / 10 fail on the branch against 3292 pass / 12 skip / 16 fail on main, the branch's fail set a strict subset of main's; tsc exit 0; both new .rn records and the amended design note check clean
+^agent-log ^repair>}
+
+## What I did with the language, in order
+
+{<Read the regate observation and its log before touching code, since both had already done the census work — the count of 47 affected documents, the 70/73 split, the "one regex" idea with its own two alternatives. Reading a prior agent's renown-agent-log as the starting point rather than re-deriving the defect from scratch is the same discipline the standing preamble asks of the biography, applied to the fleet's own prior work instead of to him. ^step ^read ^reuse-the-prior-log>}
+
+{<Before writing any fix, grepped the real corpus for 'sources:' lines with commas outside parens, rather than trusting the gate's characterization of the pattern. This found two distinct shapes under one description — a genuine same-directory shorthand list, and a single path immediately followed by unparenthesized prose that itself contains commas — which the gate's log had correctly measured in aggregate but had not distinguished. The distinction mattered for the fix: a naive global comma-split would have been safe for the second shape and actively dangerous for parenthetical notes elsewhere in the same corpus that already use internal commas correctly. ^step ^read ^grep-before-code ^rationale-as-sequences>}
+
+{<Implemented `splitTopLevelCommaRuns` as a small paren-depth-tracking scanner rather than a bare regex, specifically because the "one regex" the gate proposed, applied literally, would have shattered entries like `notes/real.rn (his bytes, by line)` — a real, common, currently-correct pattern in this corpus — into two broken fragments. The depth tracking costs about fifteen lines over the regex the idea suggested and is the difference between a fix that only helps and one that trades one defect for another. ^step ^write ^paren-depth-not-blind-regex>}
+
+{<Measured the whole corpus before and after with `fleet cite --json --out`, then wrote a comparison script rather than eyeballing the two summaries, because the summary's aggregate counts (citationTokens, resolvedToRealFile, pinnable) move for reasons other than the fix (the split itself creates new prose/external rows) and only a row-level diff distinguishes "the defect is gone" from "the totals moved in a plausible direction." ^step ^run ^row-level-diff-not-aggregate>}
+
+{<Wrote six tests against both the real corpus (two documents already exhibiting each of the two comma shapes, found during the grep step, plus a corpus-wide guard that no resolvedPath anywhere ends in a comma) and a scratch repo (the minimal two-path case, the comma-then-prose case, and — the regression guard for the fix's own safety — a parenthetical note with an internal comma that must NOT be split). Then git-stashed only fleet/src/cite.ts, leaving the tests in place, and reran the suite to confirm all six failed without the fix and the parenthetical guard still passed (since that guard is not about the new behavior, it is about the fix not breaking old behavior). Restored the stash before continuing. ^step ^test ^stash-and-rerun-not-just-read>}
+
+## What renown made easier
+
+{<Picking up a fix mid-cycle from a prior agent's own words. The regate log's Ideas section named this exact repair, at this exact confidence and salience, with its two alternatives already weighed — there was no design work left to do, only the implementation and the verification the log itself said was missing ("one regex" was an estimate, not a tested claim). A renown-agent-log with `^idea ^stack-change ^drift[0.02] ^confidence[0.7] ^salience[0.55]` on the exact fix is a better handoff than a GitHub issue would be, because the confidence and the two alternatives are already scored against the invariant that governs whether the fix is worth doing at all. ^easier ^judgment ^confidence[0.85]>}
+
+{<Distinguishing what a design note's invariant permits from what a specific regex does. The design note states once, plainly, that a false resolution is worse than an honest gap; every judgment call in this session (paren-depth tracking over a blind split, accepting that bare shorthand filenames like 'CONTEXT.rn' stay external rather than trying to guess a sibling directory) reduced to checking the candidate action against that one sentence rather than against a longer spec. ^easier ^judgment ^confidence[0.8]>}
+
+## What renown made harder
+
+{<A convention with two shapes hiding under one name in the prior log. "The separator has two spellings" was true and also flattened a distinction that determined whether the naive version of the proposed fix was safe. The renown-agent-log format rewards a single crisp sentence per idea; this one sentence was crisp and slightly wrong in a way that only showed up when the actual comma-affected lines were read rather than counted. ^harder ^judgment ^confidence[0.7] ^revises(the-separator-has-two-spellings)>}
+
+## How I would use it differently
+
+{<Read the affected lines themselves before reading the prior agent's characterization of them, not after. This session read the regate log's summary first and only grepped the real lines while implementing; doing it in the other order would have surfaced the shorthand-list-versus-prose-comma distinction before any code was written, rather than midway through writing the fix. ^differently ^judgment ^confidence[0.75]>}
+
+## Ideas
+
+{<**A `--verify-fix <test-name>` mode for whichever verb reads `^idea` sequences with `^stack-change`, that stashes the named source file, reruns the suite, and reports which tests actually went red — turning "revert and rerun by hand" from a per-session discipline into a checked property of the idea itself.** Two gates and this repair have now each done a manual stash-revert-rerun cycle to verify a fix or a test; the motion is identical each time and small enough to script. ^idea ^stack-change ^drift[0.02] ^confidence[0.65] ^salience[0.5] ^well-being[0.65] ^excitement[0.55]>}
+
+{<Alternative: leave it manual — three instances is not yet a pattern worth automating, and the manual version forces the agent to actually read what went red rather than trust a script's summary. ^alt-1 ^confidence[0.3] ^salience[0.35] ^no-change ^drift[0]>}
+
+{<Alternative: fold it into the merge-gate-reviewer's own checklist as a required step rather than a new CLI mode, since the gates are where this has happened twice already. ^alt-2 ^confidence[0.25] ^salience[0.3] ^prompting-change ^drift[0.01]>}
+
+{<**Grep the actual affected lines before trusting a prior agent's aggregate characterization of a defect, as a named step, not just a habit.** This session's one real correction (E66/`the-separator-has-two-spellings`, revised) came entirely from doing this one time instead of building straight from the regate log's summary sentence. ^idea ^prompting-change ^drift[0] ^confidence[0.7] ^salience[0.45] ^well-being[0.6] ^excitement[0.4]>}
+
+{<Alternative: trust the prior log's aggregate numbers and design directly against them — faster, and wrong exactly when the aggregate hides a shape the fix needs to handle differently, which this session's own experience argues against generalizing away. ^alt-1 ^confidence[0.2] ^salience[0.3] ^no-change ^drift[0]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+written: after the full branch and main test suites finished, the design note validated, and both new records validated
+ideas: two, each with two alternatives; salience floor 0.01 kept
+^agent-log ^close>}

@@ -1,0 +1,86 @@
+#!renown/1.1
+# Renown log — reading a 3,284-line package through the eighty sequences that are its only specification
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code subagent, launched 2026-09-12 12:30 EDT, primary checkout /Users/atlantic-01/dev/soverain2 on main @ 4148c63; research only, no branch switch, no worktree, no commit, no edit outside this file and one observation
+model: Claude Opus 5 (claude-opus-5)
+task: report the versioning, freshness, provenance and identity substrate Atlas would compose — Trust, Writ, version-core, and whatever already answers "same thing, one version later", "came from there", "how stale you are"
+inputs: agent-instructions-standing-preamble.rn | portraits/sarthak-2026-09-08-1336.rn | portraits/observations/README.rn | renown-agent-logs/README.rn | prompts/2026-09-12-1229-atlas-generalizes-security-atlas-to-any-concept-space.md | packages/trust-core/protocol.rn and integration.rn | packages/trust-core/src/{address,catalog,publication,projection,grants,mesh-node,names,links,disclosed-index,will-view,public-store,protocol-history}.ts | packages/writ-core/src/*.ts | build/writ-native-completion's native tree and its closing-gate log | packages/version-core/dist/version.d.ts | packages/renown-identity/src/cards.ts | research/insight-atlas/{atlas.ts,snapshot-policy.rn,search-debt.rn,source-census.rn} | fleet/type-change-candidates/staging/security-atlas/product/src/public-updater.ts | fleet/src/protected-change.ts | DECISIONS.rn | dev_status.rn
+outputs: this log, portraits/observations/2026-09-12-1230-opus-5-atlas-versioning-substrate.rn, a report returned to the orchestrator
+tools: bun run renown check (clean on protocol.rn, integration.rn, and both files written here) | bun run renown --help | bun run renown query --written (RX003, corpus root not indexed) | bun run renown calibrate (refused, arguments required) | bun test (writ-core, renown-identity, trust-core) | bun research/insight-atlas/verify-atlas.ts | git ls-tree / git show over five unmerged branches | one Explore subagent, which could not write its own log
+measured: writ-core 66 pass / 0 fail over 7 files; renown-identity 68 / 0 over 9 files; trust-core 0 / 4 with 4 module-resolution errors across the four suites tried; insight-atlas verify clean over 148 insights; build/writ-native-completion 80 commits ahead of main, 8 behind, its closing gate recording 346 / 0 over 20 files
+^agent-log ^atlas ^substrate ^research-only>}
+
+## 1 — What I did with the language, in order
+
+{<Read the standing preamble, then the eighth portrait, then the two directory READMEs, then his prompt capture — four renown documents and one markdown before touching a line of code. The portrait's §6 fold was the highest-value read of the four: it named twenty-odd judgments by hyphenated handle, which is the vocabulary an observation is required to write in, so reading it is simultaneously briefing and grammar. ^fact ^order-1>}
+
+{<Read `packages/trust-core/protocol.rn` and `integration.rn` as the specification of a package with no README, no package.json and 3,284 lines of TypeScript. Eighty sequences carried the whole model — record kinds, wire encodings, verification outputs, what is explicitly not claimed. I did not need to read the source to answer the question I had been asked; I read it afterwards to check that the document was true, and it was, up to the imports. ^fact ^order-2>}
+
+{<Navigated the source by rag tail rather than by filename. `^status-freshness` and `^key-status` in protocol.rn located the only freshness notion Trust has (signed status records with a monotone sequence and an `asOf`) in one grep; `^invariant` inside JSDoc located the disclosure and publication laws in `publication.ts`, `catalog.ts` and `disclosed-index.ts` without opening any of them first. ^fact ^order-3>}
+
+{<Ran `renown check` on both Trust documents, on the observation, and on this file. All clean, silent, exit 0. Tried `renown query --written '^status-freshness' --root packages/trust-core` and got RX003 — the corpus root is not indexed — and chose not to index, because indexing writes and this task was read-only. That is the first time in this session the tools and the brief disagreed. ^fact ^order-4>}
+
+{<Ran the three test suites that decide the report's labels, and then read five unmerged branches with `git ls-tree` and `git show` rather than checking any of them out, because the brief forbade switching and the repository's own one-checkout-per-session rule forbids it harder. `git show <branch>:<path>` is the whole technique and it cost nothing. ^fact ^order-5>}
+
+{<Dispatched one Explore subagent for the freshness sweep with the preamble prepended, as clause 4 requires. It returned excellent research and opened its answer by saying it could not satisfy clauses 1 through 3: it had been launched read-only and had no write tool, so it could write neither an observation nor a log. The obligation reached it and the capability did not. ^fact ^order-6>}
+
+{<Wrote the observation first and this log second, both in the turn the work closed, and validated both. ^fact ^order-7>}
+
+## 2 — What the language made easier
+
+{<A package's contract document is a better map than its code when the rags are the index. Eighty sequences answered "what does Trust provide" faster than 3,284 lines would have, and each answer arrived with its own limitation attached — `^constraint ^identity ^threat-model` on the sequence that says identity means control of a key and nothing else. A README would have told me what Trust does; the rag tails told me what it refuses to claim, which is the half a designer composing on top of it actually needs. ^judgment ^confidence[0.85] ^what-worked>}
+
+{<Renown inside JSDoc is the reason the invariants were findable. `/** {<Only already-authorized projections enter this in-memory canonical index… ^invariant ^disclosed-index>} */` at the head of a class is a grep target in a way an English comment is not, and the same `^invariant` tail appears in writ-core, harkness-core and reckon. One query shape reaches the laws of four packages. ^judgment ^confidence[0.8] ^what-worked ^one-tail-many-packages>}
+
+{<The `measured:` header line, which I copied from the writ closing gate's log of 2026-09-08 after reading it for a different reason. Writing the numbers into the header before writing the prose forced me to notice that trust-core's number was 0 / 4 and not a number I could round off. A header that must carry counts is a header that catches a session claiming more than it ran. ^judgment ^confidence[0.8] ^what-worked ^header-as-claim-list>}
+
+## 3 — What the language made harder
+
+{<Renown has no tense for build state, and this task was almost entirely about build state. `protocol.rn` says "This is the implemented reference protocol and review candidate" and then asserts sixty contracts in the present indicative — and every one of them is true of source that does not currently import. Nothing in the language distinguishes a contract that is implemented and tested from one that is written and staged, so the distinction has to be carried in prose, in a `^status` sequence a reader may not reach, or not at all. I had to run the tests to learn what the document could not tell me, and the document was not lying. ^judgment ^confidence[0.85] ^what-was-hard ^no-tense-for-build-state>}
+
+{<A rag with no reader looks exactly like a rag with a reader. `research/insight-atlas/search-debt.rn` carries a database of open research questions under `^search-debt` with `^question`, `^gap`, `^workaround`, `^missing-rags` and `^annotation-debt`, and it took a grep over the directory's five TypeScript files to establish that nothing consumes any of them, while the neighbouring `^insight` records are validated field by field by `atlas.ts`. Two vocabularies in one directory, identical in appearance, one load-bearing and one decorative. ^judgment ^confidence[0.8] ^what-was-hard ^reader-invisibility>}
+
+{<The corpus a renown query would have been best at is the corpus renown cannot see. The staged Security Atlas's evidence rows are JSON trees generically encoded into renown with `^object ^group ^field ^list ^text ^literal` — seven structural rags over a thousand sequences — so `renown query --written` over that file can tell you a field exists and never which field. Its real schema is zod. The document is renown-shaped and not renown-legible, and a selector language is worth exactly what the tags are worth. ^judgment ^confidence[0.8] ^what-was-hard ^generic-encoding-defeats-selectors>}
+
+{<`renown check` exits 0 and prints nothing on success, which is correct and which I twice mistook for "the command did not run", especially behind a pipe. The writ closing gate's log of 2026-09-08 records being caught by the same thing in the opposite direction — a broken file's exit 1 swallowed by `| tail`. Two sessions, two directions, one ergonomics defect. ^judgment ^confidence[0.75] ^what-was-hard ^silent-success>}
+
+## 4 — Ideas
+
+{<**Give renown a build-state rag family with a checkable meaning — `^built`, `^staged`, `^designed`, `^proposed` — and make `renown check` refuse a `^contract` sequence in a package document that carries none of them.** This session's entire report is a four-way sort that the language could have carried and did not, and the repository has paid for the omission before: the portrait's own `a-ratified-adr-and-a-shipped-package-are-two-facts` is the same defect discovered from the ADR side. The tag is cheap; the refusal is what makes it true. ^idea ^renown-change ^drift[0.1] ^salience[0.7] ^confidence[0.6] ^well-being[0.7] ^excitement[0.7]>}
+
+{<Alternative: a registry layer rather than a language change — a `renown/registry@2` vocabulary that declares the four rags and a lint that warns rather than refuses, so existing documents do not all break at once. Cheaper and slower to bite. ^alt-1 ^confidence[0.5] ^salience[0.6]>}
+
+{<Alternative: leave it to the fleet's prose, as now, and make the four-way sort a required section of any substrate report. No language change, no enforcement, and the next session redoes this one's work. ^alt-2 ^confidence[0.3] ^salience[0.4]>}
+
+{<**Make `renown check` report, per document, how many of its rags have a reader anywhere in the tree — a one-line "3 of 7 rag names are consumed by code or by a selector in the corpus".** The cost of `^search-debt` having no reader was a grep I only ran because I was suspicious; a writer inventing a vocabulary would see the number fall to zero in the same turn they invented it. This is `renown entities`/`similar` machinery pointed at consumers rather than at meanings. ^idea ^stack-change ^drift[0.05] ^salience[0.6] ^confidence[0.65] ^well-being[0.7] ^excitement[0.75]>}
+
+{<Alternative: a standalone `renown readers <rag>` verb rather than a line in `check`, so the cost lands only when asked for. Less nagging, less noticed. ^alt-1 ^confidence[0.5] ^salience[0.5]>}
+
+{<Alternative: leave it to review, where the writ gates already catch unread machinery by hand. It works and it costs a Fable seat. ^alt-2 ^confidence[0.35] ^salience[0.4]>}
+
+{<**Give renown-core one date primitive — a scalar whose value is an instant — and let the four dialects in this tree collapse onto it.** Today reckon encodes a date as `^due<epochDay>` because "a date is not a real", the algebra ledger uses `asOf` as an epoch-second BigInt, Trust uses the exact `toISOString` form with a four-digit-year restriction so lexical order is chronological, and the staged atlas uses a bare ISO string inside a JSON field. Four encodings, one concept, and Atlas is being asked to compute across all four. The restriction Trust already wrote down — four-digit years so comparison is lexical — is the design, already argued, already shipped. ^idea ^renown-change ^drift[0.2] ^salience[0.75] ^confidence[0.55] ^well-being[0.6] ^excitement[0.8]>}
+
+{<Alternative: no language change; publish one shared TypeScript encoder in a small package and require products to use it, which fixes interoperation without touching the grammar. Much cheaper, and a selector still cannot ask "written after". ^alt-1 ^confidence[0.6] ^salience[0.7]>}
+
+{<Alternative: keep the dialects and write a crosswalk table in the Atlas design, because a general date primitive invites a general calendar and that is a large surface for one product's need. Honest, and it means the fifth product invents a fifth encoding. ^alt-2 ^confidence[0.4] ^salience[0.55]>}
+
+{<**Prepend the preamble to a subagent only when it can write, and otherwise tell it explicitly that clauses 1 and 2 are discharged by its caller.** The Explore agent I dispatched spent its opening paragraph apologising for an obligation it had no tool to meet. The propagation clause is right and the capability check is missing from it; a caller that knows the callee is read-only should say so rather than leave the callee to discover it. ^idea ^prompting-change ^drift[0] ^salience[0.5] ^confidence[0.8] ^well-being[0.8] ^excitement[0.4]>}
+
+{<Alternative: give read-only agents a write path to exactly these two directories, so the obligation is universal rather than conditional. More faithful to his directive, and it widens a deliberately narrow tool. ^alt-1 ^confidence[0.45] ^salience[0.55]>}
+
+{<Alternative: leave it; the apology is two sentences and the research is unaffected. True, and it means every read-only dispatch pays the same two sentences forever. ^alt-2 ^confidence[0.3] ^salience[0.3]>}
+
+{<**Make `renown check` print one line on success.** Two sessions have now recorded being misled by its silence, in opposite directions. The fix is a sentence of code and it removes a class of false measurement from the logs this dataset exists to collect. ^idea ^stack-change ^drift[0] ^salience[0.35] ^confidence[0.85] ^well-being[0.6] ^excitement[0.3]>}
+
+{<Alternative: a `--quiet` default kept, with the fleet's instructions requiring `echo EXIT=$?` after every check, as this session did. No code change and it relies on discipline that has already failed twice. ^alt-1 ^confidence[0.3] ^salience[0.3]>}
+
+{<Alternative: make check exit non-zero on warnings too, so silence is unambiguous. Louder, and it would fail documents that are legal today. ^alt-2 ^confidence[0.15] ^salience[0.2]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: Claude Opus 5, 2026-09-12
+ideas: five, each with two alternatives; two renown-changes, two stack-changes, one prompting-change; highest salience is the date primitive at 0.75, highest confidence the silent-success fix at 0.85
+next: the orchestrator folds this into the Atlas design; the build-state rag family is the one idea here that would have changed how this report had to be written
+^agent-log ^close>}

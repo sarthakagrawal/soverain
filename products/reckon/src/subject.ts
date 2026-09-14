@@ -123,6 +123,18 @@ export function assignSubject(facet: string, id: string): string {
   return fit(id, [(shown) => `reckon: assign ${facet}/${shown}`]);
 }
 
+/**
+ * A saved list's subject names how many tasks it holds, because that is the
+ * fact that changes if the same name is ever saved over — the count is what a
+ * human scanning `git log` would want to know without opening the file.
+ */
+export function saveListSubject(name: string, count: number): string {
+  return fit(name, [
+    (shown) => `reckon: save list ${shown} (${String(count)} tasks)`,
+    (shown) => `reckon: save list ${shown}`,
+  ]);
+}
+
 export function ruleSubject(id: string, verdict: string): string {
   return fit(id, [
     (shown) => `reckon: rule ${shown} — ${oneLine(verdict)}`,

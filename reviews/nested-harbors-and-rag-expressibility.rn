@@ -1,0 +1,586 @@
+#!renown/1.1
+# Nested harbors, rag expressibility, and the browser that already exists
+
+## Status
+
+{<DRAFT — an evaluation of Sarthak's prompt of 2026-09-07 19:47 EDT, which
+answers three findings of `reviews/manifest-rags-evaluation.rn` in order and then
+extends into the browser, the search product and the fee. It also discharges the
+one instruction in that prompt: find the wholenest browser. It is found, it is
+further along than the prompt assumes, and section 1 is the answer.
+^status ^draft ^evaluation ^user-directive>}
+
+{<Sources on disk: `/Users/atlantic-01/dev/wholenest` — `products/nested/browser/gecko/README.md`,
+`products/wholenest/packages/memory/README.md` and its threat model,
+`genAI-tradeoffs/analyses/browser-workflow-before-browser-engine.md`,
+`genAI-tradeoffs/questions.rn`; in this repository,
+`fleet/visions/wholenest-studio-browser.rn`. Normative sources:
+`specs/normative/renown-spec-1.0.md` invariants I13 and I14, section 6.2, rules
+7 through 12. Measurements are this session's, by scripts named where they are
+used. ^sources ^provenance>}
+
+---
+
+## 0 — The bottom line
+
+{<**Three of his four repairs work, one has a decisive break with a two-line
+fix, and the two commercial claims at the end are where the real errors are.**
+The rule-9 repair is sound in intent and breaks the scope query as literally
+stated; the privacy repair is the best idea in the prompt and needs one
+invariant it does not yet have; the rag-expressibility claim is correct for
+block structure, wrong for layout in a way that does not matter, and
+half-right for interaction in a way that does. The fee contradicts his own
+economics. ^bottom-line ^central-claim ^confidence[0.8]>}
+
+{<And the finding that precedes all of it: **the browser exists, the local
+preference vault exists, and a decision that contradicts tonight's direction has
+been sitting unanswered in his own tree since 2026-08-19.** He asked the fleet
+to find a browser and the fleet found a Firefox downstream, a threat-modelled
+encrypted worldview store, and two questions addressed to him by name that
+nobody ever answered. Section 1. ^bottom-line ^fact ^confidence[0.95]
+^the-census-finding-again>}
+
+---
+
+## 1 — Found: what is already on disk
+
+{<**The browser is `Nested`, and it is a Gecko downstream, not a plan.**
+`/Users/atlantic-01/dev/wholenest/products/nested/browser/gecko` is a complete
+reviewable downstream boundary against Firefox, pinned to the immutable upstream
+tag `FIREFOX_153_1_0esr_RELEASE`. It carries branding, a patch series, an
+overlay, `mozconfig` files for Apple Silicon and artifact builds, and three
+verbs — `nested:preview`, `nested:check`, `nested:doctor` — where the doctor
+checks the toolchain, the source tag, the current ESR security point and the
+signing identity. Its architecture is stated in one sentence worth quoting
+because it decides an argument below: *the Studio shell mounts only around the
+live content tabbox and restores the native browser if mounting fails.*
+^fact ^found ^nested ^confidence[0.95]>}
+
+{<**The reader-side preference store exists too, and it is the thing his prompt
+describes.** `@wholenest/memory` is a local-only encrypted boundary — AES-256-GCM
+over a caller-supplied key, a loopback service with separate capture and Studio
+credentials, expiring one-use intake tokens, a separate administrator credential
+for plaintext export and cascading deletion — and the contracts it versions are
+Trace, Twig, Branch, **worldview**, **user-canon**, design-specimen and
+Studio-intake. "Save their preferences locally about how they want to consume
+data" is `worldview` and `user-canon`, already schema'd, already threat-modelled,
+already refusing to grant authority to webpage or model output. ^fact ^found
+^memory-vault ^confidence[0.9]>}
+
+{<**And there is a decision on record that tonight's prompt reverses, with two
+questions to him unanswered for nineteen days.**
+`genAI-tradeoffs/analyses/browser-workflow-before-browser-engine.md`, identified
+2026-08-19, recommends: *Build Wholenest as a local-first browser-workflow layer
+with shared capture and knowledge primitives, and defer owning a full browser
+shell until demonstrated use requires it.* It rests on three assumptions, and the
+second is the one tonight overturns: **A2 — the sovereign advantage comes
+primarily from the user's durable knowledge and action layer rather than from
+owning HTML rendering or browser chrome.** `genAI-tradeoffs/questions.rn` asks
+him whether he agrees with A1, A2 and A3, and whether he endorses the
+recommendation. Both entries read `Unanswered`. ^fact ^found ^unanswered
+^confidence[0.95] ^a-2>}
+
+{<The reading: **tonight's prompt is an answer of No to A2**, given nineteen days
+late and in a different document, and the analysis already priced it. Its named
+alternative if A2 is wrong is *ship a maintained browser shell immediately,
+accepting materially higher security, compatibility, accessibility, distribution
+and maintenance costs* — and someone has already gone past the recommendation and
+built the Gecko downstream. So the position is not "should we own a browser".
+The position is that a browser was built while the decision to build one was
+still open, and tonight is the first time the reason for it has been stated.
+**The cheapest thing in this whole document is to go and answer those two
+questions.** ^judgment ^confidence[0.8] ^the-decision-was-already-open>}
+
+{<One more thing found, and it constrains tonight's design more sharply than
+anything else in the tree. `fleet/visions/wholenest-studio-browser.rn` carries
+his own words of 2026-08-20 as a PROHIBITION: *"It should never be natural to use
+wholenest studio browser the same way you use firefox, and it should never feel
+like you need to be a professional designer in order to benefit."* Tonight he
+describes a browser that fetches documents and renders them under reader
+preferences — which is, mechanically, using it the way you use Firefox. The
+vision file's own gloss says a surface that converges on tab-and-address-bar
+behaviour *has failed even if it works*. Either the prohibition is retired
+deliberately or tonight's design has to say how curation, not navigation, is the
+act it enables. ^fact ^judgment ^confidence[0.8] ^the-prohibition ^his-call>}
+
+---
+
+## 2 — The rule-9 repair: right in intent, decisively broken as stated
+
+{<His repair: *"we keep rule 9 by treating every renown file itself as a single
+sequence containing nested sequences. and then in non-renown files, you still
+need the caret to exist within a sequence."* ^quote(sarthak) ^verbatim
+^source(prompt-1947) ^fact>}
+
+{<**The intent is right and the object he needs already exists.** Invariant I13
+of the normative specification already posits *virtual corpus/document roots*.
+He is not inventing a container; he is proposing to make an existing virtual one
+real. That is a much smaller move than it sounds, and it correctly localizes the
+guarantee: `.md` keeps rule 9, `.rn` opts in by its extension, and the
+typed-superset promise is preserved for exactly the documents it was written to
+protect. ^judgment ^confidence[0.85] ^the-root-already-exists>}
+
+{<**But I13 says what a virtual root is for, and it is the opposite of what he
+needs.** Verbatim: virtual corpus and document roots *"have no source span, never
+receive inherited tags, and never appear as query answers."* Both exclusions are
+load-bearing. Rags flow upward; section 6.2 says a scope query returns *"only
+maximal matching sequences: the unique, mutually disjoint spans covering all
+matching content."* Make the file root a real sequence and it inherits every rag
+written anywhere in the file, becomes the unique maximal matching ancestor for
+every one of them, and **every scope query over every rag returns the entire
+file.** The query the specification calls the thing laminarity was purchased for
+would return one answer, always, for everything. ^judgment ^confidence[0.9]
+^the-decisive-break ^scope-collapses>}
+
+{<**The fix is two lines and it keeps everything he wants.** The file root does
+two unrelated jobs and only one of them should change: it *activates tokens*
+(so a bare caret in a `.rn` file is inside a sequence and parses) and it
+*participates in semantics* (inheritance, scope answers). Make it real for
+activation and leave it virtual for semantics — I13 unchanged, section 6.2
+unchanged, rule 9 unchanged for non-renown files, and his ergonomic delivered.
+The specification already distinguishes exempt from opaque on exactly this kind
+of "in the stream but inert" ground, so the distinction is idiomatic rather than
+novel. ^idea ^renown-change ^drift[0.2] ^cost(s) ^confidence[0.85]
+^salience[0.95] ^well-being[0.85] ^excitement[0.8] ^activate-not-inherit>}
+
+{<Alternative: keep the root fully virtual and instead say that in a `.rn` file
+a word-initial caret is *always* a committed token whether or not a sequence
+encloses it — the same effect with no container at all, and it makes the file
+extension rather than a synthetic node the thing that changes the grammar.
+Probably simpler; it loses the "everything is a sequence" identity.
+^alt-1 ^confidence[0.55] ^salience[0.85]>}
+
+{<Alternative: no file-level change; manifest rags take the distinct sigil
+measured in the previous evaluation, and rule 9 is never touched in any file
+type. ^alt-2 ^confidence[0.45] ^salience[0.8]>}
+
+### 2.1 — And the corpus says the cost is not errors, it is silence
+
+{<Measured this session, script `scripts/caret-outside.ts`, over 827 `.rn` files
+in this repository with fenced and inline code masked: **53,210 word-initial
+carets inside sequences, and 550 outside any sequence, in 13 files. Of the 550,
+only 4 are illegal as rag names** — ArkType version strings such as the digits
+after a caret in `ArkType ^2.2`, which cannot begin a name and would fail loudly.
+^fact ^measured ^confidence[0.9]>}
+
+{<**The other 546 are the problem, and they are quiet.** They are almost all in
+`portraits/lexicon/README.rn` — the repository's own table of every rag name in
+the corpus, where each name appears in a cell as data — plus prose in
+`writ-git-native-redesign.rn` describing a correction from one rag to another.
+Under his repair every one of them becomes a live rag occurrence. Nothing fails.
+The index simply acquires five hundred and forty-six phantom occurrences from
+documents whose entire purpose is to *describe* rags rather than use them, and
+the lexicon of the corpus starts counting itself. **That is the third outcome
+the language forbids: not a faithful compile and not a loud failure, but a quiet
+wrong answer.** ^fact ^judgment ^confidence[0.85] ^the-lexicon-counts-itself>}
+
+{<It also puts a number on the defect this session's earlier log named without
+one: renown cannot mention its own tokens. Every one of the 546 is a mention
+being read as a use. The mention form is now not a nicety — it is a
+precondition for his rule-9 repair. ^judgment ^confidence[0.85]
+^mention-not-use ^now-blocking>}
+
+---
+
+## 3 — Nested privacy: the best idea in the prompt, and the two things it needs
+
+{<His repair: any sequence scoped to private or to named users; visibility
+nested, so a harbor sees into a sub-harbor's public rags; and a sub-harbor that
+declines to propagate *"can choose to handle the computational work of answering
+questions about rag information only it has, and querying for rag information
+from others re manifests."* ^quote(sarthak) ^verbatim ^source(prompt-1947)
+^fact>}
+
+{<**This is right, and it is right for a reason he does not state: it makes
+privacy compositional in the same algebra as everything else in the stack.** A
+scope is an ArkType type, composition is intersection, and a visibility
+declaration that narrows as it nests is the same monotone move as a tag
+declaration that fails exactly the documents violating it. Nested harbors are
+not a privacy feature bolted onto the mesh; they are the mesh's own composition
+rule applied to disclosure. It answers the objection it was written to answer
+completely: the rag/sequence partition stops being syntactic, becomes declared,
+and a manifest rag can be content in one harbor and metadata in another without
+the source changing. ^steelman ^judgment ^confidence[0.85] ^compositional-privacy>}
+
+{<**And answering queries is not a substitute for withholding data. It is a
+slower disclosure.** This is the part that needs saying plainly, because it is a
+known result rather than a matter of taste: a party that answers enough queries
+about a private dataset reveals the dataset. The reconstruction results in the
+statistical-database literature are exactly this, and they are why differential
+privacy exists as a field — you cannot both answer arbitrary aggregate questions
+and keep the underlying rows secret. A sub-harbor that refuses to propagate its
+manifest rags but answers questions about them has chosen a leak with a longer
+time constant, not a boundary. **If the design ships without a query budget it
+ships a privacy claim it cannot keep.** ^breaks ^judgment ^confidence[0.85]
+^answering-is-leaking ^needs-a-budget>}
+
+{<**And the second thing it needs is the one the language already demands
+everywhere else: withheld results must be reported as withheld.** If a parent
+harbor's scope query returns fewer answers because a sub-harbor declined, the
+parent cannot distinguish "nothing matched" from "something matched and you may
+not see it". Renown's founding guarantee is that there is no third outcome —
+faithful, or loud. A federated query that silently under-reports is precisely a
+third outcome, promoted to the network layer. The fix is cheap and should be an
+invariant rather than an implementation note: **every federated answer carries a
+count of what was withheld and by whom.** That is also, incidentally, the
+strongest possible advertisement for the design, because no search engine on
+earth tells you what it did not show you. ^breaks ^idea ^stack-change
+^drift[0.2] ^cost(m) ^confidence[0.85] ^salience[0.9] ^well-being[0.9]
+^excitement[0.85] ^withheld-is-an-answer>}
+
+{<Alternative: the withheld count is itself private — it leaks the existence of
+data — so the harbor returns an attested "complete or incomplete" bit and
+nothing more. Weaker for the reader, safer for the sub-harbor.
+^alt-1 ^confidence[0.5] ^salience[0.8]>}
+
+{<Alternative: no federated answering at all in v1 — propagate or do not, and let
+the boundary be crisp while the trust model is young. ^alt-2 ^confidence[0.45]
+^salience[0.75]>}
+
+{<Two costs neither of us has counted. **A sub-harbor that answers queries can
+lie**, and nothing in the design attests its answers; the mesh's ledger is the
+obvious place to hang that and it is not free. And **every sub-harbor becomes a
+server with an uptime obligation** — which is the cost that has killed every
+federated system that ever tried this, from mail deliverability to the
+moderation load on federated social networks. Nesting privacy nests operational
+burden with it. ^breaks ^judgment ^confidence[0.8] ^federation-costs>}
+
+---
+
+## 4 — Rag expressibility: what he is right about, and the one thing rags cannot do
+
+{<**On block structure he is right and I was wrong to leave it in the absence
+column — with one honest qualification: the earlier proposal proposed exactly
+this itself.** Section 5 of `renown-replaces-html-proposal.rn` says block
+structure "is also rags — a section rag, a list-item rag, a cell rag — so the
+language gains no syntax and the projection registry does the work", priced it at
+drift 0.2, and worried aloud whether a language whose every construct is a rag is
+still readable as prose. He has answered that worry, and the answer is the good
+part: **you only ever annotate meaning, never presentation**, so the prose stays
+prose. A list is a sequence carrying an ordered-list rag; order comes from the
+character stream, which renown already has; roman numerals are a meta-rag on the
+list rag, which the meta-tree already supports. Nothing new is needed.
+^concede ^judgment ^confidence[0.85] ^he-is-right-about-blocks>}
+
+{<**The genuinely new contribution in his paragraph is where the presentation
+lives: in the rag's own definition file.** A `.rn` file that defines what an
+http-url rag is, and says links are that colour and that shortener is default,
+is a stylesheet that is a document in the same language — versionable in writ,
+forkable, queryable, and subject to the same declaration discipline as every
+other rag. That is better than CSS in a specific way, and section 5 is where it
+is worse. ^concede ^judgment ^confidence[0.8] ^stylesheet-as-document>}
+
+{<**One real limit inside the concession: tables.** A table cell is a position in
+two dimensions, and the specification is explicit that an occurrence has *zero or
+one* numeric modifier and that there is no positional tuple. Row and column have
+to be encoded as a meta-tree, which works and reads badly. It is the one place
+where "rags can express structure" meets a grammar that was designed for one
+scalar per judgment. ^breaks ^fact ^judgment ^confidence[0.8] ^tables>}
+
+{<**On layout he is wrong, and it does not matter, because the architecture on
+disk already resolves it.** Rags can name what something is; layout is a
+constraint solve over a box tree given a viewport, a script direction, a font
+stack and a set of intrinsic sizes. Declaring something a thesis computes no
+line breaks. What his design actually does is *relocate* layout from the author
+to the reader's renderer — and the reader's renderer, in Nested, is Gecko.
+**The honest architecture is renown for semantics and Gecko for layout, and that
+is already what is checked in.** The previous evaluation said layout was the
+strongest argument against a renown user agent; it was wrong in the same way he
+is wrong, by treating layout as a thing someone must invent rather than a thing
+already imported. ^concede ^breaks ^judgment ^confidence[0.85]
+^gecko-is-the-layout-engine ^correction>}
+
+{<**On interaction he is half right, and the half that fails is the half that
+matters.** A rag can declare that a span is a field, a button, a destination. It
+cannot express what happens on submit, what state changes, what is validated,
+what is optimistic, or what is retried — those are computation, and no
+annotation vocabulary produces computation. Declarative-only interaction is
+where the web was in 1995, and the entire history of the web since is people
+escaping it. **That is a coherent product decision and it should be made as
+one**: the renown network has documents and forms, not applications. Gemini made
+exactly that decision and it is the reason Gemini is both coherent and small.
+^breaks ^judgment ^confidence[0.85] ^documents-not-applications ^his-call>}
+
+---
+
+## 5 — The cascade problem, which is the unsolved one
+
+{<**Three parties now declare how a rag should be experienced — the author's
+definition file, the reader's wholenest preferences, and every harbor between
+them — and nothing in the design says who wins.** That is not a detail. Conflict
+resolution across competing presentational declarations is the problem CSS spent
+twenty-five years on, and its answers — specificity, inheritance, the cascade,
+importance, layers — are all *ad hoc* precisely because the problem has no clean
+solution. His design has three sources and no resolution order at all.
+^breaks ^judgment ^confidence[0.85] ^the-cascade ^unsolved>}
+
+{<And the stack's own composition rule does not extend to cover it. Soverain
+composes by intersection: a value fixes the coordinates it names and stays
+permissive elsewhere, and two values meet by narrowing. **Intersection is the
+wrong operator for presentation** — two stylesheets that disagree about a colour
+intersect to no colour, not to a resolved one. Presentation needs a *choice*
+function, not a meet, and the stack has never needed one before. This is the
+first place in the corpus where composition-by-intersection genuinely does not
+reach, and it deserves to be recorded as that rather than patched quietly.
+^breaks ^judgment ^confidence[0.8] ^intersection-does-not-reach ^new>}
+
+{<The design that is most consistent with everything else he has said: **the
+reader always wins, and the author's declaration is a suggestion carried in the
+document.** It follows from Hue's no-privileged-lens rule, it is what makes the
+generalized-RSS claim true rather than rhetorical, and it converts an unsolvable
+precedence problem into a one-line rule. The price is that an author cannot
+control appearance at all, which is a feature for readers, a non-issue for
+independent writers, and completely unacceptable to anyone whose business
+depends on presentation — which is section 7. ^idea ^stack-change ^drift[0.2]
+^cost(m) ^confidence[0.8] ^salience[0.9] ^well-being[0.85] ^excitement[0.8]
+^the-reader-always-wins>}
+
+{<Alternative: author wins on structure, reader wins on presentation — a split
+that sounds principled and reintroduces the boundary dispute one level down,
+since roman numerals are arguably either. ^alt-1 ^confidence[0.45]
+^salience[0.75]>}
+
+{<Alternative: a real cascade with declared layers, because the problem is
+genuinely hard and CSS's answer, ugly as it is, is the accumulated result of
+everyone else discovering that. ^alt-2 ^confidence[0.35] ^salience[0.7]>}
+
+---
+
+## 6 — The local model in the render path
+
+{<His claim: *"local LLM's can be used to help understand what a rag like
+'thesis' means and how it maps onto a user's local system —— this is extremely
+possible with local small language models."* ^quote(sarthak) ^verbatim
+^source(prompt-1947) ^fact>}
+
+{<**It is technically right and it is the only thing that makes an open
+vocabulary scale.** A vocabulary anyone may coin, with no central registry, has
+no other way to be understood by a reader who has never seen a term. A small
+local model doing term-to-local-convention mapping is exactly the right size of
+problem for the models that run on a laptop, and it needs no network.
+^steelman ^judgment ^confidence[0.8]>}
+
+{<**And put naively it destroys the founding guarantee.** A model in the render
+path means two readers see different documents, and the same reader sees a
+different document twice; renown's whole promise is that a document compiles
+faithfully or fails loudly, and a stochastic renderer is a third outcome by
+construction. It is also an injection surface: rag names are author-controlled
+text arriving from strangers and going into the reader's model, which is the
+canonical shape of a prompt-injection attack, against a component that then
+decides how the reader's screen looks. ^breaks ^judgment ^confidence[0.85]
+^stochastic-rendering>}
+
+{<**The fix keeps everything and costs one word: resolve once, pin, and make the
+mapping inspectable.** The model runs when an unknown rag is first encountered
+and writes a durable entry in the reader's own vault — this term maps to that
+local convention — which the reader can see, edit and revoke. Rendering then
+reads the mapping, never the model. Nondeterminism moves from render time to
+vocabulary-acquisition time, where it is auditable, cacheable and reversible,
+and the document renders identically forever after. `@wholenest/memory` already
+has the vault, the versioned contracts and the rule that model output is granted
+no authority; this is one more contract in a store built for it. ^idea
+^stack-change ^drift[0.1] ^cost(m) ^confidence[0.85] ^salience[0.9]
+^well-being[0.9] ^excitement[0.85] ^resolve-once-and-pin>}
+
+{<Alternative: no model at all — unknown rags render as their own name with a
+neutral style, which is honest, degrades gracefully, and is what every markup
+language has always done with unknown vocabulary. ^alt-1 ^confidence[0.55]
+^salience[0.85]>}
+
+{<Alternative: the mapping is published rather than local — a harbor ships an
+interpretation lens for its vocabulary, so the model is used once by the harbor
+and never by the reader. Fits the harbor design and makes interpretation a
+shared good. ^alt-2 ^confidence[0.6] ^salience[0.85]>}
+
+---
+
+## 7 — Generalized RSS: the analogy is exact, and it predicts the outcome
+
+{<His framing — *"this is a generalization of RSS feeds from blogs to the
+internet, through a browser designed to enable this"* — is the most useful
+sentence in the prompt, because RSS is a completed experiment and its result is
+known. **RSS won completely as a format and lost completely as a product.** It
+is still everywhere, under podcasts and newsreaders and every publishing
+platform's plumbing, and almost nobody consumes the open web through it. The
+reason is not technical: reader-side rendering removes the publisher's control
+over presentation *and* over monetisation, and publishers with market power
+respond by not participating. ^quote(sarthak) ^verbatim ^source(prompt-1947)
+^history ^judgment ^confidence[0.85] ^rss-is-a-completed-experiment>}
+
+{<The same result has been produced repeatedly by everything shaped like this:
+Reader Mode, Readability, Instapaper, Pocket, Gemini, and the federated social
+protocols. Reader-side rendering keeps *almost* winning, in a niche, with
+readers who love it and publishers who resist it. **The pattern is so consistent
+that the honest question is not whether the format is good — it is what makes
+this attempt different — and the honest answer is: nothing about the format
+does. Only the trust network does, if it works.** ^history ^judgment
+^confidence[0.8] ^what-makes-this-different>}
+
+{<Which settles the constituency question and should settle the roadmap.
+**The audience is readers and independent authors, never publishers**, and every
+adoption argument should be written for someone who wants control over their own
+reading rather than for someone who wants to distribute. That is also the
+audience his own vision file names — "heavy social media users to serious
+writers" — so nothing has to change except that it be said out loud, and that
+nobody spend a year courting publishers who are structurally unable to say yes.
+^judgment ^confidence[0.8] ^the-constituency>}
+
+---
+
+## 8 — Search, and the fee
+
+{<**Community search is Google's one genuine weakness, so the product instinct is
+right.** The queries people currently answer by appending the name of a forum to
+a search, or by asking a group chat, are exactly the queries a federated index
+over trusted local corpora answers natively — and they are the queries a global
+crawler has never answered well, because the corpus is small, local, contextual
+and mostly not on the open web at all. A harbor offering search to its
+sub-harbors is a real product with a real gap to fill. ^steelman ^judgment
+^confidence[0.75] ^local-search-is-real>}
+
+{<**"Destroy the search engine business" is wrong in a way that matters to his
+own revenue model.** Google's business is not answering questions; it is selling
+advertising against *commercial intent*. A trust network serving communities
+captures the least monetisable share of query volume there is — the questions
+people ask each other for free. Winning every community query in the world would
+take a small fraction of the money and none of the queries that fund the
+incumbent. **You would win the queries nobody pays for, which is a fine business
+and an entirely different one.** ^breaks ^judgment ^confidence[0.8]
+^the-queries-nobody-pays-for>}
+
+{<Also the cold start, stated once: a search product over a trust network has no
+index until it has members, and members come for the index. The way out is that
+the first harbor must be a community that already has a corpus — which his own
+repository, forty-seven prompts, nine hundred documents and six weeks of agent
+output, already is. **The first harbor should be his own, indexed, before anyone
+is invited to a second one.** ^breaks ^idea ^stack-change ^drift[0.05]
+^cost(m) ^confidence[0.8] ^salience[0.85] ^well-being[0.8] ^excitement[0.8]
+^index-yourself-first>}
+
+### 8.1 — The fee has three problems and one of them is his own theory
+
+{<His terms: the trust network offered as an open protocol, and his own harbor
+offered *"for roughly 5-15% of annual distributed profits from commercial
+compaines using it."* ^quote(sarthak) ^verbatim ^source(prompt-1947) ^fact>}
+
+{<**Problem one: profit is the least auditable number a company has.** Every
+commercial-open-source model that works charges on something countable — seats,
+queries, compute, hosted capacity, support — because those can be metered by the
+vendor. A profit share must be self-reported by the payer and verified by audit
+rights that a small operator cannot enforce against a large licensee, especially
+one that can fork the protocol he has just made open. ^breaks ^judgment
+^confidence[0.85] ^meter-something-countable>}
+
+{<**Problem two: the rate is not in the range he thinks it is in.** Five to
+fifteen per cent of profits is franchise or joint-venture territory, several
+times the usual royalty on a licensed software component, and it is being asked
+for infrastructure whose protocol is, by his own sentence, free to reimplement.
+The number will not be argued down; it will be routed around. ^breaks ^judgment
+^confidence[0.8]>}
+
+{<**Problem three, and it is the one to actually think about: the fee is a fixed
+currency rent inside an economy he designed to abolish fixed currency rents.**
+Arc's claim is that there are no fixed assets and no currency, and that value is
+conferred recursively by the interactions of those downstream. A flat percentage
+of profits is a fixed-rate claim, denominated in the old unit, unresponsive to
+anything the network confers. **He would be operating an Arc economy and taxing
+it in dollars at a rate Arc has no way to justify.** ^breaks ^judgment
+^confidence[0.75] ^the-arc-contradiction ^stop-and-read-this>}
+
+{<**The Arc-native alternative is both more consistent and probably larger.**
+The operator is the originating lens house; his return is what the network
+confers on him recursively, which is precisely what Will was defined to compute.
+Denominate the operator's take in Will and the fee stops being a rent and becomes
+the first real demand for the Will engine — which has needed a consumer since
+the day it was specified. If Will is right, the originating house of a network
+this shape earns more than fifteen per cent of anything. If Will is wrong, a
+percentage of profits was never going to be collectable anyway. ^idea
+^stack-change ^drift[0.3] ^cost(l) ^confidence[0.7] ^salience[0.95]
+^well-being[0.9] ^excitement[0.95] ^denominate-the-take-in-will>}
+
+{<Alternative: charge on something countable and boring — per seat or per query
+against the harbor's index — and keep Arc out of the commercial relationship
+entirely, on the grounds that a novel economics and a novel product should not
+be sold to the same buyer at the same time. Probably the right first move.
+^alt-1 ^confidence[0.65] ^salience[0.9]>}
+
+{<Alternative: charge nothing and hold the roster — the unforkable asset in any
+trust network is the graph, not the protocol, so the operator's position is
+secure without a fee and can be monetised later from a stronger place.
+^alt-2 ^confidence[0.5] ^salience[0.85]>}
+
+---
+
+## 9 — Recommendation
+
+{<**Answer A2, fix the root, budget the queries, pin the mappings, and change the
+denomination of the fee.** In order: (1) go and answer the two questions in
+`genAI-tradeoffs/questions.rn` — they are nineteen days old, tonight's prompt
+already answers one of them, and a browser has been built while they sat open.
+(2) Adopt the file-root repair as *activate but do not inherit*, which costs two
+lines and saves the scope query. (3) Ship the mention form before the root
+repair, because 546 occurrences in this repository's own lexicon become wrong
+the day the root goes live. (4) Make withheld-results-are-reported an invariant
+of federated query, and put a budget on answering. (5) Resolve unknown rags once
+and pin them in the vault that already exists. (6) Re-denominate the operator's
+take, or meter something countable — but do not charge a currency percentage of
+profits inside an economy whose thesis is that currency percentages are the
+thing being replaced. ^recommendation ^idea ^stack-change ^drift[0.2]
+^cost(l) ^confidence[0.8] ^salience[0.95] ^well-being[0.85] ^excitement[0.85]>}
+
+{<Alternative to the recommendation: build nothing new and index his own corpus
+under the existing Nested and memory packages — the first harbor, one member,
+searchable — on the grounds that every claim in tonight's prompt is testable
+against a corpus of one before any of it is testable against a network.
+^alt-1 ^confidence[0.6] ^salience[0.9]>}
+
+{<Alternative to the recommendation: treat tonight's prompt as the moment to
+retire the wholenest prohibition and commit to a browser outright, accepting the
+costs the 2026-08-19 analysis already enumerated, because a design this specific
+is no longer a companion workflow and pretending otherwise costs more than the
+commitment does. ^alt-2 ^confidence[0.4] ^salience[0.85]>}
+
+---
+
+## 10 — Open questions
+
+{<**Q11.** A2, verbatim, unanswered since 2026-08-19: does the sovereign
+advantage come from the knowledge layer or from owning rendering? Tonight
+answers "rendering" by implication. Make it explicit and the browser stops being
+an unauthorised build. ^question ^blocking ^salience[0.95] ^his-call>}
+
+{<**Q12.** Does the wholenest prohibition still stand — never natural to use it
+the way you use Firefox — now that the design is a browser that fetches and
+renders? ^question ^governance ^salience[0.9] ^his-call>}
+
+{<**Q13.** Who wins when the author's definition file and the reader's
+preferences disagree? Section 5. The recommendation is "the reader, always", and
+it is the single decision that determines whether this is Hue or CSS.
+^question ^architecture ^salience[0.95]>}
+
+{<**Q14.** What is the query budget for a sub-harbor that answers instead of
+propagating, and who audits it? Without an answer the privacy claim is a
+promise rather than a property. ^question ^security ^salience[0.9]>}
+
+{<**Q15.** Documents and forms, or applications? Section 4's interaction
+finding. Gemini's coherence came from answering this narrowly and early.
+^question ^product ^salience[0.85]>}
+
+{<**Q16.** Is the operator's take denominated in Will or in currency? It is the
+first question that makes the Will engine load-bearing rather than theoretical.
+^question ^economics ^salience[0.95] ^his-call>}
+
+---
+
+{<record: evaluation-close
+schema: soverain/evaluation@1
+id: nested-harbors-and-rag-expressibility
+subject: Sarthak's prompt of 2026-09-07 19:47 EDT — the rule-9 repair, nested harbor privacy, rag expressibility for structure and layout and interaction, the wholenest browser, community search, and the operator's fee
+status: DRAFT — not ratified, no ADR, no work scheduled
+authority: prompts/2026-09-07-1947-nested-harbors-rag-expressibility-and-the-wholenest-browser.md
+authored: Claude Opus 5 (Claude Code, desktop app), 2026-09-07
+found: the browser is Nested, a Firefox 153.1.0esr downstream at dev/wholenest/products/nested/browser/gecko; the reader-preference store is the wholenest memory package with worldview and user-canon contracts; a decision recommending against owning a browser shell, with two questions to him, has been unanswered since 2026-08-19
+sustained: nested harbor privacy as compositional disclosure | block structure as rags | presentation declared in a rag definition file | local models for open-vocabulary interpretation | community search as a real gap
+broken: the file root as a real sequence collapses every scope query | federated answering is disclosure without a budget | layout is not expressible by rags and does not need to be, because Gecko is already imported | interaction is declarative only | the fee is a currency rent inside an economy designed to abolish currency rents
+measured: 827 renown files, 550 word-initial carets outside sequences in 13 files, 4 of them illegal and 546 of them silent mentions that would become uses; script scripts/caret-outside.ts
+^evaluation ^close>}

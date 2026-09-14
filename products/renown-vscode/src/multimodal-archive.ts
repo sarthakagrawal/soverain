@@ -21,10 +21,45 @@ import {
 import { pipeline } from "node:stream/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 
+import {
+  InjectedKeyProvider,
+  canonicalJson,
+  openBytes,
+  recoverKeys,
+  wrapKeysForRecovery,
+  type EncryptedEnvelope,
+  type RecoveryEnvelope,
+} from "@soverain/private-store";
+
 import type { LabelProvenance, ModelManifest, RankedRagCandidate } from "./multimodal-model.js";
 
 const ARCHIVE_SCHEMA_VERSION = 1;
 const ENCRYPTION_HEADER = Buffer.from("RENOWN-AES-GCM-1\0", "utf8");
+/**
+ * Header for streamed, path-bound-AAD media blobs. Introduced to restore the pre-private-store
+ * streaming behavior for camera/microphone captures: `sealBytes`/JSON-envelope media held the whole
+ * plaintext, ciphertext, and a base64 copy in memory at once (~3x file size) and inflated the file by
+ * ~33% on disk, and `Buffer.toString("base64")` throws outright past a few hundred MB. This format
+ * streams through `createCipheriv` exactly as the pre-refactor implementation did, but keeps the AAD
+ * binding the refactor gained (ciphertext bound to its archive-relative path, so it cannot be relocated
+ * between records). Layout: header, 1-byte key-id length, key-id bytes, 12-byte nonce, ciphertext, 16-byte
+ * GCM tag. Small JSON records (`soverain/private-envelope@1`) and the `RENOWN-AES-GCM-1\0` legacy raw
+ * format (pre-dating any AAD) are both still readable by `decryptMedia`.
+ *
+ * {<Media is encrypted as a stream, never whole in memory: a multimodal archive holds captures far
+ * larger than a base64 string can represent, so the private-store JSON envelope is the wrong shape for
+ * a blob and the right shape for a record. ^invariant ^streaming-media ^private-store>}
+ *
+ * {<The ciphertext stays bound to its archive-relative path through the GCM additional data, so a
+ * media file cannot be relocated between records. This binding did not exist before the private-store
+ * refactor and is preserved here deliberately. ^invariant ^aad-path-binding ^privacy>}
+ *
+ * {<Three formats are readable and only one is written: this format for new media, the JSON envelope
+ * and the header-framed legacy raw format for anything already on a user's disk. Both read paths carry
+ * their own regression tests, because an unread back-compat branch is a silent data-loss bug. ^decision
+ * ^backward-compatibility ^durability>}
+ */
+const MEDIA_STREAM_HEADER = Buffer.from("RENOWN-MEDIA-GCM-2\0", "utf8");
 const CRITICAL_FREE_BYTES = 5 * 1024 * 1024 * 1024;
 
 export type CapturedEventKind = "session" | "speech" | "snap" | "sign" | "digit" | "teaching" | "media" | "model" | "error";
@@ -98,9 +133,11 @@ function durableAppend(path: string, value: unknown): void {
 export class MultimodalArchive {
   readonly root: string;
   readonly manifestPath: string;
+  readonly #keys: InjectedKeyProvider;
 
   constructor(root: string, private readonly key: Buffer) {
     if (key.length !== 32) throw new Error("Renown archive key must contain 32 bytes");
+    this.#keys = new InjectedKeyProvider({ id: "renown-multimodal-v1", bytes: key });
     this.root = resolve(root);
     this.manifestPath = join(this.root, "events.ndjson");
     mkdirSync(this.root, { recursive: true, mode: 0o700 });
@@ -178,21 +215,34 @@ export class MultimodalArchive {
     });
   }
 
-  /** Encrypts a helper-produced file and removes the plaintext only after the encrypted file is durable. */
+  /**
+   * Encrypts a helper-produced file and removes the plaintext only after the encrypted file is durable.
+   * Streams the media blob through AES-256-GCM (see MEDIA_STREAM_HEADER) rather than reading the whole
+   * plaintext into memory, so multi-hundred-megabyte camera/microphone captures never hold the plaintext,
+   * ciphertext, and a base64 copy in memory at once, and never trip the JS max-string-length limit that a
+   * `Buffer.toString("base64")` of a large capture would hit.
+   */
   async encryptMedia(plaintextPath: string): Promise<EncryptedMedia> {
     const rel = safeArchiveRelative(this.root, plaintextPath);
     if (rel === null) throw new Error("Native helper returned media outside the Renown archive");
     if (!existsSync(plaintextPath)) throw new Error(`Captured media is missing: ${basename(plaintextPath)}`);
     const encryptedPath = `${plaintextPath}.enc`;
     const temporary = `${encryptedPath}.${process.pid}.partial`;
+    const aad = Buffer.from(`renown-multimodal\0${rel}`, "utf8");
+    const key = this.#keys.active();
+    const keyId = Buffer.from(key.id, "utf8");
+    if (keyId.length > 255) throw new Error("Private key id is too long for the streamed media header");
     const nonce = randomBytes(12);
-    const cipher = createCipheriv("aes-256-gcm", this.key, nonce);
+    const cipher = createCipheriv("aes-256-gcm", Buffer.from(key.bytes), nonce);
+    cipher.setAAD(aad);
     const output = createWriteStream(temporary, { mode: 0o600 });
-    output.write(ENCRYPTION_HEADER);
+    output.write(MEDIA_STREAM_HEADER);
+    output.write(Buffer.from([keyId.length]));
+    output.write(keyId);
     output.write(nonce);
     await pipeline(createReadStream(plaintextPath), cipher, output, { end: false });
     output.write(cipher.getAuthTag());
-    await new Promise<void>((resolvePromise, reject) => output.end((error?: Error | null) => error ? reject(error) : resolvePromise()));
+    await new Promise<void>((resolvePromise, reject) => output.end((error?: Error | null) => (error ? reject(error) : resolvePromise())));
     renameSync(temporary, encryptedPath);
     unlinkSync(plaintextPath);
     const sha256 = createHash("sha256").update(readFileSync(encryptedPath)).digest("hex");
@@ -238,14 +288,46 @@ export class MultimodalArchive {
     const descriptor = openSync(encryptedPath, "r");
     let prefix: Buffer;
     try { prefix = readFileSync(descriptor); } finally { closeSync(descriptor); }
-    if (!prefix.subarray(0, ENCRYPTION_HEADER.length).equals(ENCRYPTION_HEADER)) throw new Error("Unsupported Renown media encryption format");
-    const nonceStart = ENCRYPTION_HEADER.length;
-    const nonce = prefix.subarray(nonceStart, nonceStart + 12);
-    const tag = prefix.subarray(prefix.length - 16);
-    const ciphertext = prefix.subarray(nonceStart + 12, prefix.length - 16);
-    const decipher = createDecipheriv("aes-256-gcm", this.key, nonce);
-    decipher.setAuthTag(tag);
-    const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+    let plaintext: Buffer;
+    if (prefix.subarray(0, ENCRYPTION_HEADER.length).equals(ENCRYPTION_HEADER)) {
+      // Legacy pre-refactor format: raw AES-256-GCM, no AAD. Kept so archives recorded before the
+      // private-store migration remain readable.
+      const nonceStart = ENCRYPTION_HEADER.length;
+      const nonce = prefix.subarray(nonceStart, nonceStart + 12);
+      const tag = prefix.subarray(prefix.length - 16);
+      const ciphertext = prefix.subarray(nonceStart + 12, prefix.length - 16);
+      const decipher = createDecipheriv("aes-256-gcm", this.key, nonce);
+      decipher.setAuthTag(tag);
+      plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+    } else if (prefix.subarray(0, MEDIA_STREAM_HEADER.length).equals(MEDIA_STREAM_HEADER)) {
+      // Streamed media format (see MEDIA_STREAM_HEADER): AES-256-GCM with AAD bound to the
+      // archive-relative path, written incrementally by encryptMedia.
+      const rel = safeArchiveRelative(this.root, encryptedPath);
+      if (rel === null || !rel.endsWith(".enc")) throw new Error("Unsupported Renown media encryption format");
+      const originalRelative = rel.slice(0, -4);
+      let offset = MEDIA_STREAM_HEADER.length;
+      const keyIdLength = prefix.readUInt8(offset);
+      offset += 1;
+      const keyId = prefix.subarray(offset, offset + keyIdLength).toString("utf8");
+      offset += keyIdLength;
+      const nonce = prefix.subarray(offset, offset + 12);
+      offset += 12;
+      const tag = prefix.subarray(prefix.length - 16);
+      const ciphertext = prefix.subarray(offset, prefix.length - 16);
+      const key = this.#keys.resolve(keyId);
+      if (key === null) throw new Error(`Private key ${keyId} is unavailable`);
+      const decipher = createDecipheriv("aes-256-gcm", Buffer.from(key.bytes), nonce);
+      decipher.setAAD(Buffer.from(`renown-multimodal\0${originalRelative}`, "utf8"));
+      decipher.setAuthTag(tag);
+      plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+    } else {
+      // soverain/private-envelope@1 JSON, from @soverain/private-store's sealBytes.
+      const rel = safeArchiveRelative(this.root, encryptedPath);
+      if (rel === null || !rel.endsWith(".enc")) throw new Error("Unsupported Renown media encryption format");
+      const originalRelative = rel.slice(0, -4);
+      const envelope = JSON.parse(prefix.toString("utf8")) as EncryptedEnvelope;
+      plaintext = openBytes(this.#keys, envelope, Buffer.from(`renown-multimodal\0${originalRelative}`, "utf8"));
+    }
     mkdirSync(dirname(destination), { recursive: true, mode: 0o700 });
     writeFileSync(destination, plaintext, { mode: 0o600 });
   }
@@ -266,20 +348,7 @@ export class MultimodalArchive {
   backupEncrypted(destination: string, recoveryPassphrase: string): void {
     if (recoveryPassphrase.length < 12) throw new Error("The encrypted-backup recovery passphrase must contain at least 12 characters");
     cpSync(this.root, destination, { recursive: true, force: false });
-    const salt = randomBytes(16);
-    const nonce = randomBytes(12);
-    const wrappingKey = scryptSync(recoveryPassphrase, salt, 32);
-    const cipher = createCipheriv("aes-256-gcm", wrappingKey, nonce);
-    const wrappedKey = Buffer.concat([cipher.update(this.key), cipher.final()]);
-    writeFileSync(join(destination, "recovery-key.json"), `${JSON.stringify({
-      schemaVersion: 1,
-      kdf: "scrypt",
-      encryption: "AES-256-GCM",
-      salt: salt.toString("base64"),
-      nonce: nonce.toString("base64"),
-      ciphertext: wrappedKey.toString("base64"),
-      authTag: cipher.getAuthTag().toString("base64"),
-    }, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
+    writeFileSync(join(destination, "recovery-key.json"), `${canonicalJson(wrapKeysForRecovery(this.#keys, recoveryPassphrase))}\n`, { encoding: "utf8", mode: 0o600 });
   }
 
   async exportDecryptedDataset(destination: string): Promise<void> {
@@ -355,6 +424,7 @@ export function archiveKeyFromSecret(secret: string): Buffer {
 
 export function recoverArchiveKeyFromEnvelope(envelopePath: string, recoveryPassphrase: string): Buffer {
   const envelope = JSON.parse(readFileSync(envelopePath, "utf8")) as Record<string, unknown>;
+  if (envelope.schema === "soverain/private-recovery@1") return Buffer.from(recoverKeys(envelope as unknown as RecoveryEnvelope, recoveryPassphrase).active().bytes);
   if (envelope.schemaVersion !== 1 || envelope.kdf !== "scrypt" || envelope.encryption !== "AES-256-GCM") throw new Error("Unsupported Renown recovery-key envelope");
   for (const field of ["salt", "nonce", "ciphertext", "authTag"] as const) if (typeof envelope[field] !== "string") throw new Error("Malformed Renown recovery-key envelope");
   const wrappingKey = scryptSync(recoveryPassphrase, Buffer.from(envelope.salt as string, "base64"), 32);

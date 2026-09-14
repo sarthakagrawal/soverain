@@ -1,0 +1,160 @@
+#!renown/1.1
+# Developer, agent, and interface research
+
+{<Product hypothesis: people should write and revise intent while the system makes the relationship to executable behavior inspectable. Lean and TypeScript guide the experience through useful evidence and constraints; most users should not need to identify which implementation language produced each signal. Experts must still be able to inspect exact statements, versions, and assumptions. ^hypothesis ^developer-experience ^interface-research>}
+
+## Three complete workflows
+
+### A person starting from a requirement
+
+The user writes a Renown clause and an example. The editor recognizes the syntax and highlights the clause it is interpreting. If materially different interpretations remain, it shows one discriminating example. Once an interpretation is selected, a preview demonstrates the proposed behavior. The user can inspect what has been checked and continue editing while additional obligations run. Attempting an operation opens the requirements relevant to that operation.
+
+{<Do not interrupt ordinary writing to ask about every possible ambiguity. Resolve harmless presentation choices locally, preserve explicit unknowns, and ask only when an unresolved choice changes executable behavior or a promise. Compare this policy empirically against mandatory structured input; it is a proposed product rule rather than a claim about all users. ^recommendation ^interaction-policy>}
+
+### A developer building a component
+
+The developer sees generated TypeScript definitions, source links, examples, and allowed protocol transitions. A structural mismatch arrives promptly. A failed semantic check supplies a counterexample if available. An unfinished proof remains a distinct obligation. When the developer refactors, the tool identifies affected contracts and dependent evidence. The developer can inspect the Lean statement or Rust mapping without editing generated declarations as a second source of meaning.
+
+{<Useful editing actions include extract a reusable contract, name a relation, add a failing example, narrow an effect, inspect an assumption, and compare interpretations. Auto-fixes that strengthen preconditions, weaken postconditions, widen effects, or drop unsupported constructs change meaning and must appear as such in the semantic diff. They are not routine formatting repairs. ^constraint ^developer-experience ^semantic-edit>}
+
+### An agent implementing a bounded change
+
+The agent receives a named goal, frozen source and semantic revisions, the relevant context, allowed files, a structured obligation list, and the expected checks. It can propose a patch, evidence, or a precise missing premise. Acceptance recomputes affected dependencies and checks the actual candidate. A stale base triggers re-evaluation; a proof timeout returns a resource result. The agent cannot turn its own assertion of success into a verified result.
+
+{<The tool-facing protocol should distinguish source retrieval, proposed interpretation, approved semantics, proof-job execution, proof acceptance, and effect admission. A single tool named verify that returns a boolean would hide the stage at which failure occurred. Stable identifiers and structured diagnostics let the agent repair one problem without replaying an entire conversation. ^recommendation ^agent-experience ^tool-protocol>}
+
+## Proposed evidence record for both people and agents
+
+```text
+property-id
+plain-language-claim
+formal-statement-digest
+subject-and-dependency-digests
+source-and-interpretation-links
+assumptions-and-model-version
+coverage-and-completeness-scope
+evidence-method
+property-status
+job-status
+applicability-status
+runtime-mapping
+affected-operations
+counterexample-or-proof-reference
+```
+
+{<This is an interface sketch, not a replacement for canonical Soverain types or a new exported schema. Fields must be mapped to existing public primitives where possible. Unknown and inapplicable are first-class outcomes; an empty field must not silently mean checked, unrestricted, or no assumptions. Evidence of a theorem and the authority to invoke an operation remain separate concepts. ^constraint ^interface-contract-proposal>}
+
+## Six interface concepts
+
+### U1. Document with a claim inspector
+
+```text
+Renown document                         Selected clause
+Never reserve more seats than           Meaning: used + requested <= capacity
+the room's capacity.                    Applies to: reserve
+                                        Structure: checked
+                                        Capacity preservation: proof pending
+                                        At execution: atomic capacity check
+                                        [Try an example] [Inspect assumptions]
+```
+
+{<Hypothesis U1: source proximity makes formal evidence easier to understand. The inspector follows selection without taking keyboard focus; a user can pin it while comparing clauses. Screen-reader output announces meaningful status changes politely and exposes details as navigable text. Test locating an invalidated guarantee and correcting its source. Failure condition: participants cannot find dependencies beyond the selected clause or misread proof pending as permission denied for all work. ^hypothesis ^interface-research>}
+
+### U2. Readiness for the next operation
+
+```text
+Reserve 2 seats
+Request format: checked
+Room revision: needs a current read
+Capacity: checked during reservation
+Reservation algorithm: proof valid for version 3
+
+Next step: read the current room state.
+[Preview] [Inspect the reservation contract]
+```
+
+{<Hypothesis U2: action-specific requirements communicate why progress is possible better than a whole-project score. The panel names the selected operation and its evidence policy. Test a case where one operation is ready while another lacks a proof. Failure condition: users infer that readiness certifies unrelated properties or that the displayed algorithm theorem authorizes a stale request. ^hypothesis ^interface-research>}
+
+### U3. Interpretation comparison
+
+```text
+One seat remains. The request asks for two.
+
+Reading A: reject the request; change nothing.
+Reading B: reserve one seat; report a partial result.
+
+The current clause says: the entire count or no change.
+[Keep reading A] [Revise the clause for partial reservations]
+```
+
+{<Hypothesis U3: contrastive examples expose semantic differences more clearly than formal formulas alone. Preserve the source clause and show a semantic diff before applying a changed interpretation. Test held-out examples after the choice. Failure condition: an example steers the participant toward the system's favored interpretation or conceals a material difference outside the example. ^hypothesis ^interface-research>}
+
+### U4. Evidence timeline
+
+```text
+10:04  Reservation definition v3 checked
+10:06  Room revision 18 read
+10:07  Another reservation creates revision 19
+10:07  Request based on revision 18 rejected as stale
+
+The algorithm theorem still applies.
+The request needs a new state check.
+```
+
+{<Hypothesis U4: a timeline helps distinguish algorithm evidence from evidence about a particular request. Provide a current view by default, optional historical events, and a way to open the exact source revision. Test stale proof arrival after an edit and stale state after a concurrent operation. Failure condition: timeline volume obscures the current actionable issue or timestamps are mistaken for sufficient validity checks. ^hypothesis ^interface-research>}
+
+### U5. Focused dependency map
+
+```text
+Reserve action
+  requires request interpretation v2
+  uses reservation algorithm v3
+  depends on atomic state update
+  checks current room capacity
+  establishes capacity bound after success
+```
+
+{<Hypothesis U5: a selected dependency slice exposes hidden assumptions without the navigation cost of a complete program graph. Offer the same content as a list and graph; relationships have names, and both forms support keyboard navigation. Test tracing an outcome to its source clause in small and larger examples. Failure condition: people confuse a support link with deduction or a dependency with real-world causation. ^hypothesis ^interface-research>}
+
+### U6. An expert proof notebook
+
+```text
+Clause | Interpretation | Examples | Lean statement | Runtime mapping
+
+Exploration uses snapshot 19.
+Release evidence uses frozen program v3.
+This cell changes a premise and creates a new exploratory result.
+```
+
+{<Hypothesis U6: an expert notebook makes mathematical exploration and program behavior easier to compare. All cells identify their input snapshot, dependencies, and status; running out of order must not silently certify another cell. Test reconstruction in a clean session. Failure condition: hidden state, proof-language overhead, or accidental promotion of exploratory assumptions makes ordinary development worse. ^hypothesis ^interface-research>}
+
+## Status vocabulary to test
+
+| Situation | Candidate product wording | Exact detail available |
+| --- | --- | --- |
+| Structural checks succeeded | Request structure checked | Checker, fragment, source revision |
+| A valid theorem applies | Capacity bound proved under these assumptions | Statement and transitive premises |
+| Proof work is ongoing | Checking capacity preservation | Job, elapsed resources, cancellability |
+| No current evidence | Capacity preservation not yet established | Missing obligation and next step |
+| Checked counterexample | This input can exceed capacity | Witness and replay scope |
+| Source changed | Earlier evidence applies to version 3 | Difference and dependent obligations |
+| Tool failed | The proof check could not run | Tool failure; no new semantic verdict |
+| Analysis cannot cover a construct | This analysis does not cover this operation | Unsupported fragment and alternatives |
+
+{<Avoid a universal confidence percentage or a single verified badge. Formal proof validity, evidence freshness, empirical confidence, input coverage, and user interpretation agreement answer different questions. Progressive disclosure should hide incidental machinery, not the premise that materially changes whether the user can rely on a claim. ^recommendation ^interface-research ^calibrated-reliance>}
+
+## Human study design
+
+{<Proposed formative sample: 12 to 18 participants distributed across application developers, formal-methods users, and people who specify workflows without implementing them. This sample is for finding failure modes and refining tasks, not for a powered population-level claim. Compare U1 plus U2 against a plain diagnostics panel, then separately test U3 through U6 where relevant. Counterbalance task order and keep the underlying guarantees identical between interface conditions. ^experiment ^human-study ^sample-assumption>}
+
+Tasks should include writing a new requirement, resolving a quantifier ambiguity, repairing a structural mismatch, identifying a vacuous proof, noticing stale evidence, deciding whether a specific operation is ready, and tracing a runtime failure to its source. Include successful cases as well as broken ones so that simply distrusting every result does not score well.
+
+{<Primary measures: correct task outcome; correct interpretation of what a guarantee covers; and inappropriate reliance on evidence for a different property or revision. Secondary measures: time to first useful preview, repair time, navigation, interruptions, perceived effort, and abandonment. Record lost edits and accessibility failures as concrete product defects. Separate subjective preference from task performance. Sources S10 and S11 motivate the questions; these measures are proposed for Trellis. ^measurement ^human-study>}
+
+{<Use short neutral task instructions, participant consent for recording, and minimal retained personal information. Analyze repeated observations as clustered within participants rather than pretending each click is an independent subject. Report individual failure patterns and uncertainty; use the formative results to choose an effect size and sample plan for a later confirmatory study. Do not claim a design is superior from a small convenience pilot. ^constraint ^research-method>}
+
+## Agent study design
+
+{<Freeze paired tasks and compare the same model/configuration with baseline tools, structural projection tools, and the full evidence workflow. A proposed initial set is 36 tasks across interpretation, implementation, proof repair, stale evidence, and runtime explanation. Freeze held-out tests before running agents; log all attempts and tool/resource failures. Include adversarial source text and wrong-but-easy specifications. This is an experiment plan, not evidence of improved agent performance. ^experiment ^agent-study>}
+
+{<Report semantic pass rate, harmful accepted actions in the modeled venue, unsupported assertions, wrong-version reliance, abstentions, cost, and repair time. Compare paired outcomes, retain failures, and avoid selecting only successful retries. Agent agreement is not a substitute for independently specified task correctness. If model versions differ, report separate strata rather than attributing the change to Trellis. ^measurement ^agent-study>}

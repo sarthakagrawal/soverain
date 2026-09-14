@@ -1,0 +1,73 @@
+#!renown/1.1
+# The desk experiment — improving the rendering without oversight, and what "guaranteed convergence" can honestly mean
+
+{<record: experiment
+schema: soverain/experiment@1
+version: 1
+question: he asked for a system that improves the desk's rendering "iteratively... without oversight, with guaranteed convergence to greater value by me using revealed preference"
+answer-in-one-line: a champion-challenger ratchet with interleaved paired comparison gives a real monotonicity guarantee; the phrase "converges to what he actually wants" does not survive contact with the mathematics, and this document says exactly which part fails and why
+^experiment ^design>}
+
+## 0 — What is guaranteed, and what is not
+
+{<**The guarantee that is real, and provable.** {<Run a champion renderer. Generate a challenger. Compare them by a paired test on his own behaviour. Promote the challenger ONLY on a win. Then the champion's expected value is non-decreasing by construction, and because the value of a renderer is bounded above, a non-decreasing bounded sequence converges — the monotone convergence theorem, applied to a design process. ^because ^the-ratchet ^confidence[0.9]>} ^claim ^central ^guaranteed>}
+
+{<**The guarantee that is NOT real, and should not be claimed.** {<It converges to a local optimum of whatever the challenger generator happens to propose — not to the best possible rendering of his preferences. Four separate reasons, each sufficient on its own: his preferences are non-stationary (they moved twice tonight); the signal is confounded (dwell time cannot distinguish fascination from confusion); the variant space is unbounded and unenumerable (there is always another design nobody thought of); and credit assignment is ambiguous (when he values a passage, he may be valuing the writing, not the rendering). ^because ^why-not ^confidence[0.9]>} ^claim ^central ^not-guaranteed>}
+
+{<**So the honest promise is a ratchet, not an optimizer**: he will never be shown a rendering that lost to the one before it, and the thing he sees can only get better on the measure being tested. That is weaker than "converges to what you want" and it is the strongest claim the mathematics actually supports. ^claim ^the-honest-promise ^central>}
+
+## 1 — The confound that kills the naive design, and the fix
+
+{<The obvious design — render with A this week, B next week, compare his engagement — **cannot work**, and the reason is worth stating precisely because it is the mistake most preference systems make. {<Between the two weeks the DOCUMENT changed. Content explains far more of his behaviour than rendering does: a week containing a finding he cares about will out-engage a week of routine work under any renderer at all. The comparison measures the content and reports it as a verdict on the design. ^because ^the-confound ^confidence[0.9]>} ^claim ^central>}
+
+{<**The fix is interleaving, and it is borrowed rather than invented.** {<Search ranking solved this problem: instead of showing A to one group and B to another, show ONE result list built by drawing alternately from both rankings, and attribute each click to whichever ranker contributed that item — team-draft interleaving, Radlinski and colleagues. Content is held constant because there is only one session, one document, one reader. ^because ^origin(interleaving-literature) ^confidence[0.85]>} {<Applied here: render the SAME document with both registries, and where they disagree about a sequence — A draws confidence as a bar, B as a marginal dot — assign that sequence's treatment to A or B at random, balanced. Every mark, dwell and filter he then produces on that sequence is attributable to the variant that drew it. ^because ^how-it-applies>} ^claim ^central ^interleave>}
+
+## 2 — The signals, ranked by how much they actually reveal
+
+{<Not all revealed preference is equal, and treating it as equal is how these systems go wrong. The ordering below is by COST TO HIM — a signal he had to spend something to produce is worth more than one he emitted by existing. ^claim ^cost-is-credibility>}
+
+| signal | what it reveals | weight | confound |
+|---|---|---|---|
+| writes a comment | this mattered enough to say something | highest | none worth naming |
+| marks a span valued | this mattered | high | about content, not rendering — needs interleaving |
+| re-runs the same prompt | the last answer was not good enough | high, negative | may be about the model, not the desk |
+| leaves saturation at a stop | how much detail he wants by default | medium | directly about rendering, which is rare |
+| filters by a rag | which dimension he navigates by | medium | may be exploration, not preference |
+| dwell over 2.5s | attention | low | fascination and confusion look identical |
+| scroll speed | skimming versus reading | lowest | almost pure noise alone |
+
+{<**Dwell is the trap.** It is the easiest signal to collect and the least trustworthy, and a system that optimises it will converge on rendering that is hard to read — because confusion holds the eye exactly as interest does. It is admitted here ONLY as a paired tiebreaker under interleaving, where the confound cancels between the two variants, and never as an objective in its own right. ^claim ^central ^the-dwell-trap ^confidence[0.85]>}
+
+{<**And the strongest signal in the system is the one he already asked for**: `^valued` is a deliberate, costly, unambiguous mark he chose to make. The desk's whole preference apparatus rests on the affordance he specified in his own prompt, which is why it had to be one click and never solicited. ^claim ^origin(sarthak) ^because>}
+
+## 3 — The loop, concretely
+
+{<**One change per challenger.** A challenger differs from the champion in exactly ONE registry decision — one rag's visual form, one saturation assignment, one layout rule. {<This is not fastidiousness: with two changes at once, a win cannot be attributed to either, and the hill-climb walks blind. One change per generation is what makes the comparison informative. ^because ^credit-assignment ^confidence[0.9]>} ^claim ^one-change ^central>}
+
+{<**Where challengers come from, without oversight.** A dispatched agent reads the signal log, finds the weakest-performing registry decision (the rag whose sequences he most consistently skips, filters away, or never marks), and proposes one alternative treatment for it. The generator is a language model; the JUDGE is his behaviour. Nothing about the loop requires him to say anything. ^claim ^generation ^unsupervised>}
+
+{<**The promotion rule, stated so it cannot be fudged.** A challenger replaces the champion only when its paired advantage over a minimum number of interleaved exposures is positive at a stated significance level. {<Until it wins it does not ship; if it never wins the champion stands forever, which is the correct behaviour for a design that is already good. A tie is not a win. ^because ^ties-lose>} ^claim ^promotion ^central>}
+
+{<**And the sliding window, because preferences move.** A champion that has held for a long time is re-challenged by variants it previously beat. {<Under drift, "converged" is a meaningless state — the honest goal is tracking, not convergence, and periodic re-challenge is what converts one into the other. The cost is that the guarantee weakens from "never worse" to "never worse within the window," which is stated here rather than hidden. ^because ^drift ^confidence[0.85]>} ^claim ^tracking-not-convergence>}
+
+## 4 — What would prove this design wrong
+
+{<If after fifty interleaved exposures no challenger has ever won or lost outside noise, the signal is too weak to learn from and the whole apparatus is ceremony — in which case the right move is to delete it and ask him directly, once, what he wants changed. ^falsifier ^cost(s) ^central>}
+
+{<If the champion's promoted changes correlate with dwell but not with marks or comments, the system is optimising confusion and must be stopped — the paired-dwell control has failed. ^falsifier>}
+
+{<If he stops marking anything at all for a week, the preference channel has closed and no amount of inference substitutes for it. The desk should say so plainly on screen rather than quietly learning from noise. ^falsifier ^central>}
+
+## 5 — What this does not do
+
+{<It does not learn what he wants WRITTEN — only how what is written should be shown. The content is the model's job and the prompt's job; the experiment is scoped to presentation and must not be allowed to drift into editing, because a system that learns to write what gets marked is a system that learns to flatter. ^claim ^scope ^central ^refuses>}
+
+{<It does not run without his marks. Everything here is downstream of an affordance he uses or does not use, and if he never highlights anything, the honest report is "no preference revealed" rather than a confident model built on scroll speed. ^claim ^refuses>}
+
+{<record: experiment-close
+schema: soverain/experiment@1
+guaranteed: the champion never regresses on the tested measure; a bounded monotone sequence converges
+not-guaranteed: that it converges to his true optimum -- non-stationarity, confounded signals, unbounded variant space, ambiguous credit assignment
+mechanism: interleaved paired comparison, one change per challenger, promotion only on a significant win, periodic re-challenge under drift
+authored: Claude Opus 5, 2026-09-08
+^experiment ^close>}

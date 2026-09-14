@@ -28,6 +28,12 @@ export interface Filter {
   readonly minPriority: number | null;
   /** Decisions only: whether the record has been ruled on. */
   readonly unanswered: boolean | null;
+  /**
+   * A fixed set of ids to match, or `null` for "no such restriction" — never
+   * an empty array standing in for "everything", which would read as the
+   * opposite of what an empty saved list means.
+   */
+  readonly ids: readonly string[] | null;
 }
 
 export const NO_FILTER: Filter = {
@@ -41,6 +47,7 @@ export const NO_FILTER: Filter = {
   hasDue: null,
   minPriority: null,
   unanswered: null,
+  ids: null,
 };
 
 export function matches(task: Task, filter: Filter): boolean {
@@ -78,6 +85,8 @@ export function matches(task: Task, filter: Filter): boolean {
     const answered = task.answer !== null;
     if (answered === filter.unanswered) return false;
   }
+
+  if (filter.ids !== null && !filter.ids.includes(task.id)) return false;
 
   return true;
 }
