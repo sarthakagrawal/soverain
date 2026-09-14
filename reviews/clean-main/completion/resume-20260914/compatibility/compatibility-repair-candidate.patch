@@ -1,0 +1,3463 @@
+diff --git a/fleet/linux/podman/prepare-dependencies.sh b/fleet/linux/podman/prepare-dependencies.sh
+index 8c5341efa01479e4d8fbcc22e0ea7192e5933728..833a4fa701eaa8effa7716bf23c82960d979c87e 100755
+--- a/fleet/linux/podman/prepare-dependencies.sh
++++ b/fleet/linux/podman/prepare-dependencies.sh
+@@ -5,27 +5,56 @@ if [[ "$(uname -s)" != "Linux" ]]; then
+   echo "dependency preparation is Linux-only" >&2
+   exit 64
+ fi
+-if [[ $# -ne 2 ]]; then
+-  echo "usage: prepare-dependencies.sh PROJECT_ROOT CACHE_ROOT" >&2
++if [[ "$(id -u)" -eq 0 ]]; then
++  echo "dependency preparation requires a non-root verifier account" >&2
++  exit 77
++fi
++if [[ $# -ne 6 ]]; then
++  echo "usage: prepare-dependencies.sh PROJECT_ROOT SOVERAIN2_ROOT OUTPUT_ROOT CONSUMER_COMMIT PACKAGE_MANAGER AUTHORITY_PACKAGES_SHA256" >&2
+   exit 64
+ fi
+ 
+ project_root="$(realpath -- "$1")"
+-cache_root="$(realpath -- "$2")"
++soverain_root="$(realpath -- "$2")"
++output_root="$(realpath -- "$3")"
++consumer_commit="$4"
++package_manager="$5"
++authority_packages_sha256="$6"
+ verify_image="${SOVERAIN_VERIFY_IMAGE:-}"
+-if [[ -z "$verify_image" ]]; then
+-  echo "SOVERAIN_VERIFY_IMAGE must be digest-pinned" >&2
++
++if [[ ! "$verify_image" =~ ^(sha256:[0-9a-f]{64}|[^[:space:]@]+@sha256:[0-9a-f]{64})$ ]]; then
++  echo "SOVERAIN_VERIFY_IMAGE must be an immutable sha256 image identity" >&2
++  exit 65
++fi
++if [[ ! "$consumer_commit" =~ ^[0-9a-f]{40,64}$ || ! "$authority_packages_sha256" =~ ^[0-9a-f]{64}$ ]]; then
++  echo "consumer or authority package identity is invalid" >&2
+   exit 65
+ fi
+-if [[ "$verify_image" != sha256:* && "$verify_image" != *@sha256:* ]]; then
+-  echo "SOVERAIN_VERIFY_IMAGE must be an immutable sha256 image ID or digest reference" >&2
++if [[ "$package_manager" != "bun" && "$package_manager" != "npm" ]]; then
++  echo "package manager must be bun or npm" >&2
+   exit 65
+ fi
++if ! command -v podman >/dev/null 2>&1; then
++  echo "podman is required" >&2
++  exit 69
++fi
++if [[ -n "$(find "$output_root" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
++  echo "dependency output must be empty" >&2
++  exit 73
++fi
++
++case "$project_root" in
++  /|/home|/srv|/var|/usr|/etc) echo "refusing broad project root: $project_root" >&2; exit 65 ;;
++esac
++case "$soverain_root" in
++  /|/home|/srv|/var|/usr|/etc) echo "refusing broad authority root: $soverain_root" >&2; exit 65 ;;
++esac
++case "$output_root" in
++  /|/home|/srv|/var|/usr|/etc) echo "refusing broad output root: $output_root" >&2; exit 65 ;;
++esac
+ 
+-# This phase may reach package registries but cannot run lifecycle scripts or
+-# write the source tree. Its cache is non-authoritative and never a Soverain
+-# dependency provider. Projects requiring install scripts remain blocked until
+-# a project-specific sandbox profile receives human review.
++# {<Preparation permits registry reads and disables lifecycle scripts. ^contract ^dependencies>}
++# {<The archive excludes Soverain packages. ^invariant ^authority>}
+ exec podman run --rm \
+   --read-only \
+   --cap-drop=all \
+@@ -34,9 +63,50 @@ exec podman run --rm \
+   --pids-limit=256 \
+   --memory=4g \
+   --cpus=2 \
+-  --tmpfs=/scratch:rw,nosuid,nodev,size=4294967296,mode=1777 \
++  --tmpfs=/workspace:rw,nosuid,nodev,size=8589934592,mode=1777 \
++  --tmpfs=/tmp:rw,nosuid,nodev,size=1073741824,mode=1777 \
+   --volume="$project_root:/external-project:ro" \
+-  --volume="$cache_root:/dependency-cache:rw" \
+-  --workdir=/scratch \
++  --volume="$soverain_root:/workspace/soverain2:ro" \
++  --volume="$output_root:/dependency-output:rw" \
++  --workdir=/workspace \
+   "$verify_image" \
+-  /bin/sh -ceu 'cp -a /external-project/. /scratch/project && cd /scratch/project && if [ -f bun.lock ]; then bun install --ignore-scripts --frozen-lockfile --cache-dir /dependency-cache/bun; elif [ -f package-lock.json ]; then npm ci --ignore-scripts --cache /dependency-cache/npm; else echo "no supported lockfile" >&2; exit 66; fi'
++  /bin/sh -ceu '
++    commit="$1"
++    manager="$2"
++    authority_packages_sha256="$3"
++    actual="$(git -c safe.directory=/external-project -C /external-project rev-parse HEAD)"
++    test "$actual" = "$commit"
++    bun /workspace/soverain2/fleet/src/authority-packages.ts /workspace/soverain2 > /workspace/authority-packages.tsv
++    test "$(sha256sum /workspace/authority-packages.tsv | cut -d" " -f1)" = "$authority_packages_sha256"
++    mkdir -p /workspace/project
++    git -c safe.directory=/external-project -C /external-project archive "$commit" > /workspace/project.tar
++    tar -C /workspace/project -xf /workspace/project.tar
++    cd /workspace/project
++    if [ "$manager" = bun ]; then
++      test -f bun.lock
++      bun install --ignore-scripts --frozen-lockfile --cache-dir /workspace/bun-cache --backend=copyfile
++    else
++      test -f package-lock.json
++      npm ci --ignore-scripts --no-audit --no-fund --cache /workspace/npm-cache
++    fi
++    find . -type d -path "*/node_modules/@soverain" -prune -exec rm -rf -- {} +
++    find . -type d -path "*/node_modules/.bun/@soverain+*" -prune -exec rm -rf -- {} +
++    find . -type l -path "*/node_modules/*" -lname "*@soverain*" -delete
++    find . -type f -path "*/node_modules/*/package.json" -print > /workspace/dependency-package-json-paths
++    while IFS= read -r package_json; do
++      package_name="$(bun -e '\''const p=JSON.parse(await Bun.file(process.argv[1]).text()); process.stdout.write(typeof p.name === "string" ? p.name : "")'\'' "$package_json")"
++      case "$package_name" in
++        @soverain/*) echo "dependency tree contains a packaged Soverain authority: $package_json" >&2; exit 74 ;;
++      esac
++    done < /workspace/dependency-package-json-paths
++    find . -type d -name node_modules -prune -print0 > /workspace/dependency-paths
++    test -s /workspace/dependency-paths
++    tar --null -cf /dependency-output/dependencies.tar -T /workspace/dependency-paths
++    tar -tf /dependency-output/dependencies.tar > /workspace/dependency-archive-paths
++    while IFS= read -r entry; do
++      clean="${entry#./}"
++      case "/$clean/" in
++        *"/node_modules/@soverain/"*|*"/node_modules/.bun/@soverain+"*) echo "dependency archive contains Soverain package material: $entry" >&2; exit 74 ;;
++      esac
++    done < /workspace/dependency-archive-paths
++  ' prepare "$consumer_commit" "$package_manager" "$authority_packages_sha256"
+diff --git a/fleet/linux/podman/verify-project.sh b/fleet/linux/podman/verify-project.sh
+index 064dc42bcf9c3eff6aca0863d44f54f6a4699ce2..f021ce5ce1436be52f6f2968b8246076cd62e108 100755
+--- a/fleet/linux/podman/verify-project.sh
++++ b/fleet/linux/podman/verify-project.sh
+@@ -5,30 +5,41 @@ if [[ "$(uname -s)" != "Linux" ]]; then
+   echo "fleet verification is Linux-only" >&2
+   exit 64
+ fi
+-
+-if [[ $# -ne 3 ]]; then
+-  echo "usage: verify-project.sh PROJECT_ROOT SOVERAIN2_ROOT ACCEPTANCE_COMMAND" >&2
++if [[ "$(id -u)" -eq 0 ]]; then
++  echo "fleet verification requires a non-root verifier account" >&2
++  exit 77
++fi
++if [[ $# -ne 8 ]]; then
++  echo "usage: verify-project.sh PROJECT_ROOT SOVERAIN2_ROOT ACCEPTANCE_COMMAND BUNDLE_ROOT ARCHIVE_SHA256 CONSUMER_COMMIT AUTHORITY_PACKAGES_SHA256 EXECUTION_NONCE" >&2
+   exit 64
+ fi
+ 
+ project_root="$(realpath -- "$1")"
+ soverain_root="$(realpath -- "$2")"
+ acceptance_command="$3"
++bundle_root="$(realpath -- "$4")"
++archive_sha256="$5"
++consumer_commit="$6"
++authority_packages_sha256="$7"
++execution_nonce="$8"
+ verify_image="${SOVERAIN_VERIFY_IMAGE:-}"
+ 
+-if [[ -z "$verify_image" ]]; then
+-  echo "SOVERAIN_VERIFY_IMAGE must name a locally available, digest-pinned verifier image" >&2
++if [[ ! "$verify_image" =~ ^(sha256:[0-9a-f]{64}|[^[:space:]@]+@sha256:[0-9a-f]{64})$ ]]; then
++  echo "SOVERAIN_VERIFY_IMAGE must be an immutable sha256 image identity" >&2
+   exit 65
+ fi
+-if [[ "$verify_image" != sha256:* && "$verify_image" != *@sha256:* ]]; then
+-  echo "SOVERAIN_VERIFY_IMAGE must be an immutable sha256 image ID or digest reference" >&2
++if [[ ! "$archive_sha256" =~ ^[0-9a-f]{64}$ || ! "$consumer_commit" =~ ^[0-9a-f]{40,64}$ || ! "$authority_packages_sha256" =~ ^[0-9a-f]{64}$ || ! "$execution_nonce" =~ ^[0-9a-f]{32}$ ]]; then
++  echo "bundle or consumer identity is invalid" >&2
+   exit 65
+ fi
+-
+ if ! command -v podman >/dev/null 2>&1; then
+   echo "podman is required" >&2
+   exit 69
+ fi
++if [[ "$(sha256sum "$bundle_root/dependencies.tar" | cut -d' ' -f1)" != "$archive_sha256" ]]; then
++  echo "dependency archive digest differs" >&2
++  exit 74
++fi
+ 
+ case "$project_root" in
+   /|/home|/srv|/var|/usr|/etc) echo "refusing broad project root: $project_root" >&2; exit 65 ;;
+@@ -36,7 +47,13 @@ esac
+ case "$soverain_root" in
+   /|/home|/srv|/var|/usr|/etc) echo "refusing broad authority root: $soverain_root" >&2; exit 65 ;;
+ esac
++case "$bundle_root" in
++  /|/home|/srv|/var|/usr|/etc) echo "refusing broad bundle root: $bundle_root" >&2; exit 65 ;;
++esac
+ 
++# {<Verification archives one clean consumer commit. ^contract ^consumer-identity>}
++# {<Dependencies remain read-only while execution stays networkless. ^contract ^dependencies>}
++# {<Soverain exports resolve through canonical read-only links. ^invariant ^authority>}
+ exec podman run --rm \
+   --network=none \
+   --read-only \
+@@ -46,11 +63,82 @@ exec podman run --rm \
+   --pids-limit=512 \
+   --memory=8g \
+   --cpus=4 \
+-  --tmpfs=/scratch:rw,nosuid,nodev,size=8589934592,mode=1777 \
++  --tmpfs=/workspace:rw,nosuid,nodev,size=8589934592,mode=1777 \
+   --tmpfs=/tmp:rw,nosuid,nodev,size=1073741824,mode=1777 \
+   --volume="$project_root:/external-project:ro" \
+-  --volume="$soverain_root:/soverain2:ro" \
+-  --workdir=/scratch \
+-  --env=SOVERAIN2_ROOT=/soverain2 \
++  --volume="$soverain_root:/workspace/soverain2:ro" \
++  --volume="$bundle_root:/dependency-bundle:ro" \
++  --workdir=/workspace \
++  --env=SOVERAIN2_ROOT=/workspace/soverain2 \
++  --env=CI=1 \
+   "$verify_image" \
+-  /bin/sh -ceu 'mkdir -p /scratch/project && tar -C /external-project --exclude=.git --exclude=node_modules --exclude=.next --exclude=.nuxt --exclude=.output --exclude=.turbo --exclude=.cache --exclude=.venv --exclude=venv --exclude=dist --exclude=build --exclude=coverage --exclude=target --exclude=out --exclude=datasets --exclude=dataset --exclude=data --exclude=.worktrees --exclude=worktrees -cf - . | tar -C /scratch/project -xf - && cd /scratch/project && exec /bin/sh -ceu "$1"' verify "$acceptance_command"
++  /bin/sh -ceu '
++    command="$1"
++    archive_sha="$2"
++    commit="$3"
++    authority_packages_sha256="$4"
++    execution_nonce="$5"
++    actual="$(git -c safe.directory=/external-project -C /external-project rev-parse HEAD)"
++    test "$actual" = "$commit"
++    test "$(sha256sum /dependency-bundle/dependencies.tar | cut -d" " -f1)" = "$archive_sha"
++    mkdir -p /workspace/project /workspace/home
++    git -c safe.directory=/external-project -C /external-project archive "$commit" > /workspace/project.tar
++    tar -C /workspace/project -xf /workspace/project.tar
++    tar -tf /dependency-bundle/dependencies.tar > /workspace/dependency-paths
++    while IFS= read -r entry; do
++      clean="${entry#./}"
++      case "$clean" in
++        node_modules|node_modules/*|*/node_modules|*/node_modules/*) ;;
++        *) echo "dependency archive contains a non-node_modules path: $entry" >&2; exit 74 ;;
++      esac
++      case "/$clean/" in
++        */../*|*//* ) echo "dependency archive contains an unsafe path: $entry" >&2; exit 74 ;;
++      esac
++      case "/$clean/" in
++        *"/node_modules/@soverain/"*|*"/node_modules/.bun/@soverain+"*) echo "dependency archive contains Soverain package material: $entry" >&2; exit 74 ;;
++      esac
++    done < /workspace/dependency-paths
++    tar --no-same-owner --no-same-permissions -C /workspace/project -xf /dependency-bundle/dependencies.tar
++    cd /workspace/project
++    find . -type f -path "*/node_modules/*/package.json" -print > /workspace/dependency-package-json-paths
++    while IFS= read -r package_json; do
++      package_name="$(bun -e '\''const p=JSON.parse(await Bun.file(process.argv[1]).text()); process.stdout.write(typeof p.name === "string" ? p.name : "")'\'' "$package_json")"
++      case "$package_name" in
++        @soverain/*) echo "dependency tree contains a packaged Soverain authority: $package_json" >&2; exit 74 ;;
++      esac
++    done < /workspace/dependency-package-json-paths
++    bun /workspace/soverain2/fleet/src/authority-packages.ts /workspace/soverain2 > /workspace/authority-packages.tsv
++    test "$(sha256sum /workspace/authority-packages.tsv | cut -d" " -f1)" = "$authority_packages_sha256"
++    mkdir -p node_modules/@soverain
++    while IFS="$(printf "\t")" read -r name package_path package_digest; do
++      short="${name#@soverain/}"
++      test "$name" = "@soverain/$short"
++      test "$(sha256sum "/workspace/soverain2/$package_path/package.json" | cut -d" " -f1)" = "$package_digest"
++      test ! -e "node_modules/@soverain/$short" && test ! -L "node_modules/@soverain/$short"
++      ln -s "/workspace/soverain2/$package_path" "node_modules/@soverain/$short"
++    done < /workspace/authority-packages.tsv
++    check_authority_links() {
++      test "$SOVERAIN2_ROOT" = /workspace/soverain2
++      test "$(sha256sum /workspace/authority-packages.tsv | cut -d" " -f1)" = "$authority_packages_sha256"
++      find /workspace/project -type d -path "*/node_modules/@soverain" -print > /workspace/authority-scope-paths
++      while IFS= read -r scope; do
++        for link in "$scope"/*; do
++          test -L "$link"
++          target="$(realpath -- "$link")"
++          case "$target" in /workspace/soverain2/packages/*) ;; *) echo "noncanonical Soverain package link: $link" >&2; exit 74 ;; esac
++          package_name="$(bun -e '\''const p=JSON.parse(await Bun.file(process.argv[1]).text()); process.stdout.write(p.name ?? "")'\'' "$target/package.json")"
++          test "$package_name" = "@soverain/${link##*/}"
++        done
++      done < /workspace/authority-scope-paths
++    }
++    export HOME=/workspace/home
++    export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--preserve-symlinks"
++    check_authority_links
++    printf "FLEET_EXECUTION_METADATA\t%s\tlinux\t%s\t%s\t%s\n" "$execution_nonce" "$(uname -m)" "$(bun --version)" "$(node --version)"
++    set +e
++    /bin/sh -ceu "$command"
++    status="$?"
++    set -e
++    check_authority_links
++    exit "$status"
++  ' verify "$acceptance_command" "$archive_sha256" "$consumer_commit" "$authority_packages_sha256" "$execution_nonce"
+diff --git a/fleet/schemas/candidate-compatibility-receipt.schema.json b/fleet/schemas/candidate-compatibility-receipt.schema.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..aeb4c74fc90994fdb46c185be8fa3c96668015f9
+--- /dev/null
++++ b/fleet/schemas/candidate-compatibility-receipt.schema.json
+@@ -0,0 +1,149 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "fleet-candidate-compatibility@1",
++  "type": "object",
++  "additionalProperties": false,
++  "required": [
++    "schema",
++    "candidate",
++    "consumerId",
++    "consumerDigest",
++    "consumerCommit",
++    "consumerTreeDigest",
++    "protectedManifestDigest",
++    "dependencyBundle",
++    "environment",
++    "command",
++    "result",
++    "observedAt",
++    "evidence"
++  ],
++  "properties": {
++    "schema": { "const": "fleet-candidate-compatibility@1" },
++    "candidate": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": ["changeId", "baseCommit", "manifestDigest", "candidateDigest", "authoritySourceDigest", "expiresAt"],
++      "properties": {
++        "changeId": { "$ref": "#/$defs/id" },
++        "baseCommit": { "$ref": "#/$defs/commit" },
++        "manifestDigest": { "$ref": "#/$defs/digest" },
++        "candidateDigest": { "$ref": "#/$defs/digest" },
++        "authoritySourceDigest": { "$ref": "#/$defs/digest" },
++        "expiresAt": { "type": "string", "format": "date-time" }
++      }
++    },
++    "consumerId": { "$ref": "#/$defs/id" },
++    "consumerDigest": { "$ref": "#/$defs/digest" },
++    "consumerCommit": { "$ref": "#/$defs/commit" },
++    "consumerTreeDigest": { "$ref": "#/$defs/digest" },
++    "protectedManifestDigest": { "$ref": "#/$defs/digest" },
++    "dependencyBundle": {
++      "oneOf": [
++        { "type": "null" },
++        {
++          "type": "object",
++          "additionalProperties": false,
++          "required": ["path", "manifestSha256", "archiveSha256", "authorityPackagesDigest"],
++          "properties": {
++            "path": {
++              "type": "string",
++              "pattern": "^fleet/\\.local/dependency-bundles/(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9._@+/-]+$"
++            },
++            "manifestSha256": { "$ref": "#/$defs/digest" },
++            "archiveSha256": { "$ref": "#/$defs/digest" },
++            "authorityPackagesDigest": { "$ref": "#/$defs/digest" }
++          }
++        }
++      ]
++    },
++    "environment": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "platform",
++        "architecture",
++        "runtime",
++        "sandbox",
++        "network",
++        "sourceMount",
++        "dependencyMount",
++        "lifecycleScripts",
++        "packageAuthority",
++        "verifierImage"
++      ],
++      "properties": {
++        "platform": { "type": "string", "minLength": 1 },
++        "architecture": { "type": "string", "minLength": 1 },
++        "runtime": { "type": "string", "minLength": 1 },
++        "sandbox": { "enum": ["linux-rootless-podman", "static-only"] },
++        "network": { "enum": ["none", "not-executed"] },
++        "sourceMount": { "enum": ["read-only", "not-mounted"] },
++        "dependencyMount": { "enum": ["read-only", "not-mounted"] },
++        "lifecycleScripts": { "enum": ["disabled", "not-executed"] },
++        "packageAuthority": { "enum": ["SOVERAIN2_ROOT-read-only-links", "not-executed"] },
++        "verifierImage": {
++          "oneOf": [
++            { "type": "null" },
++            {
++              "type": "string",
++              "pattern": "^(?:sha256:[0-9a-f]{64}|[^\\s@]+@sha256:[0-9a-f]{64})$"
++            }
++          ]
++        }
++      }
++    },
++    "command": {
++      "type": "array",
++      "items": { "type": "string" }
++    },
++    "result": { "enum": ["pass", "fail", "blocked"] },
++    "observedAt": { "type": "string", "format": "date-time" },
++    "evidence": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": ["exitCode", "outputDigest", "excerpt", "log"],
++      "properties": {
++        "exitCode": {
++          "oneOf": [
++            { "type": "null" },
++            { "type": "integer", "minimum": 0 }
++          ]
++        },
++        "outputDigest": { "$ref": "#/$defs/digest" },
++        "excerpt": { "type": "string", "maxLength": 4000 },
++        "log": {
++          "oneOf": [
++            { "type": "null" },
++            {
++              "type": "object",
++              "additionalProperties": false,
++              "required": ["path", "sha256"],
++              "properties": {
++                "path": {
++                  "type": "string",
++                  "pattern": "^fleet/\\.local/verification-logs/(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9._@+/-]+\\.json$"
++                },
++                "sha256": { "$ref": "#/$defs/digest" }
++              }
++            }
++          ]
++        }
++      }
++    }
++  },
++  "$defs": {
++    "id": {
++      "type": "string",
++      "pattern": "^[a-z0-9][a-z0-9-]{0,127}$"
++    },
++    "commit": {
++      "type": "string",
++      "pattern": "^[0-9a-f]{40,64}$"
++    },
++    "digest": {
++      "type": "string",
++      "pattern": "^[0-9a-f]{64}$"
++    }
++  }
++}
+diff --git a/fleet/schemas/maturity.schema.json b/fleet/schemas/maturity.schema.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..ba51e490dc62c78ded9e160df512c203885742a6
+--- /dev/null
++++ b/fleet/schemas/maturity.schema.json
+@@ -0,0 +1,200 @@
++{
++  "$schema": "http://json-schema.org/draft-07/schema#",
++  "$id": "https://soverain.local/schemas/maturity.schema.json",
++  "title": "Soverain maturity registry",
++  "type": "object",
++  "additionalProperties": false,
++  "required": [
++    "$schema",
++    "schema",
++    "projects"
++  ],
++  "properties": {
++    "$schema": {
++      "const": "fleet/schemas/maturity.schema.json"
++    },
++    "schema": {
++      "const": "soverain/maturity-registry@1"
++    },
++    "projects": {
++      "type": "array",
++      "minItems": 1,
++      "items": {
++        "$ref": "#/definitions/project"
++      }
++    }
++  },
++  "definitions": {
++    "stringArray": {
++      "type": "array",
++      "uniqueItems": true,
++      "items": {
++        "type": "string",
++        "minLength": 1
++      }
++    },
++    "suite": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "pass",
++        "fail",
++        "skip",
++        "seconds",
++        "command"
++      ],
++      "properties": {
++        "pass": {
++          "type": "integer",
++          "minimum": 0
++        },
++        "fail": {
++          "type": "integer",
++          "minimum": 0
++        },
++        "skip": {
++          "type": "integer",
++          "minimum": 0
++        },
++        "seconds": {
++          "type": "number",
++          "minimum": 0
++        },
++        "command": {
++          "type": "string",
++          "minLength": 1
++        }
++      }
++    },
++    "evidence": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "suite",
++        "gates",
++        "consumers",
++        "readme"
++      ],
++      "properties": {
++        "suite": {
++          "$ref": "#/definitions/suite"
++        },
++        "gates": {
++          "$ref": "#/definitions/stringArray"
++        },
++        "consumers": {
++          "$ref": "#/definitions/stringArray"
++        },
++        "readme": {
++          "type": "boolean"
++        }
++      }
++    },
++    "measuredAt": {
++      "description": "Survey measurement whose commit becomes stale only when a later commit touches the project path after excluding <path>/README.rn and <path>/README.md.",
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "commit",
++        "time"
++      ],
++      "properties": {
++        "commit": {
++          "type": "string",
++          "pattern": "^[0-9a-f]{40}$"
++        },
++        "time": {
++          "type": "string",
++          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?Z$"
++        }
++      }
++    },
++    "statusLine": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "exempt",
++        "reason"
++      ],
++      "properties": {
++        "exempt": {
++          "const": true
++        },
++        "reason": {
++          "type": "string",
++          "minLength": 1
++        }
++      }
++    },
++    "freshnessExcludes": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "pathspecs",
++        "reason"
++      ],
++      "properties": {
++        "pathspecs": {
++          "type": "array",
++          "minItems": 1,
++          "uniqueItems": true,
++          "items": {
++            "type": "string",
++            "minLength": 1
++          }
++        },
++        "reason": {
++          "type": "string",
++          "minLength": 1
++        }
++      }
++    },
++    "project": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "path",
++        "level",
++        "evidence",
++        "survey-row",
++        "measured-at",
++        "one-fact-that-moves-it-up"
++      ],
++      "properties": {
++        "path": {
++          "type": "string",
++          "minLength": 1,
++          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(?:/|$)).+$"
++        },
++        "level": {
++          "enum": [
++            "complete",
++            "beta",
++            "alpha",
++            "experiment"
++          ]
++        },
++        "evidence": {
++          "$ref": "#/definitions/evidence"
++        },
++        "survey-row": {
++          "type": "string",
++          "minLength": 1
++        },
++        "measured-at": {
++          "$ref": "#/definitions/measuredAt"
++        },
++        "one-fact-that-moves-it-up": {
++          "type": "string",
++          "minLength": 1
++        },
++        "status-line": {
++          "$ref": "#/definitions/statusLine"
++        },
++        "freshness-excludes": {
++          "$ref": "#/definitions/freshnessExcludes"
++        }
++      }
++    }
++  }
++}
+diff --git a/fleet/schemas/protected-change-evidence-v2.schema.json b/fleet/schemas/protected-change-evidence-v2.schema.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..c8c96410e689077d150d927684955a353a991d84
+--- /dev/null
++++ b/fleet/schemas/protected-change-evidence-v2.schema.json
+@@ -0,0 +1,119 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "protected-change-evidence@2",
++  "type": "object",
++  "additionalProperties": false,
++  "required": ["schema", "changeId", "manifestDigest", "candidateDigest", "baseCommit", "environment", "gates", "observedAt"],
++  "properties": {
++    "schema": { "const": "protected-change-evidence@2" },
++    "changeId": { "$ref": "#/$defs/id" },
++    "manifestDigest": { "$ref": "#/$defs/digest" },
++    "candidateDigest": { "$ref": "#/$defs/digest" },
++    "baseCommit": { "type": "string", "pattern": "^[0-9a-f]{40,64}$" },
++    "environment": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": ["platform", "architecture", "runtime", "isolation"],
++      "properties": {
++        "platform": { "type": "string", "minLength": 1 },
++        "architecture": { "type": "string", "minLength": 1 },
++        "runtime": { "type": "string", "minLength": 1 },
++        "isolation": { "type": "string", "minLength": 1 }
++      }
++    },
++    "gates": {
++      "type": "array",
++      "minItems": 1,
++      "items": {
++        "oneOf": [
++          { "$ref": "#/$defs/controllerGate" },
++          { "$ref": "#/$defs/externalGate" }
++        ]
++      }
++    },
++    "observedAt": { "type": "string", "format": "date-time" }
++  },
++  "$defs": {
++    "id": {
++      "type": "string",
++      "pattern": "^[a-z0-9][a-z0-9-]{0,127}$"
++    },
++    "digest": {
++      "type": "string",
++      "pattern": "^[0-9a-f]{64}$"
++    },
++    "command": {
++      "type": "array",
++      "minItems": 1,
++      "items": { "type": "string", "minLength": 1 }
++    },
++    "gateBase": {
++      "type": "object",
++      "required": ["id", "status", "evidenceDigest", "observedAt", "verification"],
++      "properties": {
++        "id": { "$ref": "#/$defs/id" },
++        "status": { "const": "pass" },
++        "evidenceDigest": { "$ref": "#/$defs/digest" },
++        "observedAt": { "type": "string", "format": "date-time" },
++        "verification": { "type": "string", "minLength": 1 }
++      }
++    },
++    "controllerGate": {
++      "allOf": [
++        { "$ref": "#/$defs/gateBase" },
++        {
++          "type": "object",
++          "additionalProperties": false,
++          "required": ["id", "status", "evidenceDigest", "observedAt", "verification"],
++          "properties": {
++            "id": { "$ref": "#/$defs/id" },
++            "status": { "const": "pass" },
++            "evidenceDigest": { "$ref": "#/$defs/digest" },
++            "observedAt": { "type": "string", "format": "date-time" },
++            "verification": { "const": "controller-rerun" }
++          }
++        }
++      ]
++    },
++    "externalGate": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": ["id", "status", "evidenceDigest", "observedAt", "verification", "impactDigest", "consumers"],
++      "properties": {
++        "id": { "$ref": "#/$defs/id" },
++        "status": { "const": "pass" },
++        "evidenceDigest": { "$ref": "#/$defs/digest" },
++        "observedAt": { "type": "string", "format": "date-time" },
++        "verification": { "const": "external-candidate-receipts" },
++        "impactDigest": { "$ref": "#/$defs/digest" },
++        "consumers": {
++          "type": "array",
++          "minItems": 3,
++          "maxItems": 3,
++          "items": {
++            "type": "object",
++            "additionalProperties": false,
++            "required": ["id", "consumerDigest", "command", "receipt"],
++            "properties": {
++              "id": { "$ref": "#/$defs/id" },
++              "consumerDigest": { "$ref": "#/$defs/digest" },
++              "command": { "$ref": "#/$defs/command" },
++              "receipt": {
++                "type": "object",
++                "additionalProperties": false,
++                "required": ["path", "sha256"],
++                "properties": {
++                  "path": {
++                    "type": "string",
++                    "pattern": "^fleet/\\.local/receipts/[A-Za-z0-9._@+/-]+\\.candidate\\.json$"
++                  },
++                  "sha256": { "$ref": "#/$defs/digest" }
++                }
++              }
++            }
++          }
++        }
++      }
++    }
++  }
++}
+diff --git a/fleet/schemas/protected-change-preparation.schema.json b/fleet/schemas/protected-change-preparation.schema.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..601d5a5729da67c765d49d04313ccb190f81dc5c
+--- /dev/null
++++ b/fleet/schemas/protected-change-preparation.schema.json
+@@ -0,0 +1,39 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "protected-change-preparation@1",
++  "type": "object",
++  "additionalProperties": false,
++  "required": ["schema", "manifest", "sources"],
++  "properties": {
++    "schema": { "const": "protected-change-preparation@1" },
++    "manifest": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": ["path", "sha256"],
++      "properties": {
++        "path": { "$ref": "#/$defs/path" },
++        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
++      }
++    },
++    "sources": {
++      "type": "array",
++      "uniqueItems": true,
++      "items": {
++        "type": "object",
++        "additionalProperties": false,
++        "required": ["path", "source"],
++        "properties": {
++          "path": { "$ref": "#/$defs/path" },
++          "source": { "$ref": "#/$defs/path" }
++        }
++      }
++    }
++  },
++  "$defs": {
++    "path": {
++      "type": "string",
++      "minLength": 1,
++      "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*(?:^|/)\\.[gG][iI][tT](?:/|$))(?!.*//)(?!.*\\\\)(?!.*[?*])(?!.*\\/$)[A-Za-z0-9._@+/-]+$"
++    }
++  }
++}
+diff --git a/fleet/src/authority-packages.ts b/fleet/src/authority-packages.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..f7ce3ab62b833ae9687c38245cc35e6a180a366a
+--- /dev/null
++++ b/fleet/src/authority-packages.ts
+@@ -0,0 +1,41 @@
++import { createHash } from "node:crypto";
++import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
++import { join, resolve } from "node:path";
++
++export interface AuthorityPackageSet {
++  readonly bytes: string;
++  readonly digest: string;
++  readonly count: number;
++}
++
++function sha256(value: string | Uint8Array): string {
++  return createHash("sha256").update(value).digest("hex");
++}
++
++export function authorityPackageSet(root: string): AuthorityPackageSet {
++  const packageRoot = join(resolve(root), "packages");
++  if (!existsSync(packageRoot) || !lstatSync(packageRoot).isDirectory()) throw new Error("Canonical package root is missing.");
++  const rows: string[] = [];
++  const names = new Set<string>();
++  for (const entry of readdirSync(packageRoot, { withFileTypes: true }).sort((left, right) => left.name.localeCompare(right.name))) {
++    if (!entry.isDirectory()) continue;
++    const path = join(packageRoot, entry.name, "package.json");
++    if (!existsSync(path) || !lstatSync(path).isFile()) continue;
++    const bytes = readFileSync(path);
++    const value = JSON.parse(bytes.toString("utf8")) as { readonly name?: unknown };
++    if (typeof value.name !== "string" || !value.name.startsWith("@soverain/")) continue;
++    if (!/^[a-z0-9][a-z0-9-]*$/.test(entry.name) || value.name !== `@soverain/${entry.name}` || names.has(value.name)) throw new Error("Canonical package identity is invalid or duplicated.");
++    names.add(value.name);
++    rows.push(`${value.name}\tpackages/${entry.name}\t${sha256(bytes)}`);
++  }
++  if (rows.length === 0) throw new Error("Canonical package set is empty.");
++  const bytes = `${rows.join("\n")}\n`;
++  return { bytes, digest: sha256(bytes), count: rows.length };
++}
++
++// {<The executable view emits the exact canonical package map. ^contract ^authority>}
++if (import.meta.main) {
++  const root = Bun.argv[2];
++  if (!root) throw new Error("authority-packages requires SOVERAIN2_ROOT.");
++  process.stdout.write(authorityPackageSet(root).bytes);
++}
+diff --git a/fleet/src/catalog.ts b/fleet/src/catalog.ts
+index a4de2d6dc28898ab45c6e959a4daa1fb0c404e8e..8625b1b10e7128c3551414c8134edd32e6dcd93f 100644
+--- a/fleet/src/catalog.ts
++++ b/fleet/src/catalog.ts
+@@ -25,6 +25,21 @@ export interface ProjectSeed {
+ 
+ const TODAY = "2026-08-18";
+ 
++const WHOLENEST_SEED: ProjectSeed = {
++  usageLevel: "integrated",
++  usageChannels: ["runtime-library", "tooling-build-ci", "data-schema", "operations"],
++  lifecycle: "wholenest-external-fleet-consumer",
++  readiness: "under-three-hours-estimate-unverified",
++  p90HumanMinutes: 150,
++  machineMinutes: 60,
++  readinessBlockers: ["Dynamic Linux rootless-Podman verification has not run."],
++  confidence: "medium",
++  capabilities: ["renown-r1-r4", "harkness-m3-advisory", "fleet-compatibility-receipts"],
++  observableOutcome: "Wholenest can freeze, independently review, and promote an assigned static-site change while retaining canonical Renown and advisory Harkness evidence.",
++  acceptanceCommand: "npm run verify:soverain",
++  notes: ["{<Wholenest is canonical; foxtastic remains a legacy directory alias. ^identity ^compatibility>}"],
++};
++
+ export const PROJECT_SEEDS: Readonly<Record<string, ProjectSeed>> = {
+   soverain2: {
+     usageLevel: "operational",
+@@ -53,14 +68,14 @@ export const PROJECT_SEEDS: Readonly<Record<string, ProjectSeed>> = {
+     readinessBlockers: ["Dynamic Linux verification has not run."],
+     confidence: "high",
+     capabilities: ["renown-r1-r4", "harkness-m3-advisory", "kernel-ir-sqlite"],
+-    observableOutcome: "Renown-backed bridge behavior remains available without product-source imports or local canonical type replicas.",
++    observableOutcome: "Renown-backed bridge behavior remains available without product-source imports or materialized Soverain packages.",
+     acceptanceCommand: "bun test",
+     stackGaps: ["Public Renown RND boundary required by the bridge must be supplied canonically."],
+     violations: [
+       "Uses file: dependencies that a package manager may materialize as copies.",
+       "Deep-imports products/renown-vscode/src internals.",
+-      "Carries local Memoir/prototype type definitions adjacent to canonical concepts.",
+     ],
++    notes: ["{<Static review at d7f3dfb found no local canonical-type replica. ^evidence ^consumer-revision>}"],
+   },
+   "ai-skill-creation": {
+     usageLevel: "integrated",
+@@ -180,20 +195,8 @@ export const PROJECT_SEEDS: Readonly<Record<string, ProjectSeed>> = {
+     confidence: "high",
+     notes: ["Package identity is donoharn; it is not the canonical Harkness implementation."],
+   },
+-  foxtastic: {
+-    usageLevel: "integrated",
+-    usageChannels: ["runtime-library", "tooling-build-ci", "data-schema", "operations"],
+-    lifecycle: "wholenest-external-fleet-consumer",
+-    readiness: "under-three-hours-estimate-unverified",
+-    p90HumanMinutes: 150,
+-    machineMinutes: 60,
+-    readinessBlockers: ["Dynamic Linux rootless-Podman verification has not run."],
+-    confidence: "medium",
+-    capabilities: ["renown-r1-r4", "harkness-m3-advisory", "fleet-compatibility-receipts"],
+-    observableOutcome: "Wholenest can freeze, independently review, and promote an assigned static-site change while retaining canonical Renown and advisory Harkness evidence.",
+-    acceptanceCommand: "npm run verify:soverain",
+-    notes: ["The filesystem project id remains foxtastic until the checkout directory is renamed; its public product and package identity is Wholenest."],
+-  },
++  foxtastic: WHOLENEST_SEED,
++  wholenest: WHOLENEST_SEED,
+   "soverain3-public-website": {
+     usageLevel: "name-only",
+     usageChannels: [],
+diff --git a/fleet/src/cli.ts b/fleet/src/cli.ts
+index 78550785de79c41dca0f7d15a150d1e38a9d7f64..c555b0510686d907008d8687b8a50bf82a9b9812 100644
+--- a/fleet/src/cli.ts
++++ b/fleet/src/cli.ts
+@@ -20,9 +20,9 @@ import {
+   readinessReport,
+   stackGapsReport,
+ } from "./reports.ts";
+-import { writeLocalReceipt } from "./receipts.ts";
++import { writeCandidateReceipt, writeLocalReceipt } from "./receipts.ts";
+ import { scanFleet } from "./scanner.ts";
+-import { verifyProject } from "./verify.ts";
++import { prepareProjectDependencies, verifyProject } from "./verify.ts";
+ import { DEFAULT_DEV_ROOT, REPO_ROOT, isInside, relativeTo, stableJson } from "./util.ts";
+ 
+ // {<The portrait one-shot verbs (ADR-0047) dispatch BEFORE parseArgs: each
+@@ -62,7 +62,7 @@ const ONE_SHOT_VERBS: Readonly<Record<string, string>> = {
+ function printHelp(): void {
+   process.stdout.write("one-shot verbs (ADR-0047):\n");
+   process.stdout.write(Object.keys(ONE_SHOT_VERBS).map((verb) => `  ${verb}\n`).join(""));
+-  process.stdout.write("fleet commands: scan, report, verify --project <id>, gate [--base <ref>] [--full], protected-change prepare --change <id> --input <repository-relative-source-map> [--execute], protected-change <verify|freeze|finalize> --change <id>, artifact-digest --artifact <directory>, promote --candidate <worktree> --candidate-ref <full-commit> --base <active-authority-full-commit> --receipt <path>..., nativeization <census|status|next|schedule|check|freeze <consumer> --input <path>|scan <consumer> --input <path>>, darksight <inventory|reconcile|status|repair|verify>, will <adapters|interfaces|ingest|ingest-git|scan-influence|tide-run|tide-replay|tide-report|backfill-tradeoffs|evaluate|experiment|sensitivity|serve-definition|candidate-digest|checkpoint|packet|inbox> (goodwill: legacy alias)\n");
++  process.stdout.write("fleet commands: scan, report, prepare-dependencies --project <id> [--change <id>], verify --project <id> [--change <id>], gate [--base <ref>] [--full], protected-change prepare --change <id> --input <repository-relative-source-map> [--execute], protected-change external-evidence --change <id> --receipt <path>..., protected-change <verify|freeze|finalize> --change <id>, artifact-digest --artifact <directory>, promote --candidate <worktree> --candidate-ref <full-commit> --base <active-authority-full-commit> --receipt <path>..., nativeization <census|status|next|schedule|check|freeze <consumer> --input <path>|scan <consumer> --input <path>>, darksight <inventory|reconcile|status|repair|verify>, will <adapters|interfaces|ingest|ingest-git|scan-influence|tide-run|tide-replay|tide-report|backfill-tradeoffs|evaluate|experiment|sensitivity|serve-definition|candidate-digest|checkpoint|packet|inbox> (goodwill: legacy alias)\n");
+ }
+ 
+ const firstVerb = Bun.argv[2];
+@@ -257,6 +257,18 @@ switch (command) {
+     process.stdout.write(`Wrote redacted registry, five reports, capability ledger, and migration packets for ${value.projects.length} top-level entries.\n`);
+     break;
+   }
++  case "prepare-dependencies": {
++    if (!parsed.values.project) throw new Error("fleet prepare-dependencies requires --project <id>.");
++    const value = snapshot();
++    process.stdout.write(stableJson(prepareProjectDependencies({
++      snapshot: value,
++      projectId: parsed.values.project,
++      devRoot,
++      authorityRoot: root,
++      ...(parsed.values.change ? { changeId: parsed.values.change } : {}),
++    })));
++    break;
++  }
+   case "verify": {
+     if (!parsed.values.project) throw new Error("fleet verify requires --project <id>.");
+     const value = snapshot();
+@@ -266,8 +278,9 @@ switch (command) {
+       devRoot,
+       authorityRoot: root,
+       ...(parsed.values.epoch ? { epoch: parsed.values.epoch } : {}),
++      ...(parsed.values.change ? { changeId: parsed.values.change } : {}),
+     });
+-    const path = writeLocalReceipt(receipt, root);
++    const path = "schema" in receipt ? writeCandidateReceipt(receipt, root) : writeLocalReceipt(receipt, root);
+     process.stdout.write(`${stableJson(receipt)}receipt: ${path}\n`);
+     if (receipt.result !== "pass") process.exitCode = 2;
+     break;
+@@ -329,6 +342,11 @@ switch (command) {
+       process.stdout.write(stableJson(prepare({ root, changeId, inputPath: parsed.values.input, execute: parsed.values.execute })));
+       break;
+     }
++    if (operation === "external-evidence") {
++      if (parsed.values.receipt.length === 0) throw new Error("fleet protected-change external-evidence requires --receipt <path>.");
++      process.stdout.write(stableJson(protectedChange.buildExternalCandidateGate({ root, changeId, receiptPaths: parsed.values.receipt })));
++      break;
++    }
+     if (operation === "verify") {
+       const result = protectedChange.verifyProtectedChange({ root, changeId, requireArtifacts: true });
+       process.stdout.write(stableJson(result));
+diff --git a/fleet/src/model.ts b/fleet/src/model.ts
+index 91dde14b46f66ad3a09bf6804ee7922add94d6fd..efd3f0cb545ee29742e684fa52fde08a0d37d2a6 100644
+--- a/fleet/src/model.ts
++++ b/fleet/src/model.ts
+@@ -163,6 +163,52 @@ export interface CompatibilityReceipt {
+   readonly evidence: readonly string[];
+ }
+ 
++export interface ProtectedCandidateBinding {
++  readonly changeId: string;
++  readonly baseCommit: string;
++  readonly manifestDigest: string;
++  readonly candidateDigest: string;
++  readonly authoritySourceDigest: string;
++  readonly expiresAt: string;
++}
++
++export interface CandidateCompatibilityReceipt {
++  readonly schema: "fleet-candidate-compatibility@1";
++  readonly candidate: ProtectedCandidateBinding;
++  readonly consumerId: string;
++  readonly consumerDigest: string;
++  readonly consumerCommit: string;
++  readonly consumerTreeDigest: string;
++  readonly protectedManifestDigest: string;
++  readonly dependencyBundle: {
++    readonly path: string;
++    readonly manifestSha256: string;
++    readonly archiveSha256: string;
++    readonly authorityPackagesDigest: string;
++  } | null;
++  readonly environment: {
++    readonly platform: string;
++    readonly architecture: string;
++    readonly runtime: string;
++    readonly sandbox: "linux-rootless-podman" | "static-only";
++    readonly network: "none" | "not-executed";
++    readonly sourceMount: "read-only" | "not-mounted";
++    readonly dependencyMount: "read-only" | "not-mounted";
++    readonly lifecycleScripts: "disabled" | "not-executed";
++    readonly packageAuthority: "SOVERAIN2_ROOT-read-only-links" | "not-executed";
++    readonly verifierImage: string | null;
++  };
++  readonly command: readonly string[];
++  readonly result: "pass" | "fail" | "blocked";
++  readonly observedAt: string;
++  readonly evidence: {
++    readonly exitCode: number | null;
++    readonly outputDigest: string;
++    readonly excerpt: string;
++    readonly log: { readonly path: string; readonly sha256: string } | null;
++  };
++}
++
+ export interface DeploymentEntrypoint {
+   readonly schemaVersion: 1;
+   readonly consumerId: string;
+diff --git a/fleet/src/protected-change.ts b/fleet/src/protected-change.ts
+index 9d9ee9610f9d4b1588cdb1fed093e49b11ce9276..0db2dd2fc6561838ec76d086e617b7943ff06a1f 100644
+--- a/fleet/src/protected-change.ts
++++ b/fleet/src/protected-change.ts
+@@ -1,9 +1,14 @@
+-import { createHash } from "node:crypto";
++import { createHash, randomUUID } from "node:crypto";
+ import {
+   chmodSync,
++  closeSync,
++  constants,
+   existsSync,
++  fstatSync,
+   lstatSync,
+   mkdirSync,
++  openSync,
++  readdirSync,
+   readFileSync,
+   realpathSync,
+   renameSync,
+@@ -13,12 +18,15 @@ import {
+ import { dirname, join, relative, resolve, sep } from "node:path";
+ import { spawnSync } from "node:child_process";
+ import { arch, platform } from "node:os";
+-import { isGovernancePath, loadProtectedManifest } from "./protected.ts";
++import { isGovernancePath, loadProtectedManifest, protectedManifestDigest } from "./protected.ts";
+ import { normalizePath, REPO_ROOT, sha256, stableJson } from "./util.ts";
+ 
+ const DIGEST = /^[0-9a-f]{64}$/;
+ const COMMIT = /^[0-9a-f]{40,64}$/;
+ const CHANGE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
++const GATE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
++const GUARANTEE_ID = /^[A-Z][A-Z0-9-]{0,31}$/;
++const IMAGE = /^(?:sha256:[0-9a-f]{64}|[^\s@]+@sha256:[0-9a-f]{64})$/;
+ const SAFE_PATH = /^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))(?!.*\\)(?!.*[?*])[A-Za-z0-9._@+/-]+$/;
+ const APPROVAL_STATEMENT = "I reviewed and approve the exact bytes identified by this receipt for commit.";
+ 
+@@ -98,17 +106,97 @@ interface AuditReceipt {
+   readonly observedAt: string;
+ }
+ 
+-interface EvidenceReceipt {
+-  readonly schema: "protected-change-evidence@1";
++interface EvidenceGateV1 {
++  readonly id: string;
++  readonly status: "pass";
++  readonly evidenceDigest: string;
++  readonly observedAt: string;
++}
++
++interface LocalEvidenceGate extends EvidenceGateV1 {
++  readonly verification: "controller-rerun";
++}
++
++export interface ExternalEvidenceConsumer {
++  readonly id: string;
++  readonly consumerDigest: string;
++  readonly command: readonly string[];
++  readonly receipt: { readonly path: string; readonly sha256: string };
++}
++
++export interface ExternalEvidenceGate extends EvidenceGateV1 {
++  readonly verification: "external-candidate-receipts";
++  readonly impactDigest: string;
++  readonly consumers: readonly ExternalEvidenceConsumer[];
++}
++
++type EvidenceGateV2 = LocalEvidenceGate | ExternalEvidenceGate;
++
++interface EvidenceReceiptBase {
+   readonly changeId: string;
+   readonly manifestDigest: string;
+   readonly candidateDigest: string;
+   readonly baseCommit: string;
+   readonly environment: { readonly platform: string; readonly architecture: string; readonly runtime: string; readonly isolation: string };
+-  readonly gates: readonly { readonly id: string; readonly status: "pass"; readonly evidenceDigest: string; readonly observedAt: string }[];
+   readonly observedAt: string;
+ }
+ 
++interface EvidenceReceiptV1 extends EvidenceReceiptBase {
++  readonly schema: "protected-change-evidence@1";
++  readonly gates: readonly EvidenceGateV1[];
++}
++
++interface EvidenceReceiptV2 extends EvidenceReceiptBase {
++  readonly schema: "protected-change-evidence@2";
++  readonly gates: readonly EvidenceGateV2[];
++}
++
++type EvidenceReceipt = EvidenceReceiptV1 | EvidenceReceiptV2;
++
++interface CandidateCompatibilityReceipt {
++  readonly schema: "fleet-candidate-compatibility@1";
++  readonly candidate: {
++    readonly changeId: string;
++    readonly baseCommit: string;
++    readonly manifestDigest: string;
++    readonly candidateDigest: string;
++    readonly authoritySourceDigest: string;
++    readonly expiresAt: string;
++  };
++  readonly consumerId: string;
++  readonly consumerDigest: string;
++  readonly consumerCommit: string;
++  readonly consumerTreeDigest: string;
++  readonly protectedManifestDigest: string;
++  readonly dependencyBundle: {
++    readonly path: string;
++    readonly manifestSha256: string;
++    readonly archiveSha256: string;
++    readonly authorityPackagesDigest: string;
++  };
++  readonly environment: {
++    readonly platform: "linux";
++    readonly architecture: string;
++    readonly runtime: string;
++    readonly sandbox: "linux-rootless-podman";
++    readonly network: "none";
++    readonly sourceMount: "read-only";
++    readonly dependencyMount: "read-only";
++    readonly lifecycleScripts: "disabled";
++    readonly packageAuthority: "SOVERAIN2_ROOT-read-only-links";
++    readonly verifierImage: string;
++  };
++  readonly command: readonly string[];
++  readonly result: "pass";
++  readonly observedAt: string;
++  readonly evidence: {
++    readonly exitCode: 0;
++    readonly outputDigest: string;
++    readonly excerpt: string;
++    readonly log: { readonly path: string; readonly sha256: string };
++  };
++}
++
+ interface ApprovalReceipt {
+   readonly schema: "protected-change-approval@1";
+   readonly receiptId: string;
+@@ -129,16 +217,33 @@ interface ApprovalReceipt {
+   readonly signatureFile: string;
+ }
+ 
+-const RERUNNABLE_GATES: Readonly<Record<string, readonly string[] | null>> = Object.freeze({
+-  "writ-contract": ["bun", "test", "packages/writ-core/test", "conformance/writ/desk-invariants.test.ts"],
+-  "shore-linux": null,
+-  "renown-targeted": ["bun", "test", "packages/renown-core/test", "packages/renown-index/test", "packages/renown-algebra/test", "packages/renown-profiles-code/test", "packages/renown-identity/test", "packages/renown-lsp/test", "packages/renown-mcp/test", "products/renown-vscode/test", "conformance/renown", "conformance/renown-index", "conformance/renown-profiles", "conformance/renown-identity", "conformance/renown-mcp", "conformance/renown-e2e"],
+-  "full-bun": ["bun", "test"],
+-  "typescript-build": ["bunx", "tsc", "-b", "--force"],
+-  "build-health": ["bun", "test", "conformance/build-health.test.ts"],
+-  "fleet-protected": ["bun", "test", "fleet/test/protected.test.ts", "fleet/test/protected-change.test.ts"],
+-  "fleet-stack": ["bun", "test", "fleet/test"],
+-  "impacted-consumers-linux": null,
++type GatePolicy =
++  | { readonly kind: "rerun"; readonly argv: readonly string[] }
++  | {
++      readonly kind: "external-candidate-receipts";
++      readonly requiredConsumers: readonly {
++        readonly id: string;
++        readonly command: readonly string[];
++      }[];
++    }
++  | { readonly kind: "unavailable" };
++
++const REQUIRED_IMPACTED_CONSUMERS = Object.freeze([
++  { id: "ai-skill-creation", command: ["/bin/sh", "-ceu", "bun test"] },
++  { id: "mita", command: ["/bin/sh", "-ceu", "bun test"] },
++  { id: "wholenest", command: ["/bin/sh", "-ceu", "npm run verify:soverain"] },
++] as const);
++
++const GATE_POLICIES: Readonly<Record<string, GatePolicy>> = Object.freeze({
++  "writ-contract": { kind: "rerun", argv: ["bun", "test", "packages/writ-core/test", "conformance/writ/desk-invariants.test.ts"] },
++  "shore-linux": { kind: "unavailable" },
++  "renown-targeted": { kind: "rerun", argv: ["bun", "test", "packages/renown-core/test", "packages/renown-index/test", "packages/renown-algebra/test", "packages/renown-profiles-code/test", "packages/renown-identity/test", "packages/renown-lsp/test", "packages/renown-mcp/test", "products/renown-vscode/test", "conformance/renown", "conformance/renown-index", "conformance/renown-profiles", "conformance/renown-identity", "conformance/renown-mcp", "conformance/renown-e2e"] },
++  "full-bun": { kind: "rerun", argv: ["bun", "test"] },
++  "typescript-build": { kind: "rerun", argv: ["bunx", "tsc", "-b", "--force"] },
++  "build-health": { kind: "rerun", argv: ["bun", "test", "conformance/build-health.test.ts"] },
++  "fleet-protected": { kind: "rerun", argv: ["bun", "test", "fleet/test/protected.test.ts", "fleet/test/protected-change.test.ts"] },
++  "fleet-stack": { kind: "rerun", argv: ["bun", "test", "fleet/test"] },
++  "impacted-consumers-linux": { kind: "external-candidate-receipts", requiredConsumers: REQUIRED_IMPACTED_CONSUMERS },
+ });
+ 
+ function git(root: string, args: readonly string[], env?: NodeJS.ProcessEnv) {
+@@ -182,13 +287,33 @@ function digest(value: unknown, label: string): string {
+   return value;
+ }
+ 
++function authorityPackageSetDigest(root: string): string {
++  const packageRoot = join(root, "packages");
++  if (!existsSync(packageRoot) || !lstatSync(packageRoot).isDirectory()) throw new Error("Canonical package root is missing.");
++  const rows: string[] = [];
++  const names = new Set<string>();
++  for (const entry of readdirSync(packageRoot, { withFileTypes: true }).sort((left, right) => left.name.localeCompare(right.name))) {
++    if (!entry.isDirectory()) continue;
++    const path = join(packageRoot, entry.name, "package.json");
++    if (!existsSync(path) || !lstatSync(path).isFile()) continue;
++    const bytes = readFileSync(path);
++    const value = JSON.parse(bytes.toString("utf8")) as { readonly name?: unknown };
++    if (typeof value.name !== "string" || !value.name.startsWith("@soverain/")) continue;
++    if (!/^[a-z0-9][a-z0-9-]*$/.test(entry.name) || value.name !== `@soverain/${entry.name}` || names.has(value.name)) throw new Error("Canonical package identity is invalid or duplicated.");
++    names.add(value.name);
++    rows.push(`${value.name}\tpackages/${entry.name}\t${sha256(bytes)}`);
++  }
++  if (rows.length === 0) throw new Error("Canonical package set is empty.");
++  return sha256(`${rows.join("\n")}\n`);
++}
++
+ function commit(value: unknown, label: string): string {
+   if (typeof value !== "string" || !COMMIT.test(value)) throw new Error(`${label} is not a full commit identifier.`);
+   return value;
+ }
+ 
+-export function loadProtectedChangeManifest(path: string): ProtectedChangeManifest {
+-  const value = record(parseJson(path), "protected change manifest");
++function parseProtectedChangeManifest(input: unknown): ProtectedChangeManifest {
++  const value = record(input, "protected change manifest");
+   exactKeys(value, ["schema", "changeId", "repository", "proposal", "payloadPaths", "controllerArtifacts", "implementerId", "auditorId", "requiredGateIds", "guarantees", "candidateDigest", "nonce", "expiresAt", "commitSubject"], "protected change manifest");
+   if (value.schema !== "protected-change-manifest@1") throw new Error("Unsupported protected change manifest schema.");
+   if (typeof value.changeId !== "string" || !CHANGE_ID.test(value.changeId)) throw new Error("Invalid protected change id.");
+@@ -224,10 +349,12 @@ export function loadProtectedChangeManifest(path: string): ProtectedChangeManife
+   if (new Set(artifactNames).size !== artifactNames.length || artifactNames.some((pathValue) => payloadNames.includes(pathValue))) {
+     throw new Error("Controller artifact paths must be distinct from one another and the payload.");
+   }
+-  if (typeof value.implementerId !== "string" || value.implementerId.length === 0 || typeof value.auditorId !== "string" || value.auditorId.length === 0) throw new Error("Implementer and auditor identities are required.");
++  if (typeof value.implementerId !== "string" || value.implementerId.length === 0 || value.implementerId.length > 200 || typeof value.auditorId !== "string" || value.auditorId.length === 0 || value.auditorId.length > 200) throw new Error("Implementer and auditor identities are required and bounded.");
+   if (value.implementerId === value.auditorId) throw new Error("Implementer and auditor identities must differ.");
+-  stringArray(value.requiredGateIds, "requiredGateIds");
+-  stringArray(value.guarantees, "guarantees");
++  const gateIds = stringArray(value.requiredGateIds, "requiredGateIds");
++  if (gateIds.length === 0 || !gateIds.every((id) => GATE_ID.test(id))) throw new Error("requiredGateIds must contain valid gate identifiers.");
++  const guarantees = stringArray(value.guarantees, "guarantees");
++  if (guarantees.length === 0 || !guarantees.every((id) => GUARANTEE_ID.test(id))) throw new Error("guarantees must contain valid guarantee identifiers.");
+   digest(value.candidateDigest, "candidateDigest");
+   if (typeof value.nonce !== "string" || !/^[A-Za-z0-9_-]{16,128}$/.test(value.nonce)) throw new Error("Invalid replay nonce.");
+   if (typeof value.expiresAt !== "string" || !Number.isFinite(Date.parse(value.expiresAt))) throw new Error("Invalid manifest expiry.");
+@@ -235,6 +362,10 @@ export function loadProtectedChangeManifest(path: string): ProtectedChangeManife
+   return value as unknown as ProtectedChangeManifest;
+ }
+ 
++export function loadProtectedChangeManifest(path: string): ProtectedChangeManifest {
++  return parseProtectedChangeManifest(parseJson(path));
++}
++
+ function loadSignerPolicy(root: string): SignerPolicy {
+   const value = record(parseJson(join(root, "fleet/config/signer-policy.json")), "signer policy");
+   exactKeys(value, ["schemaVersion", "humanRatified", "requiredKeyType", "allowedSignersFile", "allowedPrincipal", "agentSubmissionMayTouchProtectedSurface", "agentProtectedRoute", "requireExactTreeReview", "signatureNamespace", "approvalMaxAgeSeconds", "replayLedger", "governanceChangesRequireDirectHumanApproval", "note"], "signer policy");
+@@ -255,6 +386,17 @@ export function canonicalCandidateDigest(manifest: Pick<ProtectedChangeManifest,
+   }));
+ }
+ 
++export function canonicalCandidateSourceDigest(root: string, manifest: ProtectedChangeManifest): string {
++  const tree = git(realpathSync(root), ["rev-parse", `${manifest.repository.baseCommit}^{tree}`]);
++  if (tree.status !== 0 || !/^[0-9a-f]{40,64}$/.test(tree.stdout.trim())) throw new Error("Cannot resolve the candidate base tree.");
++  return sha256(stableJson({
++    schema: "protected-candidate-source@1",
++    baseTree: tree.stdout.trim(),
++    candidateDigest: manifest.candidateDigest,
++    manifestDigest: protectedChangeManifestDigest(manifest),
++  }));
++}
++
+ function containedPath(root: string, logicalPath: string, allowMissing: boolean): string {
+   const rootReal = realpathSync(root);
+   const target = resolve(rootReal, logicalPath);
+@@ -314,7 +456,7 @@ function verifyPayload(root: string, manifest: ProtectedChangeManifest, errors:
+   if (canonicalCandidateDigest(manifest) !== manifest.candidateDigest) errors.push("Candidate digest does not match the manifest payload records.");
+   const protectedManifest = loadProtectedManifest(root);
+   const allowedGates = new Set(protectedManifest.allowedGateIds);
+-  for (const id of manifest.requiredGateIds) if (!allowedGates.has(id) || !(id in RERUNNABLE_GATES)) errors.push(`Gate ${id} is not allowlisted.`);
++  for (const id of manifest.requiredGateIds) if (!allowedGates.has(id) || !(id in GATE_POLICIES)) errors.push(`Gate ${id} is not allowlisted.`);
+   for (const entry of manifest.payloadPaths) {
+     try {
+       const path = containedPath(root, entry.path, entry.operation === "delete");
+@@ -341,6 +483,17 @@ function artifactPaths(manifest: ProtectedChangeManifest): readonly string[] {
+   return Object.values(manifest.controllerArtifacts).sort();
+ }
+ 
++function expectedControllerArtifacts(changeId: string): ProtectedChangeManifest["controllerArtifacts"] {
++  const root = `fleet/protected-changes/${changeId}`;
++  return {
++    manifest: `${root}/manifest.json`,
++    audit: `${root}/audit.json`,
++    evidence: `${root}/evidence.json`,
++    approval: `${root}/approval.json`,
++    approvalSignature: `${root}/approval.sig`,
++  };
++}
++
+ function loadAudit(root: string, path: string): AuditReceipt {
+   const value = record(parseJson(containedPath(root, path, false)), "audit receipt");
+   exactKeys(value, ["schema", "changeId", "manifestDigest", "candidateDigest", "auditorId", "implementerId", "baseCommit", "exactPaths", "structuralChecks", "dispositions", "findings", "clarificationProposal", "outcome", "observedAt"], "audit receipt");
+@@ -364,8 +517,34 @@ function loadEvidence(root: string, path: string): EvidenceReceipt {
+   const value = record(parseJson(containedPath(root, path, false)), "evidence receipt");
+   exactKeys(value, ["schema", "changeId", "manifestDigest", "candidateDigest", "baseCommit", "environment", "gates", "observedAt"], "evidence receipt");
+   exactKeys(record(value.environment, "evidence environment"), ["platform", "architecture", "runtime", "isolation"], "evidence environment");
++  if (value.schema !== "protected-change-evidence@1" && value.schema !== "protected-change-evidence@2") throw new Error("Unsupported protected change evidence schema.");
+   if (!Array.isArray(value.gates)) throw new Error("Evidence gates must be an array.");
+-  for (const [index, item] of value.gates.entries()) exactKeys(record(item, `evidence gates[${index}]`), ["id", "status", "evidenceDigest", "observedAt"], `evidence gates[${index}]`);
++  for (const [index, item] of value.gates.entries()) {
++    const gate = record(item, `evidence gates[${index}]`);
++    if (value.schema === "protected-change-evidence@1") {
++      exactKeys(gate, ["id", "status", "evidenceDigest", "observedAt"], `evidence gates[${index}]`);
++      continue;
++    }
++    if (gate.verification === "controller-rerun") {
++      exactKeys(gate, ["id", "status", "evidenceDigest", "observedAt", "verification"], `evidence gates[${index}]`);
++      continue;
++    }
++    exactKeys(gate, ["id", "status", "evidenceDigest", "observedAt", "verification", "impactDigest", "consumers"], `evidence gates[${index}]`);
++    if (gate.verification !== "external-candidate-receipts" || !Array.isArray(gate.consumers) || gate.consumers.length === 0) throw new Error(`evidence gates[${index}] has an invalid external verification contract.`);
++    digest(gate.impactDigest, "External evidence impact digest");
++    for (const [consumerIndex, item] of gate.consumers.entries()) {
++      const consumer = record(item, `evidence gates[${index}].consumers[${consumerIndex}]`);
++      exactKeys(consumer, ["id", "consumerDigest", "command", "receipt"], `evidence gates[${index}].consumers[${consumerIndex}]`);
++      if (typeof consumer.id !== "string" || !GATE_ID.test(consumer.id)) throw new Error("External evidence consumer id is invalid.");
++      digest(consumer.consumerDigest, "External evidence consumer digest");
++      if (!Array.isArray(consumer.command) || consumer.command.length === 0 || !consumer.command.every((part) => typeof part === "string" && part.length > 0)) throw new Error("External evidence command is invalid.");
++      const receipt = record(consumer.receipt, "external evidence receipt reference");
++      exactKeys(receipt, ["path", "sha256"], "external evidence receipt reference");
++      const receiptPath = safePath(receipt.path, "external evidence receipt path");
++      if (!receiptPath.startsWith("fleet/.local/receipts/") || !receiptPath.endsWith(".candidate.json")) throw new Error("External evidence receipt path is outside the fixed local receipt directory.");
++      digest(receipt.sha256, "External evidence receipt digest");
++    }
++  }
+   return value as unknown as EvidenceReceipt;
+ }
+ 
+@@ -401,13 +580,240 @@ function verifyAudit(root: string, manifest: ProtectedChangeManifest, manifestDi
+   }
+ }
+ 
+-function verifyEvidence(manifest: ProtectedChangeManifest, manifestDigest: string, evidence: EvidenceReceipt, errors: string[]): void {
+-  if (evidence.schema !== "protected-change-evidence@1" || evidence.changeId !== manifest.changeId || evidence.manifestDigest !== manifestDigest || evidence.candidateDigest !== manifest.candidateDigest || evidence.baseCommit !== manifest.repository.baseCommit) errors.push("Evidence receipt is not bound to this manifest, base, and candidate.");
++function parseCandidateCompatibilityReceipt(value: unknown): CandidateCompatibilityReceipt {
++  const receipt = record(value, "candidate compatibility receipt");
++  exactKeys(receipt, [
++    "schema", "candidate", "consumerId", "consumerDigest", "consumerCommit",
++    "consumerTreeDigest", "protectedManifestDigest", "dependencyBundle",
++    "environment", "command", "result", "observedAt", "evidence",
++  ], "candidate compatibility receipt");
++  if (receipt.schema !== "fleet-candidate-compatibility@1") throw new Error("Unsupported candidate compatibility receipt.");
++  const candidate = record(receipt.candidate, "candidate compatibility binding");
++  exactKeys(candidate, ["changeId", "baseCommit", "manifestDigest", "candidateDigest", "authoritySourceDigest", "expiresAt"], "candidate compatibility binding");
++  if (typeof candidate.changeId !== "string" || !CHANGE_ID.test(candidate.changeId) || typeof candidate.baseCommit !== "string" || !COMMIT.test(candidate.baseCommit)) throw new Error("Candidate compatibility binding identity is invalid.");
++  for (const key of ["manifestDigest", "candidateDigest", "authoritySourceDigest"] as const) digest(candidate[key], `candidate.${key}`);
++  if (typeof candidate.expiresAt !== "string" || !Number.isFinite(Date.parse(candidate.expiresAt))) throw new Error("Candidate compatibility expiry is invalid.");
++  if (typeof receipt.consumerId !== "string" || !GATE_ID.test(receipt.consumerId) || typeof receipt.consumerCommit !== "string" || !COMMIT.test(receipt.consumerCommit)) throw new Error("Candidate compatibility consumer identity is invalid.");
++  for (const key of ["consumerDigest", "consumerTreeDigest", "protectedManifestDigest"] as const) digest(receipt[key], key);
++  const dependencyBundle = record(receipt.dependencyBundle, "candidate dependency bundle");
++  exactKeys(dependencyBundle, ["path", "manifestSha256", "archiveSha256", "authorityPackagesDigest"], "candidate dependency bundle");
++  const bundlePath = safePath(dependencyBundle.path, "candidate dependency bundle path");
++  if (!bundlePath.startsWith("fleet/.local/dependency-bundles/")) throw new Error("Candidate dependency bundle is outside the fixed local bundle directory.");
++  digest(dependencyBundle.manifestSha256, "candidate dependency manifest digest");
++  digest(dependencyBundle.archiveSha256, "candidate dependency archive digest");
++  digest(dependencyBundle.authorityPackagesDigest, "candidate authority packages digest");
++  const environment = record(receipt.environment, "candidate compatibility environment");
++  exactKeys(environment, ["platform", "architecture", "runtime", "sandbox", "network", "sourceMount", "dependencyMount", "lifecycleScripts", "packageAuthority", "verifierImage"], "candidate compatibility environment");
++  if (environment.platform !== "linux" || environment.sandbox !== "linux-rootless-podman" || environment.network !== "none" || environment.sourceMount !== "read-only" || environment.dependencyMount !== "read-only" || environment.lifecycleScripts !== "disabled" || environment.packageAuthority !== "SOVERAIN2_ROOT-read-only-links" || typeof environment.verifierImage !== "string" || !IMAGE.test(environment.verifierImage)) throw new Error("Candidate compatibility receipt lacks the required Linux isolation contract.");
++  if (typeof environment.architecture !== "string" || environment.architecture.length === 0 || typeof environment.runtime !== "string" || environment.runtime.length === 0) throw new Error("Candidate compatibility environment identity is incomplete.");
++  if (!Array.isArray(receipt.command) || receipt.command.length === 0 || !receipt.command.every((part) => typeof part === "string" && part.length > 0)) throw new Error("Candidate compatibility command is invalid.");
++  if (receipt.result !== "pass" || typeof receipt.observedAt !== "string" || !Number.isFinite(Date.parse(receipt.observedAt))) throw new Error("Candidate compatibility receipt is not a timestamped pass.");
++  const evidence = record(receipt.evidence, "candidate compatibility evidence");
++  exactKeys(evidence, ["exitCode", "outputDigest", "excerpt", "log"], "candidate compatibility evidence");
++  if (evidence.exitCode !== 0 || typeof evidence.outputDigest !== "string" || !DIGEST.test(evidence.outputDigest) || typeof evidence.excerpt !== "string" || evidence.excerpt.length > 4_000) throw new Error("Candidate compatibility execution evidence is invalid.");
++  const log = record(evidence.log, "candidate compatibility log");
++  exactKeys(log, ["path", "sha256"], "candidate compatibility log");
++  const logPath = safePath(log.path, "candidate compatibility log path");
++  if (!logPath.startsWith("fleet/.local/verification-logs/") || !logPath.endsWith(".json")) throw new Error("Candidate compatibility log is outside the fixed local log directory.");
++  digest(log.sha256, "candidate compatibility log digest");
++  return receipt as unknown as CandidateCompatibilityReceipt;
++}
++
++function verifyDependencyBundleReference(root: string, receipt: CandidateCompatibilityReceipt): void {
++  const manifestPath = containedPath(root, `${receipt.dependencyBundle.path}/manifest.json`, false);
++  const archivePath = containedPath(root, `${receipt.dependencyBundle.path}/dependencies.tar`, false);
++  const manifestBytes = readFileSync(manifestPath);
++  if (sha256(manifestBytes) !== receipt.dependencyBundle.manifestSha256) throw new Error("dependency manifest bytes changed");
++  if (sha256(readFileSync(archivePath)) !== receipt.dependencyBundle.archiveSha256) throw new Error("dependency archive bytes changed");
++  const bundle = record(JSON.parse(manifestBytes.toString("utf8")), "dependency bundle");
++  exactKeys(bundle, ["schema", "consumer", "authority", "authorityPackages", "protectedManifestDigest", "packageManager", "packageJsonDigest", "lockfile", "verifierImage", "archive", "lifecycleScripts", "preparedAt"], "dependency bundle");
++  if (bundle.schema !== "fleet-dependency-bundle@1" || bundle.lifecycleScripts !== "disabled" || bundle.verifierImage !== receipt.environment.verifierImage || bundle.protectedManifestDigest !== receipt.protectedManifestDigest) throw new Error("dependency bundle contract differs");
++  const consumer = record(bundle.consumer, "dependency bundle consumer");
++  exactKeys(consumer, ["id", "digest", "commit", "treeDigest"], "dependency bundle consumer");
++  if (consumer.id !== receipt.consumerId || consumer.digest !== receipt.consumerDigest || consumer.commit !== receipt.consumerCommit || consumer.treeDigest !== receipt.consumerTreeDigest) throw new Error("dependency bundle consumer differs");
++  const authority = record(bundle.authority, "dependency bundle authority");
++  exactKeys(authority, ["kind", "changeId", "baseCommit", "manifestDigest", "candidateDigest", "authoritySourceDigest", "expiresAt"], "dependency bundle authority");
++  if (authority.kind !== "protected-candidate") throw new Error("dependency bundle authority is invalid.");
++  if (
++    authority.changeId !== receipt.candidate.changeId ||
++    authority.baseCommit !== receipt.candidate.baseCommit ||
++    authority.manifestDigest !== receipt.candidate.manifestDigest ||
++    authority.candidateDigest !== receipt.candidate.candidateDigest ||
++    authority.authoritySourceDigest !== receipt.candidate.authoritySourceDigest ||
++    authority.expiresAt !== receipt.candidate.expiresAt
++  ) throw new Error("dependency bundle candidate differs");
++  const authorityPackages = record(bundle.authorityPackages, "dependency authority packages");
++  exactKeys(authorityPackages, ["digest", "resolution", "dependencyArchive"], "dependency authority packages");
++  if (authorityPackages.digest !== receipt.dependencyBundle.authorityPackagesDigest || authorityPackages.resolution !== "canonical-read-only-links" || authorityPackages.dependencyArchive !== "excluded") throw new Error("dependency authority package binding differs");
++  if (authorityPackageSetDigest(root) !== receipt.dependencyBundle.authorityPackagesDigest) throw new Error("canonical package set differs from dependency evidence");
++  const archive = record(bundle.archive, "dependency bundle archive");
++  exactKeys(archive, ["path", "sha256"], "dependency bundle archive");
++  if (archive.path !== "dependencies.tar" || archive.sha256 !== receipt.dependencyBundle.archiveSha256) throw new Error("dependency bundle archive binding differs");
++  const preparedAt = typeof bundle.preparedAt === "string" ? Date.parse(bundle.preparedAt) : Number.NaN;
++  if (!Number.isFinite(preparedAt) || preparedAt > Date.parse(receipt.observedAt)) throw new Error("dependency bundle preparation follows verification");
++}
++
++function verifyVerificationLogReference(root: string, receipt: CandidateCompatibilityReceipt): void {
++  const bytes = readFileSync(containedPath(root, receipt.evidence.log.path, false));
++  if (sha256(bytes) !== receipt.evidence.log.sha256) throw new Error("verification log bytes changed");
++  const log = record(JSON.parse(bytes.toString("utf8")), "candidate verification log");
++  exactKeys(log, ["schema", "changeId", "authoritySourceDigest", "consumerId", "consumerDigest", "consumerCommit", "command", "dependencyBundle", "verifierImage", "executionNonce", "exitCode", "signal", "outputDigest", "observedAt", "stdout", "stderr"], "candidate verification log");
++  if (log.schema !== "fleet-candidate-verification-log@1" || log.changeId !== receipt.candidate.changeId || log.authoritySourceDigest !== receipt.candidate.authoritySourceDigest) throw new Error("verification log candidate binding differs");
++  if (log.consumerId !== receipt.consumerId || log.consumerDigest !== receipt.consumerDigest || log.consumerCommit !== receipt.consumerCommit || stableJson(log.command) !== stableJson(receipt.command)) throw new Error("verification log consumer binding differs");
++  const dependencyBundle = record(log.dependencyBundle, "verification log dependency bundle");
++  exactKeys(dependencyBundle, ["manifestSha256", "archiveSha256", "authorityPackagesDigest"], "verification log dependency bundle");
++  if (stableJson(dependencyBundle) !== stableJson({
++    manifestSha256: receipt.dependencyBundle.manifestSha256,
++    archiveSha256: receipt.dependencyBundle.archiveSha256,
++    authorityPackagesDigest: receipt.dependencyBundle.authorityPackagesDigest,
++  })) throw new Error("verification log dependency binding differs");
++  if (log.verifierImage !== receipt.environment.verifierImage) throw new Error("verification log image binding differs");
++  if (typeof log.executionNonce !== "string" || !/^[0-9a-f]{32}$/.test(log.executionNonce)) throw new Error("verification log nonce is invalid");
++  if (log.exitCode !== 0 || log.signal !== null || log.outputDigest !== receipt.evidence.outputDigest || log.observedAt !== receipt.observedAt) throw new Error("verification log result binding differs");
++  if (typeof log.stdout !== "string" || typeof log.stderr !== "string" || sha256(`${log.stdout}\0${log.stderr}`) !== receipt.evidence.outputDigest) throw new Error("verification log output digest differs");
++  if (`${log.stdout}${log.stderr}`.slice(-4_000) !== receipt.evidence.excerpt) throw new Error("verification log excerpt differs");
++  const identities = log.stdout.split(/\r?\n/).filter((line) => line.startsWith("FLEET_EXECUTION_METADATA\t"));
++  const parts = identities.length === 1 ? identities[0]!.split("\t") : [];
++  if (parts.length !== 6 || parts[1] !== log.executionNonce || parts[2] !== "linux" || receipt.environment.architecture !== parts[3] || receipt.environment.runtime !== `bun-${parts[4]};node-${parts[5]};shell-/bin/sh-ceu`) throw new Error("verification log workload identity differs");
++}
++
++function externalImpactDigest(root: string, manifest: ProtectedChangeManifest, consumers: readonly ExternalEvidenceConsumer[]): string {
++  const ordered = [...consumers].sort((left, right) => left.id.localeCompare(right.id));
++  return sha256(stableJson({
++    schema: "protected-change-consumer-impact@1",
++    manifestDigest: protectedChangeManifestDigest(manifest),
++    candidateDigest: manifest.candidateDigest,
++    authoritySourceDigest: canonicalCandidateSourceDigest(root, manifest),
++    consumers: ordered.map(({ id, consumerDigest, command }) => ({ id, consumerDigest, command })),
++  }));
++}
++
++function externalGateDigest(gate: Pick<ExternalEvidenceGate, "id" | "impactDigest" | "consumers">): string {
++  return sha256(stableJson({
++    schema: "protected-external-gate-evidence@1",
++    gateId: gate.id,
++    impactDigest: gate.impactDigest,
++    consumers: [...gate.consumers].sort((left, right) => left.id.localeCompare(right.id)),
++  }));
++}
++
++function verifyExternalGate(
++  root: string,
++  manifest: ProtectedChangeManifest,
++  manifestDigest: string,
++  gate: ExternalEvidenceGate,
++  evidenceObservedAt: string,
++  errors: string[],
++): void {
++  if (gate.consumers.length === 0 || new Set(gate.consumers.map((consumer) => consumer.id)).size !== gate.consumers.length || new Set(gate.consumers.map((consumer) => consumer.receipt.path)).size !== gate.consumers.length) {
++    errors.push(`External gate ${gate.id} requires unique consumers and receipt paths.`);
++    return;
++  }
++  const policy = GATE_POLICIES[gate.id];
++  if (!policy || policy.kind !== "external-candidate-receipts") {
++    errors.push(`External gate ${gate.id} has no external policy.`);
++    return;
++  }
++  const expectedConsumers = [...policy.requiredConsumers].sort((left, right) => left.id.localeCompare(right.id));
++  const actualConsumers = [...gate.consumers].sort((left, right) => left.id.localeCompare(right.id));
++  if (actualConsumers.length !== expectedConsumers.length || actualConsumers.some((consumer, index) => consumer.id !== expectedConsumers[index]!.id || stableJson(consumer.command) !== stableJson(expectedConsumers[index]!.command))) errors.push(`External gate ${gate.id} does not contain the exact required consumer commands.`);
++  if (externalGateDigest(gate) !== gate.evidenceDigest) errors.push(`External gate ${gate.id} evidence digest differs from its consumer bindings.`);
++  if (externalImpactDigest(root, manifest, gate.consumers) !== gate.impactDigest) errors.push(`External gate ${gate.id} impact digest differs from its candidate and consumers.`);
++  const expectedSourceDigest = canonicalCandidateSourceDigest(root, manifest);
++  const expectedProtectedManifestDigest = protectedManifestDigest(loadProtectedManifest(root));
++  const gateTime = Date.parse(gate.observedAt);
++  const evidenceTime = Date.parse(evidenceObservedAt);
++  if (!Number.isFinite(gateTime) || !Number.isFinite(evidenceTime) || gateTime > evidenceTime || evidenceTime > Date.now()) errors.push(`External gate ${gate.id} has an invalid observation order.`);
++  for (const consumer of gate.consumers) {
++    try {
++      const receiptPath = containedPath(root, consumer.receipt.path, false);
++      const bytes = readFileSync(receiptPath);
++      if (sha256(bytes) !== consumer.receipt.sha256) throw new Error("referenced receipt bytes changed");
++      const receipt = parseCandidateCompatibilityReceipt(JSON.parse(bytes.toString("utf8")));
++      if (
++        receipt.candidate.changeId !== manifest.changeId ||
++        receipt.candidate.baseCommit !== manifest.repository.baseCommit ||
++        receipt.candidate.manifestDigest !== manifestDigest ||
++        receipt.candidate.candidateDigest !== manifest.candidateDigest ||
++        receipt.candidate.authoritySourceDigest !== expectedSourceDigest
++      ) throw new Error("receipt candidate binding differs");
++      if (receipt.candidate.expiresAt !== manifest.expiresAt || Date.parse(receipt.candidate.expiresAt) <= Date.now()) throw new Error("receipt candidate is expired or has the wrong expiry");
++      if (receipt.protectedManifestDigest !== expectedProtectedManifestDigest) throw new Error("receipt protected manifest differs");
++      if (receipt.consumerId !== consumer.id || receipt.consumerDigest !== consumer.consumerDigest || stableJson(receipt.command) !== stableJson(consumer.command)) throw new Error("receipt consumer binding differs");
++      verifyDependencyBundleReference(root, receipt);
++      verifyVerificationLogReference(root, receipt);
++      const receiptTime = Date.parse(receipt.observedAt);
++      if (!Number.isFinite(receiptTime) || receiptTime > gateTime) throw new Error("receipt observation follows its gate");
++    } catch (error) {
++      errors.push(`External gate ${gate.id} consumer ${consumer.id} is invalid: ${error instanceof Error ? error.message : String(error)}.`);
++    }
++  }
++}
++
++export function buildExternalCandidateGate(options: {
++  readonly root?: string;
++  readonly changeId: string;
++  readonly receiptPaths: readonly string[];
++}): ExternalEvidenceGate {
++  const root = realpathSync(resolve(options.root ?? REPO_ROOT));
++  const check = verifyProtectedChange({ root, changeId: options.changeId, requireArtifacts: false });
++  if (!check.ok) throw new Error(check.errors.join("\n"));
++  if (options.receiptPaths.length === 0) throw new Error("At least one candidate compatibility receipt is required.");
++  const manifest = loadProtectedChangeManifest(join(root, "fleet/protected-changes", options.changeId, "manifest.json"));
++  const consumers = options.receiptPaths.map((inputPath) => {
++    const path = safePath(inputPath, "candidate compatibility receipt path");
++    if (!path.startsWith("fleet/.local/receipts/") || !path.endsWith(".candidate.json")) throw new Error("Candidate compatibility receipt is outside the fixed local receipt directory.");
++    const bytes = readFileSync(containedPath(root, path, false));
++    const receipt = parseCandidateCompatibilityReceipt(JSON.parse(bytes.toString("utf8")));
++    return {
++      id: receipt.consumerId,
++      consumerDigest: receipt.consumerDigest,
++      command: receipt.command,
++      receipt: { path, sha256: sha256(bytes) },
++      observedAt: receipt.observedAt,
++    };
++  }).sort((left, right) => left.id.localeCompare(right.id));
++  const gateSeed = {
++    id: "impacted-consumers-linux",
++    status: "pass" as const,
++    observedAt: consumers.map((consumer) => consumer.observedAt).sort().at(-1)!,
++    verification: "external-candidate-receipts" as const,
++    consumers: consumers.map(({ observedAt: _observedAt, ...consumer }) => consumer),
++  };
++  const impactDigest = externalImpactDigest(root, manifest, gateSeed.consumers);
++  const gateWithImpact = { ...gateSeed, impactDigest };
++  const gate: ExternalEvidenceGate = { ...gateWithImpact, evidenceDigest: externalGateDigest(gateWithImpact) };
++  const errors: string[] = [];
++  verifyExternalGate(root, manifest, protectedChangeManifestDigest(manifest), gate, gate.observedAt, errors);
++  if (errors.length > 0) throw new Error(errors.join("\n"));
++  return gate;
++}
++
++function verifyEvidence(root: string, manifest: ProtectedChangeManifest, manifestDigest: string, evidence: EvidenceReceipt, errors: string[]): void {
++  if (evidence.changeId !== manifest.changeId || evidence.manifestDigest !== manifestDigest || evidence.candidateDigest !== manifest.candidateDigest || evidence.baseCommit !== manifest.repository.baseCommit) errors.push("Evidence receipt is not bound to this manifest, base, and candidate.");
+   const gates = new Map((evidence.gates ?? []).map((gate) => [gate.id, gate]));
+-  if (!samePaths([...gates.keys()], manifest.requiredGateIds)) errors.push("Evidence gate IDs do not exactly equal the required gate IDs.");
++  if (gates.size !== evidence.gates.length || !samePaths([...gates.keys()], manifest.requiredGateIds)) errors.push("Evidence gate IDs do not exactly equal the required unique gate IDs.");
+   for (const id of manifest.requiredGateIds) {
+     const gate = gates.get(id);
+-    if (!gate || gate.status !== "pass" || !DIGEST.test(gate.evidenceDigest)) errors.push(`Required gate ${id} lacks passing digest-bound evidence.`);
++    if (!gate || gate.status !== "pass" || !DIGEST.test(gate.evidenceDigest)) {
++      errors.push(`Required gate ${id} lacks passing digest-bound evidence.`);
++      continue;
++    }
++    const policy = GATE_POLICIES[id];
++    if (!policy || policy.kind === "unavailable") {
++      errors.push(`Required gate ${id} has no completion contract.`);
++      continue;
++    }
++    if (evidence.schema === "protected-change-evidence@1") {
++      if (policy.kind !== "rerun") errors.push(`Required gate ${id} needs protected-change-evidence@2 external validation.`);
++      continue;
++    }
++    const gateV2 = gate as EvidenceGateV2;
++    if (policy.kind === "rerun" && gateV2.verification !== "controller-rerun") errors.push(`Required gate ${id} must use controller rerun verification.`);
++    if (policy.kind === "external-candidate-receipts") {
++      if (gateV2.verification !== "external-candidate-receipts") errors.push(`Required gate ${id} must use candidate receipt validation.`);
++      else verifyExternalGate(root, manifest, manifestDigest, gateV2, evidence.observedAt, errors);
++    }
+   }
+ }
+ 
+@@ -456,9 +862,12 @@ export function verifyProtectedChange(options: { readonly root?: string; readonl
+   if (manifest.changeId !== options.changeId) errors.push("Manifest change id does not match its controller path.");
+   const expectedManifestPath = normalizePath(relative(root, manifestPath));
+   if (manifest.controllerArtifacts.manifest !== expectedManifestPath) errors.push("Manifest artifact path does not name the loaded manifest.");
++  if (stableJson(manifest.controllerArtifacts) !== stableJson(expectedControllerArtifacts(manifest.changeId))) errors.push("Controller artifacts must remain inside the fixed change directory.");
+   verifyPayload(root, manifest, errors);
+   const protectedManifest = loadProtectedManifest(root);
+-  const governance = manifest.payloadPaths.map((entry) => entry.path).filter((path) => isGovernancePath(path, protectedManifest));
++  const proposalRoot = `${normalizePath(protectedManifest.proposalRoot).replace(/\/+$/u, "")}/`;
++  if (!manifest.proposal.path.startsWith(proposalRoot)) errors.push("Proposal path is outside the configured proposal root.");
++  const governance = [...manifest.payloadPaths.map((entry) => entry.path), ...artifactPaths(manifest)].filter((path) => isGovernancePath(path, protectedManifest));
+   if (governance.length > 0) errors.push(`Receipt route cannot modify governance paths: ${governance.join(", ")}`);
+   const requireArtifacts = options.requireArtifacts ?? true;
+   let auditDigest: string | undefined;
+@@ -473,7 +882,7 @@ export function verifyProtectedChange(options: { readonly root?: string; readonl
+       const audit = loadAudit(root, manifest.controllerArtifacts.audit);
+       const evidence = loadEvidence(root, manifest.controllerArtifacts.evidence);
+       verifyAudit(root, manifest, manifestDigest, audit, errors);
+-      verifyEvidence(manifest, manifestDigest, evidence, errors);
++      verifyEvidence(root, manifest, manifestDigest, evidence, errors);
+       const approval = loadApproval(root, manifest.controllerArtifacts.approval);
+       approvalReceiptId = approval.receiptId;
+       verifyApproval(root, manifest, manifestDigest, auditDigest, evidenceDigest, approval, errors);
+@@ -497,6 +906,176 @@ export function verifyProtectedChange(options: { readonly root?: string; readonl
+   };
+ }
+ 
++function preparationPath(value: unknown, label: string): string {
++  const path = safePath(value, label);
++  if (path.split("/").some((part) => part === "" || part === "." || part.toLowerCase() === ".git")) throw new Error(`${label} has a reserved or ambiguous component.`);
++  return path;
++}
++
++function preparationContained(root: string, path: string, allowMissing = false): string {
++  preparationPath(path, "preparation path");
++  let cursor = realpathSync(root);
++  for (const part of path.split("/")) {
++    cursor = join(cursor, part);
++    try {
++      if (lstatSync(cursor).isSymbolicLink()) throw new Error(`${path} traverses a symlink.`);
++    } catch (error) {
++      if (allowMissing && (error as NodeJS.ErrnoException).code === "ENOENT") break;
++      throw error;
++    }
++  }
++  return resolve(root, path);
++}
++
++function preparationBytes(path: string): { readonly bytes: Buffer; readonly mode: "100644" | "100755" } {
++  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
++  try {
++    const stat = fstatSync(fd);
++    if (!stat.isFile()) throw new Error(`${path} is not a regular source file.`);
++    if (stat.nlink !== 1) throw new Error(`${path} has multiple hard links.`);
++    return { bytes: readFileSync(fd), mode: (stat.mode & 0o111) === 0 ? "100644" : "100755" };
++  } finally { closeSync(fd); }
++}
++
++/**
++ * {<Preparation validates one explicit source map. ^contract ^candidate-preparation>}
++ * {<It preserves the source checkout and index. ^preservation>}
++ * {<Freeze issues no audit or approval receipt. ^constraint>}
++ * {<Governance payloads remain forbidden. ^constraint>}
++ * {<Preflight stays read-only unless execute is true. ^constraint>}
++ */
++export function prepareProtectedChange(options: {
++  readonly root?: string;
++  readonly changeId: string;
++  readonly inputPath: string;
++  readonly execute?: boolean;
++}): { readonly status: "ready" | "frozen"; readonly candidateRoot: string; readonly branch: string; readonly candidateDigest: string; readonly payloadPaths: readonly string[]; readonly frozen?: { readonly script: string; readonly patch: string; readonly patchDigest: string } } {
++  const root = realpathSync(resolve(options.root ?? REPO_ROOT));
++  if (!CHANGE_ID.test(options.changeId)) throw new Error("Invalid protected change id.");
++  for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES"]) {
++    if (process.env[name]) throw new Error(`Preparation refuses inherited ${name}.`);
++  }
++  const topLevel = git(root, ["rev-parse", "--show-toplevel"]);
++  if (topLevel.status !== 0 || realpathSync(topLevel.stdout.trim()) !== root) throw new Error("Preparation root must be the repository worktree root.");
++  const inputPath = preparationContained(root, preparationPath(options.inputPath, "inputPath"));
++  const input = record(JSON.parse(preparationBytes(inputPath).bytes.toString("utf8")), "preparation");
++  exactKeys(input, ["schema", "manifest", "sources"], "preparation");
++  if (input.schema !== "protected-change-preparation@1") throw new Error("Unsupported preparation schema.");
++  const pinned = record(input.manifest, "preparation.manifest");
++  exactKeys(pinned, ["path", "sha256"], "preparation.manifest");
++  const manifestPath = preparationContained(root, preparationPath(pinned.path, "preparation.manifest.path"));
++  const manifestBytes = preparationBytes(manifestPath).bytes;
++  if (sha256(manifestBytes) !== digest(pinned.sha256, "preparation.manifest.sha256")) throw new Error("Preparation manifest bytes changed.");
++  const manifest = parseProtectedChangeManifest(JSON.parse(manifestBytes.toString("utf8")));
++  const candidateRoot = preparationContained(root, `.worktrees/protected-${options.changeId}`, true);
++  const branch = `codex/protected-${options.changeId}`;
++  if (manifest.changeId !== options.changeId || manifest.repository.root !== candidateRoot) throw new Error("Preparation manifest does not name the fixed isolated candidate.");
++  if (stableJson(manifest.controllerArtifacts) !== stableJson(expectedControllerArtifacts(options.changeId))) throw new Error("Preparation artifacts must remain inside the fixed change directory.");
++  if (Date.parse(manifest.expiresAt) <= Date.now()) throw new Error("Preparation manifest expired.");
++  if (canonicalCandidateDigest(manifest) !== manifest.candidateDigest) throw new Error("Preparation candidate digest differs.");
++  const head = git(root, ["rev-parse", "HEAD"]);
++  if (head.status !== 0 || head.stdout.trim() !== manifest.repository.baseCommit) throw new Error("Preparation base differs from the source HEAD.");
++  const policyBytes = new Map<string, Buffer>();
++  for (const path of ["fleet/config/protected-surface.manifest.json", "fleet/config/signer-policy.json"]) {
++    const atBase = git(root, ["show", `${manifest.repository.baseCommit}:${path}`]);
++    const current = preparationBytes(preparationContained(root, path)).bytes;
++    if (atBase.status !== 0 || sha256(atBase.stdout) !== sha256(current)) throw new Error(`Preparation policy differs from the pinned base: ${path}`);
++    policyBytes.set(path, current);
++  }
++  const policy = loadProtectedManifest(root);
++  const pinnedPolicy = JSON.parse(policyBytes.get("fleet/config/protected-surface.manifest.json")!.toString("utf8"));
++  if (stableJson(policy) !== stableJson(pinnedPolicy)) throw new Error("Preparation policy changed while reading.");
++  const proposalRoot = `${normalizePath(policy.proposalRoot).replace(/\/+$/u, "")}/`;
++  if (!manifest.proposal.path.startsWith(proposalRoot)) throw new Error("Preparation proposal is outside the configured proposal root.");
++  if (manifest.requiredGateIds.length === 0 || manifest.guarantees.length === 0) throw new Error("Preparation requires gates and guarantees.");
++  for (const id of manifest.requiredGateIds) {
++    if (!policy.allowedGateIds.includes(id) || !(id in GATE_POLICIES)) throw new Error(`Preparation gate is not allowlisted: ${id}`);
++  }
++  const paths = manifest.payloadPaths.map((entry) => preparationPath(entry.path, "payload path"));
++  if ([...paths, ...artifactPaths(manifest)].some((path) => isGovernancePath(path, policy))) throw new Error("Preparation cannot modify governance paths.");
++  const allPaths = [...paths, ...artifactPaths(manifest).map((path) => preparationPath(path, "controller artifact"))].sort();
++  for (let index = 0; index < allPaths.length; index += 1) {
++    const path = allPaths[index]!;
++    if (path.startsWith(".worktrees/") || path.startsWith("fleet/.local/") || path.split("/").at(-1)?.toLowerCase() === ".gitattributes" || allPaths[index + 1]?.startsWith(`${path}/`)) throw new Error("Preparation contains reserved or overlapping targets.");
++  }
++  for (const path of artifactPaths(manifest)) if (baseEntry(root, manifest.repository.baseCommit, path) !== null) throw new Error("Preparation controller artifacts already exist at the base.");
++  if (!Array.isArray(input.sources)) throw new Error("Preparation sources must be an array.");
++  const sources = new Map<string, { readonly bytes: Buffer; readonly mode: "100644" | "100755" }>();
++  for (const value of input.sources) {
++    const source = record(value, "preparation source");
++    exactKeys(source, ["path", "source"], "preparation source");
++    const path = preparationPath(source.path, "source target");
++    if (sources.has(path)) throw new Error("Preparation has duplicate source targets.");
++    const sourcePath = preparationContained(root, preparationPath(source.source, "source path"));
++    sources.set(path, preparationBytes(sourcePath));
++  }
++  if (!samePaths([...sources.keys()], manifest.payloadPaths.filter((entry) => entry.operation !== "delete").map((entry) => entry.path))) throw new Error("Preparation source targets differ from the payload.");
++  for (const entry of manifest.payloadPaths) {
++    const source = sources.get(entry.path);
++    if (source && (sha256(source.bytes) !== entry.sha256 || source.mode !== entry.mode)) throw new Error(`Preparation source bytes or mode changed: ${entry.path}`);
++    const components = entry.path.split("/");
++    for (let length = 1; length < components.length; length += 1) {
++      const parent = baseEntry(root, manifest.repository.baseCommit, components.slice(0, length).join("/"));
++      if (parent !== null && parent.type !== "tree") throw new Error(`Preparation target parent is not a directory at base: ${entry.path}`);
++    }
++    const before = baseEntry(root, manifest.repository.baseCommit, entry.path);
++    if (before !== null && (before.type !== "blob" || !["100644", "100755"].includes(before.mode))) throw new Error(`Preparation target is not a regular file at base: ${entry.path}`);
++    if ((entry.operation === "add") !== (before === null)) throw new Error(`Preparation operation differs from the base: ${entry.path}`);
++  }
++  const proposal = sources.get(manifest.proposal.path)?.bytes;
++  const proposalAtBase = proposal ? null : git(root, ["show", `${manifest.repository.baseCommit}:${manifest.proposal.path}`]);
++  if ((!proposal && proposalAtBase?.status !== 0) || sha256(proposal ?? proposalAtBase!.stdout) !== manifest.proposal.sha256 || manifest.payloadPaths.some((entry) => entry.path === manifest.proposal.path && entry.operation === "delete")) throw new Error("Preparation proposal digest differs.");
++  const branchCheck = git(root, ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`]);
++  if (branchCheck.status !== 1) throw new Error("Preparation branch already exists or cannot be inspected.");
++  try { lstatSync(candidateRoot); throw new Error("Preparation candidate already exists."); }
++  catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
++  const attributes = git(root, ["ls-tree", "-r", "--name-only", manifest.repository.baseCommit]);
++  const filters = git(root, ["config", "--get-regexp", "^filter\\..*\\.(clean|smudge|process)$"]);
++  const autocrlf = git(root, ["config", "--get", "core.autocrlf"]);
++  const externalAttributes = git(root, ["config", "--get", "core.attributesFile"]);
++  if (attributes.status !== 0 || attributes.stdout.split(/\r?\n/).some((path) => path.toLowerCase() === ".gitattributes" || path.toLowerCase().endsWith("/.gitattributes")) || filters.status !== 1 || ![0, 1].includes(autocrlf.status ?? -1) || !["", "false"].includes(autocrlf.stdout.trim()) || externalAttributes.status !== 1) throw new Error("Preparation requires an unfiltered Git checkout without attribute transformations.");
++  const result = { candidateRoot, branch, candidateDigest: manifest.candidateDigest, payloadPaths: paths };
++  if (!options.execute) return { status: "ready", ...result };
++  mkdirSync(preparationContained(root, ".worktrees", true), { recursive: true });
++  const created = git(root, ["-c", "core.hooksPath=/dev/null", "worktree", "add", "-b", branch, candidateRoot, manifest.repository.baseCommit]);
++  if (created.status !== 0) throw new Error(`Cannot create preparation worktree: ${(created.stderr || created.stdout).trim()}`);
++  try {
++    const ignored = git(candidateRoot, ["check-ignore", "--no-index", "--", ...paths, manifest.controllerArtifacts.manifest]);
++    if (ignored.status !== 1) throw new Error("Preparation refuses ignored targets.");
++    for (const entry of manifest.payloadPaths) {
++      const target = preparationContained(candidateRoot, entry.path, entry.operation === "add");
++      if (entry.operation === "add") {
++        try { lstatSync(target); throw new Error(`Preparation addition already exists: ${entry.path}`); }
++        catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
++      } else {
++        if (!lstatSync(target).isFile()) throw new Error(`Preparation target is not regular: ${entry.path}`);
++        const actual = git(candidateRoot, ["hash-object", "--no-filters", "--", entry.path]);
++        const expected = git(root, ["rev-parse", `${manifest.repository.baseCommit}:${entry.path}`]);
++        if (actual.status !== 0 || expected.status !== 0 || actual.stdout.trim() !== expected.stdout.trim()) throw new Error(`Preparation target changed after checkout: ${entry.path}`);
++      }
++      if (entry.operation === "delete") { rmSync(target); continue; }
++      mkdirSync(dirname(target), { recursive: true });
++      preparationContained(candidateRoot, entry.path, true);
++      const temporary = `${target}.prepare-${randomUUID()}`;
++      let temporaryCreated = false;
++      try {
++        writeFileSync(temporary, sources.get(entry.path)!.bytes, { flag: "wx", mode: entry.mode === "100755" ? 0o755 : 0o644 });
++        temporaryCreated = true;
++        chmodSync(temporary, entry.mode === "100755" ? 0o755 : 0o644);
++        renameSync(temporary, target);
++        temporaryCreated = false;
++      } finally { if (temporaryCreated) rmSync(temporary, { force: true }); }
++    }
++    const targetManifest = preparationContained(candidateRoot, manifest.controllerArtifacts.manifest, true);
++    mkdirSync(dirname(targetManifest), { recursive: true });
++    writeFileSync(targetManifest, manifestBytes, { flag: "wx", mode: 0o644 });
++    const frozen = freezeProtectedChange({ root: candidateRoot, changeId: options.changeId });
++    return { status: "frozen", ...result, frozen };
++  } catch (error) {
++    throw new Error(`Preparation stopped; inspect the isolated draft at ${candidateRoot}. No approval or commit was created. ${error instanceof Error ? error.message : String(error)}`);
++  }
++}
++
+ function frozenRoot(root: string, changeId: string): string {
+   return join(root, "fleet/.local/protected-changes", changeId);
+ }
+@@ -571,12 +1150,22 @@ function recordReplay(root: string, policy: SignerPolicy, nonce: string, receipt
+ }
+ 
+ function rerunGates(root: string, manifest: ProtectedChangeManifest): void {
++  const manifestDigest = protectedChangeManifestDigest(manifest);
++  const evidence = loadEvidence(root, manifest.controllerArtifacts.evidence);
++  const gates = new Map(evidence.gates.map((gate) => [gate.id, gate]));
+   for (const id of manifest.requiredGateIds) {
+-    const argv = RERUNNABLE_GATES[id];
+-    if (argv === undefined) throw new Error(`Gate ${id} has no controller policy.`);
+-    if (argv === null) continue;
+-    const result = run(root, argv);
+-    if (result.status !== 0) throw new Error(`Gate ${id} failed:\n${`${result.stdout ?? ""}\n${result.stderr ?? ""}`.trim().slice(-8000)}`);
++    const policy = GATE_POLICIES[id];
++    if (!policy || policy.kind === "unavailable") throw new Error(`Gate ${id} has no controller completion contract.`);
++    if (policy.kind === "rerun") {
++      const result = run(root, policy.argv);
++      if (result.status !== 0) throw new Error(`Gate ${id} failed:\n${`${result.stdout ?? ""}\n${result.stderr ?? ""}`.trim().slice(-8000)}`);
++      continue;
++    }
++    const gate = gates.get(id);
++    if (evidence.schema !== "protected-change-evidence@2" || !gate || !("verification" in gate) || gate.verification !== "external-candidate-receipts") throw new Error(`Gate ${id} lacks its external validation contract.`);
++    const errors: string[] = [];
++    verifyExternalGate(root, manifest, manifestDigest, gate, evidence.observedAt, errors);
++    if (errors.length > 0) throw new Error(`Gate ${id} external validation failed:\n${errors.join("\n")}`);
+   }
+ }
+ 
+diff --git a/fleet/src/receipts.ts b/fleet/src/receipts.ts
+index 79a99c06e11326701746db83079e9577a29e548c..982a63693cfd823ad6b37bbd3fdde23ce5fd1129 100644
+--- a/fleet/src/receipts.ts
++++ b/fleet/src/receipts.ts
+@@ -1,9 +1,30 @@
+-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
++import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+ import { dirname, join } from "node:path";
+-import type { CompatibilityReceipt } from "./model.ts";
+-import { REPO_ROOT, stableJson } from "./util.ts";
++import type { CandidateCompatibilityReceipt, CompatibilityReceipt } from "./model.ts";
++import { REPO_ROOT, sha256, stableJson } from "./util.ts";
+ 
+ const HEX = /^[0-9a-f]{64}$/;
++const COMMIT = /^[0-9a-f]{40,64}$/;
++const ID = /^[a-z0-9][a-z0-9-]{0,127}$/;
++const IMAGE = /^(?:sha256:[0-9a-f]{64}|[^\s@]+@sha256:[0-9a-f]{64})$/;
++
++function object(value: unknown, label: string): Record<string, unknown> {
++  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error(`${label} must be an object.`);
++  return value as Record<string, unknown>;
++}
++
++function exactKeys(value: Record<string, unknown>, keys: readonly string[], label: string): void {
++  const actual = Object.keys(value).sort();
++  const expected = [...keys].sort();
++  if (actual.length !== expected.length || actual.some((key, index) => key !== expected[index])) {
++    throw new Error(`${label} has unexpected or missing fields.`);
++  }
++}
++
++function stringArray(value: unknown, label: string): readonly string[] {
++  if (!Array.isArray(value) || !value.every((part) => typeof part === "string")) throw new Error(`${label} must be a string array.`);
++  return value;
++}
+ 
+ export function validateReceipt(value: unknown): { ok: true; receipt: CompatibilityReceipt } | { ok: false; errors: readonly string[] } {
+   const errors: string[] = [];
+@@ -27,12 +48,83 @@ export function validateReceipt(value: unknown): { ok: true; receipt: Compatibil
+   return errors.length === 0 ? { ok: true, receipt: record as CompatibilityReceipt } : { ok: false, errors };
+ }
+ 
++function parseCandidateReceipt(value: unknown): CandidateCompatibilityReceipt {
++  const receipt = object(value, "candidate compatibility receipt");
++  exactKeys(receipt, [
++    "schema", "candidate", "consumerId", "consumerDigest", "consumerCommit",
++    "consumerTreeDigest", "protectedManifestDigest", "dependencyBundle",
++    "environment", "command", "result", "observedAt", "evidence",
++  ], "candidate compatibility receipt");
++  if (receipt.schema !== "fleet-candidate-compatibility@1") throw new Error("Unsupported candidate compatibility receipt.");
++  const candidate = object(receipt.candidate, "candidate binding");
++  exactKeys(candidate, ["changeId", "baseCommit", "manifestDigest", "candidateDigest", "authoritySourceDigest", "expiresAt"], "candidate binding");
++  if (typeof candidate.changeId !== "string" || !ID.test(candidate.changeId)) throw new Error("Candidate changeId is invalid.");
++  if (typeof candidate.baseCommit !== "string" || !COMMIT.test(candidate.baseCommit)) throw new Error("Candidate baseCommit is invalid.");
++  for (const field of ["manifestDigest", "candidateDigest", "authoritySourceDigest"] as const) {
++    if (typeof candidate[field] !== "string" || !HEX.test(candidate[field])) throw new Error(`Candidate ${field} is invalid.`);
++  }
++  if (typeof candidate.expiresAt !== "string" || !Number.isFinite(Date.parse(candidate.expiresAt))) throw new Error("Candidate expiresAt is invalid.");
++  if (typeof receipt.consumerId !== "string" || !ID.test(receipt.consumerId)) throw new Error("consumerId is invalid.");
++  if (typeof receipt.consumerCommit !== "string" || !COMMIT.test(receipt.consumerCommit)) throw new Error("consumerCommit is invalid.");
++  for (const field of ["consumerDigest", "consumerTreeDigest", "protectedManifestDigest"] as const) {
++    if (typeof receipt[field] !== "string" || !HEX.test(receipt[field])) throw new Error(`${field} is invalid.`);
++  }
++  if (receipt.dependencyBundle !== null) {
++    const bundle = object(receipt.dependencyBundle, "dependency bundle reference");
++    exactKeys(bundle, ["path", "manifestSha256", "archiveSha256", "authorityPackagesDigest"], "dependency bundle reference");
++    if (typeof bundle.path !== "string" || !/^fleet\/\.local\/dependency-bundles\/(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9._@+/-]+$/.test(bundle.path)) throw new Error("Dependency bundle path is invalid.");
++    if (typeof bundle.manifestSha256 !== "string" || !HEX.test(bundle.manifestSha256) || typeof bundle.archiveSha256 !== "string" || !HEX.test(bundle.archiveSha256) || typeof bundle.authorityPackagesDigest !== "string" || !HEX.test(bundle.authorityPackagesDigest)) throw new Error("Dependency bundle digest is invalid.");
++  }
++  const environment = object(receipt.environment, "candidate environment");
++  exactKeys(environment, ["platform", "architecture", "runtime", "sandbox", "network", "sourceMount", "dependencyMount", "lifecycleScripts", "packageAuthority", "verifierImage"], "candidate environment");
++  if (![environment.platform, environment.architecture, environment.runtime].every((part) => typeof part === "string" && part.length > 0)) throw new Error("Candidate environment identity is incomplete.");
++  if (!["linux-rootless-podman", "static-only"].includes(environment.sandbox as string)) throw new Error("Candidate sandbox is invalid.");
++  if (!["none", "not-executed"].includes(environment.network as string)) throw new Error("Candidate network state is invalid.");
++  if (!["read-only", "not-mounted"].includes(environment.sourceMount as string) || !["read-only", "not-mounted"].includes(environment.dependencyMount as string)) throw new Error("Candidate mount state is invalid.");
++  if (!["disabled", "not-executed"].includes(environment.lifecycleScripts as string)) throw new Error("Candidate lifecycle-script state is invalid.");
++  if (!["SOVERAIN2_ROOT-read-only-links", "not-executed"].includes(environment.packageAuthority as string)) throw new Error("Candidate package authority is invalid.");
++  if (environment.verifierImage !== null && (typeof environment.verifierImage !== "string" || !IMAGE.test(environment.verifierImage))) throw new Error("Candidate verifier image is not digest-pinned.");
++  const command = stringArray(receipt.command, "candidate command");
++  if (!["pass", "fail", "blocked"].includes(receipt.result as string)) throw new Error("Candidate result is invalid.");
++  if (typeof receipt.observedAt !== "string" || !Number.isFinite(Date.parse(receipt.observedAt))) throw new Error("Candidate observedAt is invalid.");
++  const evidence = object(receipt.evidence, "candidate evidence");
++  exactKeys(evidence, ["exitCode", "outputDigest", "excerpt", "log"], "candidate evidence");
++  if (evidence.exitCode !== null && (!Number.isInteger(evidence.exitCode) || (evidence.exitCode as number) < 0)) throw new Error("Candidate exitCode is invalid.");
++  if (typeof evidence.outputDigest !== "string" || !HEX.test(evidence.outputDigest)) throw new Error("Candidate outputDigest is invalid.");
++  if (typeof evidence.excerpt !== "string" || evidence.excerpt.length > 4_000) throw new Error("Candidate evidence excerpt is invalid.");
++  if (evidence.log !== null) {
++    const log = object(evidence.log, "candidate evidence log");
++    exactKeys(log, ["path", "sha256"], "candidate evidence log");
++    if (typeof log.path !== "string" || !/^fleet\/\.local\/verification-logs\/(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9._@+/-]+\.json$/.test(log.path) || typeof log.sha256 !== "string" || !HEX.test(log.sha256)) throw new Error("Candidate evidence log reference is invalid.");
++  }
++  if (receipt.result === "pass" || receipt.result === "fail") {
++    if (environment.platform !== "linux" || environment.sandbox !== "linux-rootless-podman" || environment.network !== "none" || environment.sourceMount !== "read-only" || environment.dependencyMount !== "read-only" || environment.lifecycleScripts !== "disabled" || environment.packageAuthority !== "SOVERAIN2_ROOT-read-only-links") throw new Error("Executed candidate evidence lacks the Linux isolation contract.");
++    if (receipt.dependencyBundle === null || environment.verifierImage === null || command.length === 0 || evidence.exitCode === null || evidence.log === null) throw new Error("Executed candidate evidence lacks its bundle, image, command, exit, or full log.");
++    if ((receipt.result === "pass") !== (evidence.exitCode === 0)) throw new Error("Candidate result differs from its exit code.");
++  } else if (evidence.exitCode !== null) {
++    throw new Error("Blocked candidate evidence cannot record an executed exit.");
++  }
++  return receipt as unknown as CandidateCompatibilityReceipt;
++}
++
++export function validateCandidateReceipt(value: unknown): { ok: true; receipt: CandidateCompatibilityReceipt } | { ok: false; errors: readonly string[] } {
++  try {
++    return { ok: true, receipt: parseCandidateReceipt(value) };
++  } catch (error) {
++    return { ok: false, errors: [error instanceof Error ? error.message : String(error)] };
++  }
++}
++
+ export function readReceipt(path: string): CompatibilityReceipt {
+   const parsed = validateReceipt(JSON.parse(readFileSync(path, "utf8")));
+   if (!parsed.ok) throw new Error(parsed.errors.join(" "));
+   return parsed.receipt;
+ }
+ 
++export function readCandidateReceipt(path: string): CandidateCompatibilityReceipt {
++  return parseCandidateReceipt(JSON.parse(readFileSync(path, "utf8")));
++}
++
+ export function writeLocalReceipt(receipt: CompatibilityReceipt, root = REPO_ROOT): string {
+   const validated = validateReceipt(receipt);
+   if (!validated.ok) throw new Error(validated.errors.join(" "));
+@@ -41,3 +133,16 @@ export function writeLocalReceipt(receipt: CompatibilityReceipt, root = REPO_ROO
+   writeFileSync(path, stableJson(receipt), { encoding: "utf8", mode: 0o600 });
+   return path;
+ }
++
++export function writeCandidateReceipt(receipt: CandidateCompatibilityReceipt, root = REPO_ROOT): string {
++  const parsed = parseCandidateReceipt(receipt);
++  const bytes = stableJson(parsed);
++  const path = join(root, "fleet/.local/receipts", `${parsed.candidate.changeId}-${parsed.consumerId}-${sha256(bytes)}.candidate.json`);
++  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
++  if (existsSync(path)) {
++    if (readFileSync(path, "utf8") !== bytes) throw new Error("Candidate receipt path contains different bytes.");
++    return path;
++  }
++  writeFileSync(path, bytes, { encoding: "utf8", mode: 0o600, flag: "wx" });
++  return path;
++}
+diff --git a/fleet/src/verify.ts b/fleet/src/verify.ts
+index 8cda6cb4d1ba732108f6d643a30e3a4a7f28e0c8..c268dc945b02ad5f9ce9a1a5d09130bfccb5e33d 100644
+--- a/fleet/src/verify.ts
++++ b/fleet/src/verify.ts
+@@ -1,14 +1,130 @@
+-import { existsSync, realpathSync } from "node:fs";
+-import { join, resolve } from "node:path";
++import { randomUUID } from "node:crypto";
++import {
++  existsSync,
++  lstatSync,
++  mkdirSync,
++  readFileSync,
++  realpathSync,
++  renameSync,
++  rmSync,
++  writeFileSync,
++} from "node:fs";
++import { join, relative, resolve, sep } from "node:path";
+ import { spawnSync } from "node:child_process";
+-import type { CompatibilityReceipt, FleetSnapshot, ProjectRecord } from "./model.ts";
++import type {
++  CandidateCompatibilityReceipt,
++  CompatibilityReceipt,
++  FleetSnapshot,
++  ProjectRecord,
++  ProtectedCandidateBinding,
++} from "./model.ts";
++import { authorityPackageSet } from "./authority-packages.ts";
++import {
++  canonicalCandidateSourceDigest,
++  loadProtectedChangeManifest,
++  protectedChangeManifestDigest,
++  verifyProtectedChange,
++} from "./protected-change.ts";
+ import { loadProtectedManifest, protectedManifestDigest } from "./protected.ts";
+-import { DEFAULT_DEV_ROOT, REPO_ROOT, sha256, stableJson } from "./util.ts";
++import { DEFAULT_DEV_ROOT, normalizePath, REPO_ROOT, sha256, stableJson } from "./util.ts";
+ 
+-function gitTreeDigest(root: string): string {
+-  const result = spawnSync("git", ["-C", root, "rev-parse", "HEAD^{tree}"], { encoding: "utf8", timeout: 30_000 });
+-  if (result.status !== 0) throw new Error(`Cannot resolve stack tree: ${(result.stderr || result.stdout).trim()}`);
+-  return sha256(result.stdout.trim());
++const HEX = /^[0-9a-f]{64}$/;
++const COMMIT = /^[0-9a-f]{40,64}$/;
++const IMAGE = /^(?:sha256:[0-9a-f]{64}|[^\s@]+@sha256:[0-9a-f]{64})$/;
++
++interface GitIdentity {
++  readonly commit: string;
++  readonly treeDigest: string;
++}
++
++interface CleanAuthorityBinding {
++  readonly kind: "commit";
++  readonly commit: string;
++  readonly treeDigest: string;
++  readonly authoritySourceDigest: string;
++}
++
++type AuthorityBinding = CleanAuthorityBinding | ({ readonly kind: "protected-candidate" } & ProtectedCandidateBinding);
++
++interface DependencyBundleManifest {
++  readonly schema: "fleet-dependency-bundle@1";
++  readonly consumer: {
++    readonly id: string;
++    readonly digest: string;
++    readonly commit: string;
++    readonly treeDigest: string;
++  };
++  readonly authority: AuthorityBinding;
++  readonly authorityPackages: {
++    readonly digest: string;
++    readonly resolution: "canonical-read-only-links";
++    readonly dependencyArchive: "excluded";
++  };
++  readonly protectedManifestDigest: string;
++  readonly packageManager: "bun" | "npm";
++  readonly packageJsonDigest: string;
++  readonly lockfile: { readonly path: "bun.lock" | "package-lock.json"; readonly sha256: string };
++  readonly verifierImage: string;
++  readonly archive: { readonly path: "dependencies.tar"; readonly sha256: string };
++  readonly lifecycleScripts: "disabled";
++  readonly preparedAt: string;
++}
++
++interface WorkloadIdentity {
++  readonly platform: "linux";
++  readonly architecture: string;
++  readonly runtime: string;
++}
++
++function git(root: string, args: readonly string[]) {
++  return spawnSync("git", ["-C", root, ...args], {
++    encoding: "utf8",
++    timeout: 60_000,
++    env: {
++      ...process.env,
++      GIT_CONFIG_NOSYSTEM: "1",
++      GIT_CONFIG_GLOBAL: "/dev/null",
++    },
++  });
++}
++
++function cleanGitIdentity(root: string, label: string): GitIdentity {
++  const top = git(root, ["rev-parse", "--show-toplevel"]);
++  if (top.status !== 0 || realpathSync(top.stdout.trim()) !== realpathSync(root)) throw new Error(`${label} must be a Git worktree root.`);
++  const status = git(root, ["status", "--porcelain=v1", "--untracked-files=all"]);
++  if (status.status !== 0 || status.stdout.trim() !== "") throw new Error(`${label} must be a clean exact Git checkout.`);
++  const commit = git(root, ["rev-parse", "HEAD"]);
++  const tree = git(root, ["rev-parse", "HEAD^{tree}"]);
++  if (commit.status !== 0 || tree.status !== 0 || !COMMIT.test(commit.stdout.trim())) throw new Error(`Cannot resolve ${label} Git identity.`);
++  return { commit: commit.stdout.trim(), treeDigest: sha256(tree.stdout.trim()) };
++}
++
++export function cleanAuthoritySourceDigest(root = REPO_ROOT): string {
++  return cleanGitIdentity(realpathSync(root), "Authority").treeDigest;
++}
++
++function candidateBinding(root: string, changeId: string): ProtectedCandidateBinding {
++  const check = verifyProtectedChange({ root, changeId, requireArtifacts: false });
++  if (!check.ok) throw new Error(`Candidate identity check failed:\n${check.errors.join("\n")}`);
++  const manifest = loadProtectedChangeManifest(join(root, "fleet/protected-changes", changeId, "manifest.json"));
++  return {
++    changeId,
++    baseCommit: manifest.repository.baseCommit,
++    manifestDigest: protectedChangeManifestDigest(manifest),
++    candidateDigest: manifest.candidateDigest,
++    authoritySourceDigest: canonicalCandidateSourceDigest(root, manifest),
++    expiresAt: manifest.expiresAt,
++  };
++}
++
++function authorityBinding(root: string, changeId?: string): AuthorityBinding {
++  if (changeId) return { kind: "protected-candidate", ...candidateBinding(root, changeId) };
++  const identity = cleanGitIdentity(root, "Authority");
++  return { kind: "commit", ...identity, authoritySourceDigest: identity.treeDigest };
++}
++
++function sameAuthority(left: AuthorityBinding, right: AuthorityBinding): boolean {
++  return stableJson(left) === stableJson(right);
+ }
+ 
+ export function consumerDigestForProject(project: ProjectRecord): string {
+@@ -29,80 +145,407 @@ function actualProjectPath(project: ProjectRecord, devRoot: string): string {
+   if (!existsSync(path)) throw new Error(`Project path does not exist: ${path}`);
+   const root = realpathSync(devRoot);
+   const actual = realpathSync(path);
+-  if (actual !== root && !actual.startsWith(`${root}/`)) {
+-    throw new Error(`Project ${project.id} resolves outside the dev root and is not an approved build-brief verification target.`);
+-  }
++  if (actual !== root && !actual.startsWith(`${root}/`)) throw new Error(`Project ${project.id} resolves outside the dev root.`);
+   return actual;
+ }
+ 
++function pinnedImage(): string {
++  const image = process.env["SOVERAIN_VERIFY_IMAGE"] ?? "";
++  if (!IMAGE.test(image)) throw new Error("SOVERAIN_VERIFY_IMAGE must be an immutable SHA-256 image identity.");
++  return image;
++}
++
++function packageIdentity(projectRoot: string): {
++  readonly manager: "bun" | "npm";
++  readonly packageJsonDigest: string;
++  readonly lockfile: { readonly path: "bun.lock" | "package-lock.json"; readonly sha256: string };
++} {
++  const packagePath = join(projectRoot, "package.json");
++  if (!existsSync(packagePath) || !lstatSync(packagePath).isFile()) throw new Error("Consumer package.json is missing.");
++  const bunLock = join(projectRoot, "bun.lock");
++  const npmLock = join(projectRoot, "package-lock.json");
++  if (existsSync(bunLock) === existsSync(npmLock)) throw new Error("Consumer must have exactly one supported lockfile.");
++  const lockfile = existsSync(bunLock)
++    ? { path: "bun.lock" as const, sha256: sha256(readFileSync(bunLock)) }
++    : { path: "package-lock.json" as const, sha256: sha256(readFileSync(npmLock)) };
++  return {
++    manager: lockfile.path === "bun.lock" ? "bun" : "npm",
++    packageJsonDigest: sha256(readFileSync(packagePath)),
++    lockfile,
++  };
++}
++
++function assertCandidateConsumerEligible(project: ProjectRecord): void {
++  if (project.violations.length > 0) throw new Error(`Project ${project.id} has unresolved authority violations: ${project.violations.join(" | ")}`);
++}
++
++function localArtifactDirectory(root: string, parts: readonly string[], create: boolean): string {
++  if (parts.length === 0 || parts.some((part) => !/^[A-Za-z0-9._@+-]+$/.test(part))) throw new Error("Local artifact path is invalid.");
++  const base = realpathSync(root);
++  let cursor = base;
++  for (const part of parts) {
++    cursor = join(cursor, part);
++    if (!existsSync(cursor)) {
++      if (!create) throw new Error(`Local artifact directory is missing: ${cursor}`);
++      mkdirSync(cursor, { mode: 0o700 });
++    }
++    if (lstatSync(cursor).isSymbolicLink() || !lstatSync(cursor).isDirectory()) throw new Error(`Local artifact directory is unsafe: ${cursor}`);
++    const actual = realpathSync(cursor);
++    if (actual !== base && !actual.startsWith(`${base}${sep}`)) throw new Error("Local artifact directory escapes the authority root.");
++  }
++  return cursor;
++}
++
++function workloadIdentity(stdout: string, nonce: string): WorkloadIdentity {
++  const prefix = `FLEET_EXECUTION_METADATA\t${nonce}\t`;
++  const lines = stdout.split(/\r?\n/).filter((line) => line.startsWith(prefix));
++  if (lines.length !== 1) throw new Error("Verifier did not report one exact workload identity.");
++  const parts = lines[0]!.split("\t");
++  if (parts.length !== 6 || parts[2] !== "linux" || parts.slice(3).some((part) => part.length === 0 || /[\r\n\t]/.test(part))) throw new Error("Verifier workload identity is invalid.");
++  return { platform: "linux", architecture: parts[3]!, runtime: `bun-${parts[4]};node-${parts[5]};shell-/bin/sh-ceu` };
++}
++
++function writeVerificationLog(options: {
++  readonly root: string;
++  readonly candidate: ProtectedCandidateBinding;
++  readonly project: ProjectRecord;
++  readonly projectGit: GitIdentity;
++  readonly command: readonly string[];
++  readonly dependencyBundle: {
++    readonly manifestSha256: string;
++    readonly archiveSha256: string;
++    readonly authorityPackagesDigest: string;
++  };
++  readonly verifierImage: string;
++  readonly executionNonce: string;
++  readonly exitCode: number | null;
++  readonly signal: string | null;
++  readonly stdout: string;
++  readonly stderr: string;
++  readonly observedAt: string;
++}): { readonly path: string; readonly sha256: string; readonly outputDigest: string } {
++  const outputDigest = sha256(`${options.stdout}\0${options.stderr}`);
++  const record = {
++    schema: "fleet-candidate-verification-log@1",
++    changeId: options.candidate.changeId,
++    authoritySourceDigest: options.candidate.authoritySourceDigest,
++    consumerId: options.project.id,
++    consumerDigest: consumerDigestForProject(options.project),
++    consumerCommit: options.projectGit.commit,
++    command: options.command,
++    dependencyBundle: options.dependencyBundle,
++    verifierImage: options.verifierImage,
++    executionNonce: options.executionNonce,
++    exitCode: options.exitCode,
++    signal: options.signal,
++    outputDigest,
++    observedAt: options.observedAt,
++    stdout: options.stdout,
++    stderr: options.stderr,
++  };
++  const bytes = stableJson(record);
++  const digest = sha256(bytes);
++  const logicalPath = `fleet/.local/verification-logs/${options.candidate.changeId}/${options.project.id}/${digest}.json`;
++  const directory = localArtifactDirectory(options.root, ["fleet", ".local", "verification-logs", options.candidate.changeId, options.project.id], true);
++  const path = join(directory, `${digest}.json`);
++  if (existsSync(path)) {
++    if (readFileSync(path, "utf8") !== bytes) throw new Error("Verification log path contains different bytes.");
++  } else {
++    writeFileSync(path, bytes, { encoding: "utf8", mode: 0o600, flag: "wx" });
++  }
++  return { path: logicalPath, sha256: digest, outputDigest };
++}
++
++function bundleRoot(root: string, authority: AuthorityBinding, consumerId: string): string {
++  return localArtifactDirectory(root, ["fleet", ".local", "dependency-bundles", authority.authoritySourceDigest, consumerId], false);
++}
++
++function exactKeys(value: Record<string, unknown>, keys: readonly string[], label: string): void {
++  const actual = Object.keys(value).sort();
++  const expected = [...keys].sort();
++  if (actual.length !== expected.length || actual.some((key, index) => key !== expected[index])) throw new Error(`${label} has unexpected or missing fields.`);
++}
++
++function object(value: unknown, label: string): Record<string, unknown> {
++  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error(`${label} must be an object.`);
++  return value as Record<string, unknown>;
++}
++
++function parseAuthority(value: unknown): AuthorityBinding {
++  const record = object(value, "dependency authority");
++  if (record.kind === "commit") {
++    exactKeys(record, ["kind", "commit", "treeDigest", "authoritySourceDigest"], "dependency authority");
++    if (typeof record.commit !== "string" || !COMMIT.test(record.commit) || typeof record.treeDigest !== "string" || !HEX.test(record.treeDigest) || record.authoritySourceDigest !== record.treeDigest) throw new Error("Commit authority binding is invalid.");
++    return record as unknown as CleanAuthorityBinding;
++  }
++  exactKeys(record, ["kind", "changeId", "baseCommit", "manifestDigest", "candidateDigest", "authoritySourceDigest", "expiresAt"], "dependency authority");
++  if (record.kind !== "protected-candidate" || typeof record.changeId !== "string" || typeof record.baseCommit !== "string" || !COMMIT.test(record.baseCommit)) throw new Error("Protected candidate authority binding is invalid.");
++  for (const key of ["manifestDigest", "candidateDigest", "authoritySourceDigest"] as const) if (typeof record[key] !== "string" || !HEX.test(record[key])) throw new Error("Protected candidate authority digest is invalid.");
++  if (typeof record.expiresAt !== "string" || !Number.isFinite(Date.parse(record.expiresAt))) throw new Error("Protected candidate authority expiry is invalid.");
++  return record as unknown as AuthorityBinding;
++}
++
++function parseBundle(value: unknown): DependencyBundleManifest {
++  const record = object(value, "dependency bundle");
++  exactKeys(record, ["schema", "consumer", "authority", "authorityPackages", "protectedManifestDigest", "packageManager", "packageJsonDigest", "lockfile", "verifierImage", "archive", "lifecycleScripts", "preparedAt"], "dependency bundle");
++  if (record.schema !== "fleet-dependency-bundle@1") throw new Error("Unsupported dependency bundle schema.");
++  const consumer = object(record.consumer, "dependency consumer");
++  exactKeys(consumer, ["id", "digest", "commit", "treeDigest"], "dependency consumer");
++  if (typeof consumer.id !== "string" || typeof consumer.digest !== "string" || !HEX.test(consumer.digest) || typeof consumer.commit !== "string" || !COMMIT.test(consumer.commit) || typeof consumer.treeDigest !== "string" || !HEX.test(consumer.treeDigest)) throw new Error("Dependency consumer binding is invalid.");
++  const authority = parseAuthority(record.authority);
++  const authorityPackages = object(record.authorityPackages, "dependency authority packages");
++  exactKeys(authorityPackages, ["digest", "resolution", "dependencyArchive"], "dependency authority packages");
++  if (typeof authorityPackages.digest !== "string" || !HEX.test(authorityPackages.digest) || authorityPackages.resolution !== "canonical-read-only-links" || authorityPackages.dependencyArchive !== "excluded") throw new Error("Dependency authority package binding is invalid.");
++  if (typeof record.protectedManifestDigest !== "string" || !HEX.test(record.protectedManifestDigest)) throw new Error("Dependency protected manifest digest is invalid.");
++  if (!["bun", "npm"].includes(record.packageManager as string) || typeof record.packageJsonDigest !== "string" || !HEX.test(record.packageJsonDigest)) throw new Error("Dependency package identity is invalid.");
++  const lockfile = object(record.lockfile, "dependency lockfile");
++  exactKeys(lockfile, ["path", "sha256"], "dependency lockfile");
++  if (!["bun.lock", "package-lock.json"].includes(lockfile.path as string) || typeof lockfile.sha256 !== "string" || !HEX.test(lockfile.sha256)) throw new Error("Dependency lockfile is invalid.");
++  const archive = object(record.archive, "dependency archive");
++  exactKeys(archive, ["path", "sha256"], "dependency archive");
++  if (archive.path !== "dependencies.tar" || typeof archive.sha256 !== "string" || !HEX.test(archive.sha256)) throw new Error("Dependency archive identity is invalid.");
++  if (typeof record.verifierImage !== "string" || !IMAGE.test(record.verifierImage) || record.lifecycleScripts !== "disabled") throw new Error("Dependency preparation contract is invalid.");
++  if (typeof record.preparedAt !== "string" || !Number.isFinite(Date.parse(record.preparedAt))) throw new Error("Dependency preparedAt is invalid.");
++  return { ...record, consumer, authority, authorityPackages, lockfile, archive } as unknown as DependencyBundleManifest;
++}
++
++function validateBundle(options: {
++  readonly root: string;
++  readonly authority: AuthorityBinding;
++  readonly project: ProjectRecord;
++  readonly projectPath: string;
++  readonly projectGit: GitIdentity;
++  readonly image: string;
++}): { readonly root: string; readonly path: string; readonly digest: string; readonly archiveDigest: string; readonly authorityPackagesDigest: string } {
++  const root = bundleRoot(options.root, options.authority, options.project.id);
++  const manifestPath = join(root, "manifest.json");
++  const archivePath = join(root, "dependencies.tar");
++  if (!existsSync(manifestPath) || !existsSync(archivePath) || !lstatSync(manifestPath).isFile() || !lstatSync(archivePath).isFile()) throw new Error(`Dependency bundle is incomplete: ${root}`);
++  const manifestBytes = readFileSync(manifestPath);
++  const manifest = parseBundle(JSON.parse(manifestBytes.toString("utf8")));
++  const packages = packageIdentity(options.projectPath);
++  if (manifest.consumer.id !== options.project.id || manifest.consumer.digest !== consumerDigestForProject(options.project) || manifest.consumer.commit !== options.projectGit.commit || manifest.consumer.treeDigest !== options.projectGit.treeDigest) throw new Error("Dependency bundle consumer identity changed.");
++  if (!sameAuthority(manifest.authority, options.authority)) throw new Error("Dependency bundle authority identity changed.");
++  const authorityPackages = authorityPackageSet(options.root);
++  if (manifest.authorityPackages.digest !== authorityPackages.digest) throw new Error("Dependency bundle canonical package set changed.");
++  if (manifest.protectedManifestDigest !== protectedManifestDigest(loadProtectedManifest(options.root))) throw new Error("Dependency bundle protected manifest changed.");
++  if (manifest.packageManager !== packages.manager || manifest.packageJsonDigest !== packages.packageJsonDigest || stableJson(manifest.lockfile) !== stableJson(packages.lockfile)) throw new Error("Dependency bundle package inputs changed.");
++  if (manifest.verifierImage !== options.image) throw new Error("Dependency bundle verifier image changed.");
++  if (sha256(readFileSync(archivePath)) !== manifest.archive.sha256) throw new Error("Dependency archive bytes changed.");
++  return { root, path: normalizePath(relative(options.root, root)), digest: sha256(manifestBytes), archiveDigest: manifest.archive.sha256, authorityPackagesDigest: authorityPackages.digest };
++}
++
++export function prepareProjectDependencies(options: {
++  readonly snapshot: FleetSnapshot;
++  readonly projectId: string;
++  readonly devRoot?: string;
++  readonly authorityRoot?: string;
++  readonly changeId?: string;
++}): { readonly path: string; readonly digest: string } {
++  if (process.platform !== "linux") throw new Error("Dependency preparation is Linux-only.");
++  if (typeof process.getuid !== "function" || process.getuid() === 0) throw new Error("Dependency preparation requires a non-root verifier account.");
++  const project = options.snapshot.projects.find((item) => item.id === options.projectId);
++  if (!project) throw new Error(`Unknown fleet project: ${options.projectId}`);
++  if (!project.acceptanceCommand) throw new Error(`Project ${project.id} has no acceptance command.`);
++  if (options.changeId) assertCandidateConsumerEligible(project);
++  const root = realpathSync(options.authorityRoot ?? REPO_ROOT);
++  const projectPath = actualProjectPath(project, options.devRoot ?? DEFAULT_DEV_ROOT);
++  const beforeAuthority = authorityBinding(root, options.changeId);
++  const beforeProject = cleanGitIdentity(projectPath, "Consumer");
++  const packages = packageIdentity(projectPath);
++  const beforeAuthorityPackages = authorityPackageSet(root);
++  const image = pinnedImage();
++  const parent = localArtifactDirectory(root, ["fleet", ".local", "dependency-bundles", beforeAuthority.authoritySourceDigest], true);
++  const finalRoot = join(parent, project.id);
++  if (existsSync(finalRoot)) throw new Error(`Dependency bundle already exists: ${finalRoot}`);
++  const temporary = join(parent, `.prepare-${project.id}-${randomUUID()}`);
++  mkdirSync(temporary, { mode: 0o700 });
++  try {
++    const script = join(root, "fleet/linux/podman/prepare-dependencies.sh");
++    const result = spawnSync(script, [projectPath, root, temporary, beforeProject.commit, packages.manager, beforeAuthorityPackages.digest], {
++      encoding: "utf8",
++      timeout: 1_800_000,
++      env: { PATH: process.env["PATH"] ?? "/usr/bin:/bin", SOVERAIN_VERIFY_IMAGE: image },
++    });
++    if (result.status !== 0) throw new Error(`Dependency preparation failed:\n${`${result.stdout ?? ""}\n${result.stderr ?? ""}`.trim().slice(-8_000)}`);
++    const archivePath = join(temporary, "dependencies.tar");
++    if (!existsSync(archivePath) || !lstatSync(archivePath).isFile()) throw new Error("Dependency preparation produced no archive.");
++    const afterAuthority = authorityBinding(root, options.changeId);
++    const afterProject = cleanGitIdentity(projectPath, "Consumer");
++    if (!sameAuthority(beforeAuthority, afterAuthority) || stableJson(beforeProject) !== stableJson(afterProject)) throw new Error("Source identity changed during dependency preparation.");
++    const afterPackages = packageIdentity(projectPath);
++    if (stableJson(packages) !== stableJson(afterPackages)) throw new Error("Package inputs changed during dependency preparation.");
++    const afterAuthorityPackages = authorityPackageSet(root);
++    if (stableJson(beforeAuthorityPackages) !== stableJson(afterAuthorityPackages)) throw new Error("Canonical package set changed during dependency preparation.");
++    const manifest: DependencyBundleManifest = {
++      schema: "fleet-dependency-bundle@1",
++      consumer: {
++        id: project.id,
++        digest: consumerDigestForProject(project),
++        commit: beforeProject.commit,
++        treeDigest: beforeProject.treeDigest,
++      },
++      authority: beforeAuthority,
++      authorityPackages: {
++        digest: beforeAuthorityPackages.digest,
++        resolution: "canonical-read-only-links",
++        dependencyArchive: "excluded",
++      },
++      protectedManifestDigest: protectedManifestDigest(loadProtectedManifest(root)),
++      packageManager: packages.manager,
++      packageJsonDigest: packages.packageJsonDigest,
++      lockfile: packages.lockfile,
++      verifierImage: image,
++      archive: { path: "dependencies.tar", sha256: sha256(readFileSync(archivePath)) },
++      lifecycleScripts: "disabled",
++      preparedAt: new Date().toISOString(),
++    };
++    const bytes = stableJson(manifest);
++    writeFileSync(join(temporary, "manifest.json"), bytes, { encoding: "utf8", mode: 0o600, flag: "wx" });
++    renameSync(temporary, finalRoot);
++    return { path: finalRoot, digest: sha256(bytes) };
++  } finally {
++    if (existsSync(temporary)) rmSync(temporary, { recursive: true, force: true });
++  }
++}
++
+ export function verifyProject(options: {
+   readonly snapshot: FleetSnapshot;
+   readonly projectId: string;
+   readonly devRoot?: string;
+   readonly authorityRoot?: string;
+   readonly epoch?: string;
+-}): CompatibilityReceipt {
++  readonly changeId?: string;
++}): CompatibilityReceipt | CandidateCompatibilityReceipt {
+   const project = options.snapshot.projects.find((item) => item.id === options.projectId);
+   if (!project) throw new Error(`Unknown fleet project: ${options.projectId}`);
+-  const authorityRoot = realpathSync(options.authorityRoot ?? REPO_ROOT);
+-  const manifest = loadProtectedManifest(authorityRoot);
+-  const command = project.acceptanceCommand ? ["sh", "-lc", project.acceptanceCommand] : [];
+-  const base = {
+-    schemaVersion: 1 as const,
+-    activationEpoch: options.epoch ?? `candidate-${new Date().toISOString().replace(/[:.]/g, "-")}`,
+-    consumerId: project.id,
+-    consumerDigest: consumerDigestForProject(project),
+-    stackTreeDigest: gitTreeDigest(authorityRoot),
+-    protectedManifestDigest: protectedManifestDigest(manifest),
+-    command,
+-    observedAt: new Date().toISOString(),
+-  };
+-  if (process.platform !== "linux") {
+-    return {
+-      ...base,
+-      environment: {
+-        platform: process.platform,
+-        architecture: process.arch,
+-        runtime: `bun-${Bun.version}`,
+-        sandbox: "static-only",
+-      },
+-      result: "blocked",
+-      evidence: ["macOS policy permits static inspection only; no external project code was executed."],
++  const root = realpathSync(options.authorityRoot ?? REPO_ROOT);
++  const manifest = loadProtectedManifest(root);
++  const command = project.acceptanceCommand ? ["/bin/sh", "-ceu", project.acceptanceCommand] : [];
++  if (!options.changeId) {
++    const identity = cleanGitIdentity(root, "Authority");
++    const base = {
++      schemaVersion: 1 as const,
++      activationEpoch: options.epoch ?? `candidate-${new Date().toISOString().replace(/[:.]/g, "-")}`,
++      consumerId: project.id,
++      consumerDigest: consumerDigestForProject(project),
++      stackTreeDigest: identity.treeDigest,
++      protectedManifestDigest: protectedManifestDigest(manifest),
++      command,
++      observedAt: new Date().toISOString(),
+     };
++    if (process.platform !== "linux") {
++      return {
++        ...base,
++        environment: { platform: process.platform, architecture: process.arch, runtime: `bun-${Bun.version}`, sandbox: "static-only" },
++        result: "blocked",
++        evidence: ["macOS policy permits static inspection only; no external project code was executed."],
++      };
++    }
+   }
+-  if (!project.acceptanceCommand) {
++  if (process.platform !== "linux") throw new Error("Protected candidate compatibility evidence can only be created on Linux.");
++  if (typeof process.getuid !== "function" || process.getuid() === 0) throw new Error("Compatibility verification requires a non-root verifier account.");
++  if (!project.acceptanceCommand) throw new Error(`Project ${project.id} has no acceptance command.`);
++  if (options.changeId) assertCandidateConsumerEligible(project);
++  const projectPath = actualProjectPath(project, options.devRoot ?? DEFAULT_DEV_ROOT);
++  const beforeProject = cleanGitIdentity(projectPath, "Consumer");
++  const beforeAuthority = authorityBinding(root, options.changeId);
++  const image = pinnedImage();
++  const bundle = validateBundle({ root, authority: beforeAuthority, project, projectPath, projectGit: beforeProject, image });
++  const script = join(root, "fleet/linux/podman/verify-project.sh");
++  const executionNonce = randomUUID().replaceAll("-", "");
++  const result = spawnSync(script, [projectPath, root, project.acceptanceCommand, bundle.root, bundle.archiveDigest, beforeProject.commit, bundle.authorityPackagesDigest, executionNonce], {
++    encoding: "utf8",
++    timeout: 1_800_000,
++    env: { PATH: process.env["PATH"] ?? "/usr/bin:/bin", SOVERAIN_VERIFY_IMAGE: image },
++  });
++  const stdout = result.stdout ?? "";
++  const stderr = result.stderr ?? "";
++  const identity = workloadIdentity(stdout, executionNonce);
++  const afterProject = cleanGitIdentity(projectPath, "Consumer");
++  const afterAuthority = authorityBinding(root, options.changeId);
++  if (!sameAuthority(beforeAuthority, afterAuthority) || stableJson(beforeProject) !== stableJson(afterProject)) throw new Error("Source identity changed during compatibility verification.");
++  const observedAt = new Date().toISOString();
++  if (beforeAuthority.kind === "protected-candidate") {
++    const log = writeVerificationLog({
++      root,
++      candidate: beforeAuthority,
++      project,
++      projectGit: beforeProject,
++      command,
++      dependencyBundle: {
++        manifestSha256: bundle.digest,
++        archiveSha256: bundle.archiveDigest,
++        authorityPackagesDigest: bundle.authorityPackagesDigest,
++      },
++      verifierImage: image,
++      executionNonce,
++      exitCode: result.status,
++      signal: result.signal,
++      stdout,
++      stderr,
++      observedAt,
++    });
+     return {
+-      ...base,
++      schema: "fleet-candidate-compatibility@1",
++      candidate: {
++        changeId: beforeAuthority.changeId,
++        baseCommit: beforeAuthority.baseCommit,
++        manifestDigest: beforeAuthority.manifestDigest,
++        candidateDigest: beforeAuthority.candidateDigest,
++        authoritySourceDigest: beforeAuthority.authoritySourceDigest,
++        expiresAt: beforeAuthority.expiresAt,
++      },
++      consumerId: project.id,
++      consumerDigest: consumerDigestForProject(project),
++      consumerCommit: beforeProject.commit,
++      consumerTreeDigest: beforeProject.treeDigest,
++      protectedManifestDigest: protectedManifestDigest(manifest),
++      dependencyBundle: {
++        path: bundle.path,
++        manifestSha256: bundle.digest,
++        archiveSha256: bundle.archiveDigest,
++        authorityPackagesDigest: bundle.authorityPackagesDigest,
++      },
+       environment: {
+-        platform: process.platform,
+-        architecture: process.arch,
+-        runtime: `bun-${Bun.version}`,
++        platform: identity.platform,
++        architecture: identity.architecture,
++        runtime: identity.runtime,
+         sandbox: "linux-rootless-podman",
++        network: "none",
++        sourceMount: "read-only",
++        dependencyMount: "read-only",
++        lifecycleScripts: "disabled",
++        packageAuthority: "SOVERAIN2_ROOT-read-only-links",
++        verifierImage: image,
++      },
++      command,
++      result: result.status === 0 ? "pass" : "fail",
++      observedAt,
++      evidence: {
++        exitCode: result.status,
++        outputDigest: log.outputDigest,
++        excerpt: `${stdout}${stderr}`.slice(-4_000),
++        log: { path: log.path, sha256: log.sha256 },
+       },
+-      result: "blocked",
+-      evidence: ["No project-specific acceptance command is registered."],
+     };
+   }
+-  const projectPath = actualProjectPath(project, options.devRoot ?? DEFAULT_DEV_ROOT);
+-  const script = join(authorityRoot, "fleet/linux/podman/verify-project.sh");
+-  const result = spawnSync(script, [projectPath, authorityRoot, project.acceptanceCommand], {
+-    encoding: "utf8",
+-    timeout: 1_800_000,
+-    env: {
+-      PATH: process.env["PATH"] ?? "/usr/bin:/bin",
+-      SOVERAIN2_ROOT: authorityRoot,
+-      ...(process.env["SOVERAIN_VERIFY_IMAGE"] ? { SOVERAIN_VERIFY_IMAGE: process.env["SOVERAIN_VERIFY_IMAGE"] } : {}),
+-    },
+-  });
+   return {
+-    ...base,
+-    environment: {
+-      platform: process.platform,
+-      architecture: process.arch,
+-      runtime: `bun-${Bun.version}`,
+-      sandbox: "linux-rootless-podman",
+-    },
++    schemaVersion: 1,
++    activationEpoch: options.epoch ?? `candidate-${observedAt.replace(/[:.]/g, "-")}`,
++    consumerId: project.id,
++    consumerDigest: consumerDigestForProject(project),
++    stackTreeDigest: beforeAuthority.treeDigest,
++    protectedManifestDigest: protectedManifestDigest(manifest),
++    environment: { platform: identity.platform, architecture: identity.architecture, runtime: identity.runtime, sandbox: "linux-rootless-podman" },
++    command,
+     result: result.status === 0 ? "pass" : "fail",
+-    evidence: [`sandbox exit: ${result.status ?? "unknown"}`, `${result.stdout ?? ""}${result.stderr ?? ""}`.slice(-4_000)],
++    observedAt,
++    evidence: [
++      `dependency bundle: ${bundle.digest}`,
++      `verifier image: ${image}`,
++      `sandbox exit: ${result.status ?? "unknown"}`,
++      `${stdout}${stderr}`.slice(-4_000),
++    ],
+   };
+ }
+diff --git a/fleet/test/compatibility-evidence.test.ts b/fleet/test/compatibility-evidence.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..8a07eed1e5c4b6afebd58aef0358c750c6cdf729
+--- /dev/null
++++ b/fleet/test/compatibility-evidence.test.ts
+@@ -0,0 +1,185 @@
++import { afterEach, describe, expect, test } from "bun:test";
++import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { spawnSync } from "node:child_process";
++import { Ajv2020 } from "ajv/dist/2020.js";
++import { authorityPackageSet } from "../src/authority-packages.ts";
++import type { CandidateCompatibilityReceipt, CompatibilityReceipt } from "../src/model.ts";
++import { validateCandidateReceipt, validateReceipt, writeCandidateReceipt } from "../src/receipts.ts";
++import { cleanAuthoritySourceDigest } from "../src/verify.ts";
++import { REPO_ROOT, sha256 } from "../src/util.ts";
++
++const roots: string[] = [];
++const digest = "1".repeat(64);
++const commit = "2".repeat(40);
++
++function candidateReceipt(): CandidateCompatibilityReceipt {
++  return {
++    schema: "fleet-candidate-compatibility@1",
++    candidate: {
++      changeId: "demo",
++      baseCommit: commit,
++      manifestDigest: digest,
++      candidateDigest: digest,
++      authoritySourceDigest: digest,
++      expiresAt: "2099-01-01T00:00:00.000Z",
++    },
++    consumerId: "wholenest",
++    consumerDigest: digest,
++    consumerCommit: commit,
++    consumerTreeDigest: digest,
++    protectedManifestDigest: digest,
++    dependencyBundle: {
++      path: "fleet/.local/dependency-bundles/demo/wholenest",
++      manifestSha256: digest,
++      archiveSha256: digest,
++      authorityPackagesDigest: digest,
++    },
++    environment: {
++      platform: "linux",
++      architecture: "x64",
++      runtime: "bun-1.3.10",
++      sandbox: "linux-rootless-podman",
++      network: "none",
++      sourceMount: "read-only",
++      dependencyMount: "read-only",
++      lifecycleScripts: "disabled",
++      packageAuthority: "SOVERAIN2_ROOT-read-only-links",
++      verifierImage: `registry.example/verifier@sha256:${digest}`,
++    },
++    command: ["/bin/sh", "-ceu", "npm run verify:soverain"],
++    result: "pass",
++    observedAt: "2026-09-14T20:00:00.000Z",
++    evidence: {
++      exitCode: 0,
++      outputDigest: digest,
++      excerpt: "pass",
++      log: { path: "fleet/.local/verification-logs/demo/wholenest/log.json", sha256: digest },
++    },
++  };
++}
++
++function run(root: string, args: readonly string[]): string {
++  const result = spawnSync("git", ["-C", root, ...args], {
++    encoding: "utf8",
++    env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" },
++  });
++  if (result.status !== 0) throw new Error(result.stderr || result.stdout);
++  return result.stdout.trim();
++}
++
++afterEach(() => {
++  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
++});
++
++describe("candidate compatibility evidence", () => {
++  test("{<Canonical package mappings are deterministic and source-bound. ^invariant ^authority>}", () => {
++    const packages = authorityPackageSet(REPO_ROOT);
++    expect(packages.count).toBeGreaterThan(0);
++    expect(packages.digest).toBe(sha256(packages.bytes));
++    expect(packages.bytes).toContain("@soverain/renown-core\tpackages/renown-core\t");
++  });
++
++  test("{<Candidate receipt and evidence schemas remain closed. ^schema ^compatibility>}", () => {
++    const ajv = new Ajv2020({ allErrors: true, strict: true });
++    ajv.addFormat("date-time", { validate: (value: string) => Number.isFinite(Date.parse(value)) });
++    const receiptSchema = JSON.parse(readFileSync(join(REPO_ROOT, "fleet/schemas/candidate-compatibility-receipt.schema.json"), "utf8"));
++    const evidenceSchema = JSON.parse(readFileSync(join(REPO_ROOT, "fleet/schemas/protected-change-evidence-v2.schema.json"), "utf8"));
++    expect(ajv.compile(receiptSchema)(candidateReceipt())).toBe(true);
++    const consumers = [
++      ["ai-skill-creation", "bun test"],
++      ["mita", "bun test"],
++      ["wholenest", "npm run verify:soverain"],
++    ].map(([id, script]) => ({
++      id,
++      consumerDigest: digest,
++      command: ["/bin/sh", "-ceu", script],
++      receipt: { path: `fleet/.local/receipts/demo-${id}.candidate.json`, sha256: digest },
++    }));
++    const evidence = {
++      schema: "protected-change-evidence@2",
++      changeId: "demo",
++      manifestDigest: digest,
++      candidateDigest: digest,
++      baseCommit: commit,
++      environment: { platform: "linux", architecture: "x64", runtime: "bun", isolation: "rootless-podman" },
++      gates: [{
++        id: "impacted-consumers-linux",
++        status: "pass",
++        evidenceDigest: digest,
++        observedAt: "2026-09-14T20:00:00.000Z",
++        verification: "external-candidate-receipts",
++        impactDigest: digest,
++        consumers,
++      }],
++      observedAt: "2026-09-14T20:00:00.000Z",
++    };
++    const validate = ajv.compile(evidenceSchema);
++    expect(validate(evidence), JSON.stringify(validate.errors)).toBe(true);
++    expect(validate({ ...evidence, gates: [{ ...evidence.gates[0], consumers: consumers.slice(1) }] })).toBe(false);
++  });
++
++  test("{<Version one promotion receipts remain readable. ^compatibility ^receipt>}", () => {
++    const receipt: CompatibilityReceipt = {
++      schemaVersion: 1,
++      activationEpoch: "epoch",
++      consumerId: "wholenest",
++      consumerDigest: digest,
++      stackTreeDigest: digest,
++      protectedManifestDigest: digest,
++      environment: { platform: "linux", architecture: "x64", runtime: "bun", sandbox: "linux-rootless-podman" },
++      command: ["sh", "-lc", "npm run verify:soverain"],
++      result: "pass",
++      observedAt: "2026-09-14T20:00:00.000Z",
++      evidence: ["pass"],
++    };
++    expect(validateReceipt(receipt).ok).toBe(true);
++    expect(validateReceipt(candidateReceipt()).ok).toBe(false);
++    expect(validateCandidateReceipt(candidateReceipt()).ok).toBe(true);
++  });
++
++  test("{<Executed receipts require exact isolation and dependency bindings. ^invariant ^receipt>}", () => {
++    const receipt = candidateReceipt();
++    expect(validateCandidateReceipt({ ...receipt, dependencyBundle: null }).ok).toBe(false);
++    expect(validateCandidateReceipt({
++      ...receipt,
++      dependencyBundle: { ...receipt.dependencyBundle, authorityPackagesDigest: undefined },
++    }).ok).toBe(false);
++    expect(validateCandidateReceipt({
++      ...receipt,
++      environment: { ...receipt.environment, network: "not-executed" },
++    }).ok).toBe(false);
++    expect(validateCandidateReceipt({
++      ...receipt,
++      result: "fail",
++      evidence: { ...receipt.evidence, exitCode: 0 },
++    }).ok).toBe(false);
++    expect(validateCandidateReceipt({
++      ...receipt,
++      evidence: { ...receipt.evidence, log: null },
++    }).ok).toBe(false);
++  });
++
++  test("{<Candidate receipt writes are digest-named and replay-idempotent. ^invariant ^replay>}", () => {
++    const root = mkdtempSync(join(tmpdir(), "candidate-receipt-"));
++    roots.push(root);
++    const first = writeCandidateReceipt(candidateReceipt(), root);
++    const second = writeCandidateReceipt(candidateReceipt(), root);
++    expect(second).toBe(first);
++    expect(first).toContain(sha256(readFileSync(first)));
++  });
++
++  test("{<Clean authority identity rejects untracked drift. ^invariant ^identity>}", () => {
++    const root = mkdtempSync(join(tmpdir(), "authority-identity-"));
++    roots.push(root);
++    mkdirSync(join(root, "fleet"), { recursive: true });
++    writeFileSync(join(root, "fleet/base.txt"), "base\n");
++    run(root, ["init"]);
++    run(root, ["add", "."]);
++    run(root, ["-c", "user.name=Fleet Test", "-c", "user.email=fleet@example.invalid", "commit", "-m", "base"]);
++    expect(cleanAuthoritySourceDigest(root)).toMatch(/^[0-9a-f]{64}$/);
++    writeFileSync(join(root, "untracked.txt"), "drift\n");
++    expect(() => cleanAuthoritySourceDigest(root)).toThrow("clean exact Git checkout");
++  });
++});
+diff --git a/fleet/test/linux-kit.test.ts b/fleet/test/linux-kit.test.ts
+index b6a15665e1f0706aed59e0d3df280c656986b342..385d05860e9da3f244bb2c688d090b296addfb69 100644
+--- a/fleet/test/linux-kit.test.ts
++++ b/fleet/test/linux-kit.test.ts
+@@ -26,13 +26,32 @@ describe("Linux deployment kit", () => {
+ 
+   test("verification is read-only, unprivileged, credential-free, and offline by default", () => {
+     const text = readFileSync(join(REPO_ROOT, "fleet/linux/podman/verify-project.sh"), "utf8");
+-    for (const pin of ["--network=none", "--read-only", "--cap-drop=all", "--security-opt=no-new-privileges", ":/external-project:ro", ":/soverain2:ro", "@sha256:"]) {
++    for (const pin of ["--network=none", "--read-only", "--cap-drop=all", "--security-opt=no-new-privileges", ":/external-project:ro", ":/workspace/soverain2:ro", ":/dependency-bundle:ro", "@sha256:"]) {
+       expect(text).toContain(pin);
+     }
+     expect(text).not.toContain("docker.sock");
+     expect(text).not.toContain("SSH_AUTH_SOCK");
+-    expect(text).toContain("--exclude=node_modules");
+-    expect(text).toContain("--exclude=dist");
++    expect(text).toContain('archive "$commit"');
++    expect(text).toContain("dependency archive contains a non-node_modules path");
++  });
++
++  test("{<Dependency preparation is bounded, scriptless, and digest-bound. ^contract ^dependencies>}", () => {
++    const prepare = readFileSync(join(REPO_ROOT, "fleet/linux/podman/prepare-dependencies.sh"), "utf8");
++    const verify = readFileSync(join(REPO_ROOT, "fleet/linux/podman/verify-project.sh"), "utf8");
++    expect(prepare).toContain("--ignore-scripts");
++    expect(prepare).toContain("git -c safe.directory=/external-project");
++    expect(prepare).toContain("dependencies.tar");
++    expect(prepare).toContain("dependency archive contains Soverain package material");
++    expect(prepare).toContain("dependency tree contains a packaged Soverain authority");
++    expect(prepare).toContain("requires a non-root verifier account");
++    expect(verify).toContain('sha256sum "$bundle_root/dependencies.tar"');
++    expect(verify).toContain("dependency archive contains a non-node_modules path");
++    expect(verify).toContain("dependency tree contains a packaged Soverain authority");
++    expect(verify).toContain("Soverain exports resolve through canonical read-only links");
++    expect(verify).toContain("FLEET_EXECUTION_METADATA");
++    expect(verify).toContain("requires a non-root verifier account");
++    expect(verify).not.toContain("npm install");
++    expect(verify).not.toContain("bun install");
+   });
+ 
+   test("hostile fixture covers filesystem, secret, socket, and network attempts", () => {
+diff --git a/fleet/test/protected-change.test.ts b/fleet/test/protected-change.test.ts
+index a6cbd256cccc5f3b5342996acbb9e6e30ce900e0..9965638f583bd0176426ad3b30b447d0f0b4e8bf 100644
+--- a/fleet/test/protected-change.test.ts
++++ b/fleet/test/protected-change.test.ts
+@@ -1,13 +1,18 @@
+ import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
++import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+ import { tmpdir } from "node:os";
+ import { join } from "node:path";
+ import { spawnSync } from "node:child_process";
+ import type { ProtectedSurfaceManifest } from "../src/model.ts";
++import { authorityPackageSet } from "../src/authority-packages.ts";
+ import {
+   canonicalCandidateDigest,
++  canonicalCandidateSourceDigest,
++  buildExternalCandidateGate,
++  finalizeProtectedChange,
+   freezeProtectedChange,
+   loadProtectedChangeManifest,
++  prepareProtectedChange,
+   verifyProtectedChange,
+   type ProtectedChangeManifest,
+ } from "../src/protected-change.ts";
+@@ -23,19 +28,23 @@ function run(root: string, command: string, args: readonly string[]): string {
+ }
+ 
+ function fixture() {
+-  const root = mkdtempSync(join(tmpdir(), "soverain-protected-change-"));
++  const root = realpathSync(mkdtempSync(join(tmpdir(), "soverain-protected-change-")));
+   roots.push(root);
+   mkdirSync(join(root, "fleet/config"), { recursive: true });
+   mkdirSync(join(root, "fleet/type-change-proposals"), { recursive: true });
++  mkdirSync(join(root, "packages/demo"), { recursive: true });
+   mkdirSync(join(root, "specs/normative"), { recursive: true });
+   writeFileSync(join(root, "README.md"), "before\n");
++  writeFileSync(join(root, ".gitignore"), "fleet/.local/\n");
+   writeFileSync(join(root, "fleet/type-change-proposals/demo.md"), "# Demo\n");
+   writeFileSync(join(root, "specs/normative/renown-authority.json"), "{}\n");
++  writeFileSync(join(root, "packages/demo/package.json"), stableJson({ name: "@soverain/demo", version: "1.0.0", exports: "./index.ts" }));
++  writeFileSync(join(root, "packages/demo/index.ts"), "export const demo = true;\n");
+   const protectedManifest: ProtectedSurfaceManifest = {
+     schemaVersion: 2,
+     humanRatified: true,
+     authorityRoot: root,
+-    allowedSignersFile: join(root, "allowed_signers"),
++    allowedSignersFile: "allowed_signers",
+     requiredKeyType: "ssh-ed25519",
+     protectedGlobs: ["README.md", "fleet/config/**", "fleet/protected-changes/**"],
+     proposalRoot: "fleet/type-change-proposals",
+@@ -43,7 +52,7 @@ function fixture() {
+     defaultReceiptGatedPaths: ["README.md", "specs/normative/renown-authority.json"],
+     governancePaths: ["fleet/config/protected-surface.manifest.json", "fleet/src/protected-change.ts"],
+     governanceGlobs: ["fleet/config/**", "fleet/src/protected-change.ts"],
+-    allowedGateIds: ["full-bun"],
++    allowedGateIds: ["full-bun", "shore-linux", "impacted-consumers-linux"],
+     explanation: "test",
+   };
+   writeFileSync(join(root, "fleet/config/protected-surface.manifest.json"), stableJson(protectedManifest));
+@@ -51,7 +60,7 @@ function fixture() {
+     schemaVersion: 2,
+     humanRatified: true,
+     requiredKeyType: "ssh-ed25519",
+-    allowedSignersFile: join(root, "allowed_signers"),
++    allowedSignersFile: "allowed_signers",
+     allowedPrincipal: "soverain-human",
+     agentSubmissionMayTouchProtectedSurface: true,
+     agentProtectedRoute: "receipt-gated-exact-bytes",
+@@ -105,6 +114,348 @@ afterEach(() => {
+   }
+ });
+ 
++function preparationFixture() {
++  const { root, manifest } = fixture();
++  rmSync(join(root, "fleet/protected-changes/demo"), { recursive: true });
++  writeFileSync(join(root, "README.md"), "before\n");
++  writeFileSync(join(root, "removed.rn"), "{<Old fixture ^fixture>}\n");
++  run(root, "git", ["add", "README.md", "removed.rn"]);
++  run(root, "git", ["commit", "-m", "preparation fixture"]);
++  const baseCommit = run(root, "git", ["rev-parse", "HEAD"]);
++  const candidateRoot = join(root, ".worktrees/protected-demo");
++  mkdirSync(join(root, "staging"));
++  const readme = "{<Prepared fixture ^fixture>}\n", added = "{<New fixture ^fixture>}\n";
++  writeFileSync(join(root, "staging/readme.rn"), readme);
++  writeFileSync(join(root, "staging/added.rn"), added, { mode: 0o755 });
++  chmodSync(join(root, "staging/added.rn"), 0o755);
++  const seed = {
++    ...manifest,
++    repository: { root: candidateRoot, baseCommit },
++    payloadPaths: [
++      { path: "README.md", operation: "modify" as const, mode: "100644" as const, sha256: sha256(readme) },
++      { path: "added.rn", operation: "add" as const, mode: "100755" as const, sha256: sha256(added) },
++      { path: "removed.rn", operation: "delete" as const, mode: null, sha256: null },
++    ],
++  };
++  const prepared: ProtectedChangeManifest = { ...seed, candidateDigest: canonicalCandidateDigest(seed) };
++  const manifestPath = join(root, "staging/manifest.json");
++  const inputPath = "staging/preparation.json";
++  const input = {
++    schema: "protected-change-preparation@1",
++    manifest: { path: "staging/manifest.json", sha256: "" },
++    sources: [{ path: "README.md", source: "staging/readme.rn" }, { path: "added.rn", source: "staging/added.rn" }],
++  };
++  function save(value: ProtectedChangeManifest = prepared) {
++    writeFileSync(manifestPath, stableJson(value));
++    input.manifest.sha256 = sha256(readFileSync(manifestPath));
++    writeFileSync(join(root, inputPath), stableJson(input));
++  }
++  save();
++  writeFileSync(join(root, "README.md"), "{<User working change ^fixture>}\n");
++  run(root, "git", ["add", "README.md"]);
++  writeFileSync(join(root, "user-note.rn"), "{<Unrelated note ^fixture>}\n");
++  return { root, prepared, candidateRoot, inputPath, input, save };
++}
++
++function externalEvidenceFixture(expiresAt = "2099-01-01T00:00:00.000Z") {
++  const { root, manifest, manifestPath } = fixture();
++  const candidate = { ...manifest, requiredGateIds: ["impacted-consumers-linux"], expiresAt };
++  writeFileSync(manifestPath, stableJson(candidate));
++  const manifestDigest = sha256(readFileSync(manifestPath));
++  const observedAt = new Date().toISOString();
++  mkdirSync(join(root, "fleet/.local/receipts"), { recursive: true });
++  const protectedDigest = sha256(stableJson(JSON.parse(readFileSync(join(root, "fleet/config/protected-surface.manifest.json"), "utf8"))));
++  const candidateBinding = {
++    changeId: candidate.changeId,
++    baseCommit: candidate.repository.baseCommit,
++    manifestDigest,
++    candidateDigest: candidate.candidateDigest,
++    authoritySourceDigest: canonicalCandidateSourceDigest(root, candidate),
++    expiresAt: candidate.expiresAt,
++  };
++  const authorityPackagesDigest = authorityPackageSet(root).digest;
++  const specs = [
++    { id: "ai-skill-creation", command: ["/bin/sh", "-ceu", "bun test"], manager: "npm", lock: "package-lock.json" },
++    { id: "mita", command: ["/bin/sh", "-ceu", "bun test"], manager: "bun", lock: "bun.lock" },
++    { id: "wholenest", command: ["/bin/sh", "-ceu", "npm run verify:soverain"], manager: "npm", lock: "package-lock.json" },
++  ] as const;
++  const receiptPaths: string[] = [];
++  const receipts: Record<string, any> = {};
++  const bundlePaths: Record<string, string> = {};
++  for (const spec of specs) {
++    const receiptPath = `fleet/.local/receipts/demo-${spec.id}.candidate.json`;
++    const bundlePath = `fleet/.local/dependency-bundles/demo/${spec.id}`;
++    mkdirSync(join(root, bundlePath), { recursive: true });
++    writeFileSync(join(root, bundlePath, "dependencies.tar"), `fixture dependencies ${spec.id}`);
++    const consumerBinding = {
++      id: spec.id,
++      digest: sha256(`consumer ${spec.id}`),
++      commit: candidate.repository.baseCommit,
++      treeDigest: sha256(`tree ${spec.id}`),
++    };
++    const archiveSha256 = sha256(readFileSync(join(root, bundlePath, "dependencies.tar")));
++    const bundle = {
++      schema: "fleet-dependency-bundle@1",
++      consumer: consumerBinding,
++      authority: { kind: "protected-candidate", ...candidateBinding },
++      authorityPackages: {
++        digest: authorityPackagesDigest,
++        resolution: "canonical-read-only-links",
++        dependencyArchive: "excluded",
++      },
++      protectedManifestDigest: protectedDigest,
++      packageManager: spec.manager,
++      packageJsonDigest: "6".repeat(64),
++      lockfile: { path: spec.lock, sha256: "7".repeat(64) },
++      verifierImage: `registry.example/verifier@sha256:${"4".repeat(64)}`,
++      archive: { path: "dependencies.tar", sha256: archiveSha256 },
++      lifecycleScripts: "disabled",
++      preparedAt: observedAt,
++    };
++    writeFileSync(join(root, bundlePath, "manifest.json"), stableJson(bundle));
++    const stdout = `FLEET_EXECUTION_METADATA\t${"a".repeat(32)}\tlinux\tx64\t1.3.10\tv24.0.0\npass ${spec.id}\n`;
++    const stderr = "";
++    const outputDigest = sha256(`${stdout}\0${stderr}`);
++    const log = {
++      schema: "fleet-candidate-verification-log@1",
++      changeId: candidate.changeId,
++      authoritySourceDigest: candidateBinding.authoritySourceDigest,
++      consumerId: spec.id,
++      consumerDigest: consumerBinding.digest,
++      consumerCommit: consumerBinding.commit,
++      command: spec.command,
++      dependencyBundle: {
++        manifestSha256: sha256(readFileSync(join(root, bundlePath, "manifest.json"))),
++        archiveSha256,
++        authorityPackagesDigest,
++      },
++      verifierImage: `registry.example/verifier@sha256:${"4".repeat(64)}`,
++      executionNonce: "a".repeat(32),
++      exitCode: 0,
++      signal: null,
++      outputDigest,
++      observedAt,
++      stdout,
++      stderr,
++    };
++    const logBytes = stableJson(log);
++    const logDigest = sha256(logBytes);
++    const logPath = `fleet/.local/verification-logs/demo/${spec.id}/${logDigest}.json`;
++    mkdirSync(join(root, `fleet/.local/verification-logs/demo/${spec.id}`), { recursive: true });
++    writeFileSync(join(root, logPath), logBytes);
++    const receipt = {
++      schema: "fleet-candidate-compatibility@1",
++      candidate: candidateBinding,
++      consumerId: spec.id,
++      consumerDigest: consumerBinding.digest,
++      consumerCommit: consumerBinding.commit,
++      consumerTreeDigest: consumerBinding.treeDigest,
++      protectedManifestDigest: protectedDigest,
++      dependencyBundle: {
++        path: bundlePath,
++        manifestSha256: sha256(readFileSync(join(root, bundlePath, "manifest.json"))),
++        archiveSha256,
++        authorityPackagesDigest,
++      },
++      environment: {
++        platform: "linux",
++        architecture: "x64",
++        runtime: "bun-1.3.10;node-v24.0.0;shell-/bin/sh-ceu",
++        sandbox: "linux-rootless-podman",
++        network: "none",
++        sourceMount: "read-only",
++        dependencyMount: "read-only",
++        lifecycleScripts: "disabled",
++        packageAuthority: "SOVERAIN2_ROOT-read-only-links",
++        verifierImage: `registry.example/verifier@sha256:${"4".repeat(64)}`,
++      },
++      command: spec.command,
++      result: "pass",
++      observedAt,
++      evidence: { exitCode: 0, outputDigest, excerpt: `${stdout}${stderr}`.slice(-4_000), log: { path: logPath, sha256: logDigest } },
++    };
++    writeFileSync(join(root, receiptPath), stableJson(receipt));
++    receiptPaths.push(receiptPath);
++    receipts[spec.id] = receipt;
++    bundlePaths[spec.id] = bundlePath;
++  }
++  return {
++    root,
++    candidate,
++    manifestDigest,
++    observedAt,
++    receiptPaths,
++    receipts,
++    bundlePaths,
++    receiptPath: receiptPaths[2]!,
++    receipt: receipts.wholenest,
++    bundlePath: bundlePaths.wholenest!,
++  };
++}
++
++function writeExternalArtifacts(
++  root: string,
++  candidate: ProtectedChangeManifest,
++  manifestDigest: string,
++  observedAt: string,
++  gate: ReturnType<typeof buildExternalCandidateGate>,
++): void {
++  writeFileSync(join(root, candidate.controllerArtifacts.audit), stableJson({
++    schema: "protected-change-audit@1",
++    changeId: candidate.changeId,
++    manifestDigest,
++    candidateDigest: candidate.candidateDigest,
++    auditorId: candidate.auditorId,
++    implementerId: candidate.implementerId,
++    baseCommit: candidate.repository.baseCommit,
++    exactPaths: ["README.md"],
++    structuralChecks: { pathEquality: true, noUnrelatedHunks: true, noMerges: true, noSymlinks: true, noSubmodules: true, noIgnoredEscapes: true },
++    dispositions: [{ id: "G1", status: "preserved", evidence: ["fixture"], note: "fixture" }],
++    findings: [],
++    clarificationProposal: { path: candidate.proposal.path, sha256: candidate.proposal.sha256, applied: false },
++    outcome: "pass",
++    observedAt,
++  }));
++  writeFileSync(join(root, candidate.controllerArtifacts.evidence), stableJson({
++    schema: "protected-change-evidence@2",
++    changeId: candidate.changeId,
++    manifestDigest,
++    candidateDigest: candidate.candidateDigest,
++    baseCommit: candidate.repository.baseCommit,
++    environment: { platform: "test", architecture: "test", runtime: "test", isolation: "disposable" },
++    gates: [gate],
++    observedAt: gate.observedAt,
++  }));
++}
++
++describe("protected candidate preparation", () => {
++  test("previews without mutation and freezes only explicit files while preserving source work", () => {
++    const { root, candidateRoot, inputPath, prepared } = preparationFixture();
++    const indexBefore = run(root, "git", ["diff", "--cached", "--binary"]);
++    const preview = prepareProtectedChange({ root, changeId: "demo", inputPath });
++    expect(preview.status).toBe("ready");
++    expect(existsSync(candidateRoot)).toBe(false);
++    const result = prepareProtectedChange({ root, changeId: "demo", inputPath, execute: true });
++    expect(result.status).toBe("frozen");
++    expect(result.frozen?.patchDigest).toMatch(/^[0-9a-f]{64}$/);
++    expect(readFileSync(join(candidateRoot, "README.md"), "utf8")).toContain("Prepared fixture");
++    expect(readFileSync(join(root, "README.md"), "utf8")).toContain("User working change");
++    expect(existsSync(join(candidateRoot, "removed.rn"))).toBe(false);
++    expect(existsSync(join(candidateRoot, "user-note.rn"))).toBe(false);
++    expect(run(root, "git", ["diff", "--cached", "--binary"])).toBe(indexBefore);
++    expect(run(candidateRoot, "git", ["rev-parse", "HEAD"])).toBe(prepared.repository.baseCommit);
++    expect(run(candidateRoot, "git", ["diff", "--cached", "--name-only"])).toBe("");
++    expect(verifyProtectedChange({ root: candidateRoot, changeId: "demo", requireArtifacts: false }).ok).toBe(true);
++    expect(verifyProtectedChange({ root: candidateRoot, changeId: "demo", requireArtifacts: true }).ok).toBe(false);
++  });
++
++  test("rejects source drift before creating a worktree", () => {
++    const { root, candidateRoot, inputPath } = preparationFixture();
++    writeFileSync(join(root, "staging/readme.rn"), "{<Changed fixture ^fixture>}\n");
++    expect(() => prepareProtectedChange({ root, changeId: "demo", inputPath, execute: true })).toThrow("source bytes or mode changed");
++    expect(existsSync(candidateRoot)).toBe(false);
++  });
++
++  test("rejects source symlinks including dangling links", () => {
++    const { root, candidateRoot, inputPath } = preparationFixture();
++    rmSync(join(root, "staging/readme.rn"));
++    symlinkSync(join(root, "missing.rn"), join(root, "staging/readme.rn"));
++    expect(() => prepareProtectedChange({ root, changeId: "demo", inputPath, execute: true })).toThrow("symlink");
++    expect(existsSync(candidateRoot)).toBe(false);
++  });
++
++  test("rejects hard-linked sources before creating a worktree", () => {
++    const { root, candidateRoot, inputPath } = preparationFixture();
++    linkSync(join(root, "staging/readme.rn"), join(root, "staging/readme-link.rn"));
++    expect(() => prepareProtectedChange({ root, changeId: "demo", inputPath, execute: true })).toThrow("multiple hard links");
++    expect(existsSync(candidateRoot)).toBe(false);
++  });
++
++  test("rejects a repository subdirectory as the preparation root", () => {
++    const { root, candidateRoot, inputPath } = preparationFixture();
++    expect(() => prepareProtectedChange({ root: join(root, "fleet"), changeId: "demo", inputPath, execute: true })).toThrow("worktree root");
++    expect(existsSync(candidateRoot)).toBe(false);
++  });
++
++  test("rejects an occupied candidate without changing its files", () => {
++    const { root, candidateRoot, inputPath } = preparationFixture();
++    mkdirSync(candidateRoot, { recursive: true });
++    writeFileSync(join(candidateRoot, "user.rn"), "{<Preserve fixture ^fixture>}\n");
++    expect(() => prepareProtectedChange({ root, changeId: "demo", inputPath, execute: true })).toThrow("candidate already exists");
++    expect(readFileSync(join(candidateRoot, "user.rn"), "utf8")).toContain("Preserve fixture");
++  });
++
++  test("does not run checkout hooks while preparing the candidate", () => {
++    const { root, inputPath } = preparationFixture();
++    const hook = join(root, ".git/hooks/post-checkout");
++    writeFileSync(hook, "#!/bin/sh\nexit 87\n", { mode: 0o755 });
++    chmodSync(hook, 0o755);
++    expect(prepareProtectedChange({ root, changeId: "demo", inputPath, execute: true }).status).toBe("frozen");
++  });
++
++  test("rejects Git content filters before creating the candidate", () => {
++    const { root, inputPath, candidateRoot } = preparationFixture();
++    run(root, "git", ["config", "filter.fixture.clean", "exit 87"]);
++    expect(() => prepareProtectedChange({ root, changeId: "demo", inputPath, execute: true })).toThrow("unfiltered Git checkout");
++    expect(existsSync(candidateRoot)).toBe(false);
++  });
++
++  test("freezes an allowlisted external gate without recording a pass", () => {
++    const { root, candidateRoot, inputPath, prepared, save } = preparationFixture();
++    const next = { ...prepared, requiredGateIds: ["shore-linux"] };
++    save({ ...next, candidateDigest: canonicalCandidateDigest(next) });
++    expect(prepareProtectedChange({ root, changeId: "demo", inputPath, execute: true }).status).toBe("frozen");
++    expect(existsSync(join(candidateRoot, "fleet/protected-changes/demo/evidence.json"))).toBe(false);
++  });
++
++  test("rejects a target beneath a base-tree symlink before creating the candidate", () => {
++    const { root, inputPath, candidateRoot, prepared, input, save } = preparationFixture();
++    symlinkSync(join(root, "missing-directory"), join(root, "linked"));
++    run(root, "git", ["add", "linked"]);
++    run(root, "git", ["commit", "-m", "symlink fixture"]);
++    input.sources[0]!.path = "linked/note.rn";
++    const next = { ...prepared, repository: { ...prepared.repository, baseCommit: run(root, "git", ["rev-parse", "HEAD"]) }, payloadPaths: [{ ...prepared.payloadPaths[0]!, path: "linked/note.rn", operation: "add" as const }, ...prepared.payloadPaths.slice(1)] };
++    save({ ...next, candidateDigest: canonicalCandidateDigest(next) });
++    expect(() => prepareProtectedChange({ root, changeId: "demo", inputPath, execute: true })).toThrow("target parent is not a directory");
++    expect(existsSync(candidateRoot)).toBe(false);
++  });
++
++  test("rejects a changed governance policy in the source checkout", () => {
++    const { root, inputPath, candidateRoot } = preparationFixture();
++    const path = join(root, "fleet/config/protected-surface.manifest.json");
++    const policy = JSON.parse(readFileSync(path, "utf8"));
++    writeFileSync(path, stableJson({ ...policy, explanation: "modified-fixture" }));
++    expect(() => prepareProtectedChange({ root, changeId: "demo", inputPath, execute: true })).toThrow("policy differs from the pinned base");
++    expect(existsSync(candidateRoot)).toBe(false);
++  });
++
++  for (const mutation of ["governance", "gate", "empty-gates", "empty-guarantees", "proposal-path", "artifact-path", "expiry", "base", "manifest-digest", "duplicate-source", "reserved-path", "attributes-target", "unknown-field"] as const) {
++    test(`rejects ${mutation} before any candidate write`, () => {
++      const { root, candidateRoot, inputPath, prepared, input, save } = preparationFixture();
++      let next: ProtectedChangeManifest = prepared;
++      if (mutation === "governance") next = { ...prepared, payloadPaths: [{ ...prepared.payloadPaths[0]!, path: "fleet/src/protected-change.ts", operation: "add" }] };
++      if (mutation === "gate") next = { ...prepared, requiredGateIds: ["invented-gate"] };
++      if (mutation === "empty-gates") next = { ...prepared, requiredGateIds: [] };
++      if (mutation === "empty-guarantees") next = { ...prepared, guarantees: [] };
++      if (mutation === "proposal-path") next = { ...prepared, proposal: { path: "README.md", sha256: "0".repeat(64) } };
++      if (mutation === "artifact-path") next = { ...prepared, controllerArtifacts: { ...prepared.controllerArtifacts, audit: "fleet/schemas/escape.json" } };
++      if (mutation === "expiry") next = { ...prepared, expiresAt: "2000-01-01T00:00:00.000Z" };
++      if (mutation === "base") next = { ...prepared, repository: { ...prepared.repository, baseCommit: "0".repeat(40) } };
++      if (mutation === "reserved-path") next = { ...prepared, payloadPaths: [{ ...prepared.payloadPaths[0]!, path: ".git/config" }] };
++      if (mutation === "attributes-target") {
++        input.sources[0]!.path = ".GITATTRIBUTES";
++        next = { ...prepared, payloadPaths: [{ ...prepared.payloadPaths[0]!, path: ".GITATTRIBUTES", operation: "add" }, ...prepared.payloadPaths.slice(1)] };
++      }
++      save({ ...next, candidateDigest: canonicalCandidateDigest(next) });
++      if (mutation === "manifest-digest") input.manifest.sha256 = "0".repeat(64);
++      if (mutation === "duplicate-source") input.sources.push(input.sources[0]!);
++      writeFileSync(join(root, inputPath), stableJson(mutation === "unknown-field" ? { ...input, execute: "arbitrary-command" } : input));
++      expect(() => prepareProtectedChange({ root, changeId: "demo", inputPath, execute: true })).toThrow();
++      expect(existsSync(candidateRoot)).toBe(false);
++    });
++  }
++});
++
+ describe("protected change controller", () => {
+   test("accepts only the exact manifest-bound candidate and writes a fixed finalize script", () => {
+     const { root } = fixture();
+@@ -133,6 +484,197 @@ describe("protected change controller", () => {
+     expect(() => loadProtectedChangeManifest(manifestPath)).toThrow("must differ");
+   });
+ 
++  test("rejects controller artifacts outside the fixed change directory", () => {
++    const { root, manifest, manifestPath } = fixture();
++    writeFileSync(manifestPath, stableJson({
++      ...manifest,
++      controllerArtifacts: { ...manifest.controllerArtifacts, audit: "fleet/schemas/escape.json" },
++    }));
++    expect(verifyProtectedChange({ root, changeId: "demo", requireArtifacts: false }).errors.join(" ")).toContain("fixed change directory");
++  });
++
++  test("rejects proposals outside the configured proposal root", () => {
++    const { root, manifest, manifestPath } = fixture();
++    writeFileSync(manifestPath, stableJson({
++      ...manifest,
++      proposal: { path: "README.md", sha256: sha256(readFileSync(join(root, "README.md"))) },
++    }));
++    expect(verifyProtectedChange({ root, changeId: "demo", requireArtifacts: false }).errors.join(" ")).toContain("configured proposal root");
++  });
++
++  test("{<External gate construction binds exact passing candidate receipts. ^contract ^external-gate>}", () => {
++    const { root, receiptPath, receiptPaths, receipt } = externalEvidenceFixture();
++    const gate = buildExternalCandidateGate({ root, changeId: "demo", receiptPaths });
++    expect(gate.verification).toBe("external-candidate-receipts");
++    expect(gate.consumers.map((consumer) => consumer.id)).toEqual(["ai-skill-creation", "mita", "wholenest"]);
++    expect(() => buildExternalCandidateGate({ root, changeId: "demo", receiptPaths: receiptPaths.slice(1) })).toThrow("exact required consumer commands");
++    writeFileSync(join(root, receiptPath), stableJson({
++      ...receipt,
++      candidate: { ...receipt.candidate, candidateDigest: "9".repeat(64) },
++    }));
++    expect(() => buildExternalCandidateGate({ root, changeId: "demo", receiptPaths })).toThrow("receipt candidate binding differs");
++  });
++
++  test("{<Interrupted external validation fails when a bound receipt disappears. ^invariant ^interruption>}", () => {
++    const { root, candidate, manifestDigest, observedAt, receiptPath, receiptPaths } = externalEvidenceFixture();
++    const gate = buildExternalCandidateGate({ root, changeId: "demo", receiptPaths });
++    writeExternalArtifacts(root, candidate, manifestDigest, observedAt, gate);
++    rmSync(join(root, receiptPath));
++    const check = verifyProtectedChange({ root, changeId: "demo", requireArtifacts: true });
++    expect(check.ok).toBe(false);
++    expect(check.errors.join(" ")).toContain("External gate impacted-consumers-linux consumer wholenest is invalid");
++  });
++
++  test("{<Full logs remain required after evidence restarts. ^invariant ^replay>}", () => {
++    const { root, candidate, manifestDigest, observedAt, receiptPaths, receipt } = externalEvidenceFixture();
++    const gate = buildExternalCandidateGate({ root, changeId: "demo", receiptPaths });
++    writeExternalArtifacts(root, candidate, manifestDigest, observedAt, gate);
++    writeFileSync(join(root, receipt.evidence.log.path), "changed log\n");
++    const check = verifyProtectedChange({ root, changeId: "demo", requireArtifacts: true });
++    expect(check.ok).toBe(false);
++    expect(check.errors.join(" ")).toContain("verification log bytes changed");
++  });
++
++  test("{<Bound receipt fields cannot change after external evidence freezes. ^invariant ^freshness>}", () => {
++    const mutations = [
++      (receipt: any) => ({ ...receipt, command: ["sh", "-lc", "npm test"] }),
++      (receipt: any) => ({ ...receipt, consumerCommit: "8".repeat(40) }),
++      (receipt: any) => ({ ...receipt, dependencyBundle: { ...receipt.dependencyBundle, manifestSha256: "8".repeat(64) } }),
++      (receipt: any) => ({ ...receipt, environment: { ...receipt.environment, verifierImage: `registry.example/alternate@sha256:${"8".repeat(64)}` } }),
++      (receipt: any) => ({ ...receipt, result: "fail", evidence: { ...receipt.evidence, exitCode: 1 } }),
++      (receipt: any) => ({ ...receipt, evidence: { ...receipt.evidence, outputDigest: "8".repeat(64) } }),
++    ];
++    for (const mutate of mutations) {
++      const { root, candidate, manifestDigest, observedAt, receiptPath, receiptPaths, receipt } = externalEvidenceFixture();
++      const gate = buildExternalCandidateGate({ root, changeId: "demo", receiptPaths });
++      writeExternalArtifacts(root, candidate, manifestDigest, observedAt, gate);
++      writeFileSync(join(root, receiptPath), stableJson(mutate(receipt)));
++      const check = verifyProtectedChange({ root, changeId: "demo", requireArtifacts: true });
++      expect(check.errors.join(" ")).toContain("referenced receipt bytes changed");
++    }
++  });
++
++  test("{<Candidate and dependency byte drift invalidate external evidence. ^invariant ^freshness>}", () => {
++    const candidateDrift = externalEvidenceFixture();
++    const candidateGate = buildExternalCandidateGate({ root: candidateDrift.root, changeId: "demo", receiptPaths: candidateDrift.receiptPaths });
++    writeExternalArtifacts(candidateDrift.root, candidateDrift.candidate, candidateDrift.manifestDigest, candidateDrift.observedAt, candidateGate);
++    writeFileSync(join(candidateDrift.root, "README.md"), "drift\n");
++    expect(verifyProtectedChange({ root: candidateDrift.root, changeId: "demo", requireArtifacts: true }).errors.join(" ")).toContain("byte digest differs");
++
++    const dependencyDrift = externalEvidenceFixture();
++    const dependencyGate = buildExternalCandidateGate({ root: dependencyDrift.root, changeId: "demo", receiptPaths: dependencyDrift.receiptPaths });
++    writeExternalArtifacts(dependencyDrift.root, dependencyDrift.candidate, dependencyDrift.manifestDigest, dependencyDrift.observedAt, dependencyGate);
++    writeFileSync(join(dependencyDrift.root, dependencyDrift.bundlePath, "dependencies.tar"), "changed dependencies");
++    expect(verifyProtectedChange({ root: dependencyDrift.root, changeId: "demo", requireArtifacts: true }).errors.join(" ")).toContain("dependency archive bytes changed");
++  });
++
++  test("{<Rebound dependency or image records cannot reuse an earlier execution log. ^invariant ^provenance>}", () => {
++    for (const changed of ["archive", "image"] as const) {
++      const { root, receiptPath, receiptPaths, receipt, bundlePath } = externalEvidenceFixture();
++      const bundleManifestPath = join(root, bundlePath, "manifest.json");
++      const bundle = JSON.parse(readFileSync(bundleManifestPath, "utf8"));
++      if (changed === "archive") {
++        writeFileSync(join(root, bundlePath, "dependencies.tar"), "replacement dependencies");
++        const archiveSha256 = sha256(readFileSync(join(root, bundlePath, "dependencies.tar")));
++        bundle.archive.sha256 = archiveSha256;
++        receipt.dependencyBundle.archiveSha256 = archiveSha256;
++      } else {
++        const verifierImage = `registry.example/alternate@sha256:${"8".repeat(64)}`;
++        bundle.verifierImage = verifierImage;
++        receipt.environment.verifierImage = verifierImage;
++      }
++      writeFileSync(bundleManifestPath, stableJson(bundle));
++      receipt.dependencyBundle.manifestSha256 = sha256(readFileSync(bundleManifestPath));
++      writeFileSync(join(root, receiptPath), stableJson(receipt));
++      expect(() => buildExternalCandidateGate({ root, changeId: "demo", receiptPaths })).toThrow("verification log dependency binding differs");
++    }
++  });
++
++  test("{<Future observations cannot become passing external evidence. ^invariant ^expiry>}", () => {
++    const { root, receiptPath, receiptPaths, receipt } = externalEvidenceFixture();
++    writeFileSync(join(root, receiptPath), stableJson({ ...receipt, observedAt: "2099-01-01T00:00:00.000Z" }));
++    expect(() => buildExternalCandidateGate({ root, changeId: "demo", receiptPaths })).toThrow("invalid observation order");
++  });
++
++  test("{<Expired candidates cannot retain passing external evidence. ^invariant ^expiry>}", () => {
++    const { root, receiptPaths } = externalEvidenceFixture("2000-01-01T00:00:00.000Z");
++    expect(() => buildExternalCandidateGate({ root, changeId: "demo", receiptPaths })).toThrow("receipt candidate is expired");
++  });
++
++  test("never converts attested-only external evidence into a controller gate pass", () => {
++    const { root, manifest, manifestPath } = fixture();
++    const key = join(root, "human-key");
++    run(root, "ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-f", key]);
++    const publicKey = readFileSync(`${key}.pub`, "utf8").trim();
++    writeFileSync(join(root, "allowed_signers"), `soverain-human namespaces="soverain-protected-change" ${publicKey}\n`);
++    run(root, "git", ["add", "allowed_signers"]);
++    run(root, "git", ["commit", "-m", "signer fixture"]);
++    const baseCommit = run(root, "git", ["rev-parse", "HEAD"]);
++    const seed = { ...manifest, repository: { root, baseCommit }, requiredGateIds: ["shore-linux"] };
++    const candidate = { ...seed, candidateDigest: canonicalCandidateDigest(seed) };
++    writeFileSync(manifestPath, stableJson(candidate));
++    const manifestDigest = sha256(readFileSync(manifestPath));
++    const now = new Date();
++    const observedAt = now.toISOString();
++    const auditPath = join(root, candidate.controllerArtifacts.audit);
++    const evidencePath = join(root, candidate.controllerArtifacts.evidence);
++    const approvalPath = join(root, candidate.controllerArtifacts.approval);
++    writeFileSync(auditPath, stableJson({
++      schema: "protected-change-audit@1",
++      changeId: candidate.changeId,
++      manifestDigest,
++      candidateDigest: candidate.candidateDigest,
++      auditorId: candidate.auditorId,
++      implementerId: candidate.implementerId,
++      baseCommit,
++      exactPaths: ["README.md"],
++      structuralChecks: { pathEquality: true, noUnrelatedHunks: true, noMerges: true, noSymlinks: true, noSubmodules: true, noIgnoredEscapes: true },
++      dispositions: [{ id: "G1", status: "preserved", evidence: ["fixture"], note: "fixture" }],
++      findings: [],
++      clarificationProposal: { path: candidate.proposal.path, sha256: candidate.proposal.sha256, applied: false },
++      outcome: "pass",
++      observedAt,
++    }));
++    writeFileSync(evidencePath, stableJson({
++      schema: "protected-change-evidence@1",
++      changeId: candidate.changeId,
++      manifestDigest,
++      candidateDigest: candidate.candidateDigest,
++      baseCommit,
++      environment: { platform: "test", architecture: "test", runtime: "test", isolation: "disposable" },
++      gates: [{ id: "shore-linux", status: "pass", evidenceDigest: "0".repeat(64), observedAt }],
++      observedAt,
++    }));
++    const auditDigest = sha256(readFileSync(auditPath));
++    const evidenceDigest = sha256(readFileSync(evidencePath));
++    writeFileSync(approvalPath, stableJson({
++      schema: "protected-change-approval@1",
++      receiptId: "fixture-approval",
++      changeId: candidate.changeId,
++      repositoryRoot: root,
++      baseCommit,
++      proposalDigest: candidate.proposal.sha256,
++      manifestDigest,
++      candidateDigest: candidate.candidateDigest,
++      auditDigest,
++      evidenceDigest,
++      exactPaths: ["README.md"],
++      nonce: candidate.nonce,
++      approvedAt: observedAt,
++      expiresAt: new Date(now.getTime() + 300_000).toISOString(),
++      principal: "soverain-human",
++      statement: "I reviewed and approve the exact bytes identified by this receipt for commit.",
++      signatureFile: candidate.controllerArtifacts.approvalSignature,
++    }));
++    run(root, "ssh-keygen", ["-Y", "sign", "-f", key, "-n", "soverain-protected-change", approvalPath]);
++    renameSync(`${approvalPath}.sig`, join(root, candidate.controllerArtifacts.approvalSignature));
++    rmSync(key);
++    rmSync(`${key}.pub`);
++    expect(() => finalizeProtectedChange({ root, changeId: "demo" })).toThrow("no completion contract");
++    expect(run(root, "git", ["diff", "--cached", "--name-only"])).toBe("");
++    expect(run(root, "git", ["rev-parse", "HEAD"])).toBe(baseCommit);
++  });
++
+   test("never permits the receipt route to change governance controls", () => {
+     const { root, manifest, manifestPath } = fixture();
+     const configPath = join(root, "fleet/config/protected-surface.manifest.json");
+diff --git a/fleet/test/scanner.test.ts b/fleet/test/scanner.test.ts
+index f4b3d451928672389451e947f1a85401dd5248e8..9270402ab4e009a380e37241739861a0a7e9b2eb 100644
+--- a/fleet/test/scanner.test.ts
++++ b/fleet/test/scanner.test.ts
+@@ -27,6 +27,18 @@ afterEach(() => {
+ });
+ 
+ describe("read-only fleet scanner", () => {
++  test("{<Wholenest and its legacy alias retain acceptance commands. ^contract ^compatibility>}", () => {
++    const root = temporaryRoot();
++    const dev = join(root, "dev");
++    const authority = join(dev, "soverain2");
++    mkdirSync(authority, { recursive: true });
++    file(join(dev, "wholenest", "package.json"), '{"name":"wholenest"}\n');
++    file(join(dev, "foxtastic", "package.json"), '{"name":"wholenest-legacy"}\n');
++    const snapshot = scanFleet({ devRoot: dev, authorityRoot: authority, now: "2026-08-18T12:00:00Z" });
++    expect(snapshot.projects.find((project) => project.id === "wholenest")?.acceptanceCommand).toBe("npm run verify:soverain");
++    expect(snapshot.projects.find((project) => project.id === "foxtastic")?.acceptanceCommand).toBe("npm run verify:soverain");
++  });
++
+   test("classifies every top-level entry and nested first-party manifest", () => {
+     const root = temporaryRoot();
+     const dev = join(root, "dev");
