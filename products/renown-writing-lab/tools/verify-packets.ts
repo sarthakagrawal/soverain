@@ -27,6 +27,6 @@ for(const packet of freeze.packets){
   if(actual.some(path=>!paths.includes(path)))throw new Error('Unprojected sibling context');
   checked.push({id:packet.id,packetDigest:packet.packetDigest,scopeDigest:packet.scopeDigest,files:paths.length,passages:scope.sourcePassages.length,relationships:scope.relationships.length});
 }
-const report={schema:'midian-packet-check/1',timestamp:new Date().toISOString(),passed:true,masterRevision:freeze.masterRevision,checked,limitations:['Structural scope and provenance checks only.','No worker, independent review, or comprehension trial has executed.','Runtime is blocked by the native Unix-socket test.']};
+const report={schema:'midian-packet-check/1',timestamp:new Date().toISOString(),passed:true,masterRevision:freeze.masterRevision,checked,limitations:['Structural scope and provenance checks only.','Native runs and semantic comprehension have separate evidence under evidence/experiments.','Production admission remains distinct from author-approved disposable experiments.']};
 writeFileSync(join(root,'evidence/packet-check.json'),JSON.stringify(report,null,2)+'\n');
 console.log(JSON.stringify(report));

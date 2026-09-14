@@ -17,7 +17,7 @@ const workspace = mkdtempSync(join(base,'probe-')); chmodSync(workspace,0o755);
 for (const dir of ['runtime/bin','runtime/lib','source','scratch']) mkdirSync(join(workspace,dir),{recursive:true,mode:0o755});
 const uid = Number(execFileSync('id',['-u','soverain-agent'],{encoding:'utf8'}).trim());
 const gid = Number(execFileSync('id',['-g','soverain-agent'],{encoding:'utf8'}).trim());
-chownSync(join(workspace,'scratch'),uid,gid);
+chownSync(workspace,0,gid);chmodSync(workspace,0o750);chownSync(join(workspace,'source'),0,gid);chmodSync(join(workspace,'source'),0o750);chownSync(join(workspace,'scratch'),uid,gid);chmodSync(join(workspace,'scratch'),0o700);
 writeFileSync(join(workspace,'scratch/seed.rn'),'{<Seed.>}\n',{mode:0o600}); chownSync(join(workspace,'scratch/seed.rn'),uid,gid);
 writeFileSync(join(workspace,'source/canary.rn'),'{<Frozen source.>}\n',{mode:0o444});
 const node = realpathSync(nodeInput??'/usr/local/bin/node');
@@ -30,6 +30,8 @@ if(reviewConfigInput){
   review=JSON.parse(readFileSync(realpathSync(reviewConfigInput),'utf8'));
   if(review.admission!=='author-approved-disposable-experiment'||review.authorizationDigest!==process.env.MIDIAN_EXPERIMENT_AUTHORIZATION)throw new Error('Explicit experiment authorization required');
   if(review.files.some((f:any)=>!review.permittedPaths.includes(f.path)))throw new Error('Scope expansion');
+  if(review.scope.parentContractDigest&&review.scope.parentContractDigest!==digest(JSON.stringify(review.parentContract)))throw new Error('Parent contract changed');
+  if(review.scope.operations.some((op:string)=>!review.parentContract.operations.includes(op)))throw new Error('Operation expansion');
   if(review.parentContract.id!==review.parent||review.principal===review.parentContract.principal||review.outputs.some((o:string)=>!review.parentContract.outputs.includes(o))||review.files.some((f:any)=>!review.parentContract.resources.some((p:any)=>p.path===f.path&&p.sha256===f.sha256)))throw new Error('Parent authority expansion');
   if(digest(JSON.stringify(review.scope))!==review.scopeDigest||review.scope.packetDigest!==review.packetDigest||review.scope.principal!==review.principal||JSON.stringify(review.scope.files)!==JSON.stringify(review.files)||JSON.stringify(review.scope.outputs)!==JSON.stringify(review.outputs))throw new Error('Scope digest binding failed');
   files.push([realpathSync(reviewWorkerInput!),'runtime/review.mjs']);
@@ -41,7 +43,7 @@ if(reviewConfigInput){
   }
   if(digest(review.packet)!==review.packetDigest)throw new Error('Review packet changed');
   writeFileSync(join(workspace,'source/packet.rn'),review.packet,{mode:0o444});
-  const {packet,...task}=review;
+  const {packet,parentContract,...task}=review;
   writeFileSync(join(workspace,'source/task.json'),JSON.stringify(task),{mode:0o444});
 }
 const runtimeDigests = [];

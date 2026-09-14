@@ -90,7 +90,7 @@ if(command==='validate'||command==='assemble'){
       writeFileSync(join(directory,'evidence/master-readable.txt'),plain);
     }
   }else errors.push('Missing master.rnd');
-  const evidence={schema:'midian-package-check/1',timestamp:new Date().toISOString(),passed:errors.length===0,files:files.length,sequences,maxUnits:max,requirements:requirements.length,bibliographyEntries:bibliography.entries.length,inputIntegrity:errors.every(x=>!x.startsWith('Input changed')),errors,comprehension:'pending independent semantic review',runtimeAdmission:'not established by structural checks',counter:{root:dialectical,revision:execFileSync('git',['-C',dialectical,'rev-parse','HEAD'],{encoding:'utf8'}).trim(),strictRecordExemption:false}};
+  const evidence={schema:'midian-package-check/1',timestamp:new Date().toISOString(),passed:errors.length===0,files:files.length,sequences,maxUnits:max,requirements:requirements.length,bibliographyEntries:bibliography.entries.length,inputIntegrity:errors.every(x=>!x.startsWith('Input changed')),errors,comprehension:'See the independently evaluated comprehension evidence; structural checks do not establish it',runtimeAdmission:'not established by structural checks',counter:{root:dialectical,revision:execFileSync('git',['-C',dialectical,'rev-parse','HEAD'],{encoding:'utf8'}).trim(),strictRecordExemption:false}};
   writeFileSync(join(directory,'evidence/package-check.json'),JSON.stringify(evidence,null,2)+'\n');
   console.log(JSON.stringify(evidence));process.exitCode=evidence.passed?0:1;
 }else if(command!=='assemble')throw new Error('Use assemble or validate');
