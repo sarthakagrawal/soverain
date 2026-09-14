@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto';
 
 /** {<This trusted preflight exercises candidate binaries; it never installs or activates Fleet. ^constraint>} */
 if (process.platform !== 'linux' || process.getuid?.() !== 0 || process.env.HARK_SHADOW) throw new Error('Linux root controller required; shadow mode refused');
-const [rootInput, probeInput, reportInput, nodeInput] = process.argv.slice(2);
+const [rootInput, probeInput, reportInput, nodeInput, reviewConfigInput, reviewWorkerInput] = process.argv.slice(2);
 const root = realpathSync(rootInput!);
 const probe = realpathSync(probeInput!);
 const report = reportInput!;
@@ -25,6 +25,21 @@ const ldd = execFileSync('/usr/bin/ldd',[node],{encoding:'utf8'});
 if (ldd.includes('not found')) throw new Error('Unresolved Node runtime');
 const libraries = [...new Set([...ldd.matchAll(/(?:=>\s+)?(\/[^\s()]+)/g)].map(m=>realpathSync(m[1]!)))];
 const files = [[node,'runtime/bin/node'],[probe,'runtime/probe.mjs'],...libraries.map((file,i)=>[file,`runtime/lib/${i}-${basename(file)}`])];
+let review:any=null;
+if(reviewConfigInput){
+  review=JSON.parse(readFileSync(realpathSync(reviewConfigInput),'utf8'));
+  files.push([realpathSync(reviewWorkerInput!),'runtime/review.mjs']);
+  for(const file of review.files){
+    if(!file.path.startsWith('packages/harkness-native/native/launcher/')||file.path.includes('..')||!/^[a-z0-9_.-]+$/.test(file.name))throw new Error('Review source expansion refused');
+    const path=join(root,file.path);if(realpathSync(path)!==path)throw new Error('Review source symlink refused');
+    const content=readFileSync(path);if(digest(content)!==file.sha256)throw new Error('Review candidate changed');
+    writeFileSync(join(workspace,'source',file.name),content,{mode:0o444});
+  }
+  if(digest(review.packet)!==review.packetDigest)throw new Error('Review packet changed');
+  writeFileSync(join(workspace,'source/review-packet.rn'),review.packet,{mode:0o444});
+  const {packet,...task}=review;
+  writeFileSync(join(workspace,'source/review-task.json'),JSON.stringify(task),{mode:0o444});
+}
 const runtimeDigests = [];
 for (const [source,path] of files) {
   const st=lstatSync(source!);
@@ -62,3 +77,9 @@ const evidence={schema:'midian-native-preflight/1',timestamp:new Date().toISOStr
 mkdirSync(dirname(report),{recursive:true}); writeFileSync(report,JSON.stringify(evidence,null,2)+'\n');
 console.log(JSON.stringify({passed:evidence.passed,status:run.status,abi:spec.abi,proof,stderr:run.stderr,report}));
 process.exitCode=evidence.passed?0:1;
+if(review&&evidence.passed){
+  const audited=spawnSync('/usr/bin/unshare',['--net','--mount','--pid','--fork','--kill-child=KILL','--mount-proc','--',launcher,'--spec',specPath,'--workspace',workspace,'--policy-digest',policy.digest,'--revision','0','--user','soverain-agent','--',join(workspace,'runtime/bin/node'),'--openssl-config='+join(workspace,'runtime/openssl.cnf'),join(workspace,'runtime/review.mjs')],{env,stdio:['inherit','inherit','inherit'],timeout:660000});
+  if(audited.status!==0)throw new Error('Native reviewer failed');
+  const returned=readFileSync(join(workspace,'scratch/review.json'));
+  writeFileSync(report+'.review.json',returned,{mode:0o600});
+}

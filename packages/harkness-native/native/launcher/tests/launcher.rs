@@ -26,6 +26,8 @@ const CHILD_SOURCE: &str = r#"
 #include <stdlib.h>
 #include <string.h>
 #include <sys/types.h>
+#include <sys/socket.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 
 extern char **environ;
@@ -81,6 +83,29 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (strcmp(argv[1], "mark") == 0 && argc == 3) return create_file(argv[2]);
+    if (strcmp(argv[1], "socket-check") == 0 && argc == 5) {
+        int fd = socket(atoi(argv[2]), atoi(argv[3]), atoi(argv[4]));
+        if (fd >= 0) { close(fd); puts("allowed"); return 0; }
+        printf("errno=%d\n", errno); return errno == EPERM ? 13 : 14;
+    }
+    if (strcmp(argv[1], "socketpair-check") == 0) {
+        int pair[2];
+        int result = socketpair(AF_UNIX, SOCK_STREAM, 0, pair);
+        if (result == 0) { close(pair[0]); close(pair[1]); return 0; }
+        return errno == EPERM ? 13 : 14;
+    }
+    if (strcmp(argv[1], "uring-check") == 0) {
+        long result = syscall(SYS_io_uring_setup, 0, NULL);
+        if (result >= 0) { close((int)result); return 0; }
+        return errno == EPERM ? 13 : 14;
+    }
+#ifdef __x86_64__
+    if (strcmp(argv[1], "x32-socket-check") == 0) {
+        long result = syscall(SYS_socket | 0x40000000L, AF_UNIX, SOCK_STREAM, 0);
+        if (result >= 0) { close((int)result); return 0; }
+        return errno == EPERM ? 13 : 14;
+    }
+#endif
     return 64;
 }
 "#;
@@ -249,6 +274,36 @@ fn in_scope_read_succeeds_as_positive_control() {
     let output = run(&workspace, &spec, &["cat", "allowed/inside.txt"]);
     assert!(output.status.success(), "positive control failed: {output:?}");
     assert_eq!(output.stdout, b"inside\n");
+}
+
+#[test]
+fn unsupported_network_paths_are_denied_and_tcp_creation_remains_available() {
+    let workspace = Workspace::new("network-subset");
+    let spec = build_spec(&workspace, plan(&[], &[], &[]));
+    for arguments in [
+        vec!["socket-check", "1", "1", "0"],
+        vec!["socket-check", "2", "2", "0"],
+        vec!["socket-check", "10", "2", "0"],
+        vec!["socket-check", "17", "3", "0"],
+        vec!["socket-check", "2", "1", "17"],
+        vec!["socketpair-check"],
+        vec!["uring-check"],
+    ] {
+        let output = run(&workspace, &spec, &arguments);
+        assert_eq!(output.status.code(), Some(13), "network escape was not EPERM: {arguments:?}: {output:?}");
+    }
+    let tcp = run(&workspace, &spec, &["socket-check", "2", "1", "0"]);
+    assert!(tcp.status.success(), "permitted TCP socket creation failed: {tcp:?}");
+    let tcp_flags = run(&workspace, &spec, &["socket-check", "2", "526337", "6"]);
+    assert!(tcp_flags.status.success(), "TCP CLOEXEC/NONBLOCK flags failed: {tcp_flags:?}");
+    let shadow = launcher_command(&workspace, &spec, &["socket-check", "1", "1", "0"])
+        .env("HARK_SHADOW", "1").output().expect("run shadow control");
+    assert!(shadow.status.success(), "Unix socket mutation control failed: {shadow:?}");
+    #[cfg(target_arch = "x86_64")]
+    {
+        let output = run(&workspace, &spec, &["x32-socket-check"]);
+        assert_eq!(output.status.code(), Some(13), "alternate syscall ABI was not denied: {output:?}");
+    }
 }
 
 #[test]

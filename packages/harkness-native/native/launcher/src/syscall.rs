@@ -130,6 +130,64 @@ pub fn restrict_self(_: RawFd) -> io::Result<()> {
     Err(io::Error::new(io::ErrorKind::Unsupported, "Landlock requires Linux"))
 }
 
+// {<Landlock mediates TCP ports; unsupported socket families must remain unavailable. ^invariant>}
+#[cfg(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")))]
+pub fn restrict_network_syscalls() -> io::Result<()> {
+    const LOAD: u16 = 0x20;
+    const EQUAL: u16 = 0x15;
+    const AT_LEAST: u16 = 0x35;
+    const AND: u16 = 0x54;
+    const RETURN: u16 = 0x06;
+    const ALLOW: u32 = 0x7fff0000;
+    const KILL: u32 = 0x80000000;
+    const DENY: u32 = 0x00050000 | libc::EPERM as u32;
+    #[cfg(target_arch = "x86_64")]
+    const ARCH: u32 = 0xc000003e;
+    #[cfg(target_arch = "aarch64")]
+    const ARCH: u32 = 0xc00000b7;
+    let instruction = |code, jt, jf, k| libc::sock_filter { code, jt, jf, k };
+    let mut filter = vec![
+        instruction(LOAD, 0, 0, 4),
+        instruction(EQUAL, 1, 0, ARCH),
+        instruction(RETURN, 0, 0, KILL),
+        instruction(LOAD, 0, 0, 0),
+        instruction(AT_LEAST, 0, 1, 0x40000000),
+        instruction(RETURN, 0, 0, DENY),
+    ];
+    // {<Reject alternate ABI and indirect socket creation before inspecting ordinary socket arguments. ^invariant>}
+    for number in [libc::SYS_socketpair, libc::SYS_io_uring_setup, libc::SYS_ptrace,
+        libc::SYS_process_vm_readv, libc::SYS_process_vm_writev, libc::SYS_pidfd_getfd] {
+        filter.push(instruction(EQUAL, 0, 1, number as u32));
+        filter.push(instruction(RETURN, 0, 0, DENY));
+    }
+    filter.extend([
+        instruction(EQUAL, 1, 0, libc::SYS_socket as u32),
+        instruction(RETURN, 0, 0, ALLOW),
+        instruction(LOAD, 0, 0, 16),
+        instruction(EQUAL, 2, 0, libc::AF_INET as u32),
+        instruction(EQUAL, 1, 0, libc::AF_INET6 as u32),
+        instruction(RETURN, 0, 0, DENY),
+        instruction(LOAD, 0, 0, 24),
+        instruction(AND, 0, 0, 15),
+        instruction(EQUAL, 1, 0, libc::SOCK_STREAM as u32),
+        instruction(RETURN, 0, 0, DENY),
+        instruction(LOAD, 0, 0, 32),
+        instruction(EQUAL, 2, 0, 0),
+        instruction(EQUAL, 1, 0, libc::IPPROTO_TCP as u32),
+        instruction(RETURN, 0, 0, DENY),
+        instruction(RETURN, 0, 0, ALLOW),
+    ]);
+    let program = libc::sock_fprog { len: filter.len() as u16, filter: filter.as_mut_ptr() };
+    // {<The kernel copies this checked filter before the backing vector leaves scope. ^invariant>}
+    let result = unsafe { libc::prctl(libc::PR_SET_SECCOMP, 2, &program as *const libc::sock_fprog, 0, 0) };
+    if result == 0 { Ok(()) } else { Err(io::Error::last_os_error()) }
+}
+
+#[cfg(not(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64"))))]
+pub fn restrict_network_syscalls() -> io::Result<()> {
+    Err(io::Error::new(io::ErrorKind::Unsupported, "network syscall filtering requires Linux x86_64 or aarch64"))
+}
+
 pub fn effective_uid() -> libc::uid_t {
     unsafe { libc::geteuid() }
 }

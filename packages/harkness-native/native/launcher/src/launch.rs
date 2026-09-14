@@ -275,6 +275,9 @@ pub fn run() -> Result<(), Refusal> {
         syscall::restrict_self(ruleset.as_raw_fd()).map_err(|error| {
             refuse(RefusalClass::Landlock, format!("landlock_restrict_self failed: {error}"))
         })?;
+        syscall::restrict_network_syscalls().map_err(|error| {
+            refuse(RefusalClass::Landlock, format!("network syscall restriction failed: {error}"))
+        })?;
     }
 
     handle_privileges(expected_user)?;
