@@ -1,0 +1,182 @@
+#!renown/1.1
+# Candidate failure classification and bounded repair briefs
+
+{<record: repair-briefs
+schema: soverain/candidate-repair-briefs@1
+task: r04b
+candidate: b69937140cd29d0546eacbae757e9d9598401de3 plus approved fifty-five-path overlay
+complete-suite-result: .soverain-dev/clean-main-completion/approved-20260914/candidate-gates/runs/complete-suite-corrected/result.json
+complete-suite-result-sha256: b927b3ef5a55cfc054aff04a3ca30ca1fa88b56eb18e3d71c522e16a37d5ade7
+metadata-receipt-sha256: 5db7263e10035fffe6a64b7b4ffec27aad44f88c9411ec9a4159750cb4f6d085
+prompt-provenance-sha256: 7fa219b39aa3e97325e77380b8e2f7a8b54a2a1a87756cf680ce8f1c3cfd5f11
+^repair ^classification>}
+
+## Approved baseline exceptions
+
+{<record: trace
+id: will-inbox-file
+failure: Fleet Will inbox service serves a CSP-bound interface
+test: fleet/test/will-service.test.ts:36
+implementation: fleet/src/will/service.ts:50
+missing: fleet/will-inbox/index.html
+error: ENOENT
+classification: approved baseline exception
+^trace ^baseline>}
+
+{<The service failure is the approved missing inbox fixture. ^evidence ^baseline>}
+
+{<No new candidate regression is inferred. ^disposition ^baseline>}
+
+{<record: trace
+id: will-inbox-census
+failure: stack-wide interface census finds no Fleet inbox row
+test: fleet/test/will-interfaces.test.ts:10
+missing: fleet/will-inbox
+classification: approved baseline exception
+^trace ^baseline>}
+
+{<The census failure follows from the same approved absence. ^evidence ^baseline>}
+
+{<record: trace
+id: bootstrap-stale-assertion
+test: bootstrap/test/linux-bootstrap.test.ts:181
+expected: bun test --max-concurrency 1 --timeout 120000
+candidate: bun test "$shard" --max-concurrency 1 --timeout 120000
+candidate-file: bootstrap/linux/bin/verify-build.sh
+classification: protected true; governance true; approved baseline exception
+^trace ^baseline>}
+
+{<This is exactly the permitted stale bootstrap assertion. ^evidence ^baseline>}
+
+{<The approved verifier changed from one suite to named shards. ^cause ^baseline>}
+
+{<Any assertion update requires the direct governance route. ^constraint ^repair>}
+
+## Candidate metadata effects
+
+{<record: trace
+id: git-ledger-main
+failure: fatal ambiguous argument main
+implementation: fleet/src/will/git-ledger.ts:103
+test: fleet/test/will-git-ledger.test.ts:215
+initial-head: detached b69937140cd29d0546eacbae757e9d9598401de3
+initial-local-main: absent
+probe-local-main: 5993a2c891288d238f60c4fecf8abb77c85de690
+probe-head: refs/heads/diagnostic-candidate-b699
+probe-result: 13 pass; 0 fail
+probe-result-sha256: 04b2e646fcb3905dc3f1e0db1f97cb5f48be1eeeb3f684fce68f3995f44ea434
+^trace ^metadata>}
+
+{<The default reader names main explicitly. ^evidence ^cause>}
+
+{<The exact live main ref removed the failure. ^evidence ^falsifier>}
+
+{<The final attached-main candidate needs no source repair. ^disposition ^repair>}
+
+{<Diagnostic clones must provide truthful branch metadata. ^repair ^harness>}
+
+{<record: trace
+id: x67-detached-display
+failure: invalid object name (HEAD detached at b699371)
+producer: packages/dialectic-core/src/readings.ts:328
+consumer: packages/dialectic-core/src/readings.ts:315
+test: packages/dialectic-core/test/x67-reader-drops-a-fused-record.test.ts:75
+probe-head: refs/heads/diagnostic-candidate-b699
+probe-result: 6 pass; 0 fail
+probe-result-sha256: 64119059f55d18c1c9ea2d4e0fea4db48e91fcbbb7ce6c3b5a8121f4dc0add1f
+^trace ^metadata>}
+
+{<Git branch emitted a detached-HEAD display row. ^evidence ^cause>}
+
+{<The reader passed that display row to ls-tree. ^evidence ^cause>}
+
+{<Attaching the candidate removed the failure completely. ^evidence ^falsifier>}
+
+{<The final attached-main candidate needs no source repair. ^disposition ^repair>}
+
+{<Detached-checkout hardening may use for-each-ref in later scope. ^optional ^repair>}
+
+{<Both metadata probes restored the candidate Git directory exactly. ^evidence ^preservation>}
+
+## Prompt archive provenance
+
+{<record: trace
+id: prompt-history-reconstruction
+test: fleet/test/prompts-immutable.test.ts:126
+target: prompts/2026-09-08-1330-open-rulings-review-relayed.md
+correction: prompts/2026-09-08-1330-open-rulings-review-relayed-correction-2026-09-13.md
+archive-ref: archive/clean-main-20260914
+archive-commit: 6739f5284f4e3f69e505565432de12f970e2fa69
+original-blob: 9cc710a45570693bc6548396ca6fabceb2b53fb1
+divergent-blob: ec53095442048badc58651504e0e35fbc0c49897
+target-sha256: 95965889e0b3ea40ea3ad20bbcb9402f686526d90ff08691ac50ac88afd9c46e
+correction-sha256: 34d5dc7943d2c5d330497ebb829d6bd992a6a9019996397c411ac565584ce39d
+correction-body-sha256: bb5902be07a8a6a89b23b70dfcdde1a5ef41b52a4b03edb379a4b207c2b68d79
+add-commit: 681373dea81e0dfff4db18738554b99e471c96da
+divergence-commit: 3452a3e0a11c8c3bf07078fd4c015a73025e537f
+restoration-commit: 74758b321be8951cc11830de7eec4cbd71804687
+^trace ^history>}
+
+{<Current reconstructed history contains only the original blob. ^evidence ^history>}
+
+{<The correction body hashes exactly to the divergent blob. ^evidence ^correction>}
+
+{<Pinned archive history proves original, divergence, and restoration. ^evidence ^history>}
+
+{<The current test searches only current followed history. ^cause ^failure>}
+
+{<Add an archive reader under fleet/test/support. ^repair ^scope>}
+
+{<Bind it only to the exact archive commit and target. ^constraint ^repair>}
+
+{<Require the archive ref to resolve to that commit. ^constraint ^repair>}
+
+{<Verify both blobs and the correction body independently. ^acceptance ^repair>}
+
+{<Retain current-history detection for every ordinary prompt. ^constraint ^repair>}
+
+{<Fail on missing archives, mismatches, and unrelated paths. ^acceptance ^repair>}
+
+{<Exercise success and rejection in isolated Git fixtures. ^acceptance ^tests>}
+
+{<Never search unrestricted refs for substitute history. ^constraint ^history>}
+
+{<Never rewrite either prompt file. ^constraint ^preservation>}
+
+## JudgePair diagnostic truncation
+
+{<record: trace
+id: compile-equal-long-path
+implementation: research/stack-sprints/spines/compile-equal.ts:95
+test: research/stack-sprints/spines/compile-equal.test.ts:50
+operation: first diagnostic line sliced from zero through 200
+full-line-characters: 227
+RN001-offset: 200
+direct-probe-result-sha256: 6d2cc07318073cf8503fbea8c0bee68872d1d3171b2ce173525e8276d4b89644
+targeted-test-result-sha256: 6f221632005073536f313c0df6c479bd5b5de1038abf8a5a0ea37714015fe411
+classification: both paths ordinary
+^trace ^diagnostics>}
+
+{<CompileEqual returns the full RN001 diagnostic. ^evidence ^falsifier>}
+
+{<JudgePair removes RN001 at the exclusive slice boundary. ^cause ^failure>}
+
+{<Preserve the diagnostic code before limiting rendered detail. ^repair ^contract>}
+
+{<Prefer the declared relative path over the resolved checkout path. ^repair ^portability>}
+
+{<Add one regression using a checkout prefix beyond 200 characters. ^acceptance ^tests>}
+
+{<Keep the RN001 assertion exact. ^constraint ^tests>}
+
+{<Do not weaken diagnostics into an unnamed failure. ^constraint ^repair>}
+
+## Landing boundary
+
+{<Only the prompt and JudgePair groups require source repair. ^finding ^scope>}
+
+{<The metadata groups require truthful diagnostic Git state. ^finding ^harness>}
+
+{<The three baseline exceptions remain explicitly permitted. ^constraint ^baseline>}
+
+{<No brief authorizes protected or governance bytes. ^constraint ^protection>}
