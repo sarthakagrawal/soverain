@@ -81,6 +81,13 @@ export function loadPairs(path: string): Pair[] {
   });
 }
 
+/** {<Remove resolved paths before bounding stable diagnostic evidence. ^invariant ^diagnostic-code>} */
+function diagnosticDetail(path: string, line: string | undefined): string {
+  if (line === undefined) return "diagnostics";
+  const prefix = `${path}:`;
+  return (line.startsWith(prefix) ? line.slice(prefix.length).trimStart() : line).slice(0, 200);
+}
+
 export function judgePair(pair: Pair, root: string): PairResult {
   const annotated = isAbsolute(pair.annotated) ? pair.annotated : join(root, pair.annotated);
   const source = isAbsolute(pair.source) ? pair.source : join(root, pair.source);
@@ -92,7 +99,7 @@ export function judgePair(pair: Pair, root: string): PairResult {
     case "differ":
       return { ...declared, verdict: "mismatch", detail: `${outcome.annotated.digest} ${outcome.source.digest}` };
     case "diagnostics":
-      return { ...declared, verdict: "diagnostics", detail: (outcome.lines[0] ?? "diagnostics").slice(0, 200) };
+      return { ...declared, verdict: "diagnostics", detail: diagnosticDetail(outcome.path, outcome.lines[0]) };
     case "unreadable":
       return { ...declared, verdict: "unreadable", detail: "a path could not be read on this machine" };
   }

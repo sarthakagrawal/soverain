@@ -1,0 +1,77 @@
+diff --git a/research/stack-sprints/spines/compile-equal.test.ts b/research/stack-sprints/spines/compile-equal.test.ts
+index d06aaaae31bb3736d80934612dddfc9e46409a51..5c31b1d078d5a77ac150082aff23e78e90f91563 100644
+--- a/research/stack-sprints/spines/compile-equal.test.ts
++++ b/research/stack-sprints/spines/compile-equal.test.ts
+@@ -1,9 +1,10 @@
+ import { describe, expect, test } from "bun:test";
+-import { mkdtempSync, writeFileSync } from "node:fs";
++import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+ import { tmpdir } from "node:os";
+ import { join, resolve } from "node:path";
+ 
+ import { appendReading, readReadings, summaryText } from "../harness/evidence.ts";
++import { compileEqual } from "../../../scripts/compile-equal.ts";
+ import {
+   CORE,
+   PAIRS,
+@@ -50,6 +51,33 @@ describe("judgePair — the four verdicts, against the script's own fixtures", (
+     expect(r.detail).toContain("RN001");
+   });
+ 
++  test("a long valid checkout path retains the checker code within bounded evidence", () => {
++    const directory = mkdtempSync(join(tmpdir(), "ss-ce-long-"));
++    const filename = "stray-delimiter.txt";
++    let fixture = directory;
++    while (join(fixture, filename).length <= 200) {
++      const remaining = 201 - join(fixture, filename).length;
++      fixture = join(fixture, "x".repeat(Math.min(64, Math.max(1, remaining))));
++    }
++    mkdirSync(fixture, { recursive: true });
++    const annotated = join(fixture, filename);
++    const source = join(fixture, "source.rn");
++    copyFileSync(join(FIXTURES, filename), annotated);
++    copyFileSync(join(FIXTURES, "source.rn"), source);
++
++    const direct = compileEqual(annotated, source);
++    expect(direct.kind).toBe("diagnostics");
++    if (direct.kind !== "diagnostics") return;
++    expect(direct.lines[0]!.indexOf("RN001")).toBeGreaterThanOrEqual(200);
++
++    const long = judgePair({ annotated, source }, REPO);
++    const short = judgePair({ annotated: rel(filename), source: rel("source.rn") }, REPO);
++    expect(long.verdict).toBe("diagnostics");
++    expect(long.detail).toContain("RN001");
++    expect(long.detail.length).toBeLessThanOrEqual(200);
++    expect(long.detail).toBe(short.detail);
++  });
++
+   test("an absent source is unreadable, with a machine-independent detail", () => {
+     const r = judgePair({ annotated: rel("annotated-head.rn"), source: "no/such/file.rn" }, REPO);
+     expect(r.verdict).toBe("unreadable");
+diff --git a/research/stack-sprints/spines/compile-equal.ts b/research/stack-sprints/spines/compile-equal.ts
+index 88baa161ff08b0c58f20a113ef0b7deef1c0abf9..b16e23e0cea3d7830d5491ae6ebe1de2f357f59b 100644
+--- a/research/stack-sprints/spines/compile-equal.ts
++++ b/research/stack-sprints/spines/compile-equal.ts
+@@ -81,6 +81,13 @@ export function loadPairs(path: string): Pair[] {
+   });
+ }
+ 
++/** {<Remove resolved paths before bounding stable diagnostic evidence. ^invariant ^diagnostic-code>} */
++function diagnosticDetail(path: string, line: string | undefined): string {
++  if (line === undefined) return "diagnostics";
++  const prefix = `${path}:`;
++  return (line.startsWith(prefix) ? line.slice(prefix.length).trimStart() : line).slice(0, 200);
++}
++
+ export function judgePair(pair: Pair, root: string): PairResult {
+   const annotated = isAbsolute(pair.annotated) ? pair.annotated : join(root, pair.annotated);
+   const source = isAbsolute(pair.source) ? pair.source : join(root, pair.source);
+@@ -92,7 +99,7 @@ export function judgePair(pair: Pair, root: string): PairResult {
+     case "differ":
+       return { ...declared, verdict: "mismatch", detail: `${outcome.annotated.digest} ${outcome.source.digest}` };
+     case "diagnostics":
+-      return { ...declared, verdict: "diagnostics", detail: (outcome.lines[0] ?? "diagnostics").slice(0, 200) };
++      return { ...declared, verdict: "diagnostics", detail: diagnosticDetail(outcome.path, outcome.lines[0]) };
+     case "unreadable":
+       return { ...declared, verdict: "unreadable", detail: "a path could not be read on this machine" };
+   }

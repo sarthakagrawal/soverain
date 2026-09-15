@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { appendReading, readReadings, summaryText } from "../harness/evidence.ts";
+import { compileEqual } from "../../../scripts/compile-equal.ts";
 import {
   CORE,
   PAIRS,
@@ -48,6 +49,33 @@ describe("judgePair — the four verdicts, against the script's own fixtures", (
     const r = judgePair({ annotated: rel("stray-delimiter.txt"), source: rel("source.rn") }, REPO);
     expect(r.verdict).toBe("diagnostics");
     expect(r.detail).toContain("RN001");
+  });
+
+  test("a long valid checkout path retains the checker code within bounded evidence", () => {
+    const directory = mkdtempSync(join(tmpdir(), "ss-ce-long-"));
+    const filename = "stray-delimiter.txt";
+    let fixture = directory;
+    while (join(fixture, filename).length <= 200) {
+      const remaining = 201 - join(fixture, filename).length;
+      fixture = join(fixture, "x".repeat(Math.min(64, Math.max(1, remaining))));
+    }
+    mkdirSync(fixture, { recursive: true });
+    const annotated = join(fixture, filename);
+    const source = join(fixture, "source.rn");
+    copyFileSync(join(FIXTURES, filename), annotated);
+    copyFileSync(join(FIXTURES, "source.rn"), source);
+
+    const direct = compileEqual(annotated, source);
+    expect(direct.kind).toBe("diagnostics");
+    if (direct.kind !== "diagnostics") return;
+    expect(direct.lines[0]!.indexOf("RN001")).toBeGreaterThanOrEqual(200);
+
+    const long = judgePair({ annotated, source }, REPO);
+    const short = judgePair({ annotated: rel(filename), source: rel("source.rn") }, REPO);
+    expect(long.verdict).toBe("diagnostics");
+    expect(long.detail).toContain("RN001");
+    expect(long.detail.length).toBeLessThanOrEqual(200);
+    expect(long.detail).toBe(short.detail);
   });
 
   test("an absent source is unreadable, with a machine-independent detail", () => {
