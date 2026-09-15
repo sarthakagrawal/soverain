@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fleet-candidate-compatibility@1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "candidate",
+    "consumerId",
+    "consumerDigest",
+    "consumerCommit",
+    "consumerTreeDigest",
+    "protectedManifestDigest",
+    "dependencyBundle",
+    "environment",
+    "command",
+    "result",
+    "observedAt",
+    "evidence"
+  ],
+  "properties": {
+    "schema": { "const": "fleet-candidate-compatibility@1" },
+    "candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["changeId", "baseCommit", "manifestDigest", "candidateDigest", "authoritySourceDigest", "expiresAt"],
+      "properties": {
+        "changeId": { "$ref": "#/$defs/id" },
+        "baseCommit": { "$ref": "#/$defs/commit" },
+        "manifestDigest": { "$ref": "#/$defs/digest" },
+        "candidateDigest": { "$ref": "#/$defs/digest" },
+        "authoritySourceDigest": { "$ref": "#/$defs/digest" },
+        "expiresAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "consumerId": { "$ref": "#/$defs/id" },
+    "consumerDigest": { "$ref": "#/$defs/digest" },
+    "consumerCommit": { "$ref": "#/$defs/commit" },
+    "consumerTreeDigest": { "$ref": "#/$defs/digest" },
+    "protectedManifestDigest": { "$ref": "#/$defs/digest" },
+    "dependencyBundle": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "manifestSha256", "archiveSha256", "authorityPackagesDigest"],
+          "properties": {
+            "path": {
+              "type": "string",
+              "pattern": "^fleet/\\.local/dependency-bundles/(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9._@+/-]+$"
+            },
+            "manifestSha256": { "$ref": "#/$defs/digest" },
+            "archiveSha256": { "$ref": "#/$defs/digest" },
+            "authorityPackagesDigest": { "$ref": "#/$defs/digest" }
+          }
+        }
+      ]
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "platform",
+        "architecture",
+        "runtime",
+        "sandbox",
+        "network",
+        "sourceMount",
+        "dependencyMount",
+        "lifecycleScripts",
+        "packageAuthority",
+        "verifierImage"
+      ],
+      "properties": {
+        "platform": { "type": "string", "minLength": 1 },
+        "architecture": { "type": "string", "minLength": 1 },
+        "runtime": { "type": "string", "minLength": 1 },
+        "sandbox": { "enum": ["linux-rootless-podman", "static-only"] },
+        "network": { "enum": ["none", "not-executed"] },
+        "sourceMount": { "enum": ["read-only", "not-mounted"] },
+        "dependencyMount": { "enum": ["read-only", "not-mounted"] },
+        "lifecycleScripts": { "enum": ["disabled", "not-executed"] },
+        "packageAuthority": { "enum": ["SOVERAIN2_ROOT-read-only-links", "not-executed"] },
+        "verifierImage": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "string",
+              "pattern": "^(?:sha256:[0-9a-f]{64}|[^\\s@]+@sha256:[0-9a-f]{64})$"
+            }
+          ]
+        }
+      }
+    },
+    "command": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "result": { "enum": ["pass", "fail", "blocked"] },
+    "observedAt": { "type": "string", "format": "date-time" },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["exitCode", "outputDigest", "excerpt", "log"],
+      "properties": {
+        "exitCode": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "integer", "minimum": 0 }
+          ]
+        },
+        "outputDigest": { "$ref": "#/$defs/digest" },
+        "excerpt": { "type": "string", "maxLength": 4000 },
+        "log": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["path", "sha256"],
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "pattern": "^fleet/\\.local/verification-logs/(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9._@+/-]+\\.json$"
+                },
+                "sha256": { "$ref": "#/$defs/digest" }
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,127}$"
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40,64}$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

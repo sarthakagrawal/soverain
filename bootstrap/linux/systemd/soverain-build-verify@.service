@@ -42,7 +42,29 @@ RestrictRealtime=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 SystemCallArchitectures=native
 RemoveIPC=yes
+# Resource bound. MemorySwapMax=0 is the load-bearing directive: uncapped, this
+# suite entered a swap death-spiral, peaked at 7.1 GB + 7.7 GB swap and was
+# OOM-killed 12 times, taking the host with it; denied swap it completes normally.
+# MemoryMax here is a BACKSTOP, deliberately well above the real working set, which
+# varies by candidate (measured 2026-09-08: 0.7 GB for sol-anchor-v4, 1.9 GB for
+# sol-anchor-v2). Do NOT add a soft MemoryHigh throttle here: at 1600M it drove
+# sol-anchor-v2 to 2.35 million reclaim breaches and 89% memory stall, turning a
+# 4-minute run into 68 minutes. Soft throttling is wrong for a latency-bound gate.
+# TasksMax=512 is the one that actually bounds the real defect: under a FULL-suite
+# run the conformance/renown-e2e group explodes to 600+ bun processes with test
+# progress frozen, pinning whatever memory ceiling exists (measured 2026-09-08:
+# 229 MB at t=15s -> 5230 MB and 528 processes at t=30s, with 11 further tests run).
+# That process explosion -- not any working set -- is what produced all 12 historical
+# OOM kills and every censored 7.1 GB reading. Each e2e file alone, the e2e group
+# alone, and the isolated child spawn are all clean; no memory cap fixes it.
+MemoryAccounting=yes
+MemoryMax=4G
+MemorySwapMax=0
+CPUAccounting=yes
+CPUQuota=200%
+TasksMax=512
 ReadWritePaths=/var/lib/soverain-build/candidates/%i
+ReadWritePaths=/var/lib/soverain-build/cargo-home
 ReadWritePaths=/var/lib/soverain-build/jobs/%i
 ReadWritePaths=/var/lib/soverain-build/jobs/%i/output
 InaccessiblePaths=/srv/soverain2

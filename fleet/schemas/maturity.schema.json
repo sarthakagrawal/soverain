@@ -1,0 +1,200 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://soverain.local/schemas/maturity.schema.json",
+  "title": "Soverain maturity registry",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "$schema",
+    "schema",
+    "projects"
+  ],
+  "properties": {
+    "$schema": {
+      "const": "fleet/schemas/maturity.schema.json"
+    },
+    "schema": {
+      "const": "soverain/maturity-registry@1"
+    },
+    "projects": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/project"
+      }
+    }
+  },
+  "definitions": {
+    "stringArray": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "suite": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pass",
+        "fail",
+        "skip",
+        "seconds",
+        "command"
+      ],
+      "properties": {
+        "pass": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fail": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skip": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "suite",
+        "gates",
+        "consumers",
+        "readme"
+      ],
+      "properties": {
+        "suite": {
+          "$ref": "#/definitions/suite"
+        },
+        "gates": {
+          "$ref": "#/definitions/stringArray"
+        },
+        "consumers": {
+          "$ref": "#/definitions/stringArray"
+        },
+        "readme": {
+          "type": "boolean"
+        }
+      }
+    },
+    "measuredAt": {
+      "description": "Survey measurement whose commit becomes stale only when a later commit touches the project path after excluding <path>/README.rn and <path>/README.md.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "commit",
+        "time"
+      ],
+      "properties": {
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "time": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?Z$"
+        }
+      }
+    },
+    "statusLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "exempt",
+        "reason"
+      ],
+      "properties": {
+        "exempt": {
+          "const": true
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "freshnessExcludes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pathspecs",
+        "reason"
+      ],
+      "properties": {
+        "pathspecs": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "level",
+        "evidence",
+        "survey-row",
+        "measured-at",
+        "one-fact-that-moves-it-up"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(?:/|$)).+$"
+        },
+        "level": {
+          "enum": [
+            "complete",
+            "beta",
+            "alpha",
+            "experiment"
+          ]
+        },
+        "evidence": {
+          "$ref": "#/definitions/evidence"
+        },
+        "survey-row": {
+          "type": "string",
+          "minLength": 1
+        },
+        "measured-at": {
+          "$ref": "#/definitions/measuredAt"
+        },
+        "one-fact-that-moves-it-up": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status-line": {
+          "$ref": "#/definitions/statusLine"
+        },
+        "freshness-excludes": {
+          "$ref": "#/definitions/freshnessExcludes"
+        }
+      }
+    }
+  }
+}

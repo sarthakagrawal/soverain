@@ -1,9 +1,14 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   chmodSync,
+  closeSync,
+  constants,
   existsSync,
+  fstatSync,
   lstatSync,
   mkdirSync,
+  openSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
@@ -13,12 +18,15 @@ import {
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { spawnSync } from "node:child_process";
 import { arch, platform } from "node:os";
-import { isGovernancePath, loadProtectedManifest } from "./protected.ts";
+import { isGovernancePath, loadProtectedManifest, protectedManifestDigest } from "./protected.ts";
 import { normalizePath, REPO_ROOT, sha256, stableJson } from "./util.ts";
 
 const DIGEST = /^[0-9a-f]{64}$/;
 const COMMIT = /^[0-9a-f]{40,64}$/;
 const CHANGE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const GATE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const GUARANTEE_ID = /^[A-Z][A-Z0-9-]{0,31}$/;
+const IMAGE = /^(?:sha256:[0-9a-f]{64}|[^\s@]+@sha256:[0-9a-f]{64})$/;
 const SAFE_PATH = /^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))(?!.*\\)(?!.*[?*])[A-Za-z0-9._@+/-]+$/;
 const APPROVAL_STATEMENT = "I reviewed and approve the exact bytes identified by this receipt for commit.";
 
@@ -98,15 +106,95 @@ interface AuditReceipt {
   readonly observedAt: string;
 }
 
-interface EvidenceReceipt {
-  readonly schema: "protected-change-evidence@1";
+interface EvidenceGateV1 {
+  readonly id: string;
+  readonly status: "pass";
+  readonly evidenceDigest: string;
+  readonly observedAt: string;
+}
+
+interface LocalEvidenceGate extends EvidenceGateV1 {
+  readonly verification: "controller-rerun";
+}
+
+export interface ExternalEvidenceConsumer {
+  readonly id: string;
+  readonly consumerDigest: string;
+  readonly command: readonly string[];
+  readonly receipt: { readonly path: string; readonly sha256: string };
+}
+
+export interface ExternalEvidenceGate extends EvidenceGateV1 {
+  readonly verification: "external-candidate-receipts";
+  readonly impactDigest: string;
+  readonly consumers: readonly ExternalEvidenceConsumer[];
+}
+
+type EvidenceGateV2 = LocalEvidenceGate | ExternalEvidenceGate;
+
+interface EvidenceReceiptBase {
   readonly changeId: string;
   readonly manifestDigest: string;
   readonly candidateDigest: string;
   readonly baseCommit: string;
   readonly environment: { readonly platform: string; readonly architecture: string; readonly runtime: string; readonly isolation: string };
-  readonly gates: readonly { readonly id: string; readonly status: "pass"; readonly evidenceDigest: string; readonly observedAt: string }[];
   readonly observedAt: string;
+}
+
+interface EvidenceReceiptV1 extends EvidenceReceiptBase {
+  readonly schema: "protected-change-evidence@1";
+  readonly gates: readonly EvidenceGateV1[];
+}
+
+interface EvidenceReceiptV2 extends EvidenceReceiptBase {
+  readonly schema: "protected-change-evidence@2";
+  readonly gates: readonly EvidenceGateV2[];
+}
+
+type EvidenceReceipt = EvidenceReceiptV1 | EvidenceReceiptV2;
+
+interface CandidateCompatibilityReceipt {
+  readonly schema: "fleet-candidate-compatibility@1";
+  readonly candidate: {
+    readonly changeId: string;
+    readonly baseCommit: string;
+    readonly manifestDigest: string;
+    readonly candidateDigest: string;
+    readonly authoritySourceDigest: string;
+    readonly expiresAt: string;
+  };
+  readonly consumerId: string;
+  readonly consumerDigest: string;
+  readonly consumerCommit: string;
+  readonly consumerTreeDigest: string;
+  readonly protectedManifestDigest: string;
+  readonly dependencyBundle: {
+    readonly path: string;
+    readonly manifestSha256: string;
+    readonly archiveSha256: string;
+    readonly authorityPackagesDigest: string;
+  };
+  readonly environment: {
+    readonly platform: "linux";
+    readonly architecture: string;
+    readonly runtime: string;
+    readonly sandbox: "linux-rootless-podman";
+    readonly network: "none";
+    readonly sourceMount: "read-only";
+    readonly dependencyMount: "read-only";
+    readonly lifecycleScripts: "disabled";
+    readonly packageAuthority: "SOVERAIN2_ROOT-read-only-links";
+    readonly verifierImage: string;
+  };
+  readonly command: readonly string[];
+  readonly result: "pass";
+  readonly observedAt: string;
+  readonly evidence: {
+    readonly exitCode: 0;
+    readonly outputDigest: string;
+    readonly excerpt: string;
+    readonly log: { readonly path: string; readonly sha256: string };
+  };
 }
 
 interface ApprovalReceipt {
@@ -129,16 +217,33 @@ interface ApprovalReceipt {
   readonly signatureFile: string;
 }
 
-const RERUNNABLE_GATES: Readonly<Record<string, readonly string[] | null>> = Object.freeze({
-  "writ-contract": ["bun", "test", "packages/writ-core/test", "conformance/writ/desk-invariants.test.ts"],
-  "shore-linux": null,
-  "renown-targeted": ["bun", "test", "packages/renown-core/test", "packages/renown-index/test", "packages/renown-algebra/test", "packages/renown-profiles-code/test", "packages/renown-identity/test", "packages/renown-lsp/test", "packages/renown-mcp/test", "products/renown-vscode/test", "conformance/renown", "conformance/renown-index", "conformance/renown-profiles", "conformance/renown-identity", "conformance/renown-mcp", "conformance/renown-e2e"],
-  "full-bun": ["bun", "test"],
-  "typescript-build": ["bunx", "tsc", "-b", "--force"],
-  "build-health": ["bun", "test", "conformance/build-health.test.ts"],
-  "fleet-protected": ["bun", "test", "fleet/test/protected.test.ts", "fleet/test/protected-change.test.ts"],
-  "fleet-stack": ["bun", "test", "fleet/test"],
-  "impacted-consumers-linux": null,
+type GatePolicy =
+  | { readonly kind: "rerun"; readonly argv: readonly string[] }
+  | {
+      readonly kind: "external-candidate-receipts";
+      readonly requiredConsumers: readonly {
+        readonly id: string;
+        readonly command: readonly string[];
+      }[];
+    }
+  | { readonly kind: "unavailable" };
+
+const REQUIRED_IMPACTED_CONSUMERS = Object.freeze([
+  { id: "ai-skill-creation", command: ["/bin/sh", "-ceu", "bun test"] },
+  { id: "mita", command: ["/bin/sh", "-ceu", "bun test"] },
+  { id: "wholenest", command: ["/bin/sh", "-ceu", "npm run verify:soverain"] },
+] as const);
+
+const GATE_POLICIES: Readonly<Record<string, GatePolicy>> = Object.freeze({
+  "writ-contract": { kind: "rerun", argv: ["bun", "test", "packages/writ-core/test", "conformance/writ/desk-invariants.test.ts"] },
+  "shore-linux": { kind: "unavailable" },
+  "renown-targeted": { kind: "rerun", argv: ["bun", "test", "packages/renown-core/test", "packages/renown-index/test", "packages/renown-algebra/test", "packages/renown-profiles-code/test", "packages/renown-identity/test", "packages/renown-lsp/test", "packages/renown-mcp/test", "products/renown-vscode/test", "conformance/renown", "conformance/renown-index", "conformance/renown-profiles", "conformance/renown-identity", "conformance/renown-mcp", "conformance/renown-e2e"] },
+  "full-bun": { kind: "rerun", argv: ["bun", "test"] },
+  "typescript-build": { kind: "rerun", argv: ["bunx", "tsc", "-b", "--force"] },
+  "build-health": { kind: "rerun", argv: ["bun", "test", "conformance/build-health.test.ts"] },
+  "fleet-protected": { kind: "rerun", argv: ["bun", "test", "fleet/test/protected.test.ts", "fleet/test/protected-change.test.ts"] },
+  "fleet-stack": { kind: "rerun", argv: ["bun", "test", "fleet/test"] },
+  "impacted-consumers-linux": { kind: "external-candidate-receipts", requiredConsumers: REQUIRED_IMPACTED_CONSUMERS },
 });
 
 function git(root: string, args: readonly string[], env?: NodeJS.ProcessEnv) {
@@ -182,13 +287,33 @@ function digest(value: unknown, label: string): string {
   return value;
 }
 
+function authorityPackageSetDigest(root: string): string {
+  const packageRoot = join(root, "packages");
+  if (!existsSync(packageRoot) || !lstatSync(packageRoot).isDirectory()) throw new Error("Canonical package root is missing.");
+  const rows: string[] = [];
+  const names = new Set<string>();
+  for (const entry of readdirSync(packageRoot, { withFileTypes: true }).sort((left, right) => left.name.localeCompare(right.name))) {
+    if (!entry.isDirectory()) continue;
+    const path = join(packageRoot, entry.name, "package.json");
+    if (!existsSync(path) || !lstatSync(path).isFile()) continue;
+    const bytes = readFileSync(path);
+    const value = JSON.parse(bytes.toString("utf8")) as { readonly name?: unknown };
+    if (typeof value.name !== "string" || !value.name.startsWith("@soverain/")) continue;
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(entry.name) || value.name !== `@soverain/${entry.name}` || names.has(value.name)) throw new Error("Canonical package identity is invalid or duplicated.");
+    names.add(value.name);
+    rows.push(`${value.name}\tpackages/${entry.name}\t${sha256(bytes)}`);
+  }
+  if (rows.length === 0) throw new Error("Canonical package set is empty.");
+  return sha256(`${rows.join("\n")}\n`);
+}
+
 function commit(value: unknown, label: string): string {
   if (typeof value !== "string" || !COMMIT.test(value)) throw new Error(`${label} is not a full commit identifier.`);
   return value;
 }
 
-export function loadProtectedChangeManifest(path: string): ProtectedChangeManifest {
-  const value = record(parseJson(path), "protected change manifest");
+function parseProtectedChangeManifest(input: unknown): ProtectedChangeManifest {
+  const value = record(input, "protected change manifest");
   exactKeys(value, ["schema", "changeId", "repository", "proposal", "payloadPaths", "controllerArtifacts", "implementerId", "auditorId", "requiredGateIds", "guarantees", "candidateDigest", "nonce", "expiresAt", "commitSubject"], "protected change manifest");
   if (value.schema !== "protected-change-manifest@1") throw new Error("Unsupported protected change manifest schema.");
   if (typeof value.changeId !== "string" || !CHANGE_ID.test(value.changeId)) throw new Error("Invalid protected change id.");
@@ -224,15 +349,21 @@ export function loadProtectedChangeManifest(path: string): ProtectedChangeManife
   if (new Set(artifactNames).size !== artifactNames.length || artifactNames.some((pathValue) => payloadNames.includes(pathValue))) {
     throw new Error("Controller artifact paths must be distinct from one another and the payload.");
   }
-  if (typeof value.implementerId !== "string" || value.implementerId.length === 0 || typeof value.auditorId !== "string" || value.auditorId.length === 0) throw new Error("Implementer and auditor identities are required.");
+  if (typeof value.implementerId !== "string" || value.implementerId.length === 0 || value.implementerId.length > 200 || typeof value.auditorId !== "string" || value.auditorId.length === 0 || value.auditorId.length > 200) throw new Error("Implementer and auditor identities are required and bounded.");
   if (value.implementerId === value.auditorId) throw new Error("Implementer and auditor identities must differ.");
-  stringArray(value.requiredGateIds, "requiredGateIds");
-  stringArray(value.guarantees, "guarantees");
+  const gateIds = stringArray(value.requiredGateIds, "requiredGateIds");
+  if (gateIds.length === 0 || !gateIds.every((id) => GATE_ID.test(id))) throw new Error("requiredGateIds must contain valid gate identifiers.");
+  const guarantees = stringArray(value.guarantees, "guarantees");
+  if (guarantees.length === 0 || !guarantees.every((id) => GUARANTEE_ID.test(id))) throw new Error("guarantees must contain valid guarantee identifiers.");
   digest(value.candidateDigest, "candidateDigest");
   if (typeof value.nonce !== "string" || !/^[A-Za-z0-9_-]{16,128}$/.test(value.nonce)) throw new Error("Invalid replay nonce.");
   if (typeof value.expiresAt !== "string" || !Number.isFinite(Date.parse(value.expiresAt))) throw new Error("Invalid manifest expiry.");
   if (typeof value.commitSubject !== "string" || value.commitSubject.length < 1 || value.commitSubject.length > 72 || /[\r\n]/.test(value.commitSubject)) throw new Error("Invalid commit subject.");
   return value as unknown as ProtectedChangeManifest;
+}
+
+export function loadProtectedChangeManifest(path: string): ProtectedChangeManifest {
+  return parseProtectedChangeManifest(parseJson(path));
 }
 
 function loadSignerPolicy(root: string): SignerPolicy {
@@ -252,6 +383,17 @@ export function canonicalCandidateDigest(manifest: Pick<ProtectedChangeManifest,
     schema: "protected-change-candidate@1",
     baseCommit: manifest.repository.baseCommit,
     payloadPaths: [...manifest.payloadPaths].sort((left, right) => left.path.localeCompare(right.path)),
+  }));
+}
+
+export function canonicalCandidateSourceDigest(root: string, manifest: ProtectedChangeManifest): string {
+  const tree = git(realpathSync(root), ["rev-parse", `${manifest.repository.baseCommit}^{tree}`]);
+  if (tree.status !== 0 || !/^[0-9a-f]{40,64}$/.test(tree.stdout.trim())) throw new Error("Cannot resolve the candidate base tree.");
+  return sha256(stableJson({
+    schema: "protected-candidate-source@1",
+    baseTree: tree.stdout.trim(),
+    candidateDigest: manifest.candidateDigest,
+    manifestDigest: protectedChangeManifestDigest(manifest),
   }));
 }
 
@@ -314,7 +456,7 @@ function verifyPayload(root: string, manifest: ProtectedChangeManifest, errors: 
   if (canonicalCandidateDigest(manifest) !== manifest.candidateDigest) errors.push("Candidate digest does not match the manifest payload records.");
   const protectedManifest = loadProtectedManifest(root);
   const allowedGates = new Set(protectedManifest.allowedGateIds);
-  for (const id of manifest.requiredGateIds) if (!allowedGates.has(id) || !(id in RERUNNABLE_GATES)) errors.push(`Gate ${id} is not allowlisted.`);
+  for (const id of manifest.requiredGateIds) if (!allowedGates.has(id) || !(id in GATE_POLICIES)) errors.push(`Gate ${id} is not allowlisted.`);
   for (const entry of manifest.payloadPaths) {
     try {
       const path = containedPath(root, entry.path, entry.operation === "delete");
@@ -341,6 +483,17 @@ function artifactPaths(manifest: ProtectedChangeManifest): readonly string[] {
   return Object.values(manifest.controllerArtifacts).sort();
 }
 
+function expectedControllerArtifacts(changeId: string): ProtectedChangeManifest["controllerArtifacts"] {
+  const root = `fleet/protected-changes/${changeId}`;
+  return {
+    manifest: `${root}/manifest.json`,
+    audit: `${root}/audit.json`,
+    evidence: `${root}/evidence.json`,
+    approval: `${root}/approval.json`,
+    approvalSignature: `${root}/approval.sig`,
+  };
+}
+
 function loadAudit(root: string, path: string): AuditReceipt {
   const value = record(parseJson(containedPath(root, path, false)), "audit receipt");
   exactKeys(value, ["schema", "changeId", "manifestDigest", "candidateDigest", "auditorId", "implementerId", "baseCommit", "exactPaths", "structuralChecks", "dispositions", "findings", "clarificationProposal", "outcome", "observedAt"], "audit receipt");
@@ -364,8 +517,34 @@ function loadEvidence(root: string, path: string): EvidenceReceipt {
   const value = record(parseJson(containedPath(root, path, false)), "evidence receipt");
   exactKeys(value, ["schema", "changeId", "manifestDigest", "candidateDigest", "baseCommit", "environment", "gates", "observedAt"], "evidence receipt");
   exactKeys(record(value.environment, "evidence environment"), ["platform", "architecture", "runtime", "isolation"], "evidence environment");
+  if (value.schema !== "protected-change-evidence@1" && value.schema !== "protected-change-evidence@2") throw new Error("Unsupported protected change evidence schema.");
   if (!Array.isArray(value.gates)) throw new Error("Evidence gates must be an array.");
-  for (const [index, item] of value.gates.entries()) exactKeys(record(item, `evidence gates[${index}]`), ["id", "status", "evidenceDigest", "observedAt"], `evidence gates[${index}]`);
+  for (const [index, item] of value.gates.entries()) {
+    const gate = record(item, `evidence gates[${index}]`);
+    if (value.schema === "protected-change-evidence@1") {
+      exactKeys(gate, ["id", "status", "evidenceDigest", "observedAt"], `evidence gates[${index}]`);
+      continue;
+    }
+    if (gate.verification === "controller-rerun") {
+      exactKeys(gate, ["id", "status", "evidenceDigest", "observedAt", "verification"], `evidence gates[${index}]`);
+      continue;
+    }
+    exactKeys(gate, ["id", "status", "evidenceDigest", "observedAt", "verification", "impactDigest", "consumers"], `evidence gates[${index}]`);
+    if (gate.verification !== "external-candidate-receipts" || !Array.isArray(gate.consumers) || gate.consumers.length === 0) throw new Error(`evidence gates[${index}] has an invalid external verification contract.`);
+    digest(gate.impactDigest, "External evidence impact digest");
+    for (const [consumerIndex, item] of gate.consumers.entries()) {
+      const consumer = record(item, `evidence gates[${index}].consumers[${consumerIndex}]`);
+      exactKeys(consumer, ["id", "consumerDigest", "command", "receipt"], `evidence gates[${index}].consumers[${consumerIndex}]`);
+      if (typeof consumer.id !== "string" || !GATE_ID.test(consumer.id)) throw new Error("External evidence consumer id is invalid.");
+      digest(consumer.consumerDigest, "External evidence consumer digest");
+      if (!Array.isArray(consumer.command) || consumer.command.length === 0 || !consumer.command.every((part) => typeof part === "string" && part.length > 0)) throw new Error("External evidence command is invalid.");
+      const receipt = record(consumer.receipt, "external evidence receipt reference");
+      exactKeys(receipt, ["path", "sha256"], "external evidence receipt reference");
+      const receiptPath = safePath(receipt.path, "external evidence receipt path");
+      if (!receiptPath.startsWith("fleet/.local/receipts/") || !receiptPath.endsWith(".candidate.json")) throw new Error("External evidence receipt path is outside the fixed local receipt directory.");
+      digest(receipt.sha256, "External evidence receipt digest");
+    }
+  }
   return value as unknown as EvidenceReceipt;
 }
 
@@ -401,13 +580,240 @@ function verifyAudit(root: string, manifest: ProtectedChangeManifest, manifestDi
   }
 }
 
-function verifyEvidence(manifest: ProtectedChangeManifest, manifestDigest: string, evidence: EvidenceReceipt, errors: string[]): void {
-  if (evidence.schema !== "protected-change-evidence@1" || evidence.changeId !== manifest.changeId || evidence.manifestDigest !== manifestDigest || evidence.candidateDigest !== manifest.candidateDigest || evidence.baseCommit !== manifest.repository.baseCommit) errors.push("Evidence receipt is not bound to this manifest, base, and candidate.");
+function parseCandidateCompatibilityReceipt(value: unknown): CandidateCompatibilityReceipt {
+  const receipt = record(value, "candidate compatibility receipt");
+  exactKeys(receipt, [
+    "schema", "candidate", "consumerId", "consumerDigest", "consumerCommit",
+    "consumerTreeDigest", "protectedManifestDigest", "dependencyBundle",
+    "environment", "command", "result", "observedAt", "evidence",
+  ], "candidate compatibility receipt");
+  if (receipt.schema !== "fleet-candidate-compatibility@1") throw new Error("Unsupported candidate compatibility receipt.");
+  const candidate = record(receipt.candidate, "candidate compatibility binding");
+  exactKeys(candidate, ["changeId", "baseCommit", "manifestDigest", "candidateDigest", "authoritySourceDigest", "expiresAt"], "candidate compatibility binding");
+  if (typeof candidate.changeId !== "string" || !CHANGE_ID.test(candidate.changeId) || typeof candidate.baseCommit !== "string" || !COMMIT.test(candidate.baseCommit)) throw new Error("Candidate compatibility binding identity is invalid.");
+  for (const key of ["manifestDigest", "candidateDigest", "authoritySourceDigest"] as const) digest(candidate[key], `candidate.${key}`);
+  if (typeof candidate.expiresAt !== "string" || !Number.isFinite(Date.parse(candidate.expiresAt))) throw new Error("Candidate compatibility expiry is invalid.");
+  if (typeof receipt.consumerId !== "string" || !GATE_ID.test(receipt.consumerId) || typeof receipt.consumerCommit !== "string" || !COMMIT.test(receipt.consumerCommit)) throw new Error("Candidate compatibility consumer identity is invalid.");
+  for (const key of ["consumerDigest", "consumerTreeDigest", "protectedManifestDigest"] as const) digest(receipt[key], key);
+  const dependencyBundle = record(receipt.dependencyBundle, "candidate dependency bundle");
+  exactKeys(dependencyBundle, ["path", "manifestSha256", "archiveSha256", "authorityPackagesDigest"], "candidate dependency bundle");
+  const bundlePath = safePath(dependencyBundle.path, "candidate dependency bundle path");
+  if (!bundlePath.startsWith("fleet/.local/dependency-bundles/")) throw new Error("Candidate dependency bundle is outside the fixed local bundle directory.");
+  digest(dependencyBundle.manifestSha256, "candidate dependency manifest digest");
+  digest(dependencyBundle.archiveSha256, "candidate dependency archive digest");
+  digest(dependencyBundle.authorityPackagesDigest, "candidate authority packages digest");
+  const environment = record(receipt.environment, "candidate compatibility environment");
+  exactKeys(environment, ["platform", "architecture", "runtime", "sandbox", "network", "sourceMount", "dependencyMount", "lifecycleScripts", "packageAuthority", "verifierImage"], "candidate compatibility environment");
+  if (environment.platform !== "linux" || environment.sandbox !== "linux-rootless-podman" || environment.network !== "none" || environment.sourceMount !== "read-only" || environment.dependencyMount !== "read-only" || environment.lifecycleScripts !== "disabled" || environment.packageAuthority !== "SOVERAIN2_ROOT-read-only-links" || typeof environment.verifierImage !== "string" || !IMAGE.test(environment.verifierImage)) throw new Error("Candidate compatibility receipt lacks the required Linux isolation contract.");
+  if (typeof environment.architecture !== "string" || environment.architecture.length === 0 || typeof environment.runtime !== "string" || environment.runtime.length === 0) throw new Error("Candidate compatibility environment identity is incomplete.");
+  if (!Array.isArray(receipt.command) || receipt.command.length === 0 || !receipt.command.every((part) => typeof part === "string" && part.length > 0)) throw new Error("Candidate compatibility command is invalid.");
+  if (receipt.result !== "pass" || typeof receipt.observedAt !== "string" || !Number.isFinite(Date.parse(receipt.observedAt))) throw new Error("Candidate compatibility receipt is not a timestamped pass.");
+  const evidence = record(receipt.evidence, "candidate compatibility evidence");
+  exactKeys(evidence, ["exitCode", "outputDigest", "excerpt", "log"], "candidate compatibility evidence");
+  if (evidence.exitCode !== 0 || typeof evidence.outputDigest !== "string" || !DIGEST.test(evidence.outputDigest) || typeof evidence.excerpt !== "string" || evidence.excerpt.length > 4_000) throw new Error("Candidate compatibility execution evidence is invalid.");
+  const log = record(evidence.log, "candidate compatibility log");
+  exactKeys(log, ["path", "sha256"], "candidate compatibility log");
+  const logPath = safePath(log.path, "candidate compatibility log path");
+  if (!logPath.startsWith("fleet/.local/verification-logs/") || !logPath.endsWith(".json")) throw new Error("Candidate compatibility log is outside the fixed local log directory.");
+  digest(log.sha256, "candidate compatibility log digest");
+  return receipt as unknown as CandidateCompatibilityReceipt;
+}
+
+function verifyDependencyBundleReference(root: string, receipt: CandidateCompatibilityReceipt): void {
+  const manifestPath = containedPath(root, `${receipt.dependencyBundle.path}/manifest.json`, false);
+  const archivePath = containedPath(root, `${receipt.dependencyBundle.path}/dependencies.tar`, false);
+  const manifestBytes = readFileSync(manifestPath);
+  if (sha256(manifestBytes) !== receipt.dependencyBundle.manifestSha256) throw new Error("dependency manifest bytes changed");
+  if (sha256(readFileSync(archivePath)) !== receipt.dependencyBundle.archiveSha256) throw new Error("dependency archive bytes changed");
+  const bundle = record(JSON.parse(manifestBytes.toString("utf8")), "dependency bundle");
+  exactKeys(bundle, ["schema", "consumer", "authority", "authorityPackages", "protectedManifestDigest", "packageManager", "packageJsonDigest", "lockfile", "verifierImage", "archive", "lifecycleScripts", "preparedAt"], "dependency bundle");
+  if (bundle.schema !== "fleet-dependency-bundle@1" || bundle.lifecycleScripts !== "disabled" || bundle.verifierImage !== receipt.environment.verifierImage || bundle.protectedManifestDigest !== receipt.protectedManifestDigest) throw new Error("dependency bundle contract differs");
+  const consumer = record(bundle.consumer, "dependency bundle consumer");
+  exactKeys(consumer, ["id", "digest", "commit", "treeDigest"], "dependency bundle consumer");
+  if (consumer.id !== receipt.consumerId || consumer.digest !== receipt.consumerDigest || consumer.commit !== receipt.consumerCommit || consumer.treeDigest !== receipt.consumerTreeDigest) throw new Error("dependency bundle consumer differs");
+  const authority = record(bundle.authority, "dependency bundle authority");
+  exactKeys(authority, ["kind", "changeId", "baseCommit", "manifestDigest", "candidateDigest", "authoritySourceDigest", "expiresAt"], "dependency bundle authority");
+  if (authority.kind !== "protected-candidate") throw new Error("dependency bundle authority is invalid.");
+  if (
+    authority.changeId !== receipt.candidate.changeId ||
+    authority.baseCommit !== receipt.candidate.baseCommit ||
+    authority.manifestDigest !== receipt.candidate.manifestDigest ||
+    authority.candidateDigest !== receipt.candidate.candidateDigest ||
+    authority.authoritySourceDigest !== receipt.candidate.authoritySourceDigest ||
+    authority.expiresAt !== receipt.candidate.expiresAt
+  ) throw new Error("dependency bundle candidate differs");
+  const authorityPackages = record(bundle.authorityPackages, "dependency authority packages");
+  exactKeys(authorityPackages, ["digest", "resolution", "dependencyArchive"], "dependency authority packages");
+  if (authorityPackages.digest !== receipt.dependencyBundle.authorityPackagesDigest || authorityPackages.resolution !== "canonical-read-only-links" || authorityPackages.dependencyArchive !== "excluded") throw new Error("dependency authority package binding differs");
+  if (authorityPackageSetDigest(root) !== receipt.dependencyBundle.authorityPackagesDigest) throw new Error("canonical package set differs from dependency evidence");
+  const archive = record(bundle.archive, "dependency bundle archive");
+  exactKeys(archive, ["path", "sha256"], "dependency bundle archive");
+  if (archive.path !== "dependencies.tar" || archive.sha256 !== receipt.dependencyBundle.archiveSha256) throw new Error("dependency bundle archive binding differs");
+  const preparedAt = typeof bundle.preparedAt === "string" ? Date.parse(bundle.preparedAt) : Number.NaN;
+  if (!Number.isFinite(preparedAt) || preparedAt > Date.parse(receipt.observedAt)) throw new Error("dependency bundle preparation follows verification");
+}
+
+function verifyVerificationLogReference(root: string, receipt: CandidateCompatibilityReceipt): void {
+  const bytes = readFileSync(containedPath(root, receipt.evidence.log.path, false));
+  if (sha256(bytes) !== receipt.evidence.log.sha256) throw new Error("verification log bytes changed");
+  const log = record(JSON.parse(bytes.toString("utf8")), "candidate verification log");
+  exactKeys(log, ["schema", "changeId", "authoritySourceDigest", "consumerId", "consumerDigest", "consumerCommit", "command", "dependencyBundle", "verifierImage", "executionNonce", "exitCode", "signal", "outputDigest", "observedAt", "stdout", "stderr"], "candidate verification log");
+  if (log.schema !== "fleet-candidate-verification-log@1" || log.changeId !== receipt.candidate.changeId || log.authoritySourceDigest !== receipt.candidate.authoritySourceDigest) throw new Error("verification log candidate binding differs");
+  if (log.consumerId !== receipt.consumerId || log.consumerDigest !== receipt.consumerDigest || log.consumerCommit !== receipt.consumerCommit || stableJson(log.command) !== stableJson(receipt.command)) throw new Error("verification log consumer binding differs");
+  const dependencyBundle = record(log.dependencyBundle, "verification log dependency bundle");
+  exactKeys(dependencyBundle, ["manifestSha256", "archiveSha256", "authorityPackagesDigest"], "verification log dependency bundle");
+  if (stableJson(dependencyBundle) !== stableJson({
+    manifestSha256: receipt.dependencyBundle.manifestSha256,
+    archiveSha256: receipt.dependencyBundle.archiveSha256,
+    authorityPackagesDigest: receipt.dependencyBundle.authorityPackagesDigest,
+  })) throw new Error("verification log dependency binding differs");
+  if (log.verifierImage !== receipt.environment.verifierImage) throw new Error("verification log image binding differs");
+  if (typeof log.executionNonce !== "string" || !/^[0-9a-f]{32}$/.test(log.executionNonce)) throw new Error("verification log nonce is invalid");
+  if (log.exitCode !== 0 || log.signal !== null || log.outputDigest !== receipt.evidence.outputDigest || log.observedAt !== receipt.observedAt) throw new Error("verification log result binding differs");
+  if (typeof log.stdout !== "string" || typeof log.stderr !== "string" || sha256(`${log.stdout}\0${log.stderr}`) !== receipt.evidence.outputDigest) throw new Error("verification log output digest differs");
+  if (`${log.stdout}${log.stderr}`.slice(-4_000) !== receipt.evidence.excerpt) throw new Error("verification log excerpt differs");
+  const identities = log.stdout.split(/\r?\n/).filter((line) => line.startsWith("FLEET_EXECUTION_METADATA\t"));
+  const parts = identities.length === 1 ? identities[0]!.split("\t") : [];
+  if (parts.length !== 6 || parts[1] !== log.executionNonce || parts[2] !== "linux" || receipt.environment.architecture !== parts[3] || receipt.environment.runtime !== `bun-${parts[4]};node-${parts[5]};shell-/bin/sh-ceu`) throw new Error("verification log workload identity differs");
+}
+
+function externalImpactDigest(root: string, manifest: ProtectedChangeManifest, consumers: readonly ExternalEvidenceConsumer[]): string {
+  const ordered = [...consumers].sort((left, right) => left.id.localeCompare(right.id));
+  return sha256(stableJson({
+    schema: "protected-change-consumer-impact@1",
+    manifestDigest: protectedChangeManifestDigest(manifest),
+    candidateDigest: manifest.candidateDigest,
+    authoritySourceDigest: canonicalCandidateSourceDigest(root, manifest),
+    consumers: ordered.map(({ id, consumerDigest, command }) => ({ id, consumerDigest, command })),
+  }));
+}
+
+function externalGateDigest(gate: Pick<ExternalEvidenceGate, "id" | "impactDigest" | "consumers">): string {
+  return sha256(stableJson({
+    schema: "protected-external-gate-evidence@1",
+    gateId: gate.id,
+    impactDigest: gate.impactDigest,
+    consumers: [...gate.consumers].sort((left, right) => left.id.localeCompare(right.id)),
+  }));
+}
+
+function verifyExternalGate(
+  root: string,
+  manifest: ProtectedChangeManifest,
+  manifestDigest: string,
+  gate: ExternalEvidenceGate,
+  evidenceObservedAt: string,
+  errors: string[],
+): void {
+  if (gate.consumers.length === 0 || new Set(gate.consumers.map((consumer) => consumer.id)).size !== gate.consumers.length || new Set(gate.consumers.map((consumer) => consumer.receipt.path)).size !== gate.consumers.length) {
+    errors.push(`External gate ${gate.id} requires unique consumers and receipt paths.`);
+    return;
+  }
+  const policy = GATE_POLICIES[gate.id];
+  if (!policy || policy.kind !== "external-candidate-receipts") {
+    errors.push(`External gate ${gate.id} has no external policy.`);
+    return;
+  }
+  const expectedConsumers = [...policy.requiredConsumers].sort((left, right) => left.id.localeCompare(right.id));
+  const actualConsumers = [...gate.consumers].sort((left, right) => left.id.localeCompare(right.id));
+  if (actualConsumers.length !== expectedConsumers.length || actualConsumers.some((consumer, index) => consumer.id !== expectedConsumers[index]!.id || stableJson(consumer.command) !== stableJson(expectedConsumers[index]!.command))) errors.push(`External gate ${gate.id} does not contain the exact required consumer commands.`);
+  if (externalGateDigest(gate) !== gate.evidenceDigest) errors.push(`External gate ${gate.id} evidence digest differs from its consumer bindings.`);
+  if (externalImpactDigest(root, manifest, gate.consumers) !== gate.impactDigest) errors.push(`External gate ${gate.id} impact digest differs from its candidate and consumers.`);
+  const expectedSourceDigest = canonicalCandidateSourceDigest(root, manifest);
+  const expectedProtectedManifestDigest = protectedManifestDigest(loadProtectedManifest(root));
+  const gateTime = Date.parse(gate.observedAt);
+  const evidenceTime = Date.parse(evidenceObservedAt);
+  if (!Number.isFinite(gateTime) || !Number.isFinite(evidenceTime) || gateTime > evidenceTime || evidenceTime > Date.now()) errors.push(`External gate ${gate.id} has an invalid observation order.`);
+  for (const consumer of gate.consumers) {
+    try {
+      const receiptPath = containedPath(root, consumer.receipt.path, false);
+      const bytes = readFileSync(receiptPath);
+      if (sha256(bytes) !== consumer.receipt.sha256) throw new Error("referenced receipt bytes changed");
+      const receipt = parseCandidateCompatibilityReceipt(JSON.parse(bytes.toString("utf8")));
+      if (
+        receipt.candidate.changeId !== manifest.changeId ||
+        receipt.candidate.baseCommit !== manifest.repository.baseCommit ||
+        receipt.candidate.manifestDigest !== manifestDigest ||
+        receipt.candidate.candidateDigest !== manifest.candidateDigest ||
+        receipt.candidate.authoritySourceDigest !== expectedSourceDigest
+      ) throw new Error("receipt candidate binding differs");
+      if (receipt.candidate.expiresAt !== manifest.expiresAt || Date.parse(receipt.candidate.expiresAt) <= Date.now()) throw new Error("receipt candidate is expired or has the wrong expiry");
+      if (receipt.protectedManifestDigest !== expectedProtectedManifestDigest) throw new Error("receipt protected manifest differs");
+      if (receipt.consumerId !== consumer.id || receipt.consumerDigest !== consumer.consumerDigest || stableJson(receipt.command) !== stableJson(consumer.command)) throw new Error("receipt consumer binding differs");
+      verifyDependencyBundleReference(root, receipt);
+      verifyVerificationLogReference(root, receipt);
+      const receiptTime = Date.parse(receipt.observedAt);
+      if (!Number.isFinite(receiptTime) || receiptTime > gateTime) throw new Error("receipt observation follows its gate");
+    } catch (error) {
+      errors.push(`External gate ${gate.id} consumer ${consumer.id} is invalid: ${error instanceof Error ? error.message : String(error)}.`);
+    }
+  }
+}
+
+export function buildExternalCandidateGate(options: {
+  readonly root?: string;
+  readonly changeId: string;
+  readonly receiptPaths: readonly string[];
+}): ExternalEvidenceGate {
+  const root = realpathSync(resolve(options.root ?? REPO_ROOT));
+  const check = verifyProtectedChange({ root, changeId: options.changeId, requireArtifacts: false });
+  if (!check.ok) throw new Error(check.errors.join("\n"));
+  if (options.receiptPaths.length === 0) throw new Error("At least one candidate compatibility receipt is required.");
+  const manifest = loadProtectedChangeManifest(join(root, "fleet/protected-changes", options.changeId, "manifest.json"));
+  const consumers = options.receiptPaths.map((inputPath) => {
+    const path = safePath(inputPath, "candidate compatibility receipt path");
+    if (!path.startsWith("fleet/.local/receipts/") || !path.endsWith(".candidate.json")) throw new Error("Candidate compatibility receipt is outside the fixed local receipt directory.");
+    const bytes = readFileSync(containedPath(root, path, false));
+    const receipt = parseCandidateCompatibilityReceipt(JSON.parse(bytes.toString("utf8")));
+    return {
+      id: receipt.consumerId,
+      consumerDigest: receipt.consumerDigest,
+      command: receipt.command,
+      receipt: { path, sha256: sha256(bytes) },
+      observedAt: receipt.observedAt,
+    };
+  }).sort((left, right) => left.id.localeCompare(right.id));
+  const gateSeed = {
+    id: "impacted-consumers-linux",
+    status: "pass" as const,
+    observedAt: consumers.map((consumer) => consumer.observedAt).sort().at(-1)!,
+    verification: "external-candidate-receipts" as const,
+    consumers: consumers.map(({ observedAt: _observedAt, ...consumer }) => consumer),
+  };
+  const impactDigest = externalImpactDigest(root, manifest, gateSeed.consumers);
+  const gateWithImpact = { ...gateSeed, impactDigest };
+  const gate: ExternalEvidenceGate = { ...gateWithImpact, evidenceDigest: externalGateDigest(gateWithImpact) };
+  const errors: string[] = [];
+  verifyExternalGate(root, manifest, protectedChangeManifestDigest(manifest), gate, gate.observedAt, errors);
+  if (errors.length > 0) throw new Error(errors.join("\n"));
+  return gate;
+}
+
+function verifyEvidence(root: string, manifest: ProtectedChangeManifest, manifestDigest: string, evidence: EvidenceReceipt, errors: string[]): void {
+  if (evidence.changeId !== manifest.changeId || evidence.manifestDigest !== manifestDigest || evidence.candidateDigest !== manifest.candidateDigest || evidence.baseCommit !== manifest.repository.baseCommit) errors.push("Evidence receipt is not bound to this manifest, base, and candidate.");
   const gates = new Map((evidence.gates ?? []).map((gate) => [gate.id, gate]));
-  if (!samePaths([...gates.keys()], manifest.requiredGateIds)) errors.push("Evidence gate IDs do not exactly equal the required gate IDs.");
+  if (gates.size !== evidence.gates.length || !samePaths([...gates.keys()], manifest.requiredGateIds)) errors.push("Evidence gate IDs do not exactly equal the required unique gate IDs.");
   for (const id of manifest.requiredGateIds) {
     const gate = gates.get(id);
-    if (!gate || gate.status !== "pass" || !DIGEST.test(gate.evidenceDigest)) errors.push(`Required gate ${id} lacks passing digest-bound evidence.`);
+    if (!gate || gate.status !== "pass" || !DIGEST.test(gate.evidenceDigest)) {
+      errors.push(`Required gate ${id} lacks passing digest-bound evidence.`);
+      continue;
+    }
+    const policy = GATE_POLICIES[id];
+    if (!policy || policy.kind === "unavailable") {
+      errors.push(`Required gate ${id} has no completion contract.`);
+      continue;
+    }
+    if (evidence.schema === "protected-change-evidence@1") {
+      if (policy.kind !== "rerun") errors.push(`Required gate ${id} needs protected-change-evidence@2 external validation.`);
+      continue;
+    }
+    const gateV2 = gate as EvidenceGateV2;
+    if (policy.kind === "rerun" && gateV2.verification !== "controller-rerun") errors.push(`Required gate ${id} must use controller rerun verification.`);
+    if (policy.kind === "external-candidate-receipts") {
+      if (gateV2.verification !== "external-candidate-receipts") errors.push(`Required gate ${id} must use candidate receipt validation.`);
+      else verifyExternalGate(root, manifest, manifestDigest, gateV2, evidence.observedAt, errors);
+    }
   }
 }
 
@@ -456,9 +862,12 @@ export function verifyProtectedChange(options: { readonly root?: string; readonl
   if (manifest.changeId !== options.changeId) errors.push("Manifest change id does not match its controller path.");
   const expectedManifestPath = normalizePath(relative(root, manifestPath));
   if (manifest.controllerArtifacts.manifest !== expectedManifestPath) errors.push("Manifest artifact path does not name the loaded manifest.");
+  if (stableJson(manifest.controllerArtifacts) !== stableJson(expectedControllerArtifacts(manifest.changeId))) errors.push("Controller artifacts must remain inside the fixed change directory.");
   verifyPayload(root, manifest, errors);
   const protectedManifest = loadProtectedManifest(root);
-  const governance = manifest.payloadPaths.map((entry) => entry.path).filter((path) => isGovernancePath(path, protectedManifest));
+  const proposalRoot = `${normalizePath(protectedManifest.proposalRoot).replace(/\/+$/u, "")}/`;
+  if (!manifest.proposal.path.startsWith(proposalRoot)) errors.push("Proposal path is outside the configured proposal root.");
+  const governance = [...manifest.payloadPaths.map((entry) => entry.path), ...artifactPaths(manifest)].filter((path) => isGovernancePath(path, protectedManifest));
   if (governance.length > 0) errors.push(`Receipt route cannot modify governance paths: ${governance.join(", ")}`);
   const requireArtifacts = options.requireArtifacts ?? true;
   let auditDigest: string | undefined;
@@ -473,7 +882,7 @@ export function verifyProtectedChange(options: { readonly root?: string; readonl
       const audit = loadAudit(root, manifest.controllerArtifacts.audit);
       const evidence = loadEvidence(root, manifest.controllerArtifacts.evidence);
       verifyAudit(root, manifest, manifestDigest, audit, errors);
-      verifyEvidence(manifest, manifestDigest, evidence, errors);
+      verifyEvidence(root, manifest, manifestDigest, evidence, errors);
       const approval = loadApproval(root, manifest.controllerArtifacts.approval);
       approvalReceiptId = approval.receiptId;
       verifyApproval(root, manifest, manifestDigest, auditDigest, evidenceDigest, approval, errors);
@@ -495,6 +904,176 @@ export function verifyProtectedChange(options: { readonly root?: string; readonl
     ...(evidenceDigest ? { evidenceDigest } : {}),
     ...(approvalReceiptId ? { approvalReceiptId } : {}),
   };
+}
+
+function preparationPath(value: unknown, label: string): string {
+  const path = safePath(value, label);
+  if (path.split("/").some((part) => part === "" || part === "." || part.toLowerCase() === ".git")) throw new Error(`${label} has a reserved or ambiguous component.`);
+  return path;
+}
+
+function preparationContained(root: string, path: string, allowMissing = false): string {
+  preparationPath(path, "preparation path");
+  let cursor = realpathSync(root);
+  for (const part of path.split("/")) {
+    cursor = join(cursor, part);
+    try {
+      if (lstatSync(cursor).isSymbolicLink()) throw new Error(`${path} traverses a symlink.`);
+    } catch (error) {
+      if (allowMissing && (error as NodeJS.ErrnoException).code === "ENOENT") break;
+      throw error;
+    }
+  }
+  return resolve(root, path);
+}
+
+function preparationBytes(path: string): { readonly bytes: Buffer; readonly mode: "100644" | "100755" } {
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+  try {
+    const stat = fstatSync(fd);
+    if (!stat.isFile()) throw new Error(`${path} is not a regular source file.`);
+    if (stat.nlink !== 1) throw new Error(`${path} has multiple hard links.`);
+    return { bytes: readFileSync(fd), mode: (stat.mode & 0o111) === 0 ? "100644" : "100755" };
+  } finally { closeSync(fd); }
+}
+
+/**
+ * {<Preparation validates one explicit source map. ^contract ^candidate-preparation>}
+ * {<It preserves the source checkout and index. ^preservation>}
+ * {<Freeze issues no audit or approval receipt. ^constraint>}
+ * {<Governance payloads remain forbidden. ^constraint>}
+ * {<Preflight stays read-only unless execute is true. ^constraint>}
+ */
+export function prepareProtectedChange(options: {
+  readonly root?: string;
+  readonly changeId: string;
+  readonly inputPath: string;
+  readonly execute?: boolean;
+}): { readonly status: "ready" | "frozen"; readonly candidateRoot: string; readonly branch: string; readonly candidateDigest: string; readonly payloadPaths: readonly string[]; readonly frozen?: { readonly script: string; readonly patch: string; readonly patchDigest: string } } {
+  const root = realpathSync(resolve(options.root ?? REPO_ROOT));
+  if (!CHANGE_ID.test(options.changeId)) throw new Error("Invalid protected change id.");
+  for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES"]) {
+    if (process.env[name]) throw new Error(`Preparation refuses inherited ${name}.`);
+  }
+  const topLevel = git(root, ["rev-parse", "--show-toplevel"]);
+  if (topLevel.status !== 0 || realpathSync(topLevel.stdout.trim()) !== root) throw new Error("Preparation root must be the repository worktree root.");
+  const inputPath = preparationContained(root, preparationPath(options.inputPath, "inputPath"));
+  const input = record(JSON.parse(preparationBytes(inputPath).bytes.toString("utf8")), "preparation");
+  exactKeys(input, ["schema", "manifest", "sources"], "preparation");
+  if (input.schema !== "protected-change-preparation@1") throw new Error("Unsupported preparation schema.");
+  const pinned = record(input.manifest, "preparation.manifest");
+  exactKeys(pinned, ["path", "sha256"], "preparation.manifest");
+  const manifestPath = preparationContained(root, preparationPath(pinned.path, "preparation.manifest.path"));
+  const manifestBytes = preparationBytes(manifestPath).bytes;
+  if (sha256(manifestBytes) !== digest(pinned.sha256, "preparation.manifest.sha256")) throw new Error("Preparation manifest bytes changed.");
+  const manifest = parseProtectedChangeManifest(JSON.parse(manifestBytes.toString("utf8")));
+  const candidateRoot = preparationContained(root, `.worktrees/protected-${options.changeId}`, true);
+  const branch = `codex/protected-${options.changeId}`;
+  if (manifest.changeId !== options.changeId || manifest.repository.root !== candidateRoot) throw new Error("Preparation manifest does not name the fixed isolated candidate.");
+  if (stableJson(manifest.controllerArtifacts) !== stableJson(expectedControllerArtifacts(options.changeId))) throw new Error("Preparation artifacts must remain inside the fixed change directory.");
+  if (Date.parse(manifest.expiresAt) <= Date.now()) throw new Error("Preparation manifest expired.");
+  if (canonicalCandidateDigest(manifest) !== manifest.candidateDigest) throw new Error("Preparation candidate digest differs.");
+  const head = git(root, ["rev-parse", "HEAD"]);
+  if (head.status !== 0 || head.stdout.trim() !== manifest.repository.baseCommit) throw new Error("Preparation base differs from the source HEAD.");
+  const policyBytes = new Map<string, Buffer>();
+  for (const path of ["fleet/config/protected-surface.manifest.json", "fleet/config/signer-policy.json"]) {
+    const atBase = git(root, ["show", `${manifest.repository.baseCommit}:${path}`]);
+    const current = preparationBytes(preparationContained(root, path)).bytes;
+    if (atBase.status !== 0 || sha256(atBase.stdout) !== sha256(current)) throw new Error(`Preparation policy differs from the pinned base: ${path}`);
+    policyBytes.set(path, current);
+  }
+  const policy = loadProtectedManifest(root);
+  const pinnedPolicy = JSON.parse(policyBytes.get("fleet/config/protected-surface.manifest.json")!.toString("utf8"));
+  if (stableJson(policy) !== stableJson(pinnedPolicy)) throw new Error("Preparation policy changed while reading.");
+  const proposalRoot = `${normalizePath(policy.proposalRoot).replace(/\/+$/u, "")}/`;
+  if (!manifest.proposal.path.startsWith(proposalRoot)) throw new Error("Preparation proposal is outside the configured proposal root.");
+  if (manifest.requiredGateIds.length === 0 || manifest.guarantees.length === 0) throw new Error("Preparation requires gates and guarantees.");
+  for (const id of manifest.requiredGateIds) {
+    if (!policy.allowedGateIds.includes(id) || !(id in GATE_POLICIES)) throw new Error(`Preparation gate is not allowlisted: ${id}`);
+  }
+  const paths = manifest.payloadPaths.map((entry) => preparationPath(entry.path, "payload path"));
+  if ([...paths, ...artifactPaths(manifest)].some((path) => isGovernancePath(path, policy))) throw new Error("Preparation cannot modify governance paths.");
+  const allPaths = [...paths, ...artifactPaths(manifest).map((path) => preparationPath(path, "controller artifact"))].sort();
+  for (let index = 0; index < allPaths.length; index += 1) {
+    const path = allPaths[index]!;
+    if (path.startsWith(".worktrees/") || path.startsWith("fleet/.local/") || path.split("/").at(-1)?.toLowerCase() === ".gitattributes" || allPaths[index + 1]?.startsWith(`${path}/`)) throw new Error("Preparation contains reserved or overlapping targets.");
+  }
+  for (const path of artifactPaths(manifest)) if (baseEntry(root, manifest.repository.baseCommit, path) !== null) throw new Error("Preparation controller artifacts already exist at the base.");
+  if (!Array.isArray(input.sources)) throw new Error("Preparation sources must be an array.");
+  const sources = new Map<string, { readonly bytes: Buffer; readonly mode: "100644" | "100755" }>();
+  for (const value of input.sources) {
+    const source = record(value, "preparation source");
+    exactKeys(source, ["path", "source"], "preparation source");
+    const path = preparationPath(source.path, "source target");
+    if (sources.has(path)) throw new Error("Preparation has duplicate source targets.");
+    const sourcePath = preparationContained(root, preparationPath(source.source, "source path"));
+    sources.set(path, preparationBytes(sourcePath));
+  }
+  if (!samePaths([...sources.keys()], manifest.payloadPaths.filter((entry) => entry.operation !== "delete").map((entry) => entry.path))) throw new Error("Preparation source targets differ from the payload.");
+  for (const entry of manifest.payloadPaths) {
+    const source = sources.get(entry.path);
+    if (source && (sha256(source.bytes) !== entry.sha256 || source.mode !== entry.mode)) throw new Error(`Preparation source bytes or mode changed: ${entry.path}`);
+    const components = entry.path.split("/");
+    for (let length = 1; length < components.length; length += 1) {
+      const parent = baseEntry(root, manifest.repository.baseCommit, components.slice(0, length).join("/"));
+      if (parent !== null && parent.type !== "tree") throw new Error(`Preparation target parent is not a directory at base: ${entry.path}`);
+    }
+    const before = baseEntry(root, manifest.repository.baseCommit, entry.path);
+    if (before !== null && (before.type !== "blob" || !["100644", "100755"].includes(before.mode))) throw new Error(`Preparation target is not a regular file at base: ${entry.path}`);
+    if ((entry.operation === "add") !== (before === null)) throw new Error(`Preparation operation differs from the base: ${entry.path}`);
+  }
+  const proposal = sources.get(manifest.proposal.path)?.bytes;
+  const proposalAtBase = proposal ? null : git(root, ["show", `${manifest.repository.baseCommit}:${manifest.proposal.path}`]);
+  if ((!proposal && proposalAtBase?.status !== 0) || sha256(proposal ?? proposalAtBase!.stdout) !== manifest.proposal.sha256 || manifest.payloadPaths.some((entry) => entry.path === manifest.proposal.path && entry.operation === "delete")) throw new Error("Preparation proposal digest differs.");
+  const branchCheck = git(root, ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`]);
+  if (branchCheck.status !== 1) throw new Error("Preparation branch already exists or cannot be inspected.");
+  try { lstatSync(candidateRoot); throw new Error("Preparation candidate already exists."); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+  const attributes = git(root, ["ls-tree", "-r", "--name-only", manifest.repository.baseCommit]);
+  const filters = git(root, ["config", "--get-regexp", "^filter\\..*\\.(clean|smudge|process)$"]);
+  const autocrlf = git(root, ["config", "--get", "core.autocrlf"]);
+  const externalAttributes = git(root, ["config", "--get", "core.attributesFile"]);
+  if (attributes.status !== 0 || attributes.stdout.split(/\r?\n/).some((path) => path.toLowerCase() === ".gitattributes" || path.toLowerCase().endsWith("/.gitattributes")) || filters.status !== 1 || ![0, 1].includes(autocrlf.status ?? -1) || !["", "false"].includes(autocrlf.stdout.trim()) || externalAttributes.status !== 1) throw new Error("Preparation requires an unfiltered Git checkout without attribute transformations.");
+  const result = { candidateRoot, branch, candidateDigest: manifest.candidateDigest, payloadPaths: paths };
+  if (!options.execute) return { status: "ready", ...result };
+  mkdirSync(preparationContained(root, ".worktrees", true), { recursive: true });
+  const created = git(root, ["-c", "core.hooksPath=/dev/null", "worktree", "add", "-b", branch, candidateRoot, manifest.repository.baseCommit]);
+  if (created.status !== 0) throw new Error(`Cannot create preparation worktree: ${(created.stderr || created.stdout).trim()}`);
+  try {
+    const ignored = git(candidateRoot, ["check-ignore", "--no-index", "--", ...paths, manifest.controllerArtifacts.manifest]);
+    if (ignored.status !== 1) throw new Error("Preparation refuses ignored targets.");
+    for (const entry of manifest.payloadPaths) {
+      const target = preparationContained(candidateRoot, entry.path, entry.operation === "add");
+      if (entry.operation === "add") {
+        try { lstatSync(target); throw new Error(`Preparation addition already exists: ${entry.path}`); }
+        catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+      } else {
+        if (!lstatSync(target).isFile()) throw new Error(`Preparation target is not regular: ${entry.path}`);
+        const actual = git(candidateRoot, ["hash-object", "--no-filters", "--", entry.path]);
+        const expected = git(root, ["rev-parse", `${manifest.repository.baseCommit}:${entry.path}`]);
+        if (actual.status !== 0 || expected.status !== 0 || actual.stdout.trim() !== expected.stdout.trim()) throw new Error(`Preparation target changed after checkout: ${entry.path}`);
+      }
+      if (entry.operation === "delete") { rmSync(target); continue; }
+      mkdirSync(dirname(target), { recursive: true });
+      preparationContained(candidateRoot, entry.path, true);
+      const temporary = `${target}.prepare-${randomUUID()}`;
+      let temporaryCreated = false;
+      try {
+        writeFileSync(temporary, sources.get(entry.path)!.bytes, { flag: "wx", mode: entry.mode === "100755" ? 0o755 : 0o644 });
+        temporaryCreated = true;
+        chmodSync(temporary, entry.mode === "100755" ? 0o755 : 0o644);
+        renameSync(temporary, target);
+        temporaryCreated = false;
+      } finally { if (temporaryCreated) rmSync(temporary, { force: true }); }
+    }
+    const targetManifest = preparationContained(candidateRoot, manifest.controllerArtifacts.manifest, true);
+    mkdirSync(dirname(targetManifest), { recursive: true });
+    writeFileSync(targetManifest, manifestBytes, { flag: "wx", mode: 0o644 });
+    const frozen = freezeProtectedChange({ root: candidateRoot, changeId: options.changeId });
+    return { status: "frozen", ...result, frozen };
+  } catch (error) {
+    throw new Error(`Preparation stopped; inspect the isolated draft at ${candidateRoot}. No approval or commit was created. ${error instanceof Error ? error.message : String(error)}`);
+  }
 }
 
 function frozenRoot(root: string, changeId: string): string {
@@ -571,12 +1150,22 @@ function recordReplay(root: string, policy: SignerPolicy, nonce: string, receipt
 }
 
 function rerunGates(root: string, manifest: ProtectedChangeManifest): void {
+  const manifestDigest = protectedChangeManifestDigest(manifest);
+  const evidence = loadEvidence(root, manifest.controllerArtifacts.evidence);
+  const gates = new Map(evidence.gates.map((gate) => [gate.id, gate]));
   for (const id of manifest.requiredGateIds) {
-    const argv = RERUNNABLE_GATES[id];
-    if (argv === undefined) throw new Error(`Gate ${id} has no controller policy.`);
-    if (argv === null) continue;
-    const result = run(root, argv);
-    if (result.status !== 0) throw new Error(`Gate ${id} failed:\n${`${result.stdout ?? ""}\n${result.stderr ?? ""}`.trim().slice(-8000)}`);
+    const policy = GATE_POLICIES[id];
+    if (!policy || policy.kind === "unavailable") throw new Error(`Gate ${id} has no controller completion contract.`);
+    if (policy.kind === "rerun") {
+      const result = run(root, policy.argv);
+      if (result.status !== 0) throw new Error(`Gate ${id} failed:\n${`${result.stdout ?? ""}\n${result.stderr ?? ""}`.trim().slice(-8000)}`);
+      continue;
+    }
+    const gate = gates.get(id);
+    if (evidence.schema !== "protected-change-evidence@2" || !gate || !("verification" in gate) || gate.verification !== "external-candidate-receipts") throw new Error(`Gate ${id} lacks its external validation contract.`);
+    const errors: string[] = [];
+    verifyExternalGate(root, manifest, manifestDigest, gate, evidence.observedAt, errors);
+    if (errors.length > 0) throw new Error(`Gate ${id} external validation failed:\n${errors.join("\n")}`);
   }
 }
 
