@@ -1,0 +1,155 @@
+#!renown/1.1
+# Prompt history archive repair
+
+{<record: prompt-history-repair
+schema: soverain/prompt-history-repair-report@1
+task: r04d
+scope: scopes/clean-main/prompt-history-repair-20260914.rn
+scope-commit: 850a4bad2aab9141a2b89a0aecac3162ee4b4cd7
+source-head: 699d51b5a25412bd24327dcae9734dde560c7371
+archive-commit: 6739f5284f4e3f69e505565432de12f970e2fa69
+archive-ref: refs/tags/archive/clean-main-20260914
+protected-manifest-digest: f4c3e8447461cc606d489df18bafbca083ecfd306b10228c278d6a034bef2c2a
+result: pass
+^report ^prompt-history>}
+
+## Repair
+
+{<Current prompt history still governs ordinary captures. ^contract ^current-history>}
+
+{<The archive fallback serves one named correction only. ^contract ^archive-fallback>}
+
+{<It activates only when current history lacks its declared divergence. ^contract ^archive-fallback>}
+
+{<The exact tag must resolve to the frozen commit. ^constraint ^archive>}
+
+{<The frozen commit must remain a Git commit object. ^constraint ^archive>}
+
+{<Followed history must equal three exact transitions. ^constraint ^history>}
+
+{<Those transitions capture, rename with divergence, then restore. ^evidence ^history>}
+
+{<Both historical blobs are read directly from Git. ^constraint ^bytes>}
+
+{<The correction body must equal the divergent blob exactly. ^constraint ^bytes>}
+
+{<Any missing or mismatched evidence returns an actionable violation. ^contract ^failure>}
+
+{<No unrestricted ref search can supply substitute history. ^constraint ^refs>}
+
+## Exact source
+
+{<record: source-path
+path: fleet/test/prompts-immutable.test.ts
+operation: modify
+preimage-sha256: baed95437c68d548c6e1f725230ee44e78d931c72375f06af700a3321052ad5b
+final-sha256: e8e228d323691e2e5036780afb20a090941858238d3ef9b808cabdf55ca8ad42
+mode: 100644
+^source ^digest>}
+
+{<record: source-path
+path: fleet/test/support/prompt-history-archive.ts
+operation: add
+final-sha256: b5ac03c52ad0c68db695cbc864862b37ec35f9bcbe497b9a2fe99c957c2af59d
+mode: 100644
+^source ^digest>}
+
+{<record: source-path
+path: fleet/test/prompt-history-archive.test.ts
+operation: add
+final-sha256: a2e2ae15886e43759e41f47c064f0fd5c91ce1c3bfccd4fe73e21c38f9767d0a
+mode: 100644
+^source ^digest>}
+
+{<All three source paths classify ordinary. ^evidence ^classification>}
+
+## Historical facts
+
+{<record: archive-evidence
+path: reviews/clean-main/completion/approved-20260914/prompt-history-repair/archived-path-evidence.json
+sha256: 3aa820077878e9410cf59bb8f8e7521c2263c9fbd47a657df040459faefd1af4
+receipt: .soverain-dev/clean-main-completion/approved-20260914/prompt-history-repair/archive-evidence-receipt.json
+receipt-sha256: 0dc8a179b8b37350bc2adae4a9d2134d0ede6cd7a22f905adaa7552335733784
+^evidence ^archive>}
+
+{<The artifact grants zero capabilities and no governance authority. ^constraint ^authority>}
+
+{<Archived history remains outside current canonical ancestry. ^evidence ^ancestry>}
+
+{<The original blob is 9cc710a45570693bc6548396ca6fabceb2b53fb1. ^evidence ^blob>}
+
+{<The divergent blob is ec53095442048badc58651504e0e35fbc0c49897. ^evidence ^blob>}
+
+{<The correction body equals that divergent blob byte-for-byte. ^evidence ^correction>}
+
+## Verification
+
+{<record: focused-final
+command: bun test fleet/test/prompt-history-archive.test.ts
+result: 6 pass, 0 fail, 23 assertions
+receipt: .soverain-dev/clean-main-completion/approved-20260914/prompt-history-repair/runs/focused-v3/result.json
+receipt-sha256: 11e915b751234d9c8b9204683909b6f86e9979303ad2c4a0afc29d5847f74f78
+guard-failures: 0
+^evidence ^test>}
+
+{<The fixtures cover exact reconstructed-history success. ^evidence ^fixture>}
+
+{<They retain ordinary single-blob and rewrite detection. ^evidence ^fixture>}
+
+{<They reject unrelated paths and unavailable commits. ^evidence ^fixture>}
+
+{<They reject missing or moved refs and transition mismatches. ^evidence ^fixture>}
+
+{<They reject mismatched declarations and altered correction bytes. ^evidence ^fixture>}
+
+{<record: prompt-immutability-final
+command: bun test fleet/test/prompts-immutable.test.ts
+result: 104 pass, 0 fail, 104 assertions
+receipt: .soverain-dev/clean-main-completion/approved-20260914/prompt-history-repair/runs/prompts-immutable-v2/result.json
+receipt-sha256: a1de452445a14e913a1bd319301863bcbd12aeb5df0208a6a46c06e433847aed
+guard-failures: 0
+^evidence ^test>}
+
+{<record: fleet-typecheck-final
+command: bun run fleet:typecheck
+exit: 0
+receipt: .soverain-dev/clean-main-completion/approved-20260914/prompt-history-repair/runs/fleet-typecheck-v2/result.json
+receipt-sha256: b2097644e0b6a6e216dc04f3384db15ebb17bad4b6cad17035ab038bec090f8e
+guard-failures: 0
+^evidence ^typecheck>}
+
+{<The exact prompt remains SHA256 95965889e0b3ea40ea3ad20bbcb9402f686526d90ff08691ac50ac88afd9c46e. ^evidence ^preservation>}
+
+{<Its correction remains SHA256 34d5dc7943d2c5d330497ebb829d6bd992a6a9019996397c411ac565584ce39d. ^evidence ^preservation>}
+
+{<Every final run preserved HEAD, index, archive, and owned bytes. ^evidence ^guard>}
+
+{<The execution boundary remained mode 0700 outside Git discovery. ^evidence ^boundary>}
+
+{<The first fixture setup run remains preserved as red evidence. ^evidence ^invalid-run>}
+
+{<Its orphan switch had already cleared the fixture index. ^finding ^fixture>}
+
+{<The redundant fixture removal then failed safely. ^finding ^fixture>}
+
+{<That invalid run recorded zero guard failures. ^evidence ^guard>}
+
+{<Its receipt SHA256 is 3af6d075851dbb1a1947e0632a117f1aa1ea035e92d739661b61aa65a01fe25b. ^evidence ^invalid-run>}
+
+{<No broad suite was repeated before combined verification. ^constraint ^scope>}
+
+## Remaining condition
+
+{<The exact archive tag and objects must remain recoverable. ^constraint ^dependency>}
+
+{<Their absence now produces exact restoration instructions. ^evidence ^failure>}
+
+{<Final combined candidate verification belongs to task r04e. ^dependency ^next>}
+
+## Retrieval debt
+
+{<Renown recall returned zero hits across ten scope records. ^fact ^retrieval-debt>}
+
+{<Ripgrep found the exact current validation branch. ^fact ^fallback>}
+
+{<Needed rags include prompt-history, archive-provenance, and correction-body. ^judgment ^confidence[0.98] ^retrieval-debt>}

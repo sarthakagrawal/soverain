@@ -56,6 +56,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { REPO_ROOT, sha256 } from "../src/util.ts";
+import { PRESERVED_PROMPT_ARCHIVE, readCurrentPromptHistory, verifyPromptArchiveBinding } from "./support/prompt-history-archive.ts";
 
 const PROMPTS_DIR = join(REPO_ROOT, "prompts");
 
@@ -66,30 +67,8 @@ function gitPorcelainStatus(relPath: string): string {
   return result.stdout.trim();
 }
 
-const ZERO_BLOB = "0".repeat(40);
-
-interface PromptHistory {
-  readonly original: string;
-  readonly current: string;
-  readonly blobs: readonly string[];
-}
-
-function promptHistory(relPath: string): PromptHistory {
-  const log = spawnSync("git", ["-C", REPO_ROOT, "log", "--follow", "--format=", "--raw", "--no-abbrev", "--", relPath], { encoding: "utf8" });
-  const transitions = log.stdout.split("\n").flatMap((line) => {
-    const match = /^:\d{6} \d{6} ([0-9a-f]{40}) ([0-9a-f]{40}) /.exec(line);
-    return match === null ? [] : [{ before: match[1]!, after: match[2]! }];
-  });
-  const oldest = transitions.at(-1);
-  if (oldest === undefined || oldest.after === ZERO_BLOB) throw new Error(`no captured blob history for ${relPath}`);
-  const current = spawnSync("git", ["-C", REPO_ROOT, "rev-parse", `HEAD:${relPath}`], { encoding: "utf8" });
-  if (current.status !== 0) throw new Error(`cannot resolve current prompt blob for ${relPath}`);
-  const blobs = new Set<string>();
-  for (const transition of transitions) {
-    if (transition.before !== ZERO_BLOB) blobs.add(transition.before);
-    if (transition.after !== ZERO_BLOB) blobs.add(transition.after);
-  }
-  return { original: oldest.after, current: current.stdout.trim(), blobs: [...blobs].sort() };
+function promptHistory(relPath: string) {
+  return readCurrentPromptHistory(REPO_ROOT, relPath);
 }
 
 interface PromptCorrection {
@@ -123,7 +102,11 @@ function promptHistoryViolation(relPath: string): string | null {
   if (self !== undefined) {
     const target = promptHistory(self.target);
     if (self.originalBlob !== target.original) return `${relPath}: declared original blob does not equal ${self.target}'s first capture`;
-    if (!target.blobs.includes(self.divergentBlob)) return `${relPath}: declared divergent blob is absent from ${self.target}'s history`;
+    if (!target.blobs.includes(self.divergentBlob)) {
+      if (self.path !== PRESERVED_PROMPT_ARCHIVE.correctionPath) return `${relPath}: declared divergent blob is absent from ${self.target}'s history`;
+      const archived = verifyPromptArchiveBinding(REPO_ROOT, PRESERVED_PROMPT_ARCHIVE, self);
+      return archived.ok ? null : `${relPath}: ${archived.error}`;
+    }
     const historical = spawnSync("git", ["-C", REPO_ROOT, "cat-file", "blob", self.divergentBlob], { encoding: "utf8" });
     if (historical.status !== 0 || self.body !== historical.stdout) return `${relPath}: preserved body does not equal divergent blob ${self.divergentBlob}`;
     return null;
