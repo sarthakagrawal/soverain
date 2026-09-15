@@ -69,6 +69,16 @@ type LocalFileDescriptor = ArtifactDescriptor & {
   readonly size: number;
 };
 
+export type TaskStateSnapshot = {
+  readonly taskIdAbsent: boolean;
+  readonly taskFailedAbsent: boolean;
+  readonly taskDatabase: LocalFileDescriptor | null;
+  readonly taskStatus: LocalFileDescriptor | null;
+  readonly taskStatusCanonicalSha256: string | null;
+  readonly taskStatusGeneratedAt: string | null;
+  readonly prerequisiteValidated: boolean;
+};
+
 type TransactionDefinition = {
   readonly schema: string;
   readonly status: string;
@@ -146,12 +156,7 @@ type Snapshot = {
   readonly hookPath: string;
   readonly hookFiles: readonly (ArtifactDescriptor & { readonly mode: string; readonly blob: string })[];
   readonly runtime: TransactionDefinition["runtime"];
-  readonly taskState: {
-    readonly taskIdAbsent: boolean;
-    readonly taskFailedAbsent: boolean;
-    readonly taskDatabase: LocalFileDescriptor | null;
-    readonly taskStatus: LocalFileDescriptor | null;
-  };
+  readonly taskState: TaskStateSnapshot;
   readonly preimageDigest: string;
   readonly candidatePayloadDigest: string;
   readonly entries: readonly TransactionEntry[];
@@ -331,6 +336,97 @@ function localFileDescriptor(root: string, relativePath: string): LocalFileDescr
     sha256: sha256File(absolute),
     mode: worktreeMode(absolute),
     size: metadata.size,
+  };
+}
+
+const GENERATED_STATUS_PREFIX = "> Generated: ";
+const CANONICAL_GENERATED_TIMESTAMP = "2000-01-01T00:00:00.000Z";
+
+export function inspectGeneratedTaskStatus(value: Uint8Array | string): { readonly generatedAt: string; readonly canonicalSha256: string; readonly size: number } {
+  const bytes = typeof value === "string" ? Buffer.from(value, "utf8") : Buffer.from(value);
+  const lineStarts = [0];
+  for (let index = 0; index < bytes.byteLength; index += 1) {
+    if (bytes[index] === 0x0a) lineStarts.push(index + 1);
+  }
+  const marker = Buffer.from("> Generated", "ascii");
+  const generatedIndexes = lineStarts.flatMap((start, index) => bytes.subarray(start, start + marker.byteLength).equals(marker) ? [index] : []);
+  invariant(generatedIndexes.length === 1, "task-status:generated-count");
+  invariant(generatedIndexes[0] === 2, "task-status:generated-position");
+  const lineStart = lineStarts[2] ?? -1;
+  const nextLine = bytes.indexOf(0x0a, lineStart);
+  const lineEnd = nextLine === -1 ? bytes.byteLength : nextLine;
+  const line = bytes.subarray(lineStart, lineEnd);
+  invariant(line.every((byte) => byte <= 0x7f), "task-status:generated-ascii");
+  const match = /^> Generated: (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z)$/.exec(line.toString("ascii"));
+  invariant(match, "task-status:generated-format");
+  const generatedAt = match[1] ?? "";
+  const milliseconds = Date.parse(generatedAt);
+  invariant(Number.isFinite(milliseconds) && new Date(milliseconds).toISOString() === generatedAt, "task-status:generated-value");
+  const timestampStart = lineStart + Buffer.byteLength(GENERATED_STATUS_PREFIX);
+  const canonical = Buffer.concat([
+    bytes.subarray(0, timestampStart),
+    Buffer.from(CANONICAL_GENERATED_TIMESTAMP, "ascii"),
+    bytes.subarray(lineEnd),
+  ]);
+  return { generatedAt, canonicalSha256: sha256Bytes(canonical), size: bytes.byteLength };
+}
+
+function assertGeneratedTaskStatus(root: string, state: TaskStateSnapshot, code: string): void {
+  const current = localFileDescriptor(root, "TASK_STATUS.md");
+  invariant(current && state.taskStatus, `${code}:missing`);
+  invariant(current.path === state.taskStatus.path, `${code}:path`);
+  invariant(current.mode === state.taskStatus.mode, `${code}:mode`);
+  invariant(current.size === state.taskStatus.size, `${code}:size`);
+  const inspected = inspectGeneratedTaskStatus(readFileSync(contained(root, "TASK_STATUS.md")));
+  invariant(inspected.canonicalSha256 === state.taskStatusCanonicalSha256, `${code}:content`);
+}
+
+async function generateTaskStatusReadOnly(root: string, database: LocalFileDescriptor): Promise<Buffer> {
+  const databasePath = checkComponents(root, database.path);
+  const generatorPath = checkComponents(root, "subagent/generate-plan.ts");
+  const generator = await import(`${pathToFileURL(generatorPath).href}?task-state=${sha256File(generatorPath)}`) as {
+    generateDevelopmentPlan: (database: unknown) => string;
+  };
+  const sqliteModule = "bun:sqlite";
+  const sqlite = await import(sqliteModule) as { Database: new (path: string, options: { readonly: boolean }) => { close: (throwOnError?: boolean) => void } };
+  const opened = new sqlite.Database(databasePath, { readonly: true });
+  try {
+    return Buffer.from(generator.generateDevelopmentPlan(opened), "utf8");
+  } finally {
+    opened.close(false);
+  }
+}
+
+export async function captureValidatedTaskState(root: string): Promise<TaskStateSnapshot> {
+  const taskDatabase = localFileDescriptor(root, "subagent_tasks.sqlite");
+  const taskStatus = localFileDescriptor(root, "TASK_STATUS.md");
+  const taskIdAbsent = !existsSync(join(root, ".task-id"));
+  const taskFailedAbsent = !existsSync(join(root, ".task-failed"));
+  if (!taskDatabase) {
+    return {
+      taskIdAbsent,
+      taskFailedAbsent,
+      taskDatabase,
+      taskStatus,
+      taskStatusCanonicalSha256: null,
+      taskStatusGeneratedAt: null,
+      prerequisiteValidated: true,
+    };
+  }
+  invariant(taskStatus, "task-state:status-required");
+  const current = inspectGeneratedTaskStatus(readFileSync(contained(root, taskStatus.path)));
+  const generated = inspectGeneratedTaskStatus(await generateTaskStatusReadOnly(root, taskDatabase));
+  invariant(current.canonicalSha256 === generated.canonicalSha256, "task-state:status-not-generated");
+  invariant(sameLocalFile(localFileDescriptor(root, taskDatabase.path), taskDatabase), "task-state:database-read-mutated");
+  invariant(sameLocalFile(localFileDescriptor(root, taskStatus.path), taskStatus), "task-state:status-read-mutated");
+  return {
+    taskIdAbsent,
+    taskFailedAbsent,
+    taskDatabase,
+    taskStatus,
+    taskStatusCanonicalSha256: current.canonicalSha256,
+    taskStatusGeneratedAt: current.generatedAt,
+    prerequisiteValidated: true,
   };
 }
 
@@ -631,8 +727,7 @@ async function buildSnapshot(options: TransactionOptions, definition: Transactio
   invariant(sha256File(definition.runtime.bunPath) === definition.runtime.sha256, "runtime:bun-digest");
   const bunVersion = run(definition.runtime.bunPath, ["--version"], { cwd: root });
   invariant(bunVersion.status === 0 && bunVersion.stdout.trim() === definition.runtime.version, "runtime:bun-version");
-  const taskDatabase = localFileDescriptor(root, "subagent_tasks.sqlite");
-  const taskStatus = localFileDescriptor(root, "TASK_STATUS.md");
+  const taskState = await captureValidatedTaskState(root);
 
   const signingFiles = listTracked(root, SIGNING_PACKET_PREFIX);
   const requiredSigningFiles = [
@@ -662,12 +757,7 @@ async function buildSnapshot(options: TransactionOptions, definition: Transactio
     hookPath: definition.hooks.configuredPath,
     hookFiles,
     runtime: definition.runtime,
-    taskState: {
-      taskIdAbsent: !existsSync(join(root, ".task-id")),
-      taskFailedAbsent: !existsSync(join(root, ".task-failed")),
-      taskDatabase,
-      taskStatus,
-    },
+    taskState,
     preimageDigest: sha256Bytes(stableJson(preimages)),
     candidatePayloadDigest: sha256Bytes(stableJson(candidates)),
     entries: definition.phaseOne.entries,
@@ -848,11 +938,11 @@ function sameLocalFile(left: LocalFileDescriptor | null, right: LocalFileDescrip
   return stableJson(left) === stableJson(right);
 }
 
-function predictPostCommitState(root: string, state: Snapshot["taskState"], runRoot: string): ArtifactDescriptor | null {
+export function predictPostCommitState(root: string, state: TaskStateSnapshot, runRoot: string): ArtifactDescriptor | null {
   invariant(sameLocalFile(localFileDescriptor(root, "subagent_tasks.sqlite"), state.taskDatabase), "task-state:database-changed");
   invariant(sameLocalFile(localFileDescriptor(root, "TASK_STATUS.md"), state.taskStatus), "task-state:status-changed");
   if (!state.taskDatabase) return null;
-  invariant(state.taskStatus, "task-state:status-required");
+  invariant(state.taskStatus && state.taskStatusCanonicalSha256 && state.prerequisiteValidated, "task-state:status-required");
   const output = join(runRoot, "predicted-task-status.md");
   const result = run(process.execPath, [join(root, "subagent/orchestrator-commands/generate-plan.ts"), "--output", output], {
     cwd: root,
@@ -860,13 +950,18 @@ function predictPostCommitState(root: string, state: Snapshot["taskState"], runR
   });
   const log = writeLog(join(runRoot, "post-commit-prediction.log"), `${result.stdout}${result.stderr}`);
   invariant(result.status === 0, "task-state:prediction-failed");
-  invariant(sha256File(output) === state.taskStatus.sha256, "task-state:prediction-differs");
+  invariant(sameLocalFile(localFileDescriptor(root, "subagent_tasks.sqlite"), state.taskDatabase), "task-state:prediction-database-changed");
+  invariant(sameLocalFile(localFileDescriptor(root, "TASK_STATUS.md"), state.taskStatus), "task-state:prediction-status-changed");
+  const predicted = inspectGeneratedTaskStatus(readFileSync(output));
+  invariant(predicted.size === state.taskStatus.size, "task-state:prediction-size");
+  invariant(predicted.canonicalSha256 === state.taskStatusCanonicalSha256, "task-state:prediction-content");
   return log;
 }
 
-function assertPostCommitState(root: string, state: Snapshot["taskState"]): void {
+export function assertPostCommitState(root: string, state: TaskStateSnapshot): void {
   invariant(sameLocalFile(localFileDescriptor(root, "subagent_tasks.sqlite"), state.taskDatabase), "postcommit:task-database");
-  invariant(sameLocalFile(localFileDescriptor(root, "TASK_STATUS.md"), state.taskStatus), "postcommit:task-status");
+  if (state.taskDatabase) assertGeneratedTaskStatus(root, state, "postcommit:task-status");
+  else invariant(sameLocalFile(localFileDescriptor(root, "TASK_STATUS.md"), state.taskStatus), "postcommit:task-status");
   invariant(!existsSync(join(root, ".task-id")), "postcommit:task-id");
   invariant(!existsSync(join(root, ".task-failed")), "postcommit:task-failed");
 }
