@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { load } from "cheerio";
 import { buildHTML, collectDocuments, projectDocument, writeViewer } from "./build";
@@ -71,6 +71,21 @@ describe("canonical Renown projection", () => {
 });
 
 describe("standalone artifact boundaries", () => {
+  test("project maturity metadata cannot change the research artifact", async () => {
+    const corpus = await mkdtemp(join(temporary, "metadata-"));
+    await mkdir(join(corpus, "research"));
+    await writeFile(join(corpus, "README.rn"), "#!renown/1.1\n{<Measured at first commit. ^maturity>}");
+    await writeFile(join(corpus, "research", "README.rn"), "#!renown/1.1\n{<A research document remains included. ^evidence>}");
+    const first = await collectDocuments(corpus);
+    expect(first.map(document => document.path)).toEqual(["research/README.rn"]);
+    const artifact = await buildHTML(first);
+    await writeFile(join(corpus, "README.rn"), "#!renown/1.1\n{<Measured at a later commit. ^maturity>}");
+    expect(await buildHTML(await collectDocuments(corpus))).toBe(artifact);
+    await writeFile(join(corpus, "research", "README.rn"), "#!renown/1.1\n{<Changed research remains observable. ^evidence>}");
+    expect(await buildHTML(await collectDocuments(corpus))).not.toBe(artifact);
+    await rm(corpus, { recursive: true });
+  });
+
   test("renders hostile source as inert text and keeps the JSON script contained", async () => {
     const source = '#!renown/1.1\n# Unsafe input\n\n{<Text <script>alert(1)</script> <img src=x onerror=alert(2)> [bad](javascript:alert(3)) ^risk>}\n\n![remote](https://example.com/tracker.png)\n\n</script><script>globalThis.injected=true</script>';
     const html = await buildHTML([{ path: "unsafe.rn", source }]);

@@ -216,6 +216,8 @@ export async function collectDocuments(root: string): Promise<InputDocument[]> {
       if (entry.isSymbolicLink()) throw new Error(`Symlinks are not corpus inputs: ${path}`);
       if (entry.isDirectory()) await visit(path);
       else if (entry.isFile() && entry.name.endsWith(".rn")) {
+        // {<The root README measures this project; embedding that measurement would create a commit-reference cycle. ^why>}
+        if (directory === actualRoot && entry.name === "README.rn") continue;
         const bytes = await readFile(path);
         const source = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
         files.push({ path: relative(actualRoot, path).split(sep).join("/"), source });
