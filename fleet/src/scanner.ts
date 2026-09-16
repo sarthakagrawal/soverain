@@ -164,7 +164,7 @@ function evidencePattern(line: string, file: string): { channel: UsageChannel; k
       ? { channel: "spec-planned", kind: "documented-legacy-provider-reference" }
       : { channel: "copied-legacy-violation", kind: "legacy-provider-dependency" };
   }
-  if (/vendor\/harkness|0\.0\.0-athena-shim|class\s+HarknessStub|renown-sequence/i.test(normalized)) {
+  if (/vendor\/harkness|0\.0\.0-athena-shim|class\s+HarknessStub/i.test(normalized)) {
     return documentation
       ? { channel: "spec-planned", kind: "documented-semantic-replica" }
       : { channel: "copied-legacy-violation", kind: "local-semantic-replica" };
@@ -172,7 +172,16 @@ function evidencePattern(line: string, file: string): { channel: UsageChannel; k
   if ((basename(file) === "soverain.lock.json" && /revision/i.test(normalized)) || (/(?:revision|commit|sha)["'\s:=-]+[0-9a-f]{7,40}/i.test(normalized) && /soverain2/i.test(normalized))) {
     return { channel: "copied-legacy-violation", kind: "consumer-stack-pin" };
   }
-  if (/file:[^\s"']*soverain2|@soverain\//i.test(normalized)) {
+  if (/file:[^\s"']*soverain2/i.test(normalized)) {
+    return documentation
+      ? { channel: "spec-planned", kind: "documented-materialized-package-reference" }
+      : { channel: "copied-legacy-violation", kind: "materialized-canonical-package" };
+  }
+  // {<A consumer selector carrying a canonical sequence ID is reference data, not evidence that it implements Renown. ^contract>}
+  if (/renown-sequence/i.test(normalized)) {
+    return { channel: documentation ? "spec-planned" : "data-schema", kind: "canonical-sequence-reference" };
+  }
+  if (/@soverain\//i.test(normalized)) {
     return { channel: "runtime-library", kind: "canonical-package-reference" };
   }
   if (/SOVERAIN2_ROOT|\.\.\/soverain2\/packages|\/soverain2\/packages/i.test(normalized)) {
@@ -261,12 +270,12 @@ function traverseProject(
       const text = readBoundedText(path);
       if (text === null) continue;
       filesForDigest.push(path);
-      if (evidence.length >= maxEvidence) continue;
       const lines = text.split(/\r?\n/);
-      for (let index = 0; index < lines.length && evidence.length < maxEvidence; index += 1) {
+      for (let index = 0; index < lines.length; index += 1) {
         const line = lines[index] ?? "";
         const match = evidencePattern(line, path);
-        if (!match) continue;
+        // {<The display budget may omit ordinary evidence, but it must retain every detected authority violation. ^invariant>}
+        if (!match || (evidence.length >= maxEvidence && match.channel !== "copied-legacy-violation")) continue;
         const excerpt = sanitizeExcerpt(line);
         evidence.push({
           logicalPath: displayPath(path, devRoot, authorityRoot),

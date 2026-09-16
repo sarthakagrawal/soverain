@@ -1388,8 +1388,11 @@ const V4_CLAIMS: readonly ClaimCheck[] = [
       ];
       const stable = module.computeSaveBatchId(records) === module.computeSaveBatchId([...records].reverse());
       const summary = module.structuralSaveSummary("{<Before. ^topic>}\n", "{<After. ^topic(def-v2)>}\n", "notes.rn").join("\n");
-      const source = readFileSync(productPath(ctx.repoRoot, "src", "save-commits.ts"), "utf8");
-      const queueProtocol = /setTimeout\(\(\) => \{ this\.#timer = null; this\.flush\(\); \}, 250\)/.test(source)
+      // {<The editor inherits the canonical queue; its implementation checks follow that public boundary. ^contract>}
+      const shared = await import("@soverain/renown-authoring");
+      const usesCanonicalQueue = module.SaveCommitManager.prototype instanceof shared.SaveCommitQueue;
+      const source = readFileSync(join(ctx.repoRoot, "packages", "renown-authoring", "src", "save-commits.ts"), "utf8");
+      const queueProtocol = usesCanonicalQueue && /setTimeout\(\(\) => \{ this\.#timer = null; this\.flush\(\); \}, 250\)/.test(source)
         && source.indexOf("for (const item of items) persist(item)") < source.indexOf("const result = commitSaveQueueItem(item)")
         && source.includes('shell: false')
         && source.includes('["reset", "--quiet", "HEAD", "--", ...targetPaths]');

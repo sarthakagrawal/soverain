@@ -129,11 +129,23 @@ export interface GroundingPlan {
   /** Dirs where `fs.list` is granted, sorted. */
   readonly listableDirs: readonly string[];
   readonly deniedSymlinks: readonly string[];
-  /** sha256 of the canonical plan JSON (§1.5.4). */
+  /**
+   * {<sha256 of the canonical plan JSON (§1.5.4), computed LOCALLY by `ground()` over the four fields
+   * above — never accepted from the broker. If the broker's grant claims a `planDigest` that disagrees
+   * with this recomputation, `ground()` denies (HK009) rather than storing the claim. ^contract>}
+   */
   readonly planDigest: string;
 }
 
-/** Deep-frozen at grounding (Object.freeze, recursively); never mutated after. */
+/**
+ * {<Deep-frozen at grounding (Object.freeze, recursively); never mutated after.
+ * design-questions/t3-does-the-visa-carry-its-world.rn, option A: four fields mirror sprint-core's
+ * `RunManifest` (packages/sprint-core/src/manifest.ts:62-66) so the manifest is content-addressed and
+ * self-verifying the same way. `digest` is computed over the TIMELESS PROJECTION — every field here
+ * except `digest`, `identity`, and `groundedAt` (the clock stamp) — exactly as `manifestDigest`
+ * excludes `digest`/`runId`/`frozenAt` there. `groundingRevision` is included: it is a recorded fact
+ * about what was granted, not a stamp of when. ^contract>}
+ */
 export interface ProtectedManifest {
   /** ir `digestDefinition` of the compiled scope Definition. */
   readonly policyDigest: string;
@@ -143,7 +155,25 @@ export interface ProtectedManifest {
   readonly plan: GroundingPlan;
   readonly principal: PrincipalContext;
   readonly enforcement: EnforcementMode;
+  /**
+   * {<sha256 hex over a canonical encoding of the `ResourceUniverse` this scope was actually grounded
+   * against (entries sorted by path as `{path, kind}`, `deniedSymlinks` sorted). Computed by `ground()`
+   * itself from the broker's grant, never accepted as a broker-supplied value — the field `t3` names as
+   * missing entirely before this repair (ground.ts never digested the universe). ^contract>}
+   */
+  readonly universeDigest: string;
+  /**
+   * {<The clock's reading at grounding — outside `digest`, like `frozenAt`. ^contract>}
+   */
   readonly groundedAt: string;
+  /**
+   * {<sha256 of the canonical JSON of the timeless projection (see above). ^contract>}
+   */
+  readonly digest: string;
+  /**
+   * {<`"visa:" + digest`, mirroring `runId: "run:" + digest`. ^contract>}
+   */
+  readonly identity: string;
 }
 
 // --- decisions --------------------------------------------------------------
@@ -174,6 +204,17 @@ export interface ScopeDecision {
 
 // --- errors (§4) ------------------------------------------------------------
 
+/**
+ * {<HK008 and HK009 are new with the t3 repair (design-questions/ t3-does-the-visa-carry-its-world.rn)
+ * and are NOT yet in the closed table at specs/contracts/m3-interfaces.rn §4 — that file is a guarded
+ * normative artifact this task does not touch, so the two codes are declared here and flagged in the
+ * task's own report rather than silently invented: HK008 — `verifyManifest`'s freeze/object check
+ * failed: the candidate is not deep-frozen, or is not an object at all. HK009 — either
+ * `verifyManifest`'s shape check failed (a required field is missing or mistyped) or its digest
+ * recomputation disagreed with the candidate's `digest`/`identity`; OR — at grounding, inside
+ * `ground()` itself — the broker's claimed `plan.planDigest` disagreed with the locally recomputed
+ * one, in which case grounding is DENIED before any manifest is built. ^contract>}
+ */
 export type HkCode =
   | "HK001"
   | "HK002"
@@ -182,6 +223,8 @@ export type HkCode =
   | "HK005"
   | "HK006"
   | "HK007"
+  | "HK008"
+  | "HK009"
   | "HK101"
   | "HK102";
 

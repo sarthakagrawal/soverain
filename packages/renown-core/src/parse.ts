@@ -52,6 +52,8 @@ export type ParseOutcome =
       readonly documentRootId: SequenceId;
       /** RNL01 only (§4.1). */
       readonly lints: readonly RenownDiagnostic[];
+      /** {<Additive warnings consumed by `renown check`; absent when empty so prior result shapes stay byte-identical. ^contract ^warnings ^compatibility>} */
+      readonly warnings?: readonly RenownDiagnostic[];
     }
   | { readonly ok: false; readonly diagnostics: readonly RenownDiagnostic[] };
 
@@ -246,6 +248,70 @@ function divergenceLines(lineTexts: readonly string[]): ReadonlySet<number> {
   return lines;
 }
 
+const TABLE_DELIMITER = /^ {0,3}\|? *:?-+:? *(?:\| *:?-+:? *)+\|? *$/;
+
+function hasTableCells(text: string): boolean {
+  const first = text.indexOf("|");
+  return first >= 0 && text.indexOf("|", first + 1) >= 0;
+}
+
+/**
+ * {<RNL01 prices a transition between prose paragraphs, not the whitespace
+ * required to attach a Markdown fence or table to its surrounding claim. A
+ * structural blank is inside a plain fence or has a nearest nonblank neighbor
+ * in a recognized fence or GFM-style table; ordinary paragraph blanks remain
+ * visible to the lint unchanged. ^decision ^rnl01 ^markdown-boundary>}
+ */
+function structuralBoundaryLines(lineTexts: readonly string[]): ReadonlySet<number> {
+  const fenced = new Set<number>();
+  let fence: OpenFence | null = null;
+  for (let index = 0; index < lineTexts.length; index++) {
+    const text = lineTexts[index] as string;
+    const number = index + 1;
+    if (fence !== null) {
+      fenced.add(number);
+      if (closesFence(text, fence)) fence = null;
+      continue;
+    }
+    const opener = fenceOpener(text);
+    if (opener !== null) {
+      fenced.add(number);
+      fence = opener;
+    }
+  }
+
+  const table = new Set<number>();
+  for (let index = 1; index < lineTexts.length; index++) {
+    const delimiter = lineTexts[index] as string;
+    const header = lineTexts[index - 1] as string;
+    if (!TABLE_DELIMITER.test(delimiter) || !hasTableCells(header)) continue;
+    table.add(index);
+    table.add(index + 1);
+    for (let body = index + 1; body < lineTexts.length; body++) {
+      if (!hasTableCells(lineTexts[body] as string)) break;
+      table.add(body + 1);
+    }
+  }
+
+  const boundaries = new Set<number>();
+  for (let index = 0; index < lineTexts.length; index++) {
+    if ((lineTexts[index] as string).trim().length !== 0) continue;
+    const number = index + 1;
+    if (fenced.has(number)) {
+      boundaries.add(number);
+      continue;
+    }
+    let before = index - 1;
+    while (before >= 0 && (lineTexts[before] as string).trim().length === 0) before--;
+    let after = index + 1;
+    while (after < lineTexts.length && (lineTexts[after] as string).trim().length === 0) after++;
+    if (fenced.has(before + 1) || fenced.has(after + 1) || table.has(before + 1) || table.has(after + 1)) {
+      boundaries.add(number);
+    }
+  }
+  return boundaries;
+}
+
 // ─── Parse-time node builders ────────────────────────────────────────────────
 
 interface PendingSequence {
@@ -264,7 +330,9 @@ type RagTarget =
 
 interface PendingRag {
   readonly lexemeStart: number;
+  readonly nameEnd: number;
   readonly lexemeEnd: number;
+  readonly bareScalar: boolean;
   readonly metaRags: number[];
   target: RagTarget | null;
 }
@@ -334,6 +402,7 @@ export function parseDocument(source: string, options: ParseOptions): ParseOutco
     lineTexts.push(source.slice(start, end));
   }
   const divergence = divergenceLines(lineTexts);
+  const structuralBoundaries = profile.name === "markdown" ? structuralBoundaryLines(lineTexts) : new Set<number>();
   const isBlankLine = (number: number): boolean => {
     const text = lineTexts[number - 1];
     return text !== undefined && text.trim().length === 0;
@@ -349,7 +418,7 @@ export function parseDocument(source: string, options: ParseOptions): ParseOutco
 
   const diagnose = (code: RnCode, message: string, span: SourceSpan | null): RenownDiagnostic => ({
     code,
-    severity: code === "RNL01" ? "lint" : "error",
+    severity: code === "RNL01" ? "lint" : code === "RNW01" ? "warning" : "error",
     message,
     span,
   });
@@ -496,7 +565,14 @@ export function parseDocument(source: string, options: ParseOptions): ParseOutco
 
     const metaRags: number[] = [];
     const index = rags.length;
-    rags.push({ lexemeStart: start, lexemeEnd, metaRags, target: null });
+    rags.push({
+      lexemeStart: start,
+      nameEnd,
+      lexemeEnd,
+      bareScalar: modifier.kind === "some" && isDigit(at(nameEnd)),
+      metaRags,
+      target: null,
+    });
 
     let i = lexemeEnd;
     if (at(i) === CH_LPAREN) {
@@ -772,12 +848,27 @@ export function parseDocument(source: string, options: ParseOptions): ParseOutco
     });
   }
 
+  const warnings: RenownDiagnostic[] = [];
+  for (const node of rags) {
+    if (!node.bareScalar) continue;
+    const lexeme = source.slice(node.lexemeStart, node.lexemeEnd);
+    const name = source.slice(node.lexemeStart, node.nameEnd);
+    const scalar = source.slice(node.nameEnd, node.lexemeEnd);
+    warnings.push(
+      diagnose(
+        "RNW01",
+        `^${lexeme} parses as ^${name}[${scalar}]; bracket the scalar or separate a trailing digit name segment`,
+        spanOf(node.lexemeStart - 1, node.lexemeEnd),
+      ),
+    );
+  }
+
   // H7: a sequence spanning a prose-block boundary is legal but noteworthy.
   const lints: RenownDiagnostic[] = [];
   for (let index = 0; index < sequences.length; index++) {
     const node = sequences[index] as PendingSequence;
     for (let l = node.openLine + 1; l < node.closeLine; l++) {
-      if (isBlankLine(l)) {
+      if (isBlankLine(l) && !structuralBoundaries.has(l)) {
         lints.push(
           diagnose(
             "RNL01",
@@ -791,5 +882,7 @@ export function parseDocument(source: string, options: ParseOptions): ParseOutco
   }
 
   const graph: RenownGraph = { grammarVersion, corpusRootId, sequences: records, ragIds };
-  return { ok: true, graph, grammarVersion, documentRootId, lints };
+  return warnings.length === 0
+    ? { ok: true, graph, grammarVersion, documentRootId, lints }
+    : { ok: true, graph, grammarVersion, documentRootId, lints, warnings };
 }

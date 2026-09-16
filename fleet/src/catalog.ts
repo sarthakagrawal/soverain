@@ -25,6 +25,21 @@ export interface ProjectSeed {
 
 const TODAY = "2026-08-18";
 
+const WHOLENEST_SEED: ProjectSeed = {
+  usageLevel: "integrated",
+  usageChannels: ["runtime-library", "tooling-build-ci", "data-schema", "operations"],
+  lifecycle: "wholenest-external-fleet-consumer",
+  readiness: "under-three-hours-estimate-unverified",
+  p90HumanMinutes: 150,
+  machineMinutes: 60,
+  readinessBlockers: ["A passing Linux rootless-Podman receipt must bind the current candidate."],
+  confidence: "medium",
+  capabilities: ["renown-r1-r4", "harkness-m3-advisory", "fleet-compatibility-receipts"],
+  observableOutcome: "Wholenest can freeze, independently review, and promote an assigned static-site change while retaining canonical Renown and advisory Harkness evidence.",
+  acceptanceCommand: "npm run verify:soverain",
+  notes: ["{<Wholenest is canonical; foxtastic remains a legacy directory alias. ^identity ^compatibility>}"],
+};
+
 export const PROJECT_SEEDS: Readonly<Record<string, ProjectSeed>> = {
   soverain2: {
     usageLevel: "operational",
@@ -45,36 +60,34 @@ export const PROJECT_SEEDS: Readonly<Record<string, ProjectSeed>> = {
   },
   mita: {
     usageLevel: "integrated",
-    usageChannels: ["runtime-library", "tooling-build-ci", "copied-legacy-violation"],
-    lifecycle: "active-consumer-migration-required",
+    usageChannels: ["runtime-library", "tooling-build-ci"],
+    lifecycle: "active-consumer-verification-required",
     readiness: "under-three-hours-estimate-unverified",
     p90HumanMinutes: 120,
     machineMinutes: 60,
-    readinessBlockers: ["Dynamic Linux verification has not run."],
+    readinessBlockers: ["A passing Linux compatibility receipt must bind the current candidate."],
     confidence: "high",
     capabilities: ["renown-r1-r4", "harkness-m3-advisory", "kernel-ir-sqlite"],
-    observableOutcome: "Renown-backed bridge behavior remains available without product-source imports or local canonical type replicas.",
+    observableOutcome: "Renown-backed bridge behavior remains available without product-source imports or materialized Soverain packages.",
     acceptanceCommand: "bun test",
-    stackGaps: ["Public Renown RND boundary required by the bridge must be supplied canonically."],
-    violations: [
-      "Uses file: dependencies that a package manager may materialize as copies.",
-      "Deep-imports products/renown-vscode/src internals.",
-      "Carries local Memoir/prototype type definitions adjacent to canonical concepts.",
-    ],
+    stackGaps: [],
+    // {<Current source evidence determines migration violations; historical findings never block a repaired revision unconditionally. ^contract>}
+    violations: [],
+    notes: ["{<Static review at d7f3dfb found no local canonical-type replica. ^evidence ^consumer-revision>}"],
   },
   "ai-skill-creation": {
     usageLevel: "integrated",
-    usageChannels: ["runtime-library", "tooling-build-ci", "data-schema", "copied-legacy-violation"],
-    lifecycle: "active-conformance-consumer-migration-required",
+    usageChannels: ["runtime-library", "tooling-build-ci", "data-schema"],
+    lifecycle: "active-conformance-consumer-verification-required",
     readiness: "under-three-hours-estimate-unverified",
     p90HumanMinutes: 90,
     machineMinutes: 45,
-    readinessBlockers: ["Dynamic Linux verification has not run."],
+    readinessBlockers: ["A passing Linux compatibility receipt must bind the current candidate."],
     confidence: "high",
     capabilities: ["renown-r1-r4", "writ-m4", "kernel-ir-sqlite"],
     observableOutcome: "Corpus compilation exercises the current canonical public entrypoints and rejects stale stack assumptions.",
     acceptanceCommand: "bun test",
-    violations: ["A local lock accepts an ancestor stack revision, creating an application-specific compatibility pin."],
+    violations: [],
     stackGaps: ["Process, Memore, and Sprint companion contracts remain hypotheses until canonical capabilities ship."],
   },
   rough_harbors: {
@@ -180,20 +193,8 @@ export const PROJECT_SEEDS: Readonly<Record<string, ProjectSeed>> = {
     confidence: "high",
     notes: ["Package identity is donoharn; it is not the canonical Harkness implementation."],
   },
-  foxtastic: {
-    usageLevel: "integrated",
-    usageChannels: ["runtime-library", "tooling-build-ci", "data-schema", "operations"],
-    lifecycle: "wholenest-external-fleet-consumer",
-    readiness: "under-three-hours-estimate-unverified",
-    p90HumanMinutes: 150,
-    machineMinutes: 60,
-    readinessBlockers: ["Dynamic Linux rootless-Podman verification has not run."],
-    confidence: "medium",
-    capabilities: ["renown-r1-r4", "harkness-m3-advisory", "fleet-compatibility-receipts"],
-    observableOutcome: "Wholenest can freeze, independently review, and promote an assigned static-site change while retaining canonical Renown and advisory Harkness evidence.",
-    acceptanceCommand: "npm run verify:soverain",
-    notes: ["The filesystem project id remains foxtastic until the checkout directory is renamed; its public product and package identity is Wholenest."],
-  },
+  foxtastic: WHOLENEST_SEED,
+  wholenest: WHOLENEST_SEED,
   "soverain3-public-website": {
     usageLevel: "name-only",
     usageChannels: [],

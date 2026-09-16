@@ -20,9 +20,9 @@ import {
   readinessReport,
   stackGapsReport,
 } from "./reports.ts";
-import { writeLocalReceipt } from "./receipts.ts";
+import { writeCandidateReceipt, writeLocalReceipt } from "./receipts.ts";
 import { scanFleet } from "./scanner.ts";
-import { verifyProject } from "./verify.ts";
+import { prepareProjectDependencies, verifyProject } from "./verify.ts";
 import { DEFAULT_DEV_ROOT, REPO_ROOT, isInside, relativeTo, stableJson } from "./util.ts";
 
 // {<The portrait one-shot verbs (ADR-0047) dispatch BEFORE parseArgs: each
@@ -62,7 +62,7 @@ const ONE_SHOT_VERBS: Readonly<Record<string, string>> = {
 function printHelp(): void {
   process.stdout.write("one-shot verbs (ADR-0047):\n");
   process.stdout.write(Object.keys(ONE_SHOT_VERBS).map((verb) => `  ${verb}\n`).join(""));
-  process.stdout.write("fleet commands: scan, report, verify --project <id>, gate [--base <ref>] [--full], protected-change prepare --change <id> --input <repository-relative-source-map> [--execute], protected-change <verify|freeze|finalize> --change <id>, artifact-digest --artifact <directory>, promote --candidate <worktree> --candidate-ref <full-commit> --base <active-authority-full-commit> --receipt <path>..., nativeization <census|status|next|schedule|check|freeze <consumer> --input <path>|scan <consumer> --input <path>>, darksight <inventory|reconcile|status|repair|verify>, will <adapters|interfaces|ingest|ingest-git|scan-influence|tide-run|tide-replay|tide-report|backfill-tradeoffs|evaluate|experiment|sensitivity|serve-definition|candidate-digest|checkpoint|packet|inbox> (goodwill: legacy alias)\n");
+  process.stdout.write("fleet commands: scan, report, prepare-dependencies --project <id> [--change <id>], verify --project <id> [--change <id>], gate [--base <ref>] [--full], protected-change prepare --change <id> --input <repository-relative-source-map> [--execute], protected-change external-evidence --change <id> --receipt <path>..., protected-change <verify|freeze|finalize> --change <id>, artifact-digest --artifact <directory>, promote --candidate <worktree> --candidate-ref <full-commit> --base <active-authority-full-commit> --receipt <path>..., nativeization <census|status|next|schedule|check|freeze <consumer> --input <path>|scan <consumer> --input <path>>, darksight <inventory|reconcile|status|repair|verify>, will <adapters|interfaces|ingest|ingest-git|scan-influence|tide-run|tide-replay|tide-report|backfill-tradeoffs|evaluate|experiment|sensitivity|serve-definition|candidate-digest|checkpoint|packet|inbox> (goodwill: legacy alias)\n");
 }
 
 const firstVerb = Bun.argv[2];
@@ -257,6 +257,18 @@ switch (command) {
     process.stdout.write(`Wrote redacted registry, five reports, capability ledger, and migration packets for ${value.projects.length} top-level entries.\n`);
     break;
   }
+  case "prepare-dependencies": {
+    if (!parsed.values.project) throw new Error("fleet prepare-dependencies requires --project <id>.");
+    const value = snapshot();
+    process.stdout.write(stableJson(prepareProjectDependencies({
+      snapshot: value,
+      projectId: parsed.values.project,
+      devRoot,
+      authorityRoot: root,
+      ...(parsed.values.change ? { changeId: parsed.values.change } : {}),
+    })));
+    break;
+  }
   case "verify": {
     if (!parsed.values.project) throw new Error("fleet verify requires --project <id>.");
     const value = snapshot();
@@ -266,8 +278,9 @@ switch (command) {
       devRoot,
       authorityRoot: root,
       ...(parsed.values.epoch ? { epoch: parsed.values.epoch } : {}),
+      ...(parsed.values.change ? { changeId: parsed.values.change } : {}),
     });
-    const path = writeLocalReceipt(receipt, root);
+    const path = "schema" in receipt ? writeCandidateReceipt(receipt, root) : writeLocalReceipt(receipt, root);
     process.stdout.write(`${stableJson(receipt)}receipt: ${path}\n`);
     if (receipt.result !== "pass") process.exitCode = 2;
     break;
@@ -327,6 +340,11 @@ switch (command) {
       const prepare = Reflect.get(protectedChange, "prepareProtectedChange");
       if (typeof prepare !== "function") throw new Error("fleet protected-change prepare is unavailable in this activation candidate.");
       process.stdout.write(stableJson(prepare({ root, changeId, inputPath: parsed.values.input, execute: parsed.values.execute })));
+      break;
+    }
+    if (operation === "external-evidence") {
+      if (parsed.values.receipt.length === 0) throw new Error("fleet protected-change external-evidence requires --receipt <path>.");
+      process.stdout.write(stableJson(protectedChange.buildExternalCandidateGate({ root, changeId, receiptPaths: parsed.values.receipt })));
       break;
     }
     if (operation === "verify") {

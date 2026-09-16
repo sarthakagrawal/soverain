@@ -62,6 +62,7 @@ export {
   compareShare,
   isZeroShare,
   formatShare,
+  isTwoFiveSmooth,
   shareFromDecimal,
   influenceGraph,
   shareMatrix,

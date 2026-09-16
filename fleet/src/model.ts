@@ -163,6 +163,52 @@ export interface CompatibilityReceipt {
   readonly evidence: readonly string[];
 }
 
+export interface ProtectedCandidateBinding {
+  readonly changeId: string;
+  readonly baseCommit: string;
+  readonly manifestDigest: string;
+  readonly candidateDigest: string;
+  readonly authoritySourceDigest: string;
+  readonly expiresAt: string;
+}
+
+export interface CandidateCompatibilityReceipt {
+  readonly schema: "fleet-candidate-compatibility@1";
+  readonly candidate: ProtectedCandidateBinding;
+  readonly consumerId: string;
+  readonly consumerDigest: string;
+  readonly consumerCommit: string;
+  readonly consumerTreeDigest: string;
+  readonly protectedManifestDigest: string;
+  readonly dependencyBundle: {
+    readonly path: string;
+    readonly manifestSha256: string;
+    readonly archiveSha256: string;
+    readonly authorityPackagesDigest: string;
+  } | null;
+  readonly environment: {
+    readonly platform: string;
+    readonly architecture: string;
+    readonly runtime: string;
+    readonly sandbox: "linux-rootless-podman" | "static-only";
+    readonly network: "none" | "not-executed";
+    readonly sourceMount: "read-only" | "not-mounted";
+    readonly dependencyMount: "read-only" | "not-mounted";
+    readonly lifecycleScripts: "disabled" | "not-executed";
+    readonly packageAuthority: "SOVERAIN2_ROOT-read-only-links" | "not-executed";
+    readonly verifierImage: string | null;
+  };
+  readonly command: readonly string[];
+  readonly result: "pass" | "fail" | "blocked";
+  readonly observedAt: string;
+  readonly evidence: {
+    readonly exitCode: number | null;
+    readonly outputDigest: string;
+    readonly excerpt: string;
+    readonly log: { readonly path: string; readonly sha256: string } | null;
+  };
+}
+
 export interface DeploymentEntrypoint {
   readonly schemaVersion: 1;
   readonly consumerId: string;

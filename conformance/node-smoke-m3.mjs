@@ -37,6 +37,14 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = new URL("../", import.meta.url);
 const ROOT_DIR = fileURLToPath(ROOT);
 
+// {<The pinned, already-installed TypeScript compiler -- never `bunx tsc`. `bunx`/`bun x` cannot
+// resolve its own working directory when an ancestor is execute-only, and the bounded build root is
+// deliberately 0710 (measured 2026-09-08: `CouldntReadCurrentDirectory` from the candidate, fine from
+// /tmp, while ./node_modules/.bin/tsc works from either). `bunx` also resolves and downloads a
+// compiler, which cannot work under the verifier PrivateNetwork=yes and would not be the pinned
+// toolchain if it did. ^why>}
+const TSC_BIN = join(ROOT_DIR, "node_modules", ".bin", "tsc");
+
 /** The two packages §5.2 names; `tsc -b` builds their references along the way. */
 const PACKAGES = ["packages/harkness-core", "packages/harkness-run"];
 
@@ -56,14 +64,14 @@ function ok(message) {
 
 // ── 1. build: `tsc -b` over the two packages' own project references ─────────
 
-const build = spawnSync("bunx", ["tsc", "-b", ...PACKAGES], { cwd: ROOT_DIR, encoding: "utf8" });
-if (build.error) fail(`could not run \`bunx tsc -b ${PACKAGES.join(" ")}\`: ${build.error.message}`);
+const build = spawnSync(TSC_BIN, ["-b", ...PACKAGES], { cwd: ROOT_DIR, encoding: "utf8" });
+if (build.error) fail(`could not run \`tsc -b ${PACKAGES.join(" ")}\`: ${build.error.message}`);
 if (build.status !== 0) {
   process.stderr.write((build.stdout ?? "") + (build.stderr ?? ""));
-  fail(`\`bunx tsc -b ${PACKAGES.join(" ")}\` exited ${build.status} — dist/ is not buildable`);
+  fail(`\`tsc -b ${PACKAGES.join(" ")}\` exited ${build.status} — dist/ is not buildable`);
 }
 console.log(`harkness node-smoke (dist via node ${process.versions.node})`);
-ok(`bunx tsc -b ${PACKAGES.join(" ")} exited 0`);
+ok(`tsc -b ${PACKAGES.join(" ")} exited 0`);
 for (const entry of [CORE_DIST, RUN_DIST, SQLITE_DIST]) {
   if (!existsSync(entry)) fail(`the build succeeded but ${entry} is missing`);
 }

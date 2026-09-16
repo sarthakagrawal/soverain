@@ -27,6 +27,74 @@ afterEach(() => {
 });
 
 describe("read-only fleet scanner", () => {
+
+  test("{<A consumer sequence-reference selector is distinct from a local semantic implementation. ^regression>}", () => {
+    const root = temporaryRoot();
+    const authority = join(root, "soverain2");
+    mkdirSync(authority, { recursive: true });
+    file(join(root, "consumer", "selector.ts"), 'export type Selector = { kind: "renown-sequence"; sequenceId: string };\n');
+    file(join(root, "replica", "stub.ts"), 'export class HarknessStub {}\n');
+    file(join(root, "mixed", "package.json"), JSON.stringify({ description: "renown-sequence", dependencies: { "@soverain/renown-core": "file:../soverain2/packages/renown-core" } }));
+    const snapshot = scanFleet({ devRoot: root, authorityRoot: authority });
+    const consumer = snapshot.projects.find(project => project.id === "consumer")!;
+    expect(consumer.violations).toHaveLength(0);
+    expect(snapshot.projects.find(project => project.id === "mixed")!.violations.some(value => value.includes("materialized-canonical-package"))).toBe(true);
+    expect(consumer.evidence.some(item => item.kind === "canonical-sequence-reference")).toBe(true);
+    expect(snapshot.projects.find(project => project.id === "replica")!.violations.some(value => value.includes("local-semantic-replica"))).toBe(true);
+  });
+
+  test("{<Migrated consumer revisions clear observed violations while older source remains rejected. ^regression>}", () => {
+    const root = temporaryRoot();
+    const authority = join(root, "soverain2");
+    mkdirSync(authority, { recursive: true });
+    const mita = join(root, "mita");
+    const ai = join(root, "ai-skill-creation");
+    file(join(mita, "package.json"), JSON.stringify({ dependencies: { "@soverain/renown-rnd": "file:../soverain2/packages/renown-rnd" } }));
+    file(join(mita, "bridge.ts"), 'export * from "../soverain2/products/renown-vscode/src/rnd-package.ts";\n');
+    file(join(ai, "package.json"), '{"name":"ai-skill-creation"}\n');
+    file(join(ai, "soverain.lock.json"), JSON.stringify({ revision: "0123456789abcdef0123456789abcdef0123456789", source: "../soverain2" }));
+    const before = scanFleet({ devRoot: root, authorityRoot: authority });
+    const oldMita = before.projects.find(project => project.id === "mita")!;
+    expect(oldMita.violations.some(value => value.includes("materialized-canonical-package"))).toBe(true);
+    expect(oldMita.violations.some(value => value.includes("product-source-deep-import"))).toBe(true);
+    expect(before.projects.find(project => project.id === "ai-skill-creation")!.violations.some(value => value.includes("consumer-stack-pin"))).toBe(true);
+    file(join(mita, "package.json"), JSON.stringify({ peerDependencies: { "@soverain/renown-rnd": "*" }, peerDependenciesMeta: { "@soverain/renown-rnd": { optional: true } } }));
+    file(join(mita, "bridge.ts"), 'export * from "@soverain/renown-rnd";\n');
+    rmSync(join(ai, "soverain.lock.json"));
+    file(join(ai, "authority.ts"), 'export const authority = process.env.SOVERAIN2_ROOT;\n');
+    const after = scanFleet({ devRoot: root, authorityRoot: authority });
+    for (const id of ["mita", "ai-skill-creation"]) {
+      const project = after.projects.find(project => project.id === id)!;
+      expect(project.violations).toHaveLength(0);
+      expect(project.usageChannels).not.toContain("copied-legacy-violation");
+      expect(project.acceptanceCommand).toBe("bun test");
+      expect(project.readiness.blockers).toContain("A passing Linux compatibility receipt must bind the current candidate.");
+    }
+  });
+
+  test("{<An exhausted display budget cannot hide a later authority violation. ^regression>}", () => {
+    const root = temporaryRoot();
+    const authority = join(root, "soverain2");
+    mkdirSync(authority, { recursive: true });
+    file(join(root, "consumer", "a.ts"), 'import "@soverain/renown-core";\nimport "@soverain/renown-index";\n');
+    file(join(root, "consumer", "z.ts"), 'import "../soverain2/products/renown-vscode/src/extension.ts";\n');
+    const snapshot = scanFleet({ devRoot: root, authorityRoot: authority, maxEvidencePerProject: 1 });
+    const consumer = snapshot.projects.find(project => project.id === "consumer")!;
+    expect(consumer.evidence).toHaveLength(2);
+    expect(consumer.violations.some(value => value.includes("product-source-deep-import"))).toBe(true);
+  });
+  test("{<Wholenest and its legacy alias retain acceptance commands. ^contract ^compatibility>}", () => {
+    const root = temporaryRoot();
+    const dev = join(root, "dev");
+    const authority = join(dev, "soverain2");
+    mkdirSync(authority, { recursive: true });
+    file(join(dev, "wholenest", "package.json"), '{"name":"wholenest"}\n');
+    file(join(dev, "foxtastic", "package.json"), '{"name":"wholenest-legacy"}\n');
+    const snapshot = scanFleet({ devRoot: dev, authorityRoot: authority, now: "2026-08-18T12:00:00Z" });
+    expect(snapshot.projects.find((project) => project.id === "wholenest")?.acceptanceCommand).toBe("npm run verify:soverain");
+    expect(snapshot.projects.find((project) => project.id === "foxtastic")?.acceptanceCommand).toBe("npm run verify:soverain");
+  });
+
   test("classifies every top-level entry and nested first-party manifest", () => {
     const root = temporaryRoot();
     const dev = join(root, "dev");
@@ -48,7 +116,7 @@ describe("read-only fleet scanner", () => {
     expect(snapshot.reconciliation.classifiedEntries).toBe(snapshot.reconciliation.topLevelEntries);
     expect(snapshot.projects.length).toBe(8);
     expect(snapshot.boundaries.some((boundary) => boundary.logicalPath.endsWith("direct/apps/web") && boundary.boundaryKind === "deployable")).toBe(true);
-    expect(snapshot.projects.find((project) => project.id === "direct")!.usageChannels).toContain("runtime-library");
+    expect(snapshot.projects.find((project) => project.id === "direct")!.violations.some((value) => value.includes("materialized-canonical-package"))).toBe(true);
     expect(snapshot.projects.find((project) => project.id === "legacy")!.violations.length).toBeGreaterThan(0);
     expect(snapshot.projects.find((project) => project.id === "vendored")!.violations.some((value) => value.includes("vendored-stack-provider"))).toBe(true);
     expect(snapshot.projects.find((project) => project.id === "deep")!.violations.some((value) => value.includes("product-source-deep-import"))).toBe(true);

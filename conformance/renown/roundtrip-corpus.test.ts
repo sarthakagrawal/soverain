@@ -27,13 +27,21 @@
  *
  * Subtask 1 of 2: 8 tests must pass.
  */
-import { describe, test, expect } from "bun:test";
+import { describe, test, expect, setDefaultTimeout } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { stripHostDocument, tsJsProfile } from "../../packages/renown-profiles-code/src/index.ts";
 import * as R from "./roundtrip-and-guarantees.ts";
 
 const ANNOTATED_TS = new URL("../fixtures/renown-profiles/ts/annotated.ts.rn", import.meta.url);
+
+// {<The full tracked corpus is walked without filtering or weakening any assertion. The r15 and
+// r16 runs on 2026-09-16 measured the two complete walks at 83 to 104 seconds, exceeding the old
+// one-minute limit. Allow three minutes per test so these integrity checks can finish on the
+// measured host, while retaining a finite bound. Evidence: audit-repair-r15/r15-local-renown-targeted.log,
+// audit-repair-r15/r15-local-renown-targeted-rerun.log, and audit-repair-r16/r16-local-renown-targeted.log
+// under .soverain-dev/clean-main-completion/one-shot-20260915. ^why ^measurement ^test-budget>}
+setDefaultTimeout(180_000);
 
 const fn = (name: string): (() => string | null) => {
   const value = (R as Record<string, unknown>)[name];

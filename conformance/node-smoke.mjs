@@ -22,10 +22,19 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { join } from "node:path";
 
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = new URL("../", import.meta.url);
 const ROOT_DIR = fileURLToPath(ROOT);
+
+// {<The pinned, already-installed TypeScript compiler -- never `bunx tsc`. `bunx`/`bun x` cannot
+// resolve its own working directory when an ancestor is execute-only, and the bounded build root is
+// deliberately 0710 (measured 2026-09-08: `CouldntReadCurrentDirectory` from the candidate, fine from
+// /tmp, while ./node_modules/.bin/tsc works from either). `bunx` also resolves and downloads a
+// compiler, which cannot work under the verifier PrivateNetwork=yes and would not be the pinned
+// toolchain if it did. ^why>}
+const TSC_BIN = join(ROOT_DIR, "node_modules", ".bin", "tsc");
 const DIST_ENTRY = fileURLToPath(new URL("packages/renown-core/dist/index.js", ROOT));
 const SRC_ENTRY = new URL("packages/renown-core/src/index.ts", ROOT);
 const FIXTURE_RN = new URL("fixtures/renown/rag-as-rule.rn", import.meta.url);
@@ -61,13 +70,13 @@ if (FROM_SOURCE) {
   mode = `source via bun ${Bun.version} (--source escape hatch)`;
   core = await import(SRC_ENTRY.href);
 } else {
-  const build = spawnSync("bunx", ["tsc", "-b"], { cwd: ROOT_DIR, encoding: "utf8" });
-  if (build.error) fail(`could not run \`bunx tsc -b\`: ${build.error.message}`);
+  const build = spawnSync(TSC_BIN, ["-b"], { cwd: ROOT_DIR, encoding: "utf8" });
+  if (build.error) fail(`could not run \`tsc -b\`: ${build.error.message}`);
   if (build.status !== 0) {
     process.stderr.write((build.stdout ?? "") + (build.stderr ?? ""));
-    fail(`\`bunx tsc -b\` exited ${build.status} — dist is not buildable`);
+    fail(`\`tsc -b\` exited ${build.status} — dist is not buildable`);
   }
-  ok("bunx tsc -b (project references) exited 0");
+  ok("tsc -b (project references) exited 0");
   if (!existsSync(DIST_ENTRY)) fail(`build succeeded but ${DIST_ENTRY} is missing`);
   mode = `dist via node ${process.versions.node}`;
   core = await import(pathToFileURL(DIST_ENTRY).href);

@@ -1,24 +1,17 @@
 #!/usr/bin/env node
 /**
- * Plain-Node smoke of `@soverain/writ-core` (M4).
- *
- * Contract: specs/contracts/m4-interfaces.rn §8.2 — `tsc -b` the package,
- * import the built `dist/` root under stock Node, and snapshot a scratch repo
- * through `systemGitRunner`. Architecture §4 addendum 6 freezes
- * `conformance/node-smoke.mjs` for Wave B, so the M4 stream gets this file of
- * its own rather than editing that one; addendum 8 keeps the root
- * `tsconfig.json` untouched, so the build is scoped to the package's own
- * project (`bunx tsc -b packages/writ-core`) rather than the root solution.
- *
- * ADR-0005 §3: every `@soverain/*` package resolves to TypeScript source under
- * the `bun` condition and to `dist/index.js` everywhere else. `bun test` takes
- * the first path, so nothing in the suite proves the *shipped* artifact loads.
- * That is this file's whole job, and a missing `dist/` is a reason to build
- * rather than to fall back — an unbuildable package fails here, loudly.
- *
- * Node builtins only, no dependencies, no network, and no writes outside
- * `dist/` and a fresh `mkdtemp` scratch repository (§9.1: never the
- * development repo).
+ * {<Plain-Node smoke of `@soverain/writ-core` (M4).  Contract: specs/contracts/m4-interfaces.rn §8.2 —
+ * `tsc -b` the package, import the built `dist/` root under stock Node, and snapshot a scratch repo
+ * through `systemGitRunner`. Architecture §4 addendum 6 freezes `conformance/node-smoke.mjs` for Wave
+ * B, so the M4 stream gets this file of its own rather than editing that one; addendum 8 keeps the
+ * root `tsconfig.json` untouched, so the build is scoped to the package's own project (`tsc -b
+ * packages/writ-core`) rather than the root solution.  ADR-0005 §3: every `@soverain/*` package
+ * resolves to TypeScript source under the `bun` condition and to `dist/index.js` everywhere else. `bun
+ * test` takes the first path, so nothing in the suite proves the *shipped* artifact loads. That is
+ * this file's whole job, and a missing `dist/` is a reason to build rather than to fall back — an
+ * unbuildable package fails here, loudly.  Node builtins only, no dependencies, no network, and no
+ * writes outside `dist/` and a fresh `mkdtemp` scratch repository (§9.1: never the development repo).
+ * ^contract>}
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -28,6 +21,14 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = new URL("../", import.meta.url);
 const ROOT_DIR = fileURLToPath(ROOT);
+
+// {<The pinned, already-installed TypeScript compiler -- never `bunx tsc`. `bunx`/`bun x` cannot
+// resolve its own working directory when an ancestor is execute-only, and the bounded build root is
+// deliberately 0710 (measured 2026-09-08: `CouldntReadCurrentDirectory` from the candidate, fine from
+// /tmp, while ./node_modules/.bin/tsc works from either). `bunx` also resolves and downloads a
+// compiler, which cannot work under the verifier PrivateNetwork=yes and would not be the pinned
+// toolchain if it did. ^why>}
+const TSC_BIN = join(ROOT_DIR, "node_modules", ".bin", "tsc");
 const PACKAGE = "packages/writ-core";
 const DIST_ENTRY = fileURLToPath(new URL(`${PACKAGE}/dist/index.js`, ROOT));
 
@@ -42,14 +43,14 @@ function ok(message) {
 
 // ── 1. build: `tsc -b` over the package's own project references ─────────────
 
-const build = spawnSync("bunx", ["tsc", "-b", PACKAGE], { cwd: ROOT_DIR, encoding: "utf8" });
-if (build.error) fail(`could not run \`bunx tsc -b ${PACKAGE}\`: ${build.error.message}`);
+const build = spawnSync(TSC_BIN, ["-b", PACKAGE], { cwd: ROOT_DIR, encoding: "utf8" });
+if (build.error) fail(`could not run \`tsc -b ${PACKAGE}\`: ${build.error.message}`);
 if (build.status !== 0) {
   process.stderr.write((build.stdout ?? "") + (build.stderr ?? ""));
-  fail(`\`bunx tsc -b ${PACKAGE}\` exited ${build.status} — dist/ is not buildable`);
+  fail(`\`tsc -b ${PACKAGE}\` exited ${build.status} — dist/ is not buildable`);
 }
 console.log(`writ node-smoke (dist via node ${process.versions.node})`);
-ok(`bunx tsc -b ${PACKAGE} exited 0`);
+ok(`tsc -b ${PACKAGE} exited 0`);
 if (!existsSync(DIST_ENTRY)) fail(`the build succeeded but ${DIST_ENTRY} is missing`);
 
 // ── 2. the built root imports under stock node ───────────────────────────────

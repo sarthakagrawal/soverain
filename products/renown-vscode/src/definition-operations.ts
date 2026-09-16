@@ -1,12 +1,22 @@
 import { existsSync, readFileSync } from "node:fs";
+
 import { join } from "node:path";
+
 import type * as vscode from "vscode";
 
 import { canonicalDecimal, isRagNameForVersion } from "../../../packages/renown-core/src/index.ts";
+
 import { loadRegistryEnvironment } from "../../../packages/renown-index/src/registry.ts";
+
 import { readCard } from "../../../packages/renown-identity/src/cards.ts";
+
 import { ensureCanonicalDefinitionCards } from "./definition-repair.js";
+
 import { repositoryJudgmentAuthor, setRepositoryJudgmentAuthor } from "./semantic-write.js";
+
+import { buildFrozenDefinitionSource } from "@soverain/renown-authoring";
+
+export { buildFrozenDefinitionSource } from "@soverain/renown-authoring";
 
 const validName = (value: string): boolean => isRagNameForVersion(value, "renown/1.1");
 
@@ -34,26 +44,6 @@ async function drift(corpusRoot: string, kind: "referent-split" | "referent-merg
   const basis = await api.window.showInputBox({ prompt: "Optional basis atom" });
   if (basis !== undefined && basis.length > 0 && !validName(basis)) return null;
   return { likelihood, author, basis: basis === undefined || basis.length === 0 ? null : basis };
-}
-
-export function buildFrozenDefinitionSource(
-  source: string,
-  operation: "split" | "merge",
-  targets: readonly string[],
-  judgment: { readonly likelihood: string; readonly author: string; readonly basis: string | null },
-): string | null {
-  const active = /\^def-v(\d+)\(active\)/;
-  const match = active.exec(source);
-  if (match === null) return null;
-  const n = Number(match[1]);
-  const driftKind = operation === "split" ? "referent-split" : "referent-merged";
-  const basis = judgment.basis === null ? "" : `,basis(${judgment.basis})`;
-  const terminal = source.replace(active, `^def-v${String(n)}(edit(${operation}),drift(${driftKind}[${judgment.likelihood}](judge(${judgment.author})${basis})))`).trimEnd();
-  const relation = operation === "split"
-    ? `^split-into(${targets.join(",")},effective(def-v${String(n)}))`
-    : `^merged-into(${targets[0]},effective(def-v${String(n)}))`;
-  const prose = operation === "split" ? "Successors." : "Merged target.";
-  return `${terminal}\n\nJudgments:\n\n{<${prose} ${relation}>}\n`;
 }
 
 async function perform(

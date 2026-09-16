@@ -216,20 +216,26 @@ const KNOWN_DIVERGENCES: readonly { readonly suffix: string; readonly code: stri
   // `renown check <path> --json` → exit 1, RN001 "`{<` is never closed" at
   // startLine 12, the bare unclosed digraph on line 12 of the fixture.
   { suffix: "conformance/fixtures/renown-e2e/adopt/collisions.md", code: "RN001" },
+  // {<ADR-0050 rendered-prompt records preserve the four prompts that were sent. Each contains an
+  // uppercase SOUL rag in a DD002 discussion, which check reports as RN003. Preserve those historical
+  // bytes and admit their measured diagnostic codes in this table; do not exclude them from the corpus
+  // walk. ^evidence>}
+  { suffix: "dialectic/prompts/rendered/eng-x4-run-records-in-corpus-luna.md", code: "RN003" },
+  { suffix: "dialectic/prompts/rendered/eng-x4-run-records-in-corpus-luna-2.md", code: "RN003" },
+  { suffix: "dialectic/prompts/rendered/eng-x4-run-records-in-corpus-luna-3.md", code: "RN003" },
+  { suffix: "dialectic/prompts/rendered/eng-x4-run-records-in-corpus-luna-4.md", code: "RN003" },
+  // {<The prompt of 2026-09-02 at 17:52 contains an unclosed sequence opener on line 7, measured as
+  // RN001 before this program began. Preserve the verbatim prompt dataset and admit its measured
+  // diagnostic in this table; do not exclude it from the corpus walk. ^evidence>}
+  { suffix: "prompts/2026-09-02-1752-evaluate-the-noir-proposal-in-native-renown.md", code: "RN001" },
 ];
 
-/**
- * The three published divergence fixtures fail `check` loudly with their
- * measured codes, and they are the ONLY tracked prose files that fail —
- * never silently skipped from the corpus walk.
- *
- * The count is pinned exactly, in both directions: a new tracked prose file
- * that fails `check` must be admitted to the table above (with the code it was
- * measured at) rather than excluded from the walk, and a divergence that stops
- * diverging must leave the table. Weakening this to an inequality, or
- * filtering any fixture subtree out of `listTrackedProseFiles`, would silently
- * disarm the guard.
- */
+// {<The published divergences fail `check` loudly with their measured codes, and they are the ONLY
+// tracked prose files that fail — never silently skipped from the corpus walk.  The count is pinned
+// exactly, in both directions: a new tracked prose file that fails `check` must be admitted to the
+// table above (with the code it was measured at) rather than excluded from the walk, and a divergence
+// that stops diverging must leave the table. Weakening this to an inequality, or filtering any subtree
+// out of `listTrackedProseFiles`, would silently disarm the guard. ^invariant>}
 export function checkKnownDivergencesFailLoudly(): string | null {
   const files = listTrackedProseFiles();
 

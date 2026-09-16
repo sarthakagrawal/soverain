@@ -65,11 +65,13 @@ import type {
   DecisionReason,
   EnforcementMode,
   GroundingPlan,
+  HkCode,
   HkIssue,
   KnownOperation,
   PrincipalContext,
   ProposedAction,
   ProtectedManifest,
+  ResourceEntry,
   ResourceUniverse,
   ScopeDecision,
   ScopeTemplate,
@@ -179,6 +181,93 @@ const NO_REVISION = "0";
 
 function sha256Hex(text: string): string {
   return createHash("sha256").update(text, "utf8").digest("hex");
+}
+
+// {<--- t3 repair: canonical JSON shared by universeDigest, planDigest and manifestDigest below.
+// Byte-for-byte the same algorithm as harkness-run's private `canonicalJson`
+// (landlock-subset.ts:386-393) — sorted keys by code point, `JSON.stringify` escaping, no whitespace —
+// so a correct broker's planDigest and this module's local recomputation agree exactly. Duplicated
+// rather than imported: harkness-core must not depend on harkness-run. `compareCodePoints` is already
+// declared below (§1.3.2, used by `requiredEffects`) and is reused here rather than redeclared. ^why>}
+
+/**
+ * {<STRICT, and the strictness is load-bearing rather than fastidious.  `JSON.stringify` returns
+ * `undefined` — the VALUE, which template-literals then render as the four characters `undefined` —
+ * for a function, for `undefined`, and for a symbol. An earlier draft passed that straight through, so
+ * `{run: () => {}}` and `{run: undefined}` and `{run: Symbol()}` all digested identically, and a
+ * `Date` digested as `{}`. A digest that cannot distinguish a function from a missing field is not a
+ * digest of the value it claims to cover, and `verifyManifest` would happily certify a manifest
+ * carrying executable behaviour.  So anything that is not plain JSON data THROWS. `verifyManifest`
+ * already maps an inert-data failure to an HK008 diagnostic, and `ground()` never reaches this with an
+ * unvalidated value because `planFieldsOf`, `universeOf` and `workspaceOf` refuse a malformed grant
+ * before the digest is taken. ^contract>}
+ */
+function canonicalJson(value: unknown): string {
+  if (value === null) return "null";
+  const kind = typeof value;
+  if (kind === "function" || kind === "undefined" || kind === "symbol" || kind === "bigint") {
+    throw new HarknessError("HK009", `a ${kind} value cannot appear in a canonically digested record`);
+  }
+  if (kind === "number") {
+    if (!Number.isFinite(value as number)) {
+      throw new HarknessError("HK009", "a non-finite number cannot appear in a canonically digested record");
+    }
+    return JSON.stringify(value) as string;
+  }
+  if (kind !== "object") return JSON.stringify(value) as string;
+  if (Array.isArray(value)) {
+    // {<Only dense native arrays of own enumerable data slots are attested. Inspect descriptors before reading values; never invoke array methods or accessors. ^invariant ^inert-data>}
+    if (Object.getPrototypeOf(value) !== Array.prototype || Object.getOwnPropertySymbols(value).length > 0) {
+      throw new HarknessError("HK009", "only native arrays without symbol keys can appear in a canonically digested record");
+    }
+    const descriptors = Object.getOwnPropertyDescriptors(value as object);
+    const length = descriptors["length"]?.value as unknown;
+    if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 0 || Object.getOwnPropertyNames(value).length !== length + 1) {
+      throw new HarknessError("HK009", "arrays must be dense and carry no extra properties in a canonically digested record");
+    }
+    const elements: string[] = [];
+    for (let index = 0; index < length; index += 1) {
+      const descriptor = descriptors[String(index)];
+      if (descriptor === undefined || !("value" in descriptor) || descriptor.enumerable !== true) {
+        throw new HarknessError("HK009", "array slots must be own enumerable data properties in a canonically digested record");
+      }
+      elements.push(canonicalJson(descriptor.value));
+    }
+    return `[${elements.join(",")}]`;
+  }
+  const prototype: unknown = Object.getPrototypeOf(value as object);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new HarknessError("HK009", "only plain objects can appear in a canonically digested record");
+  }
+  const names = Object.getOwnPropertyNames(value as object);
+  if (Object.getOwnPropertySymbols(value as object).length > 0) {
+    throw new HarknessError("HK009", "symbol-keyed properties cannot appear in a canonically digested record");
+  }
+  const entries: [string, unknown][] = [];
+  for (const name of names) {
+    const descriptor = Object.getOwnPropertyDescriptor(value as object, name);
+    if (descriptor === undefined) continue;
+    if (descriptor.get !== undefined || descriptor.set !== undefined) {
+      throw new HarknessError("HK009", "accessor properties cannot appear in a canonically digested record");
+    }
+    entries.push([name, descriptor.value]);
+  }
+  entries.sort(([a], [b]) => compareCodePoints(a, b));
+  return `{${entries.map(([key, held]) => `${JSON.stringify(key)}:${canonicalJson(held)}`).join(",")}}`;
+}
+
+/** {<Every own data value, including a non-enumerable one, must be frozen recursively. Accessors are never invoked. ^invariant ^inert-data>} */
+function isDeepFrozen(value: unknown): boolean {
+  if (value === null || typeof value !== "object") return true;
+  if (!Object.isFrozen(value)) return false;
+  return Reflect.ownKeys(value).every((key) => {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    return descriptor !== undefined && "value" in descriptor && isDeepFrozen(descriptor.value);
+  });
+}
+
+function hkIssue(code: HkCode, path: readonly (string | number)[], message: string): HkIssue {
+  return Object.freeze({ code, path: Object.freeze([...path]), message });
 }
 
 // --- §1.3.2 the compiled Definition -----------------------------------------
@@ -456,43 +545,324 @@ function freezeDeep<T>(value: T): T {
   return value;
 }
 
-// --- the broker grant, read fail-closed ---------------------------------------
-//
-// The broker is the authority, but a grant is still data: anything missing or
-// misshapen reads as "nothing granted" rather than as an exception on a
-// decision path.
+// {<--- the broker grant, read fail-closed ---------------------------------------  The broker is the
+// authority, but a grant is still data. It used to read as "nothing granted" when missing or misshapen
+// — `stringList`, `accessLevel` and `decisionList` narrowed a malformed grant to the part this module
+// could parse. Those three helpers are DELETED rather than left unused, because the narrowing they
+// performed is precisely what let four different plans reach one digest (see `planFieldsOf`). A grant
+// that cannot be read in full is now refused whole, by `planFieldsOf` and `universeOf`, and nothing in
+// this file silently shrinks one again. ^why>}
 
-function stringList(value: unknown): readonly string[] {
-  return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : [];
-}
+/**
+ * {<`GroundingPlan`'s four broker-computed fields, minus the digest over them (§1.5.4). ^contract>}
+ */
+export type GroundingPlanFields = Omit<GroundingPlan, "planDigest">;
 
-function accessLevel(value: unknown): AccessLevel {
-  return value === "read" || value === "write" ? value : "none";
-}
+/**
+ * {<FAIL-CLOSED, for the same reason `universeOf` is, and found the same way.  This function used to
+ * NARROW the broker's plan — `decisionList` dropped any decision that was not an object or whose
+ * `path` was not a string and coerced an unrecognized `access` to `"none"`, while `stringList` dropped
+ * non-string entries from the three path lists — and then the plan digest was computed over what
+ * survived. Where the broker also CLAIMED a digest, the claim disagreed with the narrowed
+ * recomputation and the grant was denied, which hid the hole; but a grant carrying NO claim was
+ * digested over the narrowed plan and grounded, so four materially different plans produced one
+ * byte-identical manifest. That is the t3 defect a third time.  A plan this module cannot read in full
+ * is therefore a REFUSAL. `null` means deny, and the narrowing helpers below are no longer reachable
+ * from here. ^contract>}
+ */
+function planFieldsOf(plan: unknown): GroundingPlanFields | null {
+  if (typeof plan !== "object" || plan === null) return null;
+  const raw = plan as Record<string, unknown>;
 
-function decisionList(value: unknown): readonly CanonicalResourceDecision[] {
-  if (!Array.isArray(value)) return [];
-  const out: CanonicalResourceDecision[] = [];
-  for (const entry of value as readonly unknown[]) {
-    if (typeof entry !== "object" || entry === null) continue;
+  const rawDecisions: unknown = raw["decisions"];
+  if (!Array.isArray(rawDecisions)) return null;
+  const decisions: CanonicalResourceDecision[] = [];
+  for (const entry of rawDecisions as readonly unknown[]) {
+    if (typeof entry !== "object" || entry === null) return null;
     const path: unknown = (entry as Record<string, unknown>)["path"];
-    if (typeof path !== "string") continue;
-    out.push({ path, access: accessLevel((entry as Record<string, unknown>)["access"]) });
+    const access: unknown = (entry as Record<string, unknown>)["access"];
+    if (typeof path !== "string") return null;
+    if (access !== "none" && access !== "read" && access !== "write") return null;
+    decisions.push({ path, access });
   }
-  return out;
+
+  const lists: Record<"writeSubtrees" | "listableDirs" | "deniedSymlinks", string[]> = {
+    writeSubtrees: [],
+    listableDirs: [],
+    deniedSymlinks: [],
+  };
+  for (const key of ["writeSubtrees", "listableDirs", "deniedSymlinks"] as const) {
+    const value: unknown = raw[key];
+    if (!Array.isArray(value)) return null;
+    for (const entry of value as readonly unknown[]) {
+      if (typeof entry !== "string") return null;
+      lists[key].push(entry);
+    }
+  }
+
+  return freezeDeep({
+    decisions,
+    writeSubtrees: lists.writeSubtrees,
+    listableDirs: lists.listableDirs,
+    deniedSymlinks: lists.deniedSymlinks,
+  });
 }
 
-function planOf(grant: BrokerGrant): GroundingPlan {
-  const plan: unknown = grant.plan;
+/**
+ * {<Whatever the broker's grant *claims* its plan digest is, read fail-closed: `undefined` when the
+ * field is absent or not a string, never `""`. This value is compared against — never stored as — the
+ * local recomputation (see the fail-closed check in `ground()` below). ^contract>}
+ */
+function claimedPlanDigestOf(plan: unknown): string | undefined {
   const raw = (typeof plan === "object" && plan !== null ? plan : {}) as Record<string, unknown>;
   const digest: unknown = raw["planDigest"];
-  return freezeDeep({
-    decisions: decisionList(raw["decisions"]),
-    writeSubtrees: stringList(raw["writeSubtrees"]),
-    listableDirs: stringList(raw["listableDirs"]),
-    deniedSymlinks: stringList(raw["deniedSymlinks"]),
-    planDigest: typeof digest === "string" ? digest : "",
-  });
+  return typeof digest === "string" ? digest : undefined;
+}
+
+/**
+ * {<sha256 of the canonical JSON of the four plan fields — reproduces harkness-run's `planDigest()`
+ * (landlock-subset.ts:401-413) byte for byte for a correct broker, via the shared `canonicalJson`
+ * above. Exported so consumers and conformance tests can recompute it independently of `ground()`.
+ * ^contract>}
+ */
+export function planDigest(fields: GroundingPlanFields): string {
+  return sha256Hex(
+    canonicalJson({
+      decisions: fields.decisions,
+      writeSubtrees: fields.writeSubtrees,
+      listableDirs: fields.listableDirs,
+      deniedSymlinks: fields.deniedSymlinks,
+    }),
+  );
+}
+
+// {<--- t3 repair: the resource universe, digested ------------------------------
+// `BrokerGrant.universe` (§1.3's declared surface) enters grounding, is used to compute the plan, and
+// — before this repair — was never recorded anywhere in `ProtectedManifest`. Read fail-closed for the
+// same reason `grant.plan` is: `Broker` is an injected interface an external implementer satisfies at
+// runtime, and TypeScript's structural types are not a runtime guarantee. ^why>}
+
+/**
+ * {<FAIL-CLOSED, and the reason is the whole point of the universe digest.  An earlier draft of this
+ * repair SANITIZED the grant's universe — dropping an entry whose `path` was not a string or whose
+ * `kind` was not `"file"` or `"directory"` — and then digested what survived. That reintroduced, on
+ * the malformed path, exactly the defect t3 was filed to remove:  1. `ground()` stored the digest of
+ * the SANITIZED universe while the exported `universeDigest()` digests its argument as given, so an
+ * independent re-verification against the universe actually granted DISAGREED with the manifest — the
+ * one operation ADR-0051 exists to make possible, failing on the one input where it matters. 2. Two
+ * different granted universes — one carrying a dropped entry, one without it — produced the SAME
+ * `universeDigest`, which is the indistinguishability the whole repair is against.  So a universe this
+ * module cannot read in full is a REFUSAL, not a subset. `null` here means "deny the grounding",
+ * consistent with the plan-digest rule below and with authority-model §4: refuse before authority is
+ * computed. ^contract>}
+ */
+/**
+ * {<`workspace` and `groundingRevision` cross the same seam as the plan and the universe, and were the
+ * last two fields `ground()` copied out of the grant without reading them. A function on `workspace`
+ * survived into the frozen manifest, and `groundingRevision` could be a number; both then entered the
+ * digest. Same rule as everything else on this seam: read it, or refuse it. ^contract>}
+ */
+function workspaceOf(grant: BrokerGrant): WorkspaceIdentity | null {
+  const workspace: unknown = grant.workspace;
+  if (typeof workspace !== "object" || workspace === null) return null;
+  const raw = workspace as Record<string, unknown>;
+  const id: unknown = raw["id"];
+  const canonicalRoot: unknown = raw["canonicalRoot"];
+  if (typeof id !== "string" || typeof canonicalRoot !== "string") return null;
+  return freezeDeep({ id, canonicalRoot });
+}
+
+function universeOf(grant: BrokerGrant): ResourceUniverse | null {
+  const universe: unknown = grant.universe;
+  if (typeof universe !== "object" || universe === null) return null;
+  const raw = universe as Record<string, unknown>;
+
+  const rawEntries: unknown = raw["entries"];
+  if (!Array.isArray(rawEntries)) return null;
+  const entries: ResourceEntry[] = [];
+  for (const entry of rawEntries as readonly unknown[]) {
+    if (typeof entry !== "object" || entry === null) return null;
+    const path: unknown = (entry as Record<string, unknown>)["path"];
+    const kind: unknown = (entry as Record<string, unknown>)["kind"];
+    if (typeof path !== "string") return null;
+    if (kind !== "file" && kind !== "directory") return null;
+    entries.push({ path, kind });
+  }
+
+  const rawDenied: unknown = raw["deniedSymlinks"];
+  if (!Array.isArray(rawDenied)) return null;
+  // {<Retain each validated value during the first iteration; a changing array accessor or iterator cannot replace it during a second pass. ^invariant ^snapshot>}
+  const deniedSymlinks: string[] = [];
+  for (const denied of rawDenied as readonly unknown[]) {
+    if (typeof denied !== "string") return null;
+    deniedSymlinks.push(denied);
+  }
+
+  return freezeDeep({ entries, deniedSymlinks });
+}
+
+/**
+ * {<Canonical encoding of a `ResourceUniverse`: `entries` sorted by path as `{path, kind}`,
+ * `deniedSymlinks` sorted — sorted here regardless of the input's own order, so the digest does not
+ * depend on a broker's iteration order. ^contract>}
+ */
+function canonicalUniverse(universe: ResourceUniverse): string {
+  const entries = [...universe.entries]
+    .map((entry) => ({ path: entry.path, kind: entry.kind }))
+    .sort((a, b) => compareCodePoints(a.path, b.path));
+  const deniedSymlinks = [...universe.deniedSymlinks].sort(compareCodePoints);
+  return canonicalJson({ entries, deniedSymlinks });
+}
+
+/**
+ * {<sha256 hex over the canonical encoding of the resource universe a scope was grounded against — the
+ * field `ProtectedManifest` lacked entirely before this repair. Exported so consumers and conformance
+ * tests can recompute it. ^contract>}
+ */
+export function universeDigest(universe: ResourceUniverse): string {
+  return sha256Hex(canonicalUniverse(universe));
+}
+
+// {<--- t3 repair: the manifest's own digest and identity ------------------------ ^why>}
+
+/**
+ * {<The seven fields `digest` is computed over — everything but `digest`, `identity` and the
+ * `groundedAt` clock stamp. ^contract>}
+ */
+export interface ManifestProjectionFields {
+  readonly policyDigest: string;
+  readonly workspace: WorkspaceIdentity;
+  readonly groundingRevision: string;
+  readonly plan: GroundingPlan;
+  readonly principal: PrincipalContext;
+  readonly enforcement: EnforcementMode;
+  readonly universeDigest: string;
+}
+
+/**
+ * {<COMPILE-TIME GUARD. `manifestProjection` names its fields by hand, so a field added to
+ * `ProtectedManifest` would fall outside `digest` silently — the record would gain an uncovered field
+ * and nothing would fail. This mapping makes that a type error instead: add a field to
+ * `ProtectedManifest` and `tsc` refuses this literal until the projection is updated too. ^contract>}
+ */
+type TimelessKey = Exclude<keyof ProtectedManifest, "groundedAt" | "digest" | "identity">;
+const TIMELESS_KEYS: Record<TimelessKey, true> = Object.freeze({
+  policyDigest: true,
+  workspace: true,
+  groundingRevision: true,
+  plan: true,
+  principal: true,
+  enforcement: true,
+  universeDigest: true,
+});
+
+function manifestProjection(value: ManifestProjectionFields): Record<string, unknown> {
+  void TIMELESS_KEYS;
+  return {
+    policyDigest: value.policyDigest,
+    workspace: value.workspace,
+    groundingRevision: value.groundingRevision,
+    plan: value.plan,
+    principal: value.principal,
+    enforcement: value.enforcement,
+    universeDigest: value.universeDigest,
+  };
+}
+
+/**
+ * {<sha256 of the canonical JSON of the manifest's timeless projection — mirrors sprint-core's
+ * `manifestDigest` (manifest.ts:212-214) exactly, one package over. Accepts any value with at least
+ * these seven fields, so a full `ProtectedManifest` (which also carries `groundedAt`, `digest`,
+ * `identity`) can be passed straight through for recomputation, as `verifyManifest` does. ^contract>}
+ */
+export function manifestDigest(value: ManifestProjectionFields): string {
+  return sha256Hex(canonicalJson(manifestProjection(value)));
+}
+
+export type ManifestOutcome =
+  | { readonly ok: true; readonly manifest: ProtectedManifest }
+  | { readonly ok: false; readonly errors: readonly HkIssue[] };
+
+/**
+ * {<Mirrors sprint-core's `verifyManifest` (manifest.ts:227-254) field for field: deep-frozen check,
+ * object check, shape check, recompute, compare `digest` AND `identity`, and a clear diagnostic
+ * (HK009) on mismatch. HK008 is the shape/freeze-check code; HK009 is the digest/identity-mismatch
+ * code — both new with this repair (see the doc comment on `HkCode` in types.ts for why they are
+ * declared rather than reusing an existing code). ^contract>}
+ */
+const MANIFEST_KEYS: readonly string[] = Object.freeze([
+  "policyDigest",
+  "workspace",
+  "groundingRevision",
+  "plan",
+  "principal",
+  "enforcement",
+  "universeDigest",
+  "groundedAt",
+  "digest",
+  "identity",
+]);
+
+export function verifyManifest(value: unknown): ManifestOutcome {
+  // {<FIRST, before any field is read for its meaning: is this inert data at all? A frozen object can
+  // still carry a non-configurable ACCESSOR, and an accessor is a function — so a "frozen" manifest
+  // could return the real plan for the reads the verifier makes and a different plan on the next read,
+  // verifying clean and then presenting something else to enforcement. `canonicalJson` throws on
+  // accessors, functions and foreign prototypes; running it here, and mapping the throw to a diagnostic,
+  // is what makes "verified" mean the value cannot change its answer. `verifyVisa` already refuses
+  // exactly this; the two verifiers in this package now agree. ^why>}
+  try {
+    canonicalJson(value);
+  } catch (error) {
+    return {
+      ok: false,
+      errors: [hkIssue("HK008", [], `protected manifest is not inert data: ${error instanceof Error ? error.message : String(error)}`)],
+    };
+  }
+  if (!isDeepFrozen(value)) {
+    return { ok: false, errors: [hkIssue("HK008", [], "protected manifest and every reachable value must be frozen")] };
+  }
+  if (value === null || typeof value !== "object") {
+    return { ok: false, errors: [hkIssue("HK008", [], "protected manifest must be an object")] };
+  }
+  // {<An extra field is unattested data on a record the verifier is about to call verified: the digest
+  // covers seven named fields, so anything else rides along uncovered. Refuse it rather than certify it.
+  // ^invariant ^closed-shape>}
+  const keys = Reflect.ownKeys(value);
+  if (keys.length !== MANIFEST_KEYS.length || !keys.every((key) => typeof key === "string" && MANIFEST_KEYS.includes(key))) {
+    return { ok: false, errors: [hkIssue("HK009", [], "protected manifest carries fields outside its declared shape")] };
+  }
+  const candidate = value as Partial<ProtectedManifest>;
+  if (
+    typeof candidate.policyDigest !== "string" ||
+    typeof candidate.workspace !== "object" ||
+    candidate.workspace === null ||
+    typeof candidate.groundingRevision !== "string" ||
+    typeof candidate.plan !== "object" ||
+    candidate.plan === null ||
+    typeof candidate.principal !== "object" ||
+    candidate.principal === null ||
+    typeof candidate.enforcement !== "string" ||
+    typeof candidate.universeDigest !== "string" ||
+    typeof candidate.groundedAt !== "string" ||
+    typeof candidate.digest !== "string" ||
+    typeof candidate.identity !== "string"
+  ) {
+    return { ok: false, errors: [hkIssue("HK009", [], "invalid protected manifest shape")] };
+  }
+  let recomputed: string;
+  try {
+    recomputed = manifestDigest(candidate as ProtectedManifest);
+  } catch (error) {
+    return { ok: false, errors: [hkIssue("HK009", [], error instanceof Error ? error.message : String(error))] };
+  }
+  if (recomputed !== candidate.digest || candidate.identity !== `visa:${candidate.digest}`) {
+    return {
+      ok: false,
+      errors: [hkIssue("HK009", ["digest"], "protected manifest digest does not match its frozen fields")],
+    };
+  }
+  return { ok: true, manifest: candidate as ProtectedManifest };
 }
 
 // --- §1.3.3 the decision ------------------------------------------------------
@@ -643,14 +1013,111 @@ export function ground(
 
   // AuthenticatedGroundedPlan → ProtectedManifest.
   const grant = outcome.grant;
-  const manifest: ProtectedManifest = freezeDeep({
+
+  // {<Fail-closed rule (t3, option A): the plan digest stored is ALWAYS the one recomputed here, over
+  // the plan's own four fields. If the broker's grant claimed a `planDigest` and it disagrees with that
+  // recomputation, the broker is lying about (or has corrupted) the plan it granted — grounding is
+  // denied, exactly like any other broker-side defect, rather than the manifest silently recording
+  // either the lie or an overwritten value. ^why>}
+  // {<Validate and compare the same captured plan; a broker accessor must not substitute a different digest claim on a second read. ^invariant ^snapshot>}
+  const rawPlan: unknown = grant.plan;
+  const planFields = planFieldsOf(rawPlan);
+  if (planFields === null) {
+    return denied(
+      [
+        hkIssue(
+          "HK009",
+          ["plan"],
+          'broker grant carries a malformed grounding plan (decisions must each be {path: string, access: "none" | "read" | "write"}; writeSubtrees, listableDirs and deniedSymlinks must be string arrays)',
+        ),
+      ],
+      compiled.digest,
+      "HK009",
+    );
+  }
+  const localPlanDigest = planDigest(planFields);
+  const claimedPlanDigest = claimedPlanDigestOf(rawPlan);
+  if (claimedPlanDigest !== undefined && claimedPlanDigest !== localPlanDigest) {
+    return denied(
+      [
+        hkIssue(
+          "HK009",
+          ["plan", "planDigest"],
+          `broker-claimed plan digest ${claimedPlanDigest} disagrees with the locally recomputed digest ${localPlanDigest}`,
+        ),
+      ],
+      compiled.digest,
+      "HK009",
+    );
+  }
+  const plan: GroundingPlan = freezeDeep({ ...planFields, planDigest: localPlanDigest });
+
+  // {<t3 field 1: the universe itself, digested here — never accepted from the broker, and never present
+  // anywhere in the pre-repair manifest at all. A universe this module cannot read in full is DENIED
+  // rather than silently narrowed, so the digest `ground()` stores is always the digest of exactly what
+  // it was granted, and an independent `universeDigest()` over that same universe always reproduces it.
+  // ^why>}
+  const universe = universeOf(grant);
+  if (universe === null) {
+    return denied(
+      [
+        hkIssue(
+          "HK009",
+          ["universe"],
+          "broker grant carries a malformed resource universe (entries must each be {path: string, kind: \"file\" | \"directory\"}, deniedSymlinks must be strings)",
+        ),
+      ],
+      compiled.digest,
+      "HK009",
+    );
+  }
+  const uDigest = universeDigest(universe);
+
+  const workspaceIdentity = workspaceOf(grant);
+  // {<The revision placed in the manifest is the exact value that passed validation, captured once across the broker seam. ^invariant ^snapshot>}
+  const groundingRevision: unknown = grant.groundingRevision;
+  if (workspaceIdentity === null || typeof groundingRevision !== "string") {
+    return denied(
+      [
+        hkIssue(
+          "HK009",
+          ["workspace"],
+          "broker grant carries a malformed workspace identity or grounding revision (workspace must be {id: string, canonicalRoot: string}; groundingRevision must be a string)",
+        ),
+      ],
+      compiled.digest,
+      "HK009",
+    );
+  }
+
+  // {<The digest is taken over the FROZEN clone, never over the draft as assembled. Digesting the draft
+  // would read each field once for the hash and again when freezing, so a getter that answered
+  // differently between the two reads could make ground() emit a manifest its own verifier rejects.
+  // ^why>}
+  const draft: ManifestProjectionFields = freezeDeep({
     policyDigest: compiled.digest,
-    workspace: grant.workspace,
-    groundingRevision: grant.groundingRevision,
-    plan: planOf(grant),
-    principal,
+    workspace: workspaceIdentity,
+    groundingRevision,
+    plan,
+    principal: freezeDeep({ principal: principal.principal, tool: principal.tool }),
     enforcement: ENFORCEMENT,
+    universeDigest: uDigest,
+  });
+  let digest: string;
+  try {
+    digest = manifestDigest(draft);
+  } catch (error) {
+    return denied(
+      [hkIssue("HK009", [], `grant does not canonically digest: ${error instanceof Error ? error.message : String(error)}`)],
+      compiled.digest,
+      "HK009",
+    );
+  }
+  const manifest: ProtectedManifest = freezeDeep({
+    ...draft,
     groundedAt: clock.now(),
+    digest,
+    identity: `visa:${digest}`,
   });
 
   return { ok: true, scope: groundedScope(template, manifest, clock, sink) };

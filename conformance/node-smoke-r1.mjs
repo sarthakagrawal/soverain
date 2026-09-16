@@ -1,24 +1,29 @@
 #!/usr/bin/env node
 /**
- * Plain-Node smoke of `@soverain/renown-profiles-code` (R1).
- *
- * Contract: specs/contracts/r1-interfaces.rn §5.2.3 — build the package with
- * `bunx tsc -b packages/renown-profiles-code`, import its `dist/` root under
- * stock Node, partition a small TS source, assert regions. ADR-0005 §3: every
- * `@soverain/*` package resolves to TypeScript source under the `bun`
- * condition and to `dist/index.js` everywhere else; `bun test` always takes
- * the first path, so nothing in the suite proves the *shipped* artifact
- * loads — that is this file's whole job, mirroring `node-smoke-m2.mjs`'s
- * pattern for `renown-index`/`soverain-sqlite`.
- *
- * Node builtins only, no dependencies, no network, no writes outside `dist/`.
+ * {<Plain-Node smoke of `@soverain/renown-profiles-code` (R1).  Contract:
+ * specs/contracts/r1-interfaces.rn §5.2.3 — build the package with `tsc -b
+ * packages/renown-profiles-code`, import its `dist/` root under stock Node, partition a small TS
+ * source, assert regions. ADR-0005 §3: every `@soverain/*` package resolves to TypeScript source under
+ * the `bun` condition and to `dist/index.js` everywhere else; `bun test` always takes the first path,
+ * so nothing in the suite proves the *shipped* artifact loads — that is this file's whole job,
+ * mirroring `node-smoke-m2.mjs`'s pattern for `renown-index`/`soverain-sqlite`.  Node builtins only,
+ * no dependencies, no network, no writes outside `dist/`. ^contract>}
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { join } from "node:path";
 
 const ROOT = new URL("../", import.meta.url);
 const ROOT_DIR = fileURLToPath(ROOT);
+
+// {<The pinned, already-installed TypeScript compiler -- never `bunx tsc`. `bunx`/`bun x` cannot
+// resolve its own working directory when an ancestor is execute-only, and the bounded build root is
+// deliberately 0710 (measured 2026-09-08: `CouldntReadCurrentDirectory` from the candidate, fine from
+// /tmp, while ./node_modules/.bin/tsc works from either). `bunx` also resolves and downloads a
+// compiler, which cannot work under the verifier PrivateNetwork=yes and would not be the pinned
+// toolchain if it did. ^why>}
+const TSC_BIN = join(ROOT_DIR, "node_modules", ".bin", "tsc");
 const PACKAGE = "packages/renown-profiles-code";
 const DIST_ENTRY = fileURLToPath(new URL(`${PACKAGE}/dist/index.js`, ROOT));
 
@@ -33,14 +38,14 @@ function ok(message) {
 
 // ── 1. build: `tsc -b` over the package's own project references ────────────
 
-const build = spawnSync("bunx", ["tsc", "-b", PACKAGE], { cwd: ROOT_DIR, encoding: "utf8" });
-if (build.error) fail(`could not run \`bunx tsc -b ${PACKAGE}\`: ${build.error.message}`);
+const build = spawnSync(TSC_BIN, ["-b", PACKAGE], { cwd: ROOT_DIR, encoding: "utf8" });
+if (build.error) fail(`could not run \`tsc -b ${PACKAGE}\`: ${build.error.message}`);
 if (build.status !== 0) {
   process.stderr.write((build.stdout ?? "") + (build.stderr ?? ""));
-  fail(`\`bunx tsc -b ${PACKAGE}\` exited ${build.status} — dist/ is not buildable`);
+  fail(`\`tsc -b ${PACKAGE}\` exited ${build.status} — dist/ is not buildable`);
 }
 console.log(`renown-profiles-code node-smoke (dist via node ${process.versions.node})`);
-ok(`bunx tsc -b ${PACKAGE} exited 0`);
+ok(`tsc -b ${PACKAGE} exited 0`);
 if (!existsSync(DIST_ENTRY)) fail(`the build succeeded but ${DIST_ENTRY} is missing`);
 
 // ── 2. the built root imports under stock node ───────────────────────────────

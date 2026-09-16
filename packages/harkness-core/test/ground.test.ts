@@ -480,6 +480,57 @@ describe("ground() — the authority transition (§1.3.1)", () => {
       if (!outcome.ok) expect(outcome.errors[0]?.code).toBe("HK009");
     });
 
+    test("verifyManifest rejects a frozen decision array accessor without invoking it", () => {
+      const real = grounded().scope.manifest;
+      let reads = 0;
+      const decisions = [...real.plan.decisions];
+      Object.defineProperty(decisions, "0", { enumerable: true, get() { reads += 1; return real.plan.decisions[0]; } });
+      const forged = Object.freeze({ ...real, plan: Object.freeze({ ...real.plan, decisions: Object.freeze(decisions) }) });
+      const outcome = M.verifyManifest(forged);
+      expect(outcome.ok).toBe(false);
+      if (!outcome.ok) expect(outcome.errors[0]?.code).toBe("HK008");
+      expect(reads).toBe(0);
+    });
+
+    test("verifyManifest rejects unsupported array shapes and never calls a supplied map", () => {
+      const real = grounded().scope.manifest;
+      const shapes: unknown[][] = [];
+      const sparse = [...real.plan.decisions]; delete sparse[0]; shapes.push(sparse);
+      const hidden = [...real.plan.decisions]; Object.defineProperty(hidden, "0", { enumerable: false }); shapes.push(hidden);
+      const symbol = [...real.plan.decisions]; Object.defineProperty(symbol, Symbol("unattested"), { value: true }); shapes.push(symbol);
+      const extra = [...real.plan.decisions]; Object.defineProperty(extra, "unattested", { value: true }); shapes.push(extra);
+      const foreign = [...real.plan.decisions]; Object.setPrototypeOf(foreign, Object.create(Array.prototype)); shapes.push(foreign);
+      let mapCalls = 0;
+      const method = [...real.plan.decisions]; Object.defineProperty(method, "map", { value: () => { mapCalls += 1; return []; } }); shapes.push(method);
+      for (const decisions of shapes) {
+        const forged = Object.freeze({ ...real, plan: Object.freeze({ ...real.plan, decisions: Object.freeze(decisions) }) });
+        const outcome = M.verifyManifest(forged);
+        expect(outcome.ok).toBe(false);
+        if (!outcome.ok) expect(outcome.errors[0]?.code).toBe("HK008");
+      }
+      expect(mapCalls).toBe(0);
+      expect(M.verifyManifest(real).ok).toBe(true);
+    });
+
+    test("verifyManifest rejects non-enumerable top-level fields outside the declared shape", () => {
+      const real = grounded().scope.manifest;
+      const forged = Object.freeze(Object.defineProperty({ ...real }, "unattested", { value: "hidden", enumerable: false }));
+      const outcome = M.verifyManifest(forged);
+      expect(outcome.ok).toBe(false);
+      if (!outcome.ok) expect(outcome.errors[0]?.code).toBe("HK009");
+    });
+
+    test("verifyManifest checks freezing through non-enumerable nested fields", () => {
+      const real = grounded().scope.manifest;
+      const workspace = Object.freeze(Object.defineProperty({ ...real.workspace }, "extra", { value: { mutable: true }, enumerable: false }));
+      const fields = { ...real, workspace };
+      const digest = M.manifestDigest(fields);
+      const forged = Object.freeze({ ...fields, digest, identity: `visa:${digest}` });
+      const outcome = M.verifyManifest(forged);
+      expect(outcome.ok).toBe(false);
+      if (!outcome.ok) expect(outcome.errors[0]?.code).toBe("HK008");
+    });
+
     test("a broker workspace or groundingRevision that is not readable strings is DENIED", () => {
       for (const overrides of [
         { workspace: { id: "ws:x", canonicalRoot: 42 } },
@@ -652,5 +703,60 @@ describe("explain() and decision determinism (§1.3.5, invariant 6)", () => {
     expect(g.explain(action)).toEqual(g.explain(action));
     expect(g.explain(action).rule).not.toBeNull();
     expect(g.explain({ operation: "fs.read", resource: "../escape" }).rule).toBeNull();
+  });
+});
+
+
+describe("{<Broker values are validated and retained from one snapshot. ^invariant>}", () => {
+  const runGrant = (grant: M.BrokerGrant) => M.ground(builder(), { root: "/private/tmp/fake-root" }, {
+    ground: () => ({ ok: true, grant }),
+    isCurrent: () => true,
+  }, { clock, sink: sink(), principal: PRINCIPAL });
+
+  test("{<A changing revision is captured once and the emitted manifest verifies. ^regression>}", () => {
+    let reads = 0;
+    const grant = Object.defineProperty({ workspace: WORKSPACE, universe: UNIVERSE, plan: PLAN }, "groundingRevision", {
+      enumerable: true, get: () => ++reads === 1 ? "1" : 42,
+    }) as M.BrokerGrant;
+    const outcome = runGrant(grant);
+    expect(reads).toBe(1);
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) throw new Error("valid first revision was denied");
+    expect(outcome.scope.manifest.groundingRevision).toBe("1");
+    expect(M.verifyManifest(outcome.scope.manifest).ok).toBe(true);
+  });
+
+  test("{<An invalid first revision is denied without reading a later valid value. ^regression>}", () => {
+    let reads = 0;
+    const grant = Object.defineProperty({ workspace: WORKSPACE, universe: UNIVERSE, plan: PLAN }, "groundingRevision", {
+      enumerable: true, get: () => ++reads === 1 ? 42 : "1",
+    }) as M.BrokerGrant;
+    const outcome = runGrant(grant);
+    expect(reads).toBe(1);
+    expect(outcome.ok).toBe(false);
+    if (!outcome.ok) expect(outcome.errors.some(e => e.code === "HK009")).toBe(true);
+  });
+
+  test("{<A changing plan cannot replace its rejected digest claim on a second read. ^regression>}", () => {
+    let reads = 0;
+    const grant = Object.defineProperty({ workspace: WORKSPACE, universe: UNIVERSE, groundingRevision: "1" }, "plan", {
+      enumerable: true, get: () => ++reads === 1 ? { ...PLAN, planDigest: "wrong" } : PLAN,
+    }) as M.BrokerGrant;
+    const outcome = runGrant(grant);
+    expect(reads).toBe(1);
+    expect(outcome.ok).toBe(false);
+    if (!outcome.ok) expect(outcome.errors.some(e => e.code === "HK009")).toBe(true);
+  });
+
+  test("{<The universe digest retains the validated denied-symlink value. ^regression>}", () => {
+    let reads = 0;
+    const deniedSymlinks: string[] = [];
+    Object.defineProperty(deniedSymlinks, "0", { enumerable: true, get: () => ++reads === 1 ? "safe-link" : 42 });
+    const outcome = runGrant({ workspace: WORKSPACE, plan: PLAN, groundingRevision: "1", universe: { entries: UNIVERSE.entries, deniedSymlinks } });
+    expect(reads).toBe(1);
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) throw new Error("valid captured universe was denied");
+    expect(outcome.scope.manifest.universeDigest).toBe(M.universeDigest({ entries: UNIVERSE.entries, deniedSymlinks: ["safe-link"] }));
+    expect(M.verifyManifest(outcome.scope.manifest).ok).toBe(true);
   });
 });

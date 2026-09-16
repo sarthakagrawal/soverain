@@ -112,11 +112,12 @@ export type RnCode =
   | "RN101"
   | "RN102"
   | "RN103"
+  | "RNW01"
   | "RNL01";
 
 export interface RenownDiagnostic {
   readonly code: RnCode;
-  readonly severity: "error" | "lint";
+  readonly severity: "error" | "warning" | "lint";
   readonly message: string;
   readonly span: SourceSpan | null;
 }
