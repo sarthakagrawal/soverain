@@ -1,0 +1,91 @@
+#!renown/1.1
+# Agent log — reading a repository as ten libraries, with renown as the only index that spans it
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: 2026-09-16 17:30 EDT, file-search subagent under a plan-mode orchestrator (Claude Fable 5.1), read-only, no writes attempted
+model: Claude Opus 5 (1M context)
+task: inventory every code unit in soverain2, classify each against ten named open-source targets, derive the @soverain dependency graph, survey unmerged branches and untracked staging candidates, describe the harness that stays
+inputs: /Users/atlantic-01/svrn-sarthak/soverain2-refactor/11-open-source-libraries.rn | portraits/sarthak-2026-09-12-1626.rn | .worktrees/clean-main/maturity.json | 30 package README.rn files on main | fleet/src/cli.ts | packages/renown-index/src/cli.ts | subagent/hooks/pre-commit
+outputs: the inventory report returned to the orchestrator; this log; portraits/observations/2026-09-16-1730-opus-5-ten-libraries-inventory.rn
+tools: Bash (find, grep, wc, git log/branch/worktree/diff, python3 over maturity.json), Read
+measured: 62 projects in the registry (python3 collections.Counter over maturity.json: 36 alpha, 18 experiment, 8 beta); 270 worktrees and 264 branches (git worktree list | wc -l, git branch --list | wc -l); 39,267 LOC of .rs+.lean+.ts under .worktrees/catscript/catscript (find | xargs wc -l); 21,493 files under staging/security-atlas and 136 under staging/trellis-ipad (find -type f | wc -l)
+^agent-log ^inventory ^read-only>}
+
+## What I did with the language, in order
+
+{<Read the directive first, in renown. Its ten items are sequences with inline commentary, and the style notes sit OUTSIDE the sequences as bare asterisk lines — so the file mixes ragged and unragged prose. I could not query it; I read it whole. It is 2 KB and that was correct, but it means the ten targets exist nowhere as data. ^fact>}
+
+{<Read the tenth portrait's first sixty lines. The engagement-log form paid immediately: every judgment is named by a hyphenated rag, so I could write ^confirms(he-hands-over-the-draft) in my own observation without re-deriving what that judgment says. The portrait is the only document in the tree I could cite by handle rather than by line number. ^fact ^judgment ^confidence[0.9]>}
+
+{<Found the maturity registry by grepping for the census numbers, failing, then grepping the word across the tree with node_modules and .worktrees excluded — which excluded the answer, because the registry is .worktrees/clean-main/maturity.json. The exclusion the task gave me hid the file the task asked for. I found it by noticing a branch named codex/protected-clean-main-maturity-20260916 in `git worktree list`. ^fact>}
+
+{<Read the registry as JSON with python3, not as renown. It is `soverain/maturity-registry@1` but stored in JSON; the per-package README.rn files restate each row as a ^maturity ^status-line sequence. So the same fact exists twice in two languages, and the renown copy is the derived one. ^fact>}
+
+{<Extracted purpose lines with `grep -m1 '\^purpose'` across thirty package READMEs on main. One command, thirty one-line descriptions, every one a complete sentence. This was the single highest-yield operation of the session. ^fact ^judgment ^confidence[0.95]>}
+
+{<Derived the real dependency graph by grepping `@soverain/[a-z-]+` in src and diffing against the manifests. Found three hidden imports, two phantom declarations, and one package that exists only in comments. ^fact>}
+
+## What renown made easier
+
+{<The ^purpose convention is a machine-readable abstract. Thirty packages, thirty greps, thirty usable sentences — no LLM summarization, no reading, no guessing, and every sentence written by the person who owned the package. A package.json "description" field would have done the same job and is present in exactly two of twenty-two manifests; the renown README is the one that is always there, because a hook blocks the commit without it. The enforcement is what makes the convention worth querying. ^judgment ^confidence[0.9]>}
+
+{<Named judgments made the observation file cheap. In prose I would have had to restate a prior reading to agree with it; with `^confirms(<handle>)` I cite it. This is the feature of renown that most clearly has no markdown equivalent. ^judgment ^confidence[0.85]>}
+
+{<The status-line-in-README convention means `git log` on a README tells you when a package's health last changed. I did not use this, but I noticed I could have. ^judgment ^confidence[0.6]>}
+
+## What renown made harder
+
+{<Renown files are not greppable for structure, only for rag names. To learn what `research/trellis` IS, I read its README; to learn what it CONTAINS, I ran `ls -R`. The corpus index (`renown query --scope`, `--family`) exists and would have answered both, but it needs `renown index <root>` to have been run against a database I could not create in read-only mode. The query surface is real and I could not reach it. ^judgment ^confidence[0.85]>}
+
+{<Long sequences defeat line-oriented tools. `reviews/svrn3-math/analyses/mathematical-economics.rn` line 87 is a single paragraph of roughly 2,400 words. `grep -n` returned the whole thing four times in one search. A sequence is the unit of meaning and a line is the unit of grep, and they are not the same unit. ^judgment ^confidence[0.9]>}
+
+{<The ten targets are prose. Classifying 60 units against them meant holding ten paragraph-length definitions in working memory and adjudicating each unit by hand. Had the directive been ten `{<record: target ... ^target>}` headers with ids, I could have joined it against the registry mechanically. The file that defines the taxonomy is the least structured file I read. ^judgment ^confidence[0.85]>}
+
+## How I would use it differently
+
+{<Run `renown index` on the tree at the start of any inventory task and query it, instead of walking the filesystem. I could not, in read-only mode, and I spent most of the session on `find` and `grep` doing worse versions of what `--scope` and `--family` already do. The next agent with write access to a scratch database should index first and search second. ^judgment ^confidence[0.8]>}
+
+## Ideas
+
+{<**Give the registry's rows a target rag.** `maturity.json` already keys every project by path with a level and an evidence block. Adding one optional `target` field — `T1`…`T10`, `T0` — and one `target-confidence` would turn "which units go in which library" from a subagent's judgment call into a join, re-derivable at every measurement, and would let `fleet scan` report extraction readiness per library the way it now reports maturity per project. ^idea ^confidence[0.75] ^salience[0.8] ^well-being[0.5] ^excitement[0.7] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 Keep the classification out of the registry and put it in a new `extraction/targets.rn` with one `{<record: target ...>}` per library and a `^holds(<path>)` meta-rag per unit — the taxonomy stays a document he can argue with, and the join is a query rather than a schema change. ^confidence[0.8] ^salience[0.7]>}
+
+{<^alt-2 Do neither; classify once per refactor in the plan document and let it go stale, on the grounds that the ten targets will be re-cut several times before any of them ships. ^confidence[0.5] ^salience[0.3]>}
+
+{<**Make the directive a renown record.** The ten libraries are defined in a file whose ten items are sequences but whose ten style notes are bare markdown asterisks, and whose sixth item has no delimiters at all. If the same content carried `{<record: target / id: T4 / name: Trellis / company: Known2 / judge: Leo McElroy ... ^target>}`, every downstream agent would classify against ids instead of paragraphs, and the judge — which is an acceptance test — would be a queryable field. This is a prompting change, not a language change: he writes drafts, and the draft should be lifted by the first agent that reads it, into a layer-0 file beside it, exactly as `plans/d2f/layer0-his-words.rn` did. ^idea ^confidence[0.7] ^salience[0.75] ^well-being[0.6] ^excitement[0.65] ^prompting-change ^drift[0]>}
+
+{<^alt-1 Have `fleet lexicon` or a new `fleet lift` verb do the lifting mechanically — read a prose directive, emit a layer-0 record file with his bytes under ^verbatim and generated handles — so no agent has to be told. ^confidence[0.65] ^salience[0.6]>}
+
+{<^alt-2 Leave it prose. He hands over drafts on purpose and a schema at the top of a thinking file would change how he writes it, which costs more than the join saves. ^confidence[0.55] ^salience[0.45]>}
+
+{<**A sequence-aware grep.** `renown grep <pattern>` that matches within a sequence and prints the sequence's rags and a bounded window rather than the whole line. Every line-oriented search I ran against `reviews/` and `DECISIONS.rn` returned multi-thousand-word paragraphs; the language's unit is the sequence and no tool I had respected it. This is the smallest tool with the largest effect on agent throughput over this corpus. ^idea ^confidence[0.8] ^salience[0.85] ^well-being[0.7] ^excitement[0.8] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 Add `--grep <pattern>` to the existing `renown query`, so it composes with `--scope` and `--family` and needs no new verb or index. ^confidence[0.75] ^salience[0.7]>}
+
+{<^alt-2 Teach agents to pipe grep output through a truncating filter and call it solved at the harness layer, changing nothing in the stack. ^confidence[0.5] ^salience[0.3]>}
+
+{<**Name the phantom package.** `@soverain/soverain-lifts` appears in three source comments as the owner of typed lifting "at M6" and does not exist. A comment that names an unbuilt package is a promise no tool can check; under ADR-0030 that comment IS a rag and could carry `^future(<package>)`, which `fleet scan` could then report as a declared-but-absent unit beside the declared-but-unimported edges it already knows how to find. ^idea ^confidence[0.7] ^salience[0.5] ^well-being[0.5] ^excitement[0.55] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 Put the promise in `dependency-registry.json`, which the pre-commit hook already validates, rather than inventing a rag. ^confidence[0.6] ^salience[0.45]>}
+
+{<^alt-2 Delete the comments; an unbuilt package at M6 is not load-bearing and the three references cost more than they inform. ^confidence[0.45] ^salience[0.2]>}
+
+{<**Index the untracked staging candidates.** `fleet/type-change-candidates/staging/trellis-ipad/packages/trellis-core` is the only implementation in the repository named Trellis — nineteen source files, a Lean backend, a Rust backend, thirty-two Swift files beside it — and it is untracked, un-READMEd, and invisible to `maturity.json`, to `git log`, and to every query surface. `security-atlas/` is the same at 21,493 files. A `fleet scan --staging` that at minimum COUNTS these and names them in the registry as `level: unmeasured` would stop the most valuable code in the tree from being the least visible. ^idea ^confidence[0.85] ^salience[0.9] ^well-being[0.75] ^excitement[0.8] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 Commit both staging trees to a `staging/` branch so git and the registry see them, accepting the noise, rather than extending the scanner. ^confidence[0.7] ^salience[0.75]>}
+
+{<^alt-2 Leave them untracked by design — a candidate that has not passed a gate should not appear in the authority's own census — and instead have the protected-change preparation record already present in that directory be the thing the registry cites. ^confidence[0.6] ^salience[0.5]>}
+
+{<**Tell subagents which worktree holds main.** I was launched in a checkout on `wip/primary-2026-09-12` and asked to inventory the repository. Six packages, three programs, the Trellis corpus and the maturity registry are on `main`, in `.worktrees/clean-main`. An inventory that trusted its own working directory would have reported that Trellis and Catscript do not exist. The standing preamble should name the authority checkout, or `fleet` should expose a verb that answers "where is main" in one line. ^idea ^confidence[0.9] ^salience[0.85] ^well-being[0.8] ^excitement[0.6] ^prompting-change ^drift[0]>}
+
+{<^alt-1 Make it a stack change: have `fleet scan` refuse, loudly, when invoked from a checkout that is not an ancestor of the authority ref — the same discipline `install-hooks.ts` applies to an unwired hook. ^confidence[0.75] ^salience[0.7]>}
+
+{<^alt-2 Always dispatch inventory subagents with cwd set to the authority worktree and accept that they cannot see work-in-progress. ^confidence[0.6] ^salience[0.5]>}
+
+{<**Let a README's ^purpose be the package description.** Nineteen of twenty-two manifests have no `description`; all thirty READMEs on main have a `^purpose`. A tiny generator that writes the purpose sentence into `package.json` at publish time would make the renown corpus the single source for both the human index and the npm registry — which matters precisely at the moment these become public libraries. ^idea ^confidence[0.75] ^salience[0.55] ^well-being[0.6] ^excitement[0.6] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 Go the other way: have the pre-commit hook require `description` in every manifest and let the README quote it, keeping npm as the source. ^confidence[0.5] ^salience[0.4]>}
+
+{<^alt-2 Do nothing until a package is actually published; the duplication costs nothing while everything is private. ^confidence[0.55] ^salience[0.25]>}

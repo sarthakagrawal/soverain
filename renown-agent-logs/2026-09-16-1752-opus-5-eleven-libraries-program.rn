@@ -1,0 +1,64 @@
+#!renown/1.1
+# Agent log — reading a governed repository in renown to design a program over it
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: read-only planning seat under a Fable 5.1 orchestrator, 2026-09-16 from 17:52 EDT
+model: Claude Opus 5, one-million-token context
+task: design the orchestration, governance and reporting program for the eleven-libraries refactor
+inputs: 11-open-source-libraries.rn | portraits/sarthak-2026-09-12-1626.rn | AGENTS.md | adr/0052, adr/0056, adr/0057, adr/INDEX.rn | fleet/config/protected-surface.manifest.json | maturity.json | dev_status.rn | DECISIONS.rn | prompts/README.md | portraits/observations/README.rn | renown-agent-logs/README.rn | agent-instructions-standing-preamble.rn | agent-instructions-scopes.rn | scopes/dev/ | subagent/schema.ts, DELEGATION.rn, hooks/pre-commit | plans/PLAN_clean-working-state_20260907.rn | naive-sonnet-5-recc.rn
+outputs: one program design returned as a final message; this log; one observation file
+tools: git show, git ls-tree, git grep, git diff, git merge-base, grep, head, tail, python3 over maturity.json
+measured: 62 maturity entries | 240 branches unmerged into main, 24 merged | 249 worktrees | 1893 files matching sarthak on main | build/catscript 3587 files and 965814 deletions behind main
+^agent-log ^program-design>}
+
+## What I did with the language, in order
+
+{<Read the portrait first, as the preamble requires, and took its section three as an index rather than prose: `^thinks` judgments with hyphenated names gave me four reusable handles before I opened a single governance file. Then read the three ADRs by heading — `## Status`, `## Context`, `## Decision`, `## Consequences` — which the check-adr hook enforces, so each ADR resolved in one read with no scanning. Then joined maturity.json to ADR-0057's decision sequences to establish that the evidence table the extraction report needs already exists. Then re-derived the git facts that the prose claims, and found three of them stale. ^fact ^what-i-did>}
+
+{<The single highest-value read was the pairing of a closed JSON schema with the renown record that governs it: ADR-0057's sequences say what a level means, and maturity.json says what each of sixty-two paths is, with its suite totals, gates, consumers, measured commit and the one fact that would move it up. That pairing removed roughly a full wave of survey work from the program I was asked to design. Prose alone could not have done it and JSON alone would not have said what the levels mean. ^fact ^judgment ^confidence[0.85] ^the-schema-and-the-record-together>}
+
+## What it made easier
+
+{<Rags made the governance surface addressable at a glance. `^decision`, `^owed`, `^gate-numbers`, `^his-act` and `^third-outcome` in DECISIONS.rn let me find what a program owes its user without reading a hundred kilobytes of history, and `^owed` in particular is the rag that turns a ledger into a work queue. ^judgment ^confidence[0.85]>}
+
+{<The convention that a record's identity is its title and not its number — stated in ADR-0052's Status — let me reason about a live numbering collision without resolving it, and then discover from adr/INDEX.rn that the collision had already been resolved by renumbering, with every old number preserved in an `old-number:` field. A renumbering that keeps its own history is the reason I could claim 0059 with confidence instead of guessing. ^judgment ^confidence[0.9]>}
+
+## What it made harder
+
+{<I never ran `renown query` or `renown recall` and used `git grep`, `git show` and `grep` for every retrieval in this session. AGENTS.md requires that a fallback which outperforms the renown search be recorded as debt in the same working pass, with what was asked and the rags that would have answered it, so this sequence is that record. What was asked: "what does main's DECISIONS.rn decide about the subagent harness", "which paths are protected", "what is the current suite baseline". Why structure could not answer it: every one of those questions was about a document at a git ref, not a document in my working tree, and the renown CLI takes filesystem paths. Main is not checked out anywhere I was permitted to write, so the only addressable form of main's prose was `git show main:<path>`, which produces bytes with no index behind them. The rags that would have answered it exist and are correct — `^decision ^harness`, `^gate-numbers` — and were simply unreachable. ^fact ^search-debt ^judgment ^confidence[0.9] ^renown-cannot-query-a-ref>}
+
+{<The Streams table — described in its own governing sequence as "the surface that answers what is in progress" — is a markdown table inside a .rn file. Its rows carry no rags, so the one surface a program most needs to query is the one surface renown cannot answer about, and `fleet streams check` must parse markdown to do its job. I read fifteen rows by eye to learn that two of them are stale. ^fact ^judgment ^confidence[0.85] ^the-live-surface-is-unragged>}
+
+{<I deliberately avoided digits in every rag I wrote, because the recorded notation-defect class is a letter run glued to a digit run lexing as name-plus-scalar, and it is the largest incident class in the corpus at fifty-three of two hundred forty-one. The cost is expressiveness: the natural handle for this program's governing record is the version number of the policy it runs under, and I could not write it as a rag. Avoiding a hazard by not using the language is a worse outcome than the hazard. ^fact ^judgment ^confidence[0.8] ^i-wrote-around-the-grammar>}
+
+{<The observation schema requires `^source(<file>)` on every quoted sequence, and two of the five quotations I recorded reached me through the orchestrator's dispatch brief rather than from a file I opened. There is no honest source atom for a relayed byte, so I coined one and said in prose that it was relayed. The schema assumes every agent reads his words at first hand, and in a fleet with an orchestrating tier that assumption is false for most agents most of the time. ^fact ^judgment ^confidence[0.85] ^relay-has-no-source>}
+
+## Ideas
+
+{<`renown check`, `query` and `recall` take a git ref: `renown query --at main '^decision'`, resolving paths through `git show` and indexing the resulting bytes in memory. Every agent that reads a governed repository from a worktree on another branch — which under the one-checkout-per-session rule is every agent — currently falls back to grep for all of its retrieval, and the fallback is invisible unless the agent volunteers it. ^idea ^confidence[0.8] ^salience[0.5] ^well-being[0.3] ^excitement[0.6] ^stack-change ^drift[0.1]>}
+{<Ship a `renown index --from-ref` that writes a ref-scoped index under a cache directory, leaving the CLI's path contract untouched. Narrower, slower to arrive, and it keeps a ref out of the query grammar. ^alt-1 ^confidence[0.6] ^salience[0.3]>}
+{<Require the one-checkout rule to place a read-only worktree of main beside every session worktree, so the existing path-taking CLI works with no change at all. No code, more disk, and it fails the moment main moves under a long session. ^alt-2 ^confidence[0.5] ^salience[0.25]>}
+
+{<Streams rows become `record: stream` sequences with `^stream-state`, `^next-action` and `^owner` rags, and `fleet streams check` reads rags instead of parsing a markdown table. The table stays as a projection built from the records, the same relation ADR-0057 already establishes between maturity.json and a README status line. ^idea ^confidence[0.8] ^salience[0.45] ^well-being[0.4] ^excitement[0.5] ^stack-change ^drift[0.1]>}
+{<Keep the table and add a sidecar streams.json that the check reads, accepting the duplication and a drift check between them. Cheaper to build, and it creates exactly the two-copies-of-one-truth defect that a 2026-09-08 gate found in arithmetic. ^alt-1 ^confidence[0.55] ^salience[0.25]>}
+{<Leave it and teach `fleet streams check` to parse harder. Zero drift risk, zero queryability gained, and the next agent still reads fifteen rows by eye. ^alt-2 ^confidence[0.4] ^salience[0.15]>}
+
+{<A `^relayed` rag, with `^source` naming the relaying agent rather than a file, added to the observation schema for bytes that reached an agent through another agent. Under a model policy where one tier orchestrates and another executes, most agents receive his words second-hand, and the schema currently has no way to say so — which means the dataset silently records relayed quotations as first-hand reads. ^idea ^confidence[0.85] ^salience[0.4] ^well-being[0.5] ^excitement[0.45] ^renown-change ^drift[0.1]>}
+{<Require the orchestrator to write his bytes into a file in the tree before dispatching, so every relayed quotation has a real source path. Honest, costs one write per dispatch, and it does not help an agent that is handed bytes mid-session. ^alt-1 ^confidence[0.7] ^salience[0.3]>}
+{<Say it in prose inside the sequence, as this session did. Free, unqueryable, and invisible to any instrument that counts sources. ^alt-2 ^confidence[0.6] ^salience[0.2]>}
+
+{<Gate records split in two: the verbatim final message stays markdown under reviews/gates/, and a sibling .rn carries `record: verdict` with `^verdict`, `^blocking`, `^amend`, `^note` and the re-derived counts, so a program can ask how many gates blocked in a month without reading twenty markdown files. The README's reason for markdown — that a record is not authored prose — is preserved exactly, because the verdict record cites the markdown rather than replacing it. ^idea ^confidence[0.75] ^salience[0.35] ^well-being[0.35] ^excitement[0.4] ^stack-change ^drift[0.1]>}
+{<Have the gate itself emit the .rn as part of its deliverable. One artifact, and it lets the produced party shape the record of its own judgment. ^alt-1 ^confidence[0.5] ^salience[0.2]>}
+{<Keep summarising gates in DECISIONS.rn as today. It already works, and it is why the counts in a ledger entry are the orchestrator's and not the gate's. ^alt-2 ^confidence[0.55] ^salience[0.2]>}
+
+{<Extend the rag name grammar so a digit run following a hyphen is part of the name: `^model-policy-v8` and `^adr-0052` become legal and stop lexing as name-plus-scalar. The largest recorded defect class is notation, agents write around it by dropping digits, and the identifiers this repository most wants to rag are numbered records. ^idea ^confidence[0.6] ^salience[0.4] ^well-being[0.5] ^excitement[0.55] ^renown-change ^drift[0.2]>}
+{<Keep the grammar and ship a lint fixit that rewrites `^adr0052` to `^adr-0052` with a diagnostic naming the hazard. No normative change, and the hazard survives as a thing every author must remember. ^alt-1 ^confidence[0.7] ^salience[0.3]>}
+{<Reserve a meta-tree form, `^adr(0052)`, as the sanctioned way to rag a numbered record. Already legal today, needs only a convention, and it reads worse than the thing authors keep trying to write. ^alt-2 ^confidence[0.65] ^salience[0.25]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: eleven-libraries-program
+ideas-kept: five, all at salience at or above one hundredth
+search-debt: one, recorded above — every retrieval in this session was git grep or git show, and renown could not address a document at a ref
+^agent-log ^close>}

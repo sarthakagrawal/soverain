@@ -1,0 +1,7 @@
+received: 2026-09-16 between 18:35 and 19:00 EDT (best-known bounds: after the box was inspected read-only and before the plan was approved at 19:04)
+session: Claude Fable 5.1, Claude Code desktop app, plan mode; answers to an AskUserQuestion with three questions; two answered by selecting an offered option, one by typing; recorded verbatim as the tool reported them
+context: the orchestrator asked for the exact Codex model id for "Astra 6", which box channel should run the jobs given that both are hard-pinned to gpt-5.6-sol, and whether the program branches may be pushed to origin so the box can fetch them
+
+---
+
+"What is the exact Codex model id for "Astra 6" that the box's codex CLI should be given (as `codex exec -m <id>` and in `versions.env` CODEX_MODEL)? Nothing named Astra is recorded in the repo or on the box, and guessing would run the whole program on the wrong model."="gpt-6-astra", "Which channel should run the Astra jobs on the box? Both existing channels are hard-pinned to gpt-5.6-sol (the submit launcher refuses other models at line 24; the five persona homes' config.toml pin the model and effort xhigh), so any choice needs your root edits first."="receipted pipeline, kit updated, give me the exact commands to enter to make the changes and verify them before you start", "The box fetches code from GitHub origin (the autonomous-loop design makes origin the only bus). May I push the program branches (`oss/integration` and `oss/<lib>`, never `main`) to origin as part of every dispatch?"="Yes, push oss/* branches (Recommended)"

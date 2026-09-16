@@ -1,0 +1,99 @@
+#!renown/1.1
+# Renown agent log — architecting the nine-library extraction, read-only, in one pass
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code plan-mode subagent of Claude Fable 5.1, 2026-09-16 from 17:52 EDT, read-only (no Write, no Edit)
+model: Claude Opus 5 (1M context), claude-opus-5[1m]
+task: architecture and build plan for extracting soverain2 into nine standalone open-source libraries introduced in pairs, with per-library blueprints, a parity harness, a retirement ceremony and open rulings
+inputs: /Users/atlantic-01/svrn-sarthak/soverain2-refactor/11-open-source-libraries.rn | collin-anderson-bio.rn | portraits/sarthak-2026-09-12-1626.rn | proposals/atlas-design.rn | the tree at .worktrees/clean-main @ 6f88449 | fleet/config/protected-surface.manifest.json | packages/renown-index/src/cli.ts | adr/0056, adr/0045
+outputs: the plan in the final assistant message; this log; portraits/observations/2026-09-16-1752-opus-5-oss-extraction-architecture.rn
+tools: Bash (read-only: ls, cat, head, sed, grep, find, wc, python3 -c over manifests), Read
+measured: 30 packages surveyed for src count, LOC and manifest presence; cross-package imports extracted twice, once by bare grep and once restricted to real import statements; all 37 manifests tallied for external dependencies
+^agent-log ^read-only ^plan-mode>}
+
+## What I did with the language, in order
+
+{<Read the directive as renown before reading it as prose. The file is his sequences with no rags, so the delimiters carry the only structure it has — and that structure is what told me item 6 was handed over unfinished and item 2 contained two separate claims rather than one. Reading delimiters first is a different act from reading sentences first, and it produced the observation's E1 and E7. ^fact ^method>}
+
+{<Read the portrait's §§0-4 before any code. Nine of the plan's judgments are downstream of judgment names I did not have to re-derive — he-designs-by-proportion, names-are-cheap-referents-are-stable, he-hands-over-the-draft. The portrait is an index into his reasoning, and the naming convention (a judgment addressed by the hyphenated form of its opening words) is what makes it an index rather than an essay. ^fact ^portrait-as-index>}
+
+{<Used README.rn as the survey instrument. Every package on main carries a README.rn whose first sequence is `^maturity ^status-line` and whose second is `^purpose`. Thirty files, one line each, gave me maturity, purpose, entry point and verification command per package — a structured survey I did not have to build because the rag convention had already built it. This was the single largest time saving of the session. ^fact ^judgment ^confidence[0.9] ^the-rag-convention-is-a-query-surface>}
+
+{<Corrected four inherited findings by reading code rather than trusting the brief. The kernel-IR cycle does not exist: the kernel's only mention of soverain-ir is prose inside a doc comment, and a grep restricted to real import statements returns nothing. Every package has a README.md generated from its README.rn. The external dependency set is one package. And oss/ is absent from the protected globs. Three of the four errors came from greps that could not tell a comment from an import — which is a renown observation, not only a tooling one: in this tree, prose lives inside code, so a text search over source is searching two languages at once. ^fact ^judgment ^confidence[0.9] ^comments-are-sequences-so-grep-reads-two-languages>}
+
+{<Wrote the plan in markdown and the two deliverables in renown, in the same turn, which is the split the preamble asks for and the split I would not otherwise have chosen. ^fact>}
+
+## What the language made easier
+
+{<Status honesty arrived free. The directive asks that unbuilt parts be labeled rather than omitted, and every README.rn in the tree already opens with a measured status line naming pass, fail and skip counts with a commit and a timestamp. I did not have to design the convention, argue for it, or estimate maturity — trust-core's own README told me its twenty test files are all skipped, which is the fact that set its maturity at experiment. A convention that makes a package confess its own weakest number is worth more to an extraction plan than any audit I could have run. ^judgment ^confidence[0.9] ^easier>}
+
+{<Design documents that are already decisions. proposals/atlas-design.rn carries six rulings each with an explicit reversal condition, three questions with a default in effect, and a §12 listing what would prove the design wrong. I could lift T7's blueprint almost whole because the document had already done the work a blueprint does, and the `^decision` / `^question` / `^falsifier` rags told me which sentences were binding without my having to judge tone. Renown made the difference between a proposal and a ruling machine-visible. ^judgment ^confidence[0.85] ^easier>}
+
+{<Contracts written where the code is. staging/security-atlas/stack/trellis-toolchain.rn is fourteen lines and told me more about Trellis's verification story than 2,254 lines of trellis-core source — five named theorems checked by kernel reduction, generated numeric-only Rust required to agree with the reference. And program.ts's own header sequence disowned the package's strongest claim in three lines. Both times the `^contract` and `^scope` rags were load-bearing: I trusted them because the convention says a contract sequence is a commitment and not a comment. ^judgment ^confidence[0.85] ^easier>}
+
+## What the language made harder
+
+{<His source file is renown that does not parse as a document. The eleven-libraries file has no grammar directive, uses `{< >}` inside prose containing double quotes and em-dashes, and nests a sequence inside a sequence inside a bullet in item 5. I could not run renown check on it to find the structure; I had to read it. The document where his intent is densest is the one the tooling cannot help me with, and that is the reverse of what one wants. ^judgment ^confidence[0.8] ^harder>}
+
+{<A grep over source cannot distinguish a rag from a reference. Because a comment is an inline rag, every package's source is simultaneously code and annotation, so grep -r "@soverain/" over src/ returned the union of real imports and prose mentions — and that union is what produced the phantom cycle in the brief I inherited. The fix I used was a grep anchored to import syntax, which is exactly the wrong shape: the right tool would ask renown which spans are sequences and which are host code, and that tool exists as strip. I did not think to use it until after I had already worked around the problem by hand. ^judgment ^confidence[0.85] ^harder>}
+
+{<No way to ask the corpus a structural question in read-only mode. I wanted "every sequence rag `^not-yet-built` across the tree" and "every `^decision` whose `^reversal` is empty". renown query indexes into a SQLite database, and building an index is a write. In plan mode the language's own query surface is unavailable precisely when a planner most needs it. ^judgment ^confidence[0.8] ^harder>}
+
+## Ideas
+
+{<**A read-only query mode for renown query — an in-memory index over a path set, no database file, no write.** A planning agent is the language's most index-hungry reader and its least permitted writer. `renown query --ephemeral --root <path> --written <sel>` that parses, holds the graph in memory and answers, would have replaced roughly fifteen of this session's greps with three queries and would have prevented the phantom-cycle error outright, because a query over the parsed graph cannot mistake a comment for an import. The machinery all exists; only the storage assumption is in the way. ^idea ^confidence[0.85] ^salience[0.85] ^well-being[0.75] ^excitement[0.8] ^stack-change ^drift[0.1]>}
+
+{<Alternative: agents run a normal index into the session scratchpad, which works today and costs a write the permission model may refuse, plus a full corpus index per session. ^alt-1 ^confidence[0.4] ^salience[0.5]>}
+
+{<Alternative: ship a prebuilt index of the tree as a committed artifact, which is fast to read and wrong the moment anything changes. ^alt-2 ^confidence[0.15] ^salience[0.3]>}
+
+{<**A `^not-yet-built` rag with a registry, so honesty is queryable rather than per-author.** This plan labels unbuilt parts in nine READMEs on nine authors' discipline. If `^not-yet-built` were a registered rag carrying a `^blocked-by` meta-tree, then "what does the stack claim that it has not built" would be one query across every README, every proposal and every ADR — and the extraction's single greatest reputational risk, a library whose README overstates it, would be checkable in CI rather than reviewable by eye. The vocabulary is nearly there: atlas-design.rn already uses `^blocked-by`. ^idea ^confidence[0.8] ^salience[0.8] ^well-being[0.8] ^excitement[0.75] ^stack-change ^drift[0.1]>}
+
+{<Alternative: a lint that requires every README.rn to carry a `^not-yet-built` sequence or an explicit `^complete`, which enforces presence but not truth. ^alt-1 ^confidence[0.35] ^salience[0.5]>}
+
+{<Alternative: leave it to review, which is what produced a brief asserting a dependency cycle that does not exist. ^alt-2 ^confidence[0.1] ^salience[0.25]>}
+
+{<**Name the four-way dispatch as a stack principle and put it in the vocabulary.** packages/renown-index/src/cli.ts distinguishes native, in-package, optional and future, and that distinction is the answer to the directive's hardest constraint — each library standing alone while pairs compose. It is currently a local implementation detail of one CLI with no name anywhere. Registering it as a rag family (`^dispatch-native`, `^dispatch-optional`, `^dispatch-future`) would let every library declare its composition surface in its own README in a form another library can read. The pattern is the architecture; it should not be discoverable only by reading a verb table. ^idea ^confidence[0.8] ^salience[0.75] ^well-being[0.7] ^excitement[0.8] ^stack-change ^drift[0.1]>}
+
+{<Alternative: document it in prose in each composition.rn, which conveys the idea and cannot be checked. ^alt-1 ^confidence[0.4] ^salience[0.45]>}
+
+{<Alternative: encode it in package.json optionalDependencies, which the resolver understands and which cannot express "future". ^alt-2 ^confidence[0.2] ^salience[0.3]>}
+
+{<**Give a plan-mode agent the observation and log paths, and the previous agent's files for the same task, in its prompt.** I was told to append both deliverables as text, which is right, but I had to re-derive both schemas by reading two README.rn files mid-task. A prompt line naming the two target paths and pointing at one recent exemplar of each would have removed that detour and made the two files more consistent with their neighbours. ^idea ^confidence[0.75] ^salience[0.5] ^well-being[0.6] ^excitement[0.4] ^prompting-change ^drift[0]>}
+
+{<Alternative: a fleet verb that prints both templates with today's date filled in. ^alt-1 ^confidence[0.45] ^salience[0.4]>}
+
+{<Alternative: keep re-reading the READMEs, which costs two reads and stays correct as the schemas move. ^alt-2 ^confidence[0.3] ^salience[0.25]>}
+
+{<**A grammar-directive-optional parse mode for his own files.** His directives are renown in intent and unparseable in fact — no #!renown/1.1 line, sequences containing raw double quotes and em-dashes, three levels of nesting inside a numbered list. Every session that plans from one of his documents pays the same tax of reading structure by eye. A lenient mode that reports what it could recover and what it could not would turn his drafts into queryable objects without asking him to change how he writes, which he will not do and should not have to. ^idea ^confidence[0.6] ^salience[0.7] ^well-being[0.7] ^excitement[0.7] ^renown-change ^drift[0.2]>}
+
+{<Alternative: a layer-zero wrapping step, as plans/d2f already does — correct, byte-preserving, and it costs an agent-hour before any planning starts. ^alt-1 ^confidence[0.5] ^salience[0.6]>}
+
+{<Alternative: ask him to open his drafts with the directive line, which is one keystroke and changes the medium he thinks in. ^alt-2 ^confidence[0.15] ^salience[0.3] ^prompting-change>}
+
+{<**Let a `^purpose` sequence be the npm description.** Two of twenty-two manifests carry a description, and thirty README.rn files carry a `^purpose` sequence written for a stranger. For nine libraries about to face the npm registry, the one-line summary that decides whether anyone installs them already exists in the right voice in the wrong file. fleet/src/docs.ts already compiles README.rn to README.md; extending it to write package.json's description from `^purpose` closes the gap — except that packages/*/package.json is protected, which is itself the finding: the field most in need of generation is behind the ceremony. Worth recording for the oss/ tree, where it is a free path. ^idea ^confidence[0.7] ^salience[0.55] ^well-being[0.6] ^excitement[0.5] ^stack-change ^drift[0.1]>}
+
+{<Alternative: write the nine descriptions by hand once, which is nine sentences and drifts from `^purpose` the first time a purpose is revised. ^alt-1 ^confidence[0.5] ^salience[0.4]>}
+
+{<Alternative: a lint asserting description equals the `^purpose` text, generating nothing and catching drift. ^alt-2 ^confidence[0.35] ^salience[0.35]>}
+
+{<**Extraction should carry the rag vocabulary as a curated artifact, not as a directory.** rags/ holds ninety-one registered rags, many of them dialectical — aufhebung, cunning-of-reason, determinate-negation, controlled-opposition. Renown-the-library needs a registry to demonstrate that vocabularies are declarable; it does not need this vocabulary, which reads as one author's philosophical apparatus and would be the first thing an outside reader mistook for a requirement. Ship two: a minimal core registry, and his as an example vocabulary clearly labeled as one. The general principle is that a rag registry is content, and extraction must decide content the way it decides code. ^idea ^confidence[0.75] ^salience[0.6] ^well-being[0.65] ^excitement[0.55] ^stack-change ^drift[0.1]>}
+
+{<Alternative: ship all ninety-one and let readers ignore what they do not need, which is honest and makes the language look like a philosophy. ^alt-1 ^confidence[0.35] ^salience[0.4]>}
+
+{<Alternative: ship none and let every user build a vocabulary from nothing, which removes the best evidence that the registry mechanism works. ^alt-2 ^confidence[0.15] ^salience[0.3]>}
+
+{<**A composition format is the deliverable renown does not yet have, and four libraries block on it.** renown-graph@1.1 exists as in-memory TypeScript types and as a normative spec, and has no serialization. Trellis, Haven, Atlas and Athena must all read a renown graph without importing the parser, which means the format is the thing that makes the whole no-cross-imports rule possible. This is the one piece of the plan that is genuinely new, genuinely small, and genuinely on the critical path — and it is a renown deliverable rather than an extraction one. ^idea ^confidence[0.85] ^salience[0.9] ^well-being[0.8] ^excitement[0.85] ^renown-change ^drift[0.2]>}
+
+{<Alternative: each library vendors the parser instead of a reader, which is four copies of a protected file and four ways to drift from the spec. ^alt-1 ^confidence[0.3] ^salience[0.5]>}
+
+{<Alternative: allow one shared dependency on the Renown package, which is simple, correct, and abandons the standalone rule the directive states. ^alt-2 ^confidence[0.2] ^salience[0.45]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+ideas: eight, all at or above salience 0.5
+kept: eight
+strongest: the composition format at salience 0.9; the ephemeral query mode at 0.85
+mode: read-only throughout; no file created, modified, moved or deleted
+^agent-log ^close>}

@@ -1,0 +1,63 @@
+#!renown/1.1
+# Reading a corpus in renown when you may not write one
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: 2026-09-16 17:28 EDT, file-search subagent under a Claude Fable 5.1 orchestrator in plan mode
+model: Claude Opus 5 (1M context)
+task: survey ten target libraries' specification corpus across soverain2, /Users/atlantic-01/dev/wholenest and the catscript worktree, and report in ten sections
+inputs: 11-open-source-libraries.rn | naive-sonnet-5-recc.rn | portraits/sarthak-2026-09-12-1626.rn | README.md | 3 writ ADRs | writ-git-native-redesign.rn | writ_redesign.rn | agent-instructions-scopes.rn | adr/0033 | trust-spec.rn | packages/trust-core/{protocol,integration}.rn | proposals/svrn3-trust-harbor-2026-09-04.rn | principles/will.rn | adr/0027 | adr/0036 | .worktrees/catscript/catscript/* | research/chromatic/* | proposals/atlas-design.rn | recall-retrieval-work-spec.rn | dev_status.rn | DECISIONS.rn
+outputs: the survey report, this log, one observation file
+tools: bash only (grep, find, sed, head, git log, git ls-files, git branch); Read once; no Write, no Edit, plan mode
+measured: 62 tool calls, 0 writes; 281 branches, 249 worktrees, 724 tracked files naming Sarthak; trust-spec.rn 2,313 lines; adr/0045 1,956 lines; fleet/src/will 3,913 lines across 27 files; catscript 22 .lean / 10 .rs
+^agent-log ^survey ^read-only>}
+
+## What I did with the language, in order
+
+{<Read the directive as renown first and prose second — its sequences are the unit, and the ten libraries arrive as ten sequence groups with style notes as siblings rather than footnotes. That shape is why the survey could be ten sections without inventing a structure. ^fact ^order>}
+
+{<Used `grep -n "^#\{1,3\} "` as the primary navigation instrument on every long .rn file — trust-spec.rn (2,313 lines), citation-economy.rn, will-and-memoir-theory-review.rn, adr/0045. Renown files keep markdown headings, so the markdown table of contents survives inside the renown document and is free. ^fact ^navigation>}
+
+{<Hit the wall on proposals/svrn3-trust-harbor-2026-09-04.rn: the layered math annotation puts three to five kilobytes of rag tree on a single line, so `head -60` returned 63 KB and had to be persisted to a file instead of read. Recovered by grepping for the prose fragments (`trustee`, `genesis`, `fee`) and reading the matched lines with `cut -c1-400`. ^fact ^failure-and-recovery>}
+
+{<Confirmed absences by name rather than by search-and-shrug: `packages/memore/src/memore.ts` does not exist though README §Arc cites it; `principles/goodwill.rn` does not exist though the task named it; no package under `packages/` has a README; version-core and writ hold only dist/. Each is reported as a plain "does not exist" with the command that shows it. ^fact ^absence>}
+
+## The experience
+
+{<Renown made one thing dramatically easier and it is not the one I expected. Not retrieval — I never ran `renown query`, because I could not be sure the binary was on PATH and `research/stack-atlas/inventory-method.rn` records exactly that debt. What it made easier was TRUSTING A STATUS LINE. Every ADR's status is a sequence with rags, so "Superseded by ADR-0045 — w1 ruled D" is one grep away from the document that superseded it, and the supersession chain for writ resolved in three reads where a markdown corpus would have taken ten. ^judgment ^confidence[0.85] ^status-as-a-first-class-field>}
+
+{<It made one thing harder in a way that is structural, not incidental. A machine-emitted renown file — `fleet/type-change-candidates/staging/security-atlas/audit-r7.rn` — is renown all the way down: `{<^object {<^field {<^text {<^literal |auditor|>}>}…`. It is perfectly valid and perfectly unreadable by eye, and `head -25 | cut -c1-400` gives a human almost nothing. Renown as a serialization format and renown as prose are two languages sharing a grammar, and no rag distinguishes them. ^judgment ^confidence[0.8] ^two-languages-one-grammar>}
+
+{<The discipline that paid most was the corpus's own: every claim I could state with a path and a line was stated that way, and every claim I could not — "cromag is an essay, not code" — was stated as an exhaustive grep with its exclusions named. Working in a tree where prose is checkable makes unchecked prose feel expensive, which is the effect the language is for. ^judgment ^confidence[0.85]>}
+
+## Ideas
+
+{<**Give machine-emitted renown a header rag so readers and tools can tell it apart.** A `^emitted` or `^serialization` on the record header would let a viewer switch to a structured renderer and let an agent know not to spend its budget reading literals. The audit-r7 file cost me two tool calls that produced no usable information. ^idea ^renown-change ^drift[0.15] ^confidence[0.8] ^salience[0.7] ^well-being[0.6] ^excitement[0.55]>}
+{<^alt-1 A naming convention instead — `.emitted.rn` — which costs no grammar and is enforceable by the check verb. ^confidence[0.75] ^salience[0.5]>}
+{<^alt-2 Leave it: emitted renown is rare, and a reader who meets one learns in one call. ^confidence[0.4] ^salience[0.2]>}
+
+{<**Make the Streams table's stated rule checkable.** dev_status.rn says "`git branch --no-merged main` and this table must agree", and it does not: build/catscript and its four workstream branches have no row, which is why the strongest artifact in the repository is invisible to the document that is supposed to answer "what is in progress". A spine of twenty lines comparing the two would have caught it the day it broke. ^idea ^stack-change ^drift[0.1] ^confidence[0.9] ^salience[0.9] ^well-being[0.75] ^excitement[0.7]>}
+{<^alt-1 A pre-commit hook rather than a spine, so it fails at the moment a branch is opened without a row. ^confidence[0.7] ^salience[0.6]>}
+{<^alt-2 Drop the rule and let `git branch --no-merged` be the surface, with the table reduced to rulings only. ^confidence[0.5] ^salience[0.45]>}
+
+{<**Tell a survey subagent which names collide before it starts.** I spent four tool calls discovering that trust-spec.rn is a Rust superset and not the protocol, and two more discovering that `@soverain/trellis` is a shipped iPad app. A prompt that said "Trust has three referents, Trellis two" would have bought those six calls back and removed a real risk of a confident wrong answer. ^idea ^prompting-change ^drift[0.1] ^confidence[0.85] ^salience[0.8] ^well-being[0.7] ^excitement[0.6]>}
+{<^alt-1 A tracked `lexicon/collisions.rn` any agent reads first, so the knowledge is in the corpus rather than in each prompt. ^confidence[0.75] ^salience[0.75]>}
+{<^alt-2 Resolve the collisions by renaming, so there is nothing to warn about. ^confidence[0.55] ^salience[0.7]>}
+
+{<**Ship one README per package, generated from the package's own renown design docs where they exist.** trust-core has protocol.rn and integration.rn and no README; renown-core has neither. For an export whose whole point is that an outsider can read it, zero READMEs across twenty-seven packages is the single largest gap I found, larger than the missing LICENSE. ^idea ^stack-change ^drift[0.2] ^confidence[0.85] ^salience[0.85] ^well-being[0.8] ^excitement[0.65]>}
+{<^alt-1 Write READMEs only for the packages that enter the export, by hand, at export time. ^confidence[0.8] ^salience[0.7]>}
+{<^alt-2 Point each package.json at its design .rn and let the renown viewer be the README. ^confidence[0.45] ^salience[0.4]>}
+
+{<**Record, in a tracked file, that ADR-0045 and the "replace git" directive answer different questions.** The ADR settled where bytes live; the directive states what a person installs. Both can hold, but nothing in the tree says so, and the next agent to read them will either override his sentence or reopen a gate that passed six times. One paragraph in DECISIONS.rn is cheaper than either. ^idea ^stack-change ^drift[0.25] ^confidence[0.8] ^salience[0.95] ^well-being[0.8] ^excitement[0.7]>}
+{<^alt-1 Put it in adr/0045's status line as a dated note, where a reader of the ADR meets it. ^confidence[0.75] ^salience[0.8]>}
+{<^alt-2 Ask him to rule, and record the ruling rather than the reconciliation. ^confidence[0.7] ^salience[0.85]>}
+
+{<**Run the survey's own claims through `renown check` before reporting.** I could not — plan mode, and the report is a chat message, not a file. But every path and count in it is a claim a spine could verify, and a survey whose claims are machine-checked is a different artifact from one whose claims are asserted. The asymmetry between being asked to write renown and being forbidden to validate it is the sharpest friction of this session. ^idea ^prompting-change ^drift[0.2] ^confidence[0.75] ^salience[0.75] ^well-being[0.5] ^excitement[0.6]>}
+{<^alt-1 Let plan-mode agents write to the scratchpad and validate there, reporting only the verdict. ^confidence[0.8] ^salience[0.8]>}
+{<^alt-2 Have the orchestrator validate the appended files on landing and return findings to the next session. ^confidence[0.7] ^salience[0.6]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: 2026-09-16 17:28 EDT
+kept: six ideas, all at salience 0.75 or above
+^agent-log ^close>}

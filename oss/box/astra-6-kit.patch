@@ -1,0 +1,132 @@
+diff -ruN /private/tmp/claude-501/-Users-atlantic-01-dev-soverain2/832c2970-f1dc-44f7-bd1b-93cd2ed98ab9/scratchpad/kit-1789600741/a/bootstrap/linux/README.md /private/tmp/claude-501/-Users-atlantic-01-dev-soverain2/832c2970-f1dc-44f7-bd1b-93cd2ed98ab9/scratchpad/kit-1789600741/b/bootstrap/linux/README.md
+--- a/bootstrap/linux/README.md	2026-09-16 19:19:01
++++ b/bootstrap/linux/README.md	2026-09-16 19:20:53
+@@ -6,7 +6,7 @@
+ 
+ The bootstrap uses an existing Codex ChatGPT login, not an API key. `--account-auth-source` must name a regular, non-symlink, root-owned `0600` file. Before copying anything, the bootstrap runs `codex login status` with that cache and requires `Logged in using ChatGPT`. It installs the cache as `/var/lib/soverain-build/codex-home/auth.json`, owned only by the non-login `soverain-agent`, without printing or logging its contents. This follows the official [Codex headless authentication-cache guidance](https://learn.chatgpt.com/docs/auth); the cache must be treated like a password.
+ 
+-Codex CLI 0.145.0 is checksum/integrity pinned and launched with `gpt-5.6-sol`, `xhigh` reasoning, `approval_policy="never"`, and `--dangerously-bypass-approvals-and-sandbox`. Full command access is intentional, but it begins only after systemd has selected the unprivileged `soverain-agent`, removed capabilities and supplementary groups, enabled `NoNewPrivileges`, and constructed a strict filesystem namespace. The agent can modify its candidate, job output, private temporary directory, Codex state, and its own account cache. It cannot access `/srv/soverain2`, `/root`, old Soverain storage, Fleet promotion state, systemd control paths, host credential stores, or container sockets.
++Codex CLI 0.145.0 is checksum/integrity pinned and launched with `gpt-6-astra`, `max` reasoning, `approval_policy="never"`, and `--dangerously-bypass-approvals-and-sandbox`. Full command access is intentional, but it begins only after systemd has selected the unprivileged `soverain-agent`, removed capabilities and supplementary groups, enabled `NoNewPrivileges`, and constructed a strict filesystem namespace. The agent can modify its candidate, job output, private temporary directory, Codex state, and its own account cache. It cannot access `/srv/soverain2`, `/root`, old Soverain storage, Fleet promotion state, systemd control paths, host credential stores, or container sockets.
+ 
+ Because Codex's command sandbox is disabled, commands inside this service boundary can potentially inspect the service account cache and use the service's network connection. That is an explicitly accepted temporary risk until native Landlock enforcement replaces this boundary.
+ 
+diff -ruN /private/tmp/claude-501/-Users-atlantic-01-dev-soverain2/832c2970-f1dc-44f7-bd1b-93cd2ed98ab9/scratchpad/kit-1789600741/a/bootstrap/linux/bin/doctor.sh /private/tmp/claude-501/-Users-atlantic-01-dev-soverain2/832c2970-f1dc-44f7-bd1b-93cd2ed98ab9/scratchpad/kit-1789600741/b/bootstrap/linux/bin/doctor.sh
+--- a/bootstrap/linux/bin/doctor.sh	2026-09-16 19:19:01
++++ b/bootstrap/linux/bin/doctor.sh	2026-09-16 19:20:53
+@@ -68,10 +68,10 @@
+ done
+ 
+ grep -Fq '"--model", CODEX_MODEL' /srv/soverain2/bootstrap/linux/src/codex-launcher.c \
+-  && grep -Fq '#define CODEX_MODEL "gpt-5.6-sol"' /srv/soverain2/bootstrap/linux/src/codex-launcher.c \
+-  && [[ "$CODEX_MODEL" == gpt-5.6-sol ]] \
++  && grep -Fq '#define CODEX_MODEL "gpt-6-astra"' /srv/soverain2/bootstrap/linux/src/codex-launcher.c \
++  && [[ "$CODEX_MODEL" == gpt-6-astra ]] \
+   && strings /usr/local/libexec/soverain-build/launch-codex | grep -Fxq "$CODEX_MODEL" \
+-  && pass "compiled launcher pins gpt-5.6-sol" || fail "launcher model pin is absent"
++  && pass "compiled launcher pins gpt-6-astra" || fail "launcher model pin is absent"
+ grep -Fq 'multi_agent = false' /etc/codex/requirements.toml \
+   && grep -Fq 'allowed_web_search_modes = []' /etc/codex/requirements.toml \
+   && grep -Fq 'allowed_sandbox_modes = ["read-only", "danger-full-access"]' /etc/codex/requirements.toml \
+diff -ruN /private/tmp/claude-501/-Users-atlantic-01-dev-soverain2/832c2970-f1dc-44f7-bd1b-93cd2ed98ab9/scratchpad/kit-1789600741/a/bootstrap/linux/bin/submit-build.sh /private/tmp/claude-501/-Users-atlantic-01-dev-soverain2/832c2970-f1dc-44f7-bd1b-93cd2ed98ab9/scratchpad/kit-1789600741/b/bootstrap/linux/bin/submit-build.sh
+--- a/bootstrap/linux/bin/submit-build.sh	2026-09-16 19:19:01
++++ b/bootstrap/linux/bin/submit-build.sh	2026-09-16 19:20:53
+@@ -21,7 +21,7 @@
+ 
+ # shellcheck disable=SC1091
+ source /etc/soverain-build/versions.env
+-[[ "$CODEX_MODEL" == gpt-5.6-sol ]] || { echo "installed model policy is not Codex 5.6 Sol" >&2; exit 65; }
++[[ "$CODEX_MODEL" == gpt-6-astra ]] || { echo "installed model policy is not Codex 6 Astra" >&2; exit 65; }
+ 
+ authority="$(realpath -- /srv/soverain2)"
+ [[ "$authority" == /srv/soverain2 ]] || { echo "authority must resolve to /srv/soverain2" >&2; exit 65; }
+diff -ruN /private/tmp/claude-501/-Users-atlantic-01-dev-soverain2/832c2970-f1dc-44f7-bd1b-93cd2ed98ab9/scratchpad/kit-1789600741/a/bootstrap/linux/bootstrap.sh /private/tmp/claude-501/-Users-atlantic-01-dev-soverain2/832c2970-f1dc-44f7-bd1b-93cd2ed98ab9/scratchpad/kit-1789600741/b/bootstrap/linux/bootstrap.sh
+--- a/bootstrap/linux/bootstrap.sh	2026-09-16 19:19:01
++++ b/bootstrap/linux/bootstrap.sh	2026-09-16 19:20:53
+@@ -55,7 +55,7 @@
+ # shellcheck disable=SC1091
+ source "$script_root/versions.env"
+ [[ "$SOVERAIN_BOOTSTRAP_SCHEMA" == 1 ]] || { echo "unsupported bootstrap schema" >&2; exit 65; }
+-[[ "$CODEX_MODEL" == gpt-5.6-sol ]] || { echo "only the explicit gpt-5.6-sol model is allowed" >&2; exit 65; }
++[[ "$CODEX_MODEL" == gpt-6-astra ]] || { echo "only the explicit gpt-6-astra model is allowed" >&2; exit 65; }
+ 
+ # Install the signed requirements before asking Codex to inspect an existing
+ # account cache. This makes reruns self-repairing if an older requirements file
+diff -ruN /private/tmp/claude-501/-Users-atlantic-01-dev-soverain2/832c2970-f1dc-44f7-bd1b-93cd2ed98ab9/scratchpad/kit-1789600741/a/bootstrap/linux/policy/config.toml /private/tmp/claude-501/-Users-atlantic-01-dev-soverain2/832c2970-f1dc-44f7-bd1b-93cd2ed98ab9/scratchpad/kit-1789600741/b/bootstrap/linux/policy/config.toml
+--- a/bootstrap/linux/policy/config.toml	2026-09-16 19:19:01
++++ b/bootstrap/linux/policy/config.toml	2026-09-16 19:20:53
+@@ -1,7 +1,7 @@
+-model = "gpt-5.6-sol"
+-review_model = "gpt-5.6-sol"
++model = "gpt-6-astra"
++review_model = "gpt-6-astra"
+ model_provider = "openai"
+-model_reasoning_effort = "xhigh"
++model_reasoning_effort = "max"
+ approval_policy = "never"
+ sandbox_mode = "danger-full-access"
+ allow_login_shell = false
+diff -ruN /private/tmp/claude-501/-Users-atlantic-01-dev-soverain2/832c2970-f1dc-44f7-bd1b-93cd2ed98ab9/scratchpad/kit-1789600741/a/bootstrap/linux/policy/requirements.toml /private/tmp/claude-501/-Users-atlantic-01-dev-soverain2/832c2970-f1dc-44f7-bd1b-93cd2ed98ab9/scratchpad/kit-1789600741/b/bootstrap/linux/policy/requirements.toml
+--- a/bootstrap/linux/policy/requirements.toml	2026-09-16 19:19:01
++++ b/bootstrap/linux/policy/requirements.toml	2026-09-16 19:20:53
+@@ -16,8 +16,8 @@
+ enabled = false
+ 
+ [models.new_thread]
+-model = "gpt-5.6-sol"
+-model_reasoning_effort = "xhigh"
++model = "gpt-6-astra"
++model_reasoning_effort = "max"
+ 
+ [features]
+ apps = false
+diff -ruN /private/tmp/claude-501/-Users-atlantic-01-dev-soverain2/832c2970-f1dc-44f7-bd1b-93cd2ed98ab9/scratchpad/kit-1789600741/a/bootstrap/linux/src/codex-launcher.c /private/tmp/claude-501/-Users-atlantic-01-dev-soverain2/832c2970-f1dc-44f7-bd1b-93cd2ed98ab9/scratchpad/kit-1789600741/b/bootstrap/linux/src/codex-launcher.c
+--- a/bootstrap/linux/src/codex-launcher.c	2026-09-16 19:19:01
++++ b/bootstrap/linux/src/codex-launcher.c	2026-09-16 19:20:53
+@@ -11,11 +11,11 @@
+ #include <unistd.h>
+ 
+ #ifndef CODEX_MODEL
+-#define CODEX_MODEL "gpt-5.6-sol"
++#define CODEX_MODEL "gpt-6-astra"
+ #endif
+ 
+ #ifndef CODEX_REASONING_EFFORT
+-#define CODEX_REASONING_EFFORT "xhigh"
++#define CODEX_REASONING_EFFORT "max"
+ #endif
+ 
+ #ifndef CODEX_EXECUTABLE
+diff -ruN /private/tmp/claude-501/-Users-atlantic-01-dev-soverain2/832c2970-f1dc-44f7-bd1b-93cd2ed98ab9/scratchpad/kit-1789600741/a/bootstrap/linux/versions.env /private/tmp/claude-501/-Users-atlantic-01-dev-soverain2/832c2970-f1dc-44f7-bd1b-93cd2ed98ab9/scratchpad/kit-1789600741/b/bootstrap/linux/versions.env
+--- a/bootstrap/linux/versions.env	2026-09-16 19:19:01
++++ b/bootstrap/linux/versions.env	2026-09-16 19:20:53
+@@ -19,5 +19,5 @@
+ # Every AI process launched by this kit uses this exact model and effort.
+ # The alias `gpt-5.6` is intentionally not used: the receipt names the concrete
+ # Codex 5.6 model that actually receives the request.
+-CODEX_MODEL=gpt-5.6-sol
+-CODEX_REASONING_EFFORT=xhigh
++CODEX_MODEL=gpt-6-astra
++CODEX_REASONING_EFFORT=max
+diff -ruN /private/tmp/claude-501/-Users-atlantic-01-dev-soverain2/832c2970-f1dc-44f7-bd1b-93cd2ed98ab9/scratchpad/kit-1789600741/a/bootstrap/test/linux-bootstrap.test.ts /private/tmp/claude-501/-Users-atlantic-01-dev-soverain2/832c2970-f1dc-44f7-bd1b-93cd2ed98ab9/scratchpad/kit-1789600741/b/bootstrap/test/linux-bootstrap.test.ts
+--- a/bootstrap/test/linux-bootstrap.test.ts	2026-09-16 19:19:01
++++ b/bootstrap/test/linux-bootstrap.test.ts	2026-09-16 19:20:53
+@@ -39,8 +39,8 @@
+       "NODE_VERSION=24.16.0",
+       "BUN_VERSION=1.3.10",
+       "CODEX_CLI_VERSION=0.145.0",
+-      "CODEX_MODEL=gpt-5.6-sol",
+-      "CODEX_REASONING_EFFORT=xhigh",
++      "CODEX_MODEL=gpt-6-astra",
++      "CODEX_REASONING_EFFORT=max",
+       "NODE_LINUX_X64_SHA256=",
+       "NODE_LINUX_ARM64_SHA256=",
+       "CODEX_LINUX_X64_NPM_INTEGRITY=sha512-",
+@@ -68,7 +68,7 @@
+ 
+   test("root-owned launcher has no caller-controlled model path", () => {
+     const launcher = text("bootstrap/linux/src/codex-launcher.c");
+-    expect(launcher).toContain('#define CODEX_MODEL "gpt-5.6-sol"');
++    expect(launcher).toContain('#define CODEX_MODEL "gpt-6-astra"');
+     expect(launcher).toContain('"--model", CODEX_MODEL');
+     expect(launcher).toContain('"model_provider=\\"openai\\""');
+     expect(launcher).toContain("argc != 2");
