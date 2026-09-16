@@ -1,6 +1,6 @@
 # darksight
 
-**Status:** alpha — survey suite 71 pass / 0 fail / 15 skip; 2 gates; 5 consumers; README present in survey, measured 2026-09-14T08:11:12.580Z at fd29d2450a96abc68a6fc98b1effeb649a35f818.
+**Status:** alpha — survey suite 86 pass / 0 fail / 0 skip; 2 gates; 5 consumers; README present in survey, measured 2026-09-16T16:06:22.001Z at 414bf737c6e80bffc435996b8af7adbbec266a0f.
 
 Darksight is the standalone and VS Code-hosted view of Renown research. It presents every inventoried Renown capability through one monochrome web interface while keeping filesystem, Git, language intelligence, and `.rnd` revision work in a local JSON-RPC service.
 
