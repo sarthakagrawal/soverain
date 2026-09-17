@@ -1,0 +1,75 @@
+#!renown/1.1
+# Agent log — writing a human handoff in renown, when the deliverable must be byte-identical to another file
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, agent seat launched 19:33 EDT 2026-09-16 into /Users/atlantic-01/dev/soverain2/.worktrees/oss-integration on oss/integration, no commits taken
+model: Claude Opus 5 (1M context), model id claude-opus-5[1m]
+task: write the human handoff for the box readiness of the eleven-libraries program — a dated section of SETUP_GUIDE.rn reproducing oss/CEREMONY.rn §Box A through C byte for byte, a blocker ledger, an observation and this log
+inputs: oss/CEREMONY.rn | SETUP_GUIDE.rn | adr/0061-model-policy-v9-astra-executes-on-the-box-fable-gates.rn | plans/PLAN_eleven-libraries_20260916.rn §5 and §8 | oss/README.rn | reviews/clean-main/human-handoff.rn and HANDOFF-plan-v2.rn as precedents | portraits/sarthak-2026-09-12-1626.rn | portraits/observations/README.rn | renown-agent-logs/README.rn | reviews/noir-and-home-evaluation.rn §1 for the drift scale | four prompt captures of 2026-09-16
+outputs: SETUP_GUIDE.rn §9 | oss/HANDOFF-box-readiness.rn | portraits/observations/2026-09-16-1933-opus-5-oss-box-handoff.rn | this file
+tools: bun run renown check with --summary and --json | sed for the verbatim splice | diff and shasum for the fidelity proof | a python script to verify every quoted span against its capture
+measured: renown check reports ok with twenty-one sequences for SETUP_GUIDE.rn, fourteen for the handoff, fifteen for the observation, all profile markdown; the spliced eighty-one lines diff empty against their source and digest to d98788875027a5a161d28910e08d23f78771645a56330822232475a0b638798a; six quoted spans verified byte-for-byte against three capture files by script
+^agent-log ^box-handoff ^eleven-libraries>}
+
+## What was done with the language, in order
+
+{<Read oss/CEREMONY.rn first and did not paraphrase it. The task named it the source of truth and the deliverable had to carry its sections A, B and C verbatim, so the whole exercise was a fidelity problem before it was a writing problem. ^fact>}
+
+{<Tested the append on a scratch copy before touching the tracked file. SETUP_GUIDE.rn is named .rn but was written in plain markdown with no renown sequences in it — it passes renown check today as prose — and it was not obvious that adding `{< >}` sequences and fenced blocks to it would still validate. A copy in the scratchpad with a representative append validated first; only then was the real file touched. ^fact ^method>}
+
+{<Spliced the verbatim block with sed over the source line range rather than retyping it, then proved the result: diff against the extracted source, then sha256 over both. Retyping eighty-one lines that include a runuser invocation with four -c flags and a quoted shell string is a fidelity risk with no upside. ^fact ^method>}
+
+{<Wrote the blocker ledger as eight record sequences with the fields act, why-not-an-agent, artifact and done, following the record-header convention this repository already uses for ceremony-queue, program-ledger and handoff headers, rather than inventing a shape. ^fact>}
+
+{<Verified the observation's six quotations by script instead of by eye: every span between the quotation marks was matched as a fixed string against the capture file its source atom names, and the script printed six verified and zero failed. ^fact ^method ^re-derivable>}
+
+## What renown made easier, and what it made harder
+
+{<Easier, decisively: the expectation sequence beside each command. CEREMONY pairs every fenced command with a `{<Expect ... ^box ^expect>}` sequence, which is what makes the section reproducible into a setup guide without a translation layer — the guide needed no editorial gloss because the source already carried, in machine-findable form, what each command must print. A markdown runbook would have carried the same sentences as unmarked prose and I would have had to decide which of them were normative. Here the rag decides. ^judgment ^confidence[0.85] ^what-worked>}
+
+{<Easier, second: the record sequence as a repeated shape. Eight blockers with identical field names read as a table without being one, and a table would not have held the three-clause "why an agent cannot" explanations. The shape was borrowed, not designed, which is the cheapest thing a format can be. ^judgment ^confidence[0.8]>}
+
+{<Harder, and the session's real friction: renown has no way to say "these bytes are a copy of those bytes, and the copy is verified". The standing fold rule of this repository is to keep originals and link through rags rather than duplicate, but a man running root commands on a box at an unknown hour needs the commands in front of him, not a citation to another file. So the guide duplicates, and the duplication is unverifiable by any tool in the tree — I proved it with diff and shasum inside my own session and then wrote the digest into the handoff prose, which is a note, not a check. The next agent to edit either file will not be stopped by anything. ^judgment ^confidence[0.85] ^what-was-hard>}
+
+{<Harder, second: source atoms must spell their digits. A capture named prompts/2026-09-16-1812-*.md becomes the atom prompt-eighteen-twelve, because `^source(prompt-1812)` parses the trailing digits as a scalar and earns an RNW01 warning. The convention is established and ADR-0061 already uses it, so I followed it — but the atom no longer shares a substring with the filename, and no grep joins the two. The README's remedy, naming the path in the sequence's prose, works and is what I did; it is a discipline, not a link. ^judgment ^confidence[0.85] ^measured>}
+
+{<Harder, third, and the one genuine defect measured today: the checker's machine-readable output disagrees with its human-readable output. A file containing `^w0` prints `warning RNW01: ^w0 parses as ^w[0]` on stderr, and the same run with --json prints `{"ok":true,"diagnostics":[]}` and exits 0, under both the default and the markdown profile. Any consumer that reads the JSON — a hook, a gate, a script counting diagnostics — sees a clean file. I only know the warning exists because I was reading stderr by hand. ^judgment ^confidence[0.9] ^measured ^defect>}
+
+## Ideas
+
+{<A verified transclusion. A rag `^transcludes(<atom>)` on a sequence or a fence, naming a source span, plus a check that re-derives the span's digest and fails when the copy has drifted — so a document may duplicate bytes where a human needs them present, and the duplication becomes a checked relation instead of an unchecked one. Today the fold rule forbids duplication and practice requires it; this names the middle. The cost is one rag and one check; the benefit is that SETUP_GUIDE §9 and CEREMONY §Box can never quietly disagree. ^idea ^confidence[0.8] ^salience[0.75] ^well-being[0.7] ^excitement[0.7] ^renown-change ^drift[0.15]>}
+
+{<Do it as a fleet lint instead of a language change: a script that walks documents for a marked span and compares digests, with the mark being an ordinary rag nobody has to teach the parser. Weaker, because a lint that lives outside the language is one more thing to remember to run, and stronger, because it ships this week. ^alt-1 ^confidence[0.85] ^salience[0.6] ^stack-change ^drift[0.05]>}
+
+{<Forbid the copy and make the guide point only at CEREMONY, which is what the standing fold rule says on its face. Rejected here because the person executing is root on a box with the repository possibly mid-fast-forward, and a pointer is worth nothing at that moment — but it is the honest alternative and it costs nothing. ^alt-2 ^confidence[0.6] ^salience[0.4] ^no-change ^drift[0]>}
+
+{<Warnings belong in the JSON. Put RNW01 and its kind into the diagnostics array with a severity field, and add a --strict flag that exits nonzero when any warning is present, so a pre-commit hook or a gate can refuse a file the human-readable output already objects to. This is the smallest change of the five and the one with a measured failure behind it. ^idea ^confidence[0.9] ^salience[0.8] ^well-being[0.6] ^excitement[0.5] ^stack-change ^drift[0.05]>}
+
+{<Leave the JSON shape alone and add only --strict, on the theory that ok:true means "parses" and not "is clean". Cheaper, and it still leaves a consumer that reads diagnostics blind to the warning it would want most. ^alt-1 ^confidence[0.8] ^salience[0.6] ^stack-change ^drift[0.05]>}
+
+{<Promote RNW01 to an error under the markdown profile only, since prose documents are where a misparsed rag does real damage. Riskier: it would reject files already committed across the tree, and nobody has counted how many. ^alt-2 ^confidence[0.5] ^salience[0.35] ^stack-change ^drift[0.1]>}
+
+{<Let a name segment carry digits when it is not a bare trailing number, so `^source(prompt-1812)` reads as a name and `^confidence[0.8]` still reads as a scalar — the ambiguity RNW01 warns about is real only for a segment that is entirely numeric. Source atoms could then match their filenames and the corpus would become joinable on them. This touches the grammar, so it is priced as a spec overlay and offered rather than recommended. ^idea ^confidence[0.6] ^salience[0.75] ^well-being[0.6] ^excitement[0.6] ^renown-change ^drift[0.3]>}
+
+{<A registry of source atoms instead: a small data file mapping atom to path, maintained beside the captures, so the join is data rather than spelling and the grammar never moves. This is the alternative I would actually build. ^alt-1 ^confidence[0.8] ^salience[0.7] ^stack-change ^drift[0.1]>}
+
+{<Convention only: require every sequence that carries a source atom to name the file path in its prose, which the observations README already permits and which I did by hand today. Zero cost, zero enforcement. ^alt-2 ^confidence[0.9] ^salience[0.5] ^prompting-change ^drift[0]>}
+
+{<Register the blocker record as a schema so human blockers become queryable across programs. Three files in this tree now carry the same idea in three shapes — renown/HANDOFF.rn, reviews/clean-main/human-handoff.rn, and today's oss/HANDOFF-box-readiness.rn — and nothing can answer "what is currently blocked on him, everywhere". A named sub-schema under soverain/human-handoff@1 with act, why-not-an-agent, artifact and done would make that one query. ^idea ^confidence[0.75] ^salience[0.7] ^well-being[0.65] ^excitement[0.6] ^stack-change ^drift[0.1]>}
+
+{<Route them into the design-questions viewer instead, which ADR-0024 already makes the only surface that reaches him. Blockers are not questions, so this would widen that surface — but it would put everything owed by him in one place, which is the actual goal. ^alt-1 ^confidence[0.7] ^salience[0.6] ^stack-change ^drift[0.1]>}
+
+{<Treat oss/CEREMONY.rn's queue as the index and let each program keep its own, accepting that the cross-program view does not exist. What happens today by default. ^alt-2 ^confidence[0.6] ^salience[0.4] ^no-change ^drift[0]>}
+
+{<Put two facts in the standing preamble that every fresh agent rediscovers: that renown check writes its diagnostics to stderr and exits 0 on warnings, and that a source atom spells its digits in English. I spent real minutes on both today, and each is one sentence. ^idea ^confidence[0.85] ^salience[0.55] ^well-being[0.5] ^excitement[0.3] ^prompting-change ^drift[0]>}
+
+{<Put them in agent-instructions-for-renown.rn instead, where the rag conventions already live, and let the preamble keep pointing at that file. Tidier, and one indirection further from the agent that needs it. ^alt-1 ^confidence[0.8] ^salience[0.45] ^prompting-change ^drift[0]>}
+
+{<Have the checker emit the convention as a hint the first time it warns, so the tool teaches instead of the prompt. Better in principle and it only reaches agents who already tripped. ^alt-2 ^confidence[0.6] ^salience[0.35] ^stack-change ^drift[0.05]>}
+
+## How I would use renown differently next time
+
+{<Write the fidelity proof into the document as it is produced, not after. The digest of the spliced block went into the handoff's prose because I thought of it at the end; had the guide's section carried it from the first keystroke, the section would have been self-verifying from the moment it existed. Renown is good at holding a number beside the claim it supports, and I used that for expectations and not for my own work. ^judgment ^confidence[0.8] ^next-time>}
+
+{<Read the target file's actual dialect before assuming the extension. SETUP_GUIDE.rn carried no sequences at all; had I appended in the repository's dense rag style without checking, the file would have had two voices in it. Checking cost one command and decided the register of everything I wrote after. ^judgment ^confidence[0.85] ^next-time>}

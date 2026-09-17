@@ -1,0 +1,96 @@
+#!renown/1.1
+# oss/HANDOFF-box-readiness.rn — the eight acts of the eleven-libraries program that only Sarthak can perform
+
+{<record: handoff
+schema: soverain/human-handoff@1
+program: eleven-libraries — plans/PLAN_eleven-libraries_20260916.rn, model policy adr/0061-model-policy-v9-astra-executes-on-the-box-fable-gates.rn
+blocks: wave zero and every job after it; the orchestrator dispatches no development task to soverain-hetzner until the eight records below are closed and the three things named in the closing sequence have come back
+owner: Sarthak — sole holder of push authority over main, of root on soverain-hetzner, and of the Codex account whose entitlement Astra runs under
+written: 2026-09-16, Claude Opus 5 (1M context), in .worktrees/oss-integration on oss/integration, derived from oss/CEREMONY.rn §Box without paraphrase
+^handoff ^his-acts ^box-readiness>}
+
+{<This file is the ledger of what is blocked and why; it is not the command list. The commands, in order, with the expected output of each, are oss/CEREMONY.rn §Box sections A, B and C, reproduced byte for byte in SETUP_GUIDE.rn §9 — the reproduction was verified by diff and its eighty-one lines digest to d98788875027a5a161d28910e08d23f78771645a56330822232475a0b638798a, so a later drift between the two copies is detectable rather than silent. Run the commands from CEREMONY or from the guide; if the two ever disagree, CEREMONY is right. ^pointer ^rule ^verified>}
+
+{<Why there is a handoff at all, in one line: the kit that would let the box run Astra lives under a governance path, the machine it runs on answers only to root, the model it must reach is entitled to an account, and the one push that makes the box's authority legal is reserved to him — four different reasons an agent stops, and all four fall in the same hour. ^why ^judgment ^confidence[0.9]>}
+
+## The eight
+
+{<record: blocker
+id: kit-patch
+order: one, and nothing else on the box is worth starting before it
+act: apply oss/box/astra-6-kit.patch on main and commit it — CEREMONY §A, the first three commands and the commit
+why-not-an-agent: governance path. The patch edits bootstrap/** in nine files (versions.env, bootstrap.sh, bin/submit-build.sh, bin/doctor.sh, src/codex-launcher.c, policy/config.toml, policy/requirements.toml, test/linux-bootstrap.test.ts, README.md), which AGENTS.md reserves for direct human approval and ADR-0061 decision three names as his act; the orchestrator generated the patch to a tracked path and stopped there
+artifact: oss/box/astra-6-kit.patch, applied over bootstrap/** in the primary checkout
+done: grep -rn "gpt-5.6-sol\|xhigh" bootstrap/ prints nothing, bun test bootstrap reports twelve pass and the one pre-existing account-cache failure that fails identically on unpatched main, and the commit exists on main
+^blocker ^governance ^his-act>}
+
+{<record: blocker
+id: main-push
+order: two, immediately after the commit
+act: git push origin main — CEREMONY §A, the last command
+why-not-an-agent: denied command and withheld authority. Pushes of oss/integration and oss/<library> were granted on 2026-09-16; pushes of main were explicitly kept his, once per wave, and the local permission layer denies push to agents besides
+artifact: origin/main, carrying the thirty-five clean-main commits, the honesty entry in DECISIONS.rn and ADR-0061 together
+done: origin/main names the wave-zero commit, so the box's audited route can find an authority equal to the directly queried remote
+^blocker ^push ^his-act>}
+
+{<record: blocker
+id: disk
+order: three, the first act on the box
+act: reclaim space as root — CEREMONY §B, the df, the two removals, the two optional reclaims you judge, and the second df
+why-not-an-agent: root on the box, and a denied command locally. No agent holds root on soverain-hetzner, this session is barred from ssh entirely, and rm -rf is on the permission layer's deny list wherever it runs
+artifact: /srv/soverain-scratch/* (fourteen gigabytes of sov-steward's stale trees from 2026-07-18, units inactive), /var/lib/soverain-build/retired-20260908, and optionally the diagnostics tree and the podman store named in §B
+done: df -h / reports at least fifteen gigabytes free, against the one point three gigabytes free today
+^blocker ^root ^his-act>}
+
+{<record: blocker
+id: authority-fast-forward
+order: four, and it cannot run before the push of record two
+act: fetch and fast-forward the box authority, then confirm the tree is clean — CEREMONY §B, the git -C /srv/soverain2 command
+why-not-an-agent: root on the box for this first run, inside his §B sequence. The standing authorization he was asked for covers the orchestrator running exactly this pair over ssh after each of his later pushes; the first one sits between his disk reclaim and his bootstrap rerun and is his
+artifact: /srv/soverain2, the authority clone the kit requires to equal origin/main
+done: the merge lands and git status --porcelain=v1 --untracked-files=all prints nothing
+^blocker ^root ^ordered ^his-act>}
+
+{<record: blocker
+id: bootstrap-rerun
+order: five
+act: rerun the bootstrap idempotently — CEREMONY §B, /srv/soverain2/bootstrap-linux.sh --skip-initial-build
+why-not-an-agent: root on the box. The rerun recompiles launch-codex against the new pins and reinstalls every sbin and libexec script, versions.env, requirements.toml, the seed config.toml, the units and the install manifest — all root-owned paths under /usr/local and /etc
+artifact: /usr/local/libexec/soverain-build/launch-codex and the installed kit under /etc/soverain-build and /etc/codex
+done: the run ends with the line "Soverain build host is ready", having passed the canary, the host audit and the doctor
+^blocker ^root ^his-act>}
+
+{<record: blocker
+id: persona-seed
+order: six, and only after the rerun has written the new seed config
+act: copy the seed config over the five persona homes and reprovision — CEREMONY §B, the for-loop over ariel, raza, taiga, hue and kavi, then provision-agents.sh
+why-not-an-agent: root on the box, and a property of the script rather than of the agent — provision-agents.sh never clobbers an existing persona config, so five files pinned to the old model survive a clean rerun and must be overwritten by hand
+artifact: /var/lib/soverain-build/codex-homes/{ariel,raza,taiga,hue,kavi}/config.toml
+done: all five carry the seed's model and effort, which record seven then reads back
+^blocker ^root ^his-act>}
+
+{<record: blocker
+id: verification
+order: seven — CEREMONY §C, checks one to four
+act: run the doctor, the strings of the compiled launcher, the grep over the seven configuration files, and the two pins together with the manifest check
+why-not-an-agent: root on the box; every path read is root-owned, and the doctor is /usr/local/sbin
+artifact: /usr/local/sbin/soverain-build-doctor, /usr/local/libexec/soverain-build/launch-codex, /etc/codex/requirements.toml, the shared codex home and the five persona homes, /etc/soverain-build/versions.env and its install manifest
+done: every doctor line PASS including "compiled launcher pins gpt-6-astra" and "authority matches directly queried origin/main"; both strings lines print; every model line gpt-6-astra and every effort line max; the two pins print and the manifest check prints nothing
+^blocker ^root ^verification ^his-act>}
+
+{<record: blocker
+id: astra-probe
+order: eight — CEREMONY §C, check five, the one that can fail for a reason no configuration change fixes
+act: run the codex exec probe as soverain-agent and copy out what it printed, exactly as it appeared
+why-not-an-agent: account access. Whether gpt-6-astra answers at all is a property of the entitlement his Codex account carries, not of the kit; no agent can grant it, and no agent may guess the identifier — the identifier itself is his ruling of 2026-09-16 and an API error means either that ruling or the entitlement is wrong
+artifact: the probe's own output, which becomes the evidence in oss/README.rn §Venue
+done: the probe prints astra-ok; anything else is reported verbatim and the identifier is ruled on again before anything is dispatched
+^blocker ^account ^his-act>}
+
+## What comes back, and what happens then
+
+{<Three things, and no development job is submitted until all three arrive: the word that the five checks of §C all passed; the exact string the probe printed, copied rather than characterized, because a wrong identifier and an account without the entitlement fail differently; and confirmation that the push of record two completed. The orchestrator then runs §D — the smoke job astra-smoke-1, whose request record must name gpt-6-astra and max — and records its receipt as the opening line of oss/README.rn §Venue. Wave one is dispatched after that receipt and not before. ^give-back ^then ^rule>}
+
+{<Not a blocker, and yours whenever you want it: route orchestrate.sh to a free persona home instead of the shared codex-build unit, which lifts concurrency from one job to five. The program is sequenced to be correct at one job and faster at five, so this act buys speed and changes no result. ^optional ^not-blocking ^persona-routing>}
+
+{<What this file deliberately does not carry: the ceremonies of the plan §8 that are his but do not block the box — the two ADR status flips, ADR-0060 and its AGENTS.md paragraph, the retirement manifests, the organisations, repositories and npm scopes, the ArkType posting discipline, the catscript archive tag. They are enumerated in oss/CEREMONY.rn and stay there; duplicating them here would give two places to read and one to forget. ^scope ^refusal>}
