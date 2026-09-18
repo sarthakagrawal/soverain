@@ -307,7 +307,12 @@ runuser -u soverain-builder -- "${builder_env[@]}" \
   podman build --pull=missing --tag "$image_tag" \
   --file "$repo_root/fleet/linux/podman/Containerfile" "$repo_root/fleet/linux/podman"
 verify_image="$(runuser -u soverain-builder -- "${builder_env[@]}" podman image inspect --format '{{.Id}}' "$image_tag")"
-[[ "$verify_image" == sha256:* ]] || { echo "verifier image did not produce an immutable image ID" >&2; exit 70; }
+# Podman 5 prints a locally built image's identity as a bare 64-hex digest;
+# podman 4 printed it sha256-prefixed. Every consumer of SOVERAIN_VERIFY_IMAGE
+# (fleet/linux/podman/*.sh, fleet/linux/bin/doctor.sh, fleet/src/verify.ts)
+# requires the prefixed form, so normalise here rather than loosening them.
+if [[ "$verify_image" =~ ^[0-9a-f]{64}$ ]]; then verify_image="sha256:$verify_image"; fi
+[[ "$verify_image" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "verifier image did not produce an immutable image ID: $verify_image" >&2; exit 70; }
 printf 'SOVERAIN_VERIFY_IMAGE=%s\n' "$verify_image" \
   | install -o root -g soverain-promote -m 0640 /dev/stdin /etc/soverain-fleet/environment
 
