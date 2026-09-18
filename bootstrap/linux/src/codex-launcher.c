@@ -11,11 +11,11 @@
 #include <unistd.h>
 
 #ifndef CODEX_MODEL
-#define CODEX_MODEL "gpt-5.6-sol"
+#define CODEX_MODEL "gpt-6-astra"
 #endif
 
 #ifndef CODEX_REASONING_EFFORT
-#define CODEX_REASONING_EFFORT "xhigh"
+#define CODEX_REASONING_EFFORT "max"
 #endif
 
 #ifndef CODEX_EXECUTABLE

@@ -39,8 +39,8 @@ describe("single-clone Linux bootstrap", () => {
       "NODE_VERSION=24.16.0",
       "BUN_VERSION=1.3.10",
       "CODEX_CLI_VERSION=0.145.0",
-      "CODEX_MODEL=gpt-5.6-sol",
-      "CODEX_REASONING_EFFORT=xhigh",
+      "CODEX_MODEL=gpt-6-astra",
+      "CODEX_REASONING_EFFORT=max",
       "NODE_LINUX_X64_SHA256=",
       "NODE_LINUX_ARM64_SHA256=",
       "CODEX_LINUX_X64_NPM_INTEGRITY=sha512-",
@@ -68,7 +68,7 @@ describe("single-clone Linux bootstrap", () => {
 
   test("root-owned launcher has no caller-controlled model path", () => {
     const launcher = text("bootstrap/linux/src/codex-launcher.c");
-    expect(launcher).toContain('#define CODEX_MODEL "gpt-5.6-sol"');
+    expect(launcher).toContain('#define CODEX_MODEL "gpt-6-astra"');
     expect(launcher).toContain('"--model", CODEX_MODEL');
     expect(launcher).toContain('"model_provider=\\"openai\\""');
     expect(launcher).toContain("argc != 2");

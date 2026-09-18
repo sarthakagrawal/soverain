@@ -21,7 +21,7 @@ cd /
 
 # shellcheck disable=SC1091
 source /etc/soverain-build/versions.env
-[[ "$CODEX_MODEL" == gpt-5.6-sol ]] || { echo "installed model policy is not Codex 5.6 Sol" >&2; exit 65; }
+[[ "$CODEX_MODEL" == gpt-6-astra ]] || { echo "installed model policy is not Codex 6 Astra" >&2; exit 65; }
 
 authority="$(realpath -- /srv/soverain2)"
 [[ "$authority" == /srv/soverain2 ]] || { echo "authority must resolve to /srv/soverain2" >&2; exit 65; }

@@ -68,10 +68,10 @@ for path in \
 done
 
 grep -Fq '"--model", CODEX_MODEL' /srv/soverain2/bootstrap/linux/src/codex-launcher.c \
-  && grep -Fq '#define CODEX_MODEL "gpt-5.6-sol"' /srv/soverain2/bootstrap/linux/src/codex-launcher.c \
-  && [[ "$CODEX_MODEL" == gpt-5.6-sol ]] \
+  && grep -Fq '#define CODEX_MODEL "gpt-6-astra"' /srv/soverain2/bootstrap/linux/src/codex-launcher.c \
+  && [[ "$CODEX_MODEL" == gpt-6-astra ]] \
   && strings /usr/local/libexec/soverain-build/launch-codex | grep -Fxq "$CODEX_MODEL" \
-  && pass "compiled launcher pins gpt-5.6-sol" || fail "launcher model pin is absent"
+  && pass "compiled launcher pins gpt-6-astra" || fail "launcher model pin is absent"
 grep -Fq 'multi_agent = false' /etc/codex/requirements.toml \
   && grep -Fq 'allowed_web_search_modes = []' /etc/codex/requirements.toml \
   && grep -Fq 'allowed_sandbox_modes = ["read-only", "danger-full-access"]' /etc/codex/requirements.toml \

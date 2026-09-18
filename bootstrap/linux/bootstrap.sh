@@ -55,7 +55,7 @@ cd /
 # shellcheck disable=SC1091
 source "$script_root/versions.env"
 [[ "$SOVERAIN_BOOTSTRAP_SCHEMA" == 1 ]] || { echo "unsupported bootstrap schema" >&2; exit 65; }
-[[ "$CODEX_MODEL" == gpt-5.6-sol ]] || { echo "only the explicit gpt-5.6-sol model is allowed" >&2; exit 65; }
+[[ "$CODEX_MODEL" == gpt-6-astra ]] || { echo "only the explicit gpt-6-astra model is allowed" >&2; exit 65; }
 
 # Install the signed requirements before asking Codex to inspect an existing
 # account cache. This makes reruns self-repairing if an older requirements file
