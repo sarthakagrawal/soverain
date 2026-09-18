@@ -7,7 +7,7 @@ if [[ "$(uname -s)" != "Linux" || "$(id -u)" -ne 0 ]]; then
 fi
 
 wait_for_result=false
-prompt_source="/usr/local/share/soverain-build/prompts/build.md"
+prompt_source="/usr/local/share/soverain-build/prompts/build.rn"
 requested_job=""
 while [[ $# -gt 0 ]]; do
   case "$1" in

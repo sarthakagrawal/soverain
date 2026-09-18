@@ -268,7 +268,7 @@ if ! runuser -u soverain-agent -- env -i \
   exit 70
 fi
 install -o root -g root -m 0644 "$script_root/versions.env" /etc/soverain-build/versions.env
-install -o root -g root -m 0644 "$script_root/prompts/build.md" /usr/local/share/soverain-build/prompts/build.md
+install -o root -g root -m 0644 "$script_root/prompts/build.rn" /usr/local/share/soverain-build/prompts/build.rn
 
 launcher_tmp="$(mktemp /tmp/soverain-codex-launcher.XXXXXX)"
 cc -O2 -pipe -std=c17 -Wall -Wextra -Werror \
@@ -323,7 +323,7 @@ sha256sum \
   /usr/local/sbin/soverain-build-submit \
   /usr/local/sbin/soverain-build-doctor \
   /usr/local/sbin/soverain-host-audit \
-  /usr/local/share/soverain-build/prompts/build.md \
+  /usr/local/share/soverain-build/prompts/build.rn \
   /etc/codex/requirements.toml \
   /etc/soverain-build/versions.env \
   /var/lib/soverain-build/codex-home/config.toml \
