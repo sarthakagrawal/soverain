@@ -96,19 +96,21 @@ When all boxes are ticked, the first Sol session will execute `plans/wave-b-fini
 
 ## 9. 2026-09-16 — box readiness for Codex Astra 6 (the eleven-libraries program)
 
-{<Why soverain-hetzner cannot run Astra today, in two sentences. The bootstrap kit pins `gpt-5.6-sol` in nine files and the compiled launcher carries `xhigh` where the installed versions file says max, so both channels on the box refuse any other model — the submit launcher refuses at its twenty-fourth line — and the kit is `bootstrap/**`, a governance path no agent may edit. The root filesystem is at ninety-nine percent with one point three gigabytes free, which is too little for the bootstrap rerun that would recompile the launcher against the new pins. ^box ^why-blocked ^fact>}
+{<Status on 2026-09-17, replacing the 2026-09-16 reading below it. The kit is pinned to `gpt-6-astra` at `max` on main and pushed; §A is landed. Two defects older than Astra were found and repaired on the way — the build prompt the ADR-0035 rename orphaned, and a verifier image guard that rejects podman 5's bare-hex digest — either of which would have broken a factory-fresh host identically. The disk was reclaimed from one point three gigabytes free to sixteen. He then ruled the host be reset to factory conditions, because its permissions predate the Landlock build, conditional on every box-only artefact being saved first; the salvage is oss/box/SALVAGE-20260917.rn. No bootstrap runs on the rebuilt host until he rules which boundary it comes up on. ^box ^status ^fact>}
+
+{<Why it was blocked on 2026-09-16, kept as the record of the starting condition. The bootstrap kit pinned `gpt-5.6-sol` in nine files and the compiled launcher carried `xhigh` where the installed versions file said max, so both channels on the box refused any other model — the submit launcher refuses at its twenty-fourth line — and the kit is `bootstrap/**`, a governance path no agent may edit. The root filesystem was at ninety-nine percent with one point three gigabytes free, too little for the bootstrap rerun that recompiles the launcher against the new pins. ^box ^why-blocked ^historical>}
 
 {<The command list is oss/CEREMONY.rn §Box and that file is the source of truth; sections A, B and C are reproduced here byte for byte so the commands can be run from this guide without a second lookup, and if the two ever disagree, CEREMONY is right. Section D is the orchestrator's smoke, not yours, and is not reproduced. The program is plans/PLAN_eleven-libraries_20260916.rn; the model policy is ADR-0061 (adr/0061-model-policy-v9-astra-executes-on-the-box-fable-gates.rn), which names the kit change as your act. ^box ^pointer ^verbatim-copy>}
 
-### A — the kit change, local, on main
+### A — the kit change, local, on main — LANDED
 
-{<Run from ~/dev/soverain2 after the program's W0 commit is on oss/integration. The push carries the thirty-five clean-main commits, the honesty entry in DECISIONS.rn and ADR-0061 together. ^box ^step-a ^his-act>}
+{<Three commits landed where the list expected one, because the two the list did not know about are older than Astra and would have broken a factory-fresh host identically. 3756686 pins gpt-6-astra at max reasoning. d9ee0d4 installs the build prompt at the renown name the ADR-0035 rename gave it — bootstrap.sh named prompts/build.md, which has not existed since 37be130, so every bootstrap rerun since has exited there and the box's installed copy dates from 2026-08-19. 70a3268 accepts podman 5's bare-hex verifier image digest, normalising it to the sha256-prefixed form every consumer of SOVERAIN_VERIFY_IMAGE requires. The push carried thirty-eight commits, not the thirty-five the list named. ^box ^step-a ^landed ^fact>}
 
 ```bash
-cd ~/dev/soverain2 && git checkout main && git merge --ff-only oss/integration
+git -C ~/dev/soverain2/.worktrees/clean-main merge --ff-only oss/integration
 ```
 ```bash
-git apply --check oss/box/astra-6-kit.patch && git apply oss/box/astra-6-kit.patch
+cd ~/dev/soverain2/.worktrees/clean-main && git apply --check oss/box/astra-6-kit.patch && git apply oss/box/astra-6-kit.patch
 ```
 ```bash
 grep -rn "gpt-5.6-sol\|xhigh" bootstrap/
@@ -117,7 +119,7 @@ grep -rn "gpt-5.6-sol\|xhigh" bootstrap/
 ```bash
 bun test bootstrap
 ```
-{<The fixture suite: bash -n over every kit script plus the pins. Expect 12 pass and 1 fail — the failure is "copies only a validated ChatGPT account cache and records its mode in receipts", which fails identically on unpatched main today (re-derived 2026-09-16 in a throwaway worktree); the three pin assertions pass. ^box ^expect>}
+{<The fixture suite: bash -n over every kit script plus the pins. Expect fifteen pass and one fail, re-derived 2026-09-17 in the clean-main worktree; the list said twelve, which was wrong. The failure is "copies only a validated ChatGPT account cache and records its mode in receipts", and it is pre-existing: it asserts a literal `bun test --max-concurrency 1 --timeout 120000` that verify-build.sh no longer contains since the suite was sharded, a file the Astra patch does not touch. The three pin assertions pass. ^box ^expect ^fact>}
 ```bash
 git add bootstrap && git commit -m "chore(bootstrap): pin Codex 6 Astra at max reasoning for the box [ADR-0061]"
 ```
@@ -125,54 +127,49 @@ git add bootstrap && git commit -m "chore(bootstrap): pin Codex 6 Astra at max r
 git push origin main
 ```
 
-### B — the box, as root over ssh soverain-hetzner, in order
+### B — superseded by the reset
+
+{<The disk acts ran on 2026-09-17 and stand as evidence rather than instruction: clearing /srv/soverain-scratch — every July sov-steward tree, with the steward's own account cache retained pending his judgment because it is a credential and not work — together with /var/lib/soverain-build/retired-20260908, took the root filesystem from one point three gigabytes free to sixteen, so the optional diagnostics and podman reclaims were never needed. The authority then fast-forwarded to d9ee0d4 clean. The rerun failed twice on the two defects §A now names, and he ruled the host be rebuilt rather than repaired further. A factory host has no scratch to clear, so nothing else in this section survives. ^box ^step-b ^superseded ^fact>}
+
+### B′ — the rebuilt host, after he rules the boundary
+
+{<Four prerequisites the kit enforces as refusals on a fresh host, each one worth knowing before the console is open. Root on Linux. Git installed and a credential that can clone the private repository to exactly /srv/soverain2, clean, with HEAD equal to a directly queried origin/main — the kit compares the two and exits otherwise. A real, root-owned, 0600, non-symlink ChatGPT account cache passed as --account-auth-source, because a fresh host has no canonical cache and the copy step has no path that omits the flag. And /tmp a real directory, which the kit repairs itself. ^box ^step-b-prime ^prerequisites ^fact>}
+
+{<The account cache is his to produce and no agent's to touch: `codex login` on a machine with a browser, then the resulting auth.json placed on the host as root at 0600. ^box ^step-b-prime ^his-act ^credential>}
 
 ```bash
-df -h /
+apt-get update && apt-get install -y git
 ```
-{<One point three gigabytes free today. ^box ^expect>}
 ```bash
-rm -rf /srv/soverain-scratch/*
+git clone git@github.com:sarthakagrawal/soverain2.git /srv/soverain2
 ```
-{<Fourteen gigabytes: sov-steward's forty stale m1-loc trees from 2026-07-18; the steward units are inactive. ^box ^expect>}
 ```bash
-rm -rf /var/lib/soverain-build/retired-20260908
+/srv/soverain2/bootstrap-linux.sh --account-auth-source /root/codex-auth.json --skip-initial-build
 ```
-{<Six tenths of a gigabyte. Optional and yours to judge: rm -rf /srv/soverain-candidates/clean-main-consumer-diagnostics-20260915 (fourteen gigabytes, the 2026-09-16 diagnostics tree) and, for the eight-gigabyte podman store, runuser -u soverain-builder -- env -i HOME=/home/soverain-builder XDG_RUNTIME_DIR=/run/user/$(id -u soverain-builder) PATH=/usr/local/bin:/usr/bin:/bin podman system prune -f. ^box ^optional>}
-```bash
-df -h /
-```
-{<Expect at least fifteen gigabytes free. ^box ^expect>}
-```bash
-git -C /srv/soverain2 fetch origin && git -C /srv/soverain2 merge --ff-only origin/main && git -C /srv/soverain2 status --porcelain=v1 --untracked-files=all
-```
-{<Expect the merge to land and the status to print nothing. ^box ^expect>}
-```bash
-/srv/soverain2/bootstrap-linux.sh --skip-initial-build
-```
-{<Idempotent rerun: it verifies HEAD equals origin/main, runs apt and the registry-integrity checks, recompiles launch-codex with the new pins, reinstalls every sbin and libexec script, versions.env, requirements.toml, the seed config.toml, the units and the install manifest, rebuilds the cached verifier image, and runs the canary, the host audit and the doctor. Expect the final line "Soverain build host is ready". ^box ^expect>}
+{<Expect the final line "Soverain build host is ready". ^box ^expect>}
 ```bash
 for a in ariel raza taiga hue kavi; do install -o soverain-agent -g soverain-agent -m 0600 /var/lib/soverain-build/codex-home/config.toml /var/lib/soverain-build/codex-homes/$a/config.toml; done
 ```
-{<provision-agents.sh never clobbers an existing persona config, so the five are re-seeded by hand. ^box ^expect>}
 ```bash
 /srv/soverain2/bootstrap/linux/bin/provision-agents.sh
 ```
 
-### C — verification, all of it must hold before the orchestrator dispatches
+### C — verification, with two checks repaired
+
+{<Two checks in the original §C could not pass as written, on a correct host. `strings` reports only runs of at least four printable characters, so the three-character effort literal never appears in its output and the check fails on a properly pinned launcher; it must be read with `strings -n 3`. And `^model` also matches `model_provider = "openai"`, which carries no model identity, so the grep is anchored to the three keys that hold the pins — the launcher's own doctor check greps the model alone and was never wrong. ^box ^step-c ^correction ^fact>}
 
 ```bash
 /usr/local/sbin/soverain-build-doctor
 ```
 {<Every line PASS, including "compiled launcher pins gpt-6-astra" and "authority matches directly queried origin/main". ^box ^expect>}
 ```bash
-strings /usr/local/libexec/soverain-build/launch-codex | grep -Fx -e gpt-6-astra -e max
+strings -n 3 /usr/local/libexec/soverain-build/launch-codex | grep -Fx -e gpt-6-astra -e max
 ```
 {<Both lines print. ^box ^expect>}
 ```bash
-grep -H '^model\|^model_reasoning_effort' /etc/codex/requirements.toml /var/lib/soverain-build/codex-home/config.toml /var/lib/soverain-build/codex-homes/*/config.toml
+grep -HE '^(model|review_model|model_reasoning_effort) *=' /etc/codex/requirements.toml /var/lib/soverain-build/codex-home/config.toml /var/lib/soverain-build/codex-homes/*/config.toml
 ```
-{<Every model line gpt-6-astra, every effort line max. ^box ^expect>}
+{<Every model and review_model line gpt-6-astra, every effort line max. ^box ^expect>}
 ```bash
 grep CODEX_ /etc/soverain-build/versions.env && sha256sum -c /etc/soverain-build/install-manifest.sha256 | grep -v ': OK'
 ```
